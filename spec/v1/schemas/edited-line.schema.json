@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "edited-line.schema.json",
+  "title": "One line of CedarwoodApps/<app-name>/edited[-<instance>][-<YYYY-MM>].jsonl[.gz] (spec 5.3)",
+  "type": "object",
+  "required": ["v", "t", "id", "field", "old", "new"],
+  "properties": {
+    "v": {"$ref": "common.schema.json#/$defs/v1"},
+    "t": {"$ref": "common.schema.json#/$defs/utc_seconds"},
+    "id": {"$ref": "common.schema.json#/$defs/flickr_id"},
+    "field": {"enum": ["taken", "title"]},
+    "old": {"type": "string"},
+    "new": {"type": "string"}
+  },
+  "if": {"properties": {"field": {"const": "taken"}}},
+  "then": {
+    "properties": {
+      "old": {"$ref": "common.schema.json#/$defs/taken"},
+      "new": {"$ref": "common.schema.json#/$defs/taken"}
+    }
+  }
+}

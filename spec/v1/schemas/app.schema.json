@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "app.schema.json",
+  "title": "CedarwoodApps/<app-name>/app.json (spec 5.1) and CedarwoodApps-local/<app-name>/app.json (spec 11.2)",
+  "description": "In Google Drive (no 'scope'), account_nsid is required: FlickrSync ignores an app's files when it differs from its own account.",
+  "type": "object",
+  "required": ["v", "app", "version", "updated_t"],
+  "properties": {
+    "v": {"$ref": "common.schema.json#/$defs/v1"},
+    "app": {"$ref": "common.schema.json#/$defs/app_name"},
+    "version": {"type": "string", "minLength": 1},
+    "writes": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "account_nsid": {"$ref": "common.schema.json#/$defs/account_nsid"},
+    "updated_t": {"$ref": "common.schema.json#/$defs/utc_seconds"},
+    "dashboard_url": {"type": "string", "pattern": "^https?://"},
+    "dashboard_item_url": {"type": "string", "pattern": "^https?://.*\\{id\\}"},
+    "scope": {"const": "local"}
+  },
+  "if": {"required": ["scope"]},
+  "else": {"required": ["account_nsid"]}
+}

@@ -1,0 +1,5 @@
+-- Sample rows for drive-index.sql
+INSERT INTO meta VALUES ('vol','5A1B-3C2D'),('label','Photos Archive'),('written_by','c7f3a1'),('written_t','1763740800');
+INSERT INTO files VALUES ('Photos Archive/2023/Hawaii/DSC_7702.JPG',6100422,1688400000,0,1685711591,6000,4000,NULL);
+INSERT INTO files VALUES ('Photos Archive/2023/Hawaii/MVI_0042.MOV',88000000,1688400500,1,1685712000,1920,1080,X'0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e');
+INSERT INTO files VALUES ('Photos Archive/2023/Hawaii/DSC_7704.NEF',25000000,1688400200,2,1685711700,6048,4024,NULL);

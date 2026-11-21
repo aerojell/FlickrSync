@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "deleted-local-line.schema.json",
+  "title": "One line of CedarwoodApps-local/<app-name>/deleted-local[-<YYYY-MM>].jsonl (spec 11.4)",
+  "type": "object",
+  "required": ["v", "t", "vol", "path"],
+  "properties": {
+    "v": {"$ref": "common.schema.json#/$defs/v1"},
+    "t": {"$ref": "common.schema.json#/$defs/utc_seconds"},
+    "vol": {"$ref": "common.schema.json#/$defs/vol"},
+    "path": {"$ref": "common.schema.json#/$defs/rel_path"},
+    "size": {"$ref": "common.schema.json#/$defs/size"},
+    "sha1": {"$ref": "common.schema.json#/$defs/sha1"},
+    "reason": {"type": "string"},
+    "kept_vol": {"$ref": "common.schema.json#/$defs/vol"},
+    "kept_path": {"$ref": "common.schema.json#/$defs/rel_path"}
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "heartbeat.schema.json",
+  "title": "FlickrSync/shared/computers/<computer-id>.json (spec 4.1)",
+  "description": "Only these fields are part of the contract; others may appear and change at any time. account_nsid is absent until the computer has connected to Flickr (status 'setup').",
+  "type": "object",
+  "required": ["v", "id", "name", "last_seen_t", "status", "app_version"],
+  "properties": {
+    "v": {"$ref": "common.schema.json#/$defs/v1"},
+    "id": {"$ref": "common.schema.json#/$defs/computer_id"},
+    "name": {"type": "string", "minLength": 1},
+    "last_seen_t": {"$ref": "common.schema.json#/$defs/utc_seconds"},
+    "status": {"enum": ["running", "paused", "idle", "setup"]},
+    "app_version": {"type": "string", "minLength": 1},
+    "account_nsid": {"$ref": "common.schema.json#/$defs/account_nsid"}
+  }
+}

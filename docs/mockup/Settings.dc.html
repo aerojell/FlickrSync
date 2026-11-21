@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FlickrSync — Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#F6F7F9;color:#14171C;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.45}
+a{color:#1F5BD8}a:hover{color:#163F99}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #F6F7F9">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 16px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px">
+    <div style="display: flex; align-items: center; gap: 10px; color: #1F5BD8">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 16l-4-4-4 4"></path><path d="M12 12v9"></path><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path></svg>
+      <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 20px; color: #14171C">FlickrSync</span>
+    </div>
+    <span style="display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-weight: 500; font-size: 13px">
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: #1E8A55"></span>Running · uploading 1 file
+    </span>
+    <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px">
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Pause uploads</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Scan now</button>
+    </div>
+    <nav aria-label="Sections" style="flex-basis: 100%; display: flex; gap: 4px; overflow-x: auto">
+      <a href="Main.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Overview</a>
+      <a href="Folders.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Folders</a>
+      <a href="Review.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent; display: inline-flex; gap: 8px; align-items: center">Review <span style="background: #F1ECFC; color: #5B32B0; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600">12</span></a>
+      <a href="Skipped.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Skipped</a>
+      <a href="Backups.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Backups</a>
+      <a href="Settings.dc.html" aria-current="page" style="padding: 12px 14px; text-decoration: none; color: #14171C; font-weight: 600; border-bottom: 2px solid #1F5BD8">Settings</a>
+      <a href="Setup.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent; display: inline-flex; gap: 8px; align-items: center">Setup <span style="background: #FFF4E0; color: #7A4A00; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600">7/10</span></a>
+    </nav>
+  </div>
+</header>
+
+<main style="max-width: 1280px; margin: 0 auto; padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+  <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+    <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600">Settings</h1>
+
+    <section aria-labelledby="acct" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <h2 id="acct" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Flickr account</h2>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px; border-radius: 10px; background: #F6F7F9">
+        <div style="width: 44px; height: 44px; border-radius: 50%; background: #DDE5F7; color: #163F99; display: flex; align-items: center; justify-content: center; font-weight: 600">YN</div>
+        <div style="flex: 1 1 260px">
+          <div style="font-weight: 600">Connected as [YOUR FLICKR NAME]</div>
+          <div style="color: #4A5260; font-size: 13px">Access: <strong>upload only</strong>. FlickrSync can add new photos and videos. It cannot edit, tag, move or delete anything.</div>
+        </div>
+        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Disconnect</button>
+      </div>
+      <div style="color: #5B6472; font-size: 13px">The API key and connection are set up on the <a href="Setup.dc.html">Setup tab</a> (steps 4 and 5).</div>
+    </section>
+
+    <section aria-labelledby="uploads" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <h2 id="uploads" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">New uploads</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="privacy" style="font-size: 13px; font-weight: 500; color: #3D4552">Who can see them <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 11px; font-weight: 600">Shared</span></label>
+          <select id="privacy" style="font: inherit; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+            <option selected>Only me (private)</option>
+            <option>Friends</option>
+            <option>Family</option>
+            <option>Friends and family</option>
+            <option>Everyone (public)</option>
+          </select>
+          <span style="color: #5B6472; font-size: 12px">Applies to future uploads only.</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="tags" style="font-size: 13px; font-weight: 500; color: #3D4552">Tags for new uploads <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 11px; font-weight: 600">Shared</span></label>
+          <input id="tags" type="text" placeholder="e.g. family, backup" style="font: inherit; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+          <span style="color: #5B6472; font-size: 12px">Comma separated. A hidden fingerprint tag is always added.</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="order" style="font-size: 13px; font-weight: 500; color: #3D4552">Upload order <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 11px; font-weight: 600">Shared</span></label>
+          <select id="order" style="font: inherit; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+            <option selected>Oldest first</option>
+            <option>Newest first</option>
+          </select>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="speed" style="font-size: 13px; font-weight: 500; color: #3D4552">Upload speed limit (KB/s) <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 11px; font-weight: 600">This computer</span></label>
+          <input id="speed" type="number" min="0" value="0" style="font: inherit; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+          <span style="color: #5B6472; font-size: 12px">0 = no limit.</span>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px 24px; color: #3D4552; font-size: 13px">
+        <span>HEIC: converted to JPEG on upload · <span style="color: #16603C; font-weight: 500">HEIC support installed ✓</span></span>
+        <span>Live Photo clips: uploaded as short videos</span>
+      </div>
+      <label style="display: flex; align-items: flex-start; gap: 12px; min-height: 44px; cursor: pointer">
+        <input type="checkbox" checked style="width: 20px; height: 20px; margin-top: 2px; accent-color: #1F5BD8">
+        <span>Remove people tags from uploads <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 11px; font-weight: 600">Shared</span><br><span style="color: #5B6472; font-size: 12px">Names and face areas stored inside a photo (by Lightroom, digiKam, Windows Photos, your photo app…) are removed from the copy sent to Flickr. Your files aren't changed. 1,204 uploads cleaned so far.</span></span>
+      </label>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="parallel" style="font-size: 13px; font-weight: 500; color: #3D4552">Uploads at the same time <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 11px; font-weight: 600">This computer</span></label>
+        <select id="parallel" style="font: inherit; padding: 10px 12px; min-height: 44px; max-width: 320px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+          <option selected>Automatic (up to 4)</option>
+          <option>1</option>
+          <option>2</option>
+          <option>3</option>
+          <option>4</option>
+        </select>
+        <span style="color: #5B6472; font-size: 12px">Automatic starts at 2 and adds a third or fourth only while it makes uploads faster and there's room in your connection and API allowance. It drops back for large videos, the speed limit, errors or Flickr asking to slow down, and stays at 2 or fewer for files on external hard drives.</span>
+        <span style="color: #16603C; font-size: 12px; font-weight: 500">Now: 3 at a time · 1,140 photos/hour (1 at a time was 560)</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="scan" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <h2 id="scan" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Scanning and duplicates</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="interval" style="font-size: 13px; font-weight: 500; color: #3D4552">Rescan folders every (minutes) <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 11px; font-weight: 600">This computer</span></label>
+          <input id="interval" type="number" min="1" value="15" style="font: inherit; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+          <span style="color: #5B6472; font-size: 12px">Quick rescan of changed folders. A full rescan runs every 6 hours and whenever a drive is plugged in.</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="extScan" style="font-size: 13px; font-weight: 500; color: #3D4552">Rescan external drives every <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 11px; font-weight: 600">This computer</span></label>
+          <select id="extScan" style="font: inherit; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+            <option selected>6 hours (lets drives sleep)</option>
+            <option>15 minutes</option>
+          </select>
+          <span style="color: #5B6472; font-size: 12px">Drives are checked every 15 seconds, so plugging one in still starts a scan right away. Use Scan now to pick up new files sooner.</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="reread" style="font-size: 13px; font-weight: 500; color: #3D4552">Re-read whole Flickr library every (days) <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 11px; font-weight: 600">Shared</span></label>
+          <input id="reread" type="number" min="1" value="7" style="font: inherit; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+          <span style="color: #5B6472; font-size: 12px">New items are picked up every rescan. A full re-read notices deletions.</span>
+        </div>
+      </div>
+      <div style="color: #3D4552; font-size: 13px">Uncertain matches: <strong>held for review</strong>, never uploaded automatically.</div>
+    </section>
+
+    <section aria-labelledby="multi" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <h2 id="multi" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Multiple computers</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="pcName" style="font-size: 13px; font-weight: 500; color: #3D4552">This computer's name <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 11px; font-weight: 600">This computer</span></label>
+          <input id="pcName" type="text" value="DESKTOP-OFFICE" style="font: inherit; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+          <span style="color: #5B6472; font-size: 12px">Shown on the dashboard and tagged on new uploads.</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <label for="claimWait" style="font-size: 13px; font-weight: 500; color: #3D4552">Claim wait before upload (minutes) <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 11px; font-weight: 600">Shared</span></label>
+          <input id="claimWait" type="number" min="1" value="10" style="font: inherit; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+          <span style="color: #5B6472; font-size: 12px">Gives Google Drive time to tell the other computer.</span>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end">
+        <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 4px">
+          <label for="driveLoc" style="font-size: 13px; font-weight: 500; color: #3D4552">Google Drive location <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 11px; font-weight: 600">This computer</span></label>
+          <input id="driveLoc" type="text" value="G:\My Drive\Apps" style="font: inherit; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+          <span style="color: #5B6472; font-size: 12px">FlickrSync keeps everything in its own FlickrSync folder here. The drive letter or path can differ per computer.</span>
+        </div>
+        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Browse…</button>
+      </div>
+      <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 10px 14px; background: #F6F7F9; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.7; color: #3D4552; overflow-x: auto; white-space: pre">G:\My Drive\Apps\<strong>FlickrSync</strong>\        in use
+  shared\        available offline · heartbeats, upload history, claims, decisions, settings, drives
+  backups\       online-only · each computer's daily backups
+  export\        online-only · one-time new-computer packages
+  drive-index\   online-only · file lists of external drives</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px">
+        <span style="color: #16603C; font-weight: 500">✓ Reachable · synced 30 s ago · 1 other computer (LAPTOP)</span>
+        <span style="color: #3D4552">If this folder can't be reached, uploads pause on this computer until it's back.</span>
+        <span style="color: #3D4552">API budget: 2,500 calls an hour across all computers, split automatically between the ones online. Idle computers' spare share can be borrowed.</span>
+      </div>
+      <div style="border-top: 1px solid #EEF0F3; padding-top: 14px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px">
+          <span style="font-weight: 600">Shared automatically with your other computers</span>
+          <span style="color: #5B6472; font-size: 13px">Through the Google Drive folders, all the time. Nothing to do.</span>
+        </div>
+        <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow-x: auto">
+          <table style="width: 100%; min-width: 620px; border-collapse: collapse; font-size: 13px">
+            <thead><tr style="background: #F6F7F9; text-align: left; color: #3D4552">
+              <th scope="col" style="padding: 8px 12px; font-weight: 600">What</th>
+              <th scope="col" style="padding: 8px 12px; font-weight: 600">Why</th>
+              <th scope="col" style="padding: 8px 12px; font-weight: 600">Last update from this computer</th>
+            </tr></thead>
+            <tbody>
+              <sc-for list="{{shares}}" as="x" hint-placeholder-count="7">
+                <tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 12px; font-weight: 500">{{x.what}}</td><td style="padding: 8px 12px; color: #4A5260">{{x.why}}</td><td style="padding: 8px 12px; color: #4A5260; white-space: nowrap">{{x.when}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <div style="color: #5B6472; font-size: 12px">Settings marked <strong>Shared</strong> apply to every computer; the most recent change wins. Settings marked <strong>This computer</strong> stay here, because they depend on its hardware or connection.</div>
+        <div style="color: #4A5260; font-size: 13px">Adding a computer? Create a one-time <a href="#exportH">new-computer package</a> below, then import it in Setup step 7 on the new computer.</div>
+      </div>
+    </section>
+
+    <section aria-labelledby="otherApps" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="otherApps" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Your other photo apps</h2>
+      <div style="color: #4A5260; font-size: 13px">Apps you build can read FlickrSync's library list and upload history (read-only), and tell FlickrSync what they deleted, edited or moved. Their information can only make FlickrSync upload less or work less; it never makes it upload more. FlickrSync never writes to their folders and stays upload-only.</div>
+      <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow-x: auto">
+        <table style="width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13px">
+          <thead><tr style="background: #F6F7F9; text-align: left; color: #3D4552">
+            <th scope="col" style="padding: 8px 12px; font-weight: 600">App</th>
+            <th scope="col" style="padding: 8px 12px; font-weight: 600">Where</th>
+            <th scope="col" style="padding: 8px 12px; font-weight: 600">What FlickrSync used</th>
+            <th scope="col" style="padding: 8px 12px; font-weight: 600">Last checked</th>
+          </tr></thead>
+          <tbody>
+            <tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 12px; font-weight: 500">Flickr Organizer · <a href="http://localhost:8766">Open</a></td><td style="padding: 8px 12px; color: #4A5260">Google Drive</td><td style="padding: 8px 12px">132 deletions on Flickr · 2,410 edits</td><td style="padding: 8px 12px; color: #4A5260">4 min ago</td></tr>
+            <tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 12px; font-weight: 500">Local photo app · <a href="http://localhost:8767">Open</a></td><td style="padding: 8px 12px; color: #4A5260">This computer</td><td style="padding: 8px 12px">3,118 moves applied without re-reading · 512 local deletions · 41,906 fingerprints reused · scanning drive E: now, so FlickrSync waits</td><td style="padding: 8px 12px; color: #4A5260">1 min ago</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #EEF0F3; padding-top: 12px">
+        <div style="font-weight: 600">Connected to FlickrSync on this computer</div>
+        <div style="color: #4A5260; font-size: 13px">Apps you allow can ask whether files are on Flickr, and send files you pick to FlickrSync to upload. FlickrSync still does all the checks and the uploading. No app can delete or change anything through it.</div>
+        <div role="alert" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-radius: 8px; background: #EAF0FC; border: 1px solid #C9D7F5; font-size: 13px">
+          <span style="flex: 1 1 280px"><strong>New request:</strong> “Local photo app” (LocalPhotoApp 0.1.0) wants to <strong>check files</strong> and <strong>request uploads</strong>.</span>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Allow</button>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Check only</button>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Deny</button>
+        </div>
+        <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow-x: auto">
+          <table style="width: 100%; min-width: 600px; border-collapse: collapse; font-size: 13px">
+            <thead><tr style="background: #F6F7F9; text-align: left; color: #3D4552">
+              <th scope="col" style="padding: 8px 12px; font-weight: 600">App</th>
+              <th scope="col" style="padding: 8px 12px; font-weight: 600">Check files</th>
+              <th scope="col" style="padding: 8px 12px; font-weight: 600">Request uploads</th>
+              <th scope="col" style="padding: 8px 12px; font-weight: 600">Last used</th>
+              <th scope="col" style="padding: 8px 12px; font-weight: 600"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th>
+            </tr></thead>
+            <tbody>
+              <tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 12px; font-weight: 500">Test viewer (paired Nov 20)</td><td style="padding: 8px 12px">✓ Allowed</td><td style="padding: 8px 12px; color: #5B6472">Not allowed</td><td style="padding: 8px 12px; color: #4A5260">Yesterday</td><td style="padding: 8px 12px"><button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Revoke</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div style="color: #5B6472; font-size: 12px">Found in <span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">G:\My Drive\Apps\CedarwoodApps\</span> and, on this computer, <span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">%LOCALAPPDATA%\CedarwoodApps-local\</span>. The format for other apps is described in <span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">FlickrSync\shared\FOR-OTHER-APPS.md</span>.</div>
+    </section>
+
+    <section aria-labelledby="exportH" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
+      <h2 id="exportH" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Prepare a new computer</h2>
+      <span style="padding: 2px 10px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 12px; font-weight: 600">Package ready</span>
+    </div>
+    <div style="color: #4A5260; font-size: 13px">A one-time package that lets a new computer start in minutes instead of re-reading your whole Flickr library. It's only for adding a computer: it's deleted from Google Drive as soon as it has been imported, or after 7 days if nobody uses it. Everyday sharing between computers happens automatically (see Multiple computers above).</div>
+    <dl style="margin: 0; display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 6px 16px; font-size: 13px">
+      <dt style="color: #5B6472">Package</dt><dd style="margin: 0">Created today 1:50 PM · 18 MB · expires Nov 28 if not used</dd>
+      <dt style="color: #5B6472">Saved to</dt><dd style="margin: 0; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all">G:\My Drive\Apps\FlickrSync\export\</dd>
+      <dt style="color: #5B6472">Includes</dt><dd style="margin: 0">A consistent copy of everything a new computer needs in one file: Flickr library list with its sync point, upload history and fingerprints, Review decisions, shared settings, known external drives with upload-once results, and their file indexes</dd>
+      <dt style="color: #5B6472">Never includes</dt><dd style="margin: 0">Your Flickr API key, secret or login, files on this computer's own disks, the skip log and statistics</dd>
+      <dt style="color: #5B6472">Last package</dt><dd style="margin: 0">Imported by DESKTOP-OFFICE on Nov 21, 11:48 AM, then deleted</dd>
+    </dl>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Create a new package</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Delete package</button>
+      <span style="color: #5B6472; font-size: 12px">Only one package is kept per computer; creating another replaces it.</span>
+    </div>
+  </section>
+
+    <section aria-labelledby="backupsMoved" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
+      <h2 id="backupsMoved" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Backups</h2>
+      <span style="color: #4A5260; font-size: 13px">Backup schedule, restore and database size are on their own tab.</span>
+      <a href="Backups.dc.html" style="margin-left: auto; font-weight: 500; padding: 10px 4px; min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center">Open Backups</a>
+    </section>
+
+    <section aria-labelledby="startup" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
+        <h2 id="startup" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Startup</h2>
+        <span style="color: #5B6472; font-size: 13px">This computer: <strong style="color: #14171C">{{os.system}}</strong></span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+        <div role="group" aria-label="Preview another system" style="display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; background: #EEF0F3">
+          <sc-for list="{{osTabs}}" as="t" hint-placeholder-count="3">
+            <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="font: inherit; font-size: 13px; font-weight: 600; padding: 6px 14px; min-height: 36px; border-radius: 8px; border: 0; cursor: pointer; background: {{t.bg}}; color: {{t.fg}}; box-shadow: {{t.shadow}}">{{t.label}}</button>
+          </sc-for>
+        </div>
+        <span style="color: #6B7280; font-size: 12px">Mockup preview only: the app shows just the system it's running on.</span>
+      </div>
+
+      <label style="display: flex; align-items: flex-start; gap: 12px; min-height: 44px; cursor: pointer">
+        <input type="checkbox" checked style="width: 20px; height: 20px; margin-top: 2px; accent-color: #1F5BD8">
+        <span>{{os.toggle}}<br><span style="color: #5B6472; font-size: 12px">{{os.how}}</span></span>
+      </label>
+
+      <sc-if value="{{os.isLinux}}" hint-placeholder-val="{{false}}">
+        <fieldset style="margin: 0; padding: 12px 14px; border: 1px solid #E3E6EB; border-radius: 10px; display: flex; flex-direction: column; gap: 8px">
+          <legend style="padding: 0 6px; font-size: 13px; font-weight: 600; color: #3D4552">How to start</legend>
+          <label style="display: flex; align-items: flex-start; gap: 10px; min-height: 44px; cursor: pointer">
+            <input type="radio" name="linuxMode" checked style="width: 18px; height: 18px; margin-top: 2px; accent-color: #1F5BD8">
+            <span>When I log in to my desktop<br><span style="color: #5B6472; font-size: 12px">Recommended for laptops and desktops. USB drives that mount automatically under /media/you are visible.</span></span>
+          </label>
+          <label style="display: flex; align-items: flex-start; gap: 10px; min-height: 44px; cursor: pointer">
+            <input type="radio" name="linuxMode" style="width: 18px; height: 18px; margin-top: 2px; accent-color: #1F5BD8">
+            <span>As a background service, even when nobody is logged in<br><span style="color: #5B6472; font-size: 12px">For a home server. Uses a systemd user service with lingering on. Drives must be mounted by the system (e.g. /etc/fstab).</span></span>
+          </label>
+        </fieldset>
+      </sc-if>
+
+      <dl style="margin: 0; display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 6px 16px; font-size: 13px">
+        <dt style="color: #5B6472">Status</dt><dd style="margin: 0; color: #16603C; font-weight: 500">{{os.status}}</dd>
+        <dt style="color: #5B6472">Installed at</dt><dd style="margin: 0; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all">{{os.where}}</dd>
+        <dt style="color: #5B6472">Settings, database, logs</dt><dd style="margin: 0; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all">{{os.data}}</dd>
+      </dl>
+
+      <sc-if value="{{os.hasNote}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #F6F7F9; color: #3D4552; font-size: 13px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+          <span>{{os.note}}</span>
+        </div>
+      </sc-if>
+    </section>
+
+    <div style="display: flex; justify-content: flex-end; gap: 8px">
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Cancel</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 20px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Save settings</button>
+    </div>
+  </div>
+
+  <aside aria-labelledby="safety" style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px; margin-top: 52px">
+    <div style="display: flex; align-items: center; gap: 10px; color: #16603C">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>
+      <h2 id="safety" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600; color: #14171C">Safety guarantees</h2>
+    </div>
+    <p style="margin: 0; color: #4A5260; font-size: 13px">Built into the app. There are no settings to turn these off.</p>
+    <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; color: #14171C; font-size: 13px">
+      <li>Existing photos and videos on Flickr are never edited, tagged, retitled, moved or deleted.</li>
+      <li>No albums are created and existing albums are never changed.</li>
+      <li>Flickr access is upload-only. Delete permission is never requested.</li>
+      <li>Files on your computer and drives are only read, never changed or moved.</li>
+      <li>Possible duplicates wait for you on the Review tab.</li>
+      <li>Each computer writes only its own files in the shared folders; the databases never live on Google Drive.</li>
+      <li>No upload starts unless the shared folder is reachable.</li>
+      <li>API use stays under 2,500 calls an hour across both computers, well below Flickr’s limit.</li>
+    </ul>
+  </aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3850}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const thisOs = 'win';
+    const picked = (this.state && this.state.os) || thisOs;
+    const systems = {
+      win: {
+        label: 'Windows', system: 'Windows 11',
+        toggle: 'Start FlickrSync in the background when I sign in to Windows',
+        how: 'Runs without a window at below-normal priority. Also listed in Task Manager › Startup apps.',
+        status: 'On',
+        where: '%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\FlickrSync.vbs',
+        data: '%APPDATA%\\FlickrSync',
+        note: ''
+      },
+      mac: {
+        label: 'macOS', system: 'macOS',
+        toggle: 'Start FlickrSync in the background when I log in to this Mac',
+        how: 'Runs as a background LaunchAgent with low-priority disk access.',
+        status: 'On',
+        where: '~/Library/LaunchAgents/com.flickrsync.agent.plist',
+        data: '~/Library/Application Support/FlickrSync',
+        note: 'If FlickrSync can’t see an external drive or your Pictures folder, allow Python in System Settings › Privacy & Security › Files and Folders (or Full Disk Access).'
+      },
+      linux: {
+        label: 'Linux', system: 'Linux',
+        toggle: 'Start FlickrSync automatically',
+        how: 'Runs at low priority (nice 10).',
+        status: 'On · starts with your desktop session',
+        where: '~/.config/autostart/flickrsync.desktop',
+        data: '~/.config/flickrsync',
+        note: 'Switching to the background service installs ~/.config/systemd/user/flickrsync.service and turns on lingering, which may ask for your password once.'
+      }
+    };
+    const osTabs = Object.keys(systems).map((k) => {
+      const on = k === picked;
+      return {
+        label: systems[k].label + (k === thisOs ? ' (this computer)' : ''),
+        pressed: on ? 'true' : 'false',
+        bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#14171C' : '#4A5260',
+        shadow: on ? '0 1px 2px rgba(20,23,28,0.12)' : 'none',
+        pick: () => this.setState({ os: k })
+      };
+    });
+    const shares = [
+      { what: 'Upload history', why: 'So no computer uploads what another already did', when: 'just now' },
+      { what: 'Upload claims', why: 'So two computers never upload the same new file', when: '2 min ago' },
+      { what: 'Review decisions', why: 'Decide once, applied everywhere', when: 'Nov 20, 4:12 PM' },
+      { what: 'Shared settings', why: 'Privacy, tags, order and rules match on every computer', when: 'Nov 20, 9:02 AM' },
+      { what: 'Known external drives', why: 'Suggest folders and keep upload-once results when a drive moves', when: '1 h ago' },
+      { what: 'Drive file indexes', why: 'A drive plugged into another computer is scanned quickly; sent only when its files change', when: 'Nov 20, 6:40 PM' },
+      { what: 'Library snapshot', why: 'Shares the weekly Flickr re-read', when: 'Sun, 3:10 AM (LAPTOP)' }
+    ];
+    const os = { ...systems[picked], isLinux: picked === 'linux', hasNote: !!systems[picked].note };
+    return {
+      shares,
+      os,
+      osTabs,
+
+    };
+  }
+}
+</script>
+</body>
+</html>

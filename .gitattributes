@@ -1,0 +1,11 @@
+# Source and docs: LF in the repository, native endings in checkouts.
+* text=auto
+
+# The spec's sample files are byte-exact test data (LF endings, partial last lines).
+# Never let git rewrite them.
+spec/v1/samples/** -text
+
+# Start-up files must keep the endings their system expects.
+*.cmd text eol=crlf
+*.sh text eol=lf
+*.command text eol=lf

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ledger-line.schema.json",
+  "title": "One line of FlickrSync/shared/ledger/<computer-id>/<YYYY-MM>.jsonl[.gz] (spec 4.2)",
+  "type": "object",
+  "required": ["v", "t", "e", "sha1", "computer", "kind", "size", "root", "vol", "path"],
+  "properties": {
+    "v": {"$ref": "common.schema.json#/$defs/v1"},
+    "t": {"$ref": "common.schema.json#/$defs/utc_seconds"},
+    "e": {"enum": ["start", "done", "fail", "match"]},
+    "sha1": {"$ref": "common.schema.json#/$defs/sha1"},
+    "computer": {"$ref": "common.schema.json#/$defs/computer_id"},
+    "kind": {"$ref": "common.schema.json#/$defs/media"},
+    "size": {"$ref": "common.schema.json#/$defs/size"},
+    "root": {"type": "string", "minLength": 1},
+    "vol": {"$ref": "common.schema.json#/$defs/vol"},
+    "path": {"$ref": "common.schema.json#/$defs/rel_path"},
+    "id": {"$ref": "common.schema.json#/$defs/flickr_id"},
+    "how": {"enum": ["exact", "strong", "size", "heic", "video", "review"]},
+    "conv": {"type": "string", "minLength": 1},
+    "err": {"type": "string"}
+  },
+  "allOf": [
+    {"if": {"properties": {"e": {"enum": ["done", "match"]}}}, "then": {"required": ["id"]}},
+    {"if": {"properties": {"e": {"const": "match"}}}, "then": {"required": ["how"]}},
+    {"if": {"properties": {"e": {"const": "fail"}}}, "then": {"required": ["err"]}}
+  ]
+}

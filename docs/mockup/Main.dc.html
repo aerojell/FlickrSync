@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FlickrSync — Overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F6F7F9;color:#14171C;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.45}
+a{color:#1F5BD8}a:hover{color:#163F99}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #F6F7F9">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 16px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px">
+    <div style="display: flex; align-items: center; gap: 10px; color: #1F5BD8">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 16l-4-4-4 4"></path><path d="M12 12v9"></path><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path></svg>
+      <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 20px; color: #14171C">FlickrSync</span>
+    </div>
+    <span style="display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-weight: 500; font-size: 13px">
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: #1E8A55"></span>Running · uploading 1 file
+    </span>
+    <span title="Memory used by FlickrSync. It restarts itself when idle if this stays above 400 MB for 10 minutes." style="color: #5B6472; font-size: 13px; font-variant-numeric: tabular-nums">Memory 96 MB · CPU 2%</span>
+    <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px">
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Pause uploads</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Scan now</button>
+    </div>
+    <nav aria-label="Sections" style="flex-basis: 100%; display: flex; gap: 4px; overflow-x: auto">
+      <a href="Main.dc.html" aria-current="page" style="padding: 12px 14px; text-decoration: none; color: #14171C; font-weight: 600; border-bottom: 2px solid #1F5BD8">Overview</a>
+      <a href="Folders.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Folders</a>
+      <a href="Review.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent; display: inline-flex; gap: 8px; align-items: center">Review <span style="background: #F1ECFC; color: #5B32B0; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600">12</span></a>
+      <a href="Skipped.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Skipped</a>
+      <a href="Backups.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Backups</a>
+      <a href="Settings.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Settings</a>
+      <a href="Setup.dc.html" style="padding: 12px 14px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent; display: inline-flex; gap: 8px; align-items: center">Setup <span style="background: #FFF4E0; color: #7A4A00; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600">7/10</span></a>
+    </nav>
+  </div>
+</header>
+
+<main style="max-width: 1280px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 24px">
+
+  <section aria-label="Flickr library" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px">
+    <div style="width: 40px; height: 40px; border-radius: 10px; background: #EAF0FC; color: #1F5BD8; display: flex; align-items: center; justify-content: center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l10 5-10 5L2 7z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+    </div>
+    <div style="flex: 1 1 360px; min-width: 0">
+      <div style="font-weight: 600">Flickr library: 214,382 photos and videos indexed</div>
+      <div style="color: #5B6472; font-size: 13px">Last checked for new items 4 min ago · full re-read Sunday · used for duplicate checks, no API calls per file</div>
+    </div>
+    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 500">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+      Existing items are read-only
+    </span>
+  </section>
+
+  <section aria-label="Totals" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px">
+    <sc-for list="{{tiles}}" as="t" hint-placeholder-count="6">
+      <div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; gap: 8px; color: #4A5260; font-size: 13px; font-weight: 500">
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: {{t.dot}}"></span>{{t.label}}
+        </div>
+        <div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 30px; font-weight: 600; letter-spacing: -0.01em">{{t.value}}</div>
+        <div style="color: #5B6472; font-size: 12px">{{t.sub}}</div>
+      </div>
+    </sc-for>
+  </section>
+
+  <section aria-label="Now uploading" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px">
+      <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Now uploading</h2>
+      <span style="color: #5B6472; font-size: 13px">One at a time for this large video; photos go up to 3 at a time right now (automatic) · Up next: 12,205 files waiting (2,099 on an unplugged drive)</span>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+      <div style="width: 56px; height: 56px; border-radius: 10px; background: #EEF0F3; color: #5B6472; display: flex; align-items: center; justify-content: center">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5"></path></svg>
+      </div>
+      <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px">
+          <div><span style="font-weight: 600">GOPR0412.MP4</span> <span style="color: #5B6472">· E:\Photos Archive\2023\Hawaii</span></div>
+          <div style="color: #3D4552; font-variant-numeric: tabular-nums">412 MB of 655 MB · 3.1 MB/s · about 1 min left</div>
+        </div>
+        <div role="progressbar" aria-label="Upload progress" aria-valuenow="63" aria-valuemin="0" aria-valuemax="100" style="height: 10px; border-radius: 999px; background: #E3E6EB; overflow: hidden">
+          <div style="width: 63%; height: 100%; background: #1F5BD8; border-radius: 999px"></div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px">
+          <span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C">✓ Fingerprinted</span>
+          <span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C">✓ Not in your Flickr library</span>
+          <span style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-weight: 500">Uploading · private</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Estimated time to finish" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px">
+      <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Estimated time to finish on this computer</h2>
+      <span style="color: #5B6472; font-size: 13px">Based on 5 days 18 hours of history (FlickrSync started here Nov 15) · speed from the last 7 days, running time from the last 14 · updated 2 min ago</span>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end">
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.01em">About 1 day 8 hours</div>
+        <div style="color: #3D4552">Done around <strong>Sat Nov 21, 11 PM</strong> · likely range Sat 7 PM – Sun 5 AM</div>
+      </div>
+      <div style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 6px; min-width: 0">
+        <div style="display: flex; justify-content: space-between; font-size: 12px; color: #4A5260"><span>Reachable files done</span><span style="font-variant-numeric: tabular-nums">1,284 of ~9,160 uploads</span></div>
+        <div role="progressbar" aria-label="Uploads done out of expected" aria-valuenow="14" aria-valuemin="0" aria-valuemax="100" style="height: 10px; border-radius: 999px; background: #E3E6EB; overflow: hidden"><div style="width: 14%; height: 100%; background: #1E8A55"></div></div>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+      <sc-for list="{{etaFacts}}" as="e" hint-placeholder-count="4">
+        <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px">
+          <div style="color: #4A5260; font-size: 12px; font-weight: 500">{{e.label}}</div>
+          <div style="font-weight: 600; font-size: 16px">{{e.value}}</div>
+          <div style="color: #5B6472; font-size: 12px">{{e.sub}}</div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div style="color: #4A5260; font-size: 12px; font-weight: 500">Uploaded per day · last 5 days with uploads</div>
+      <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="5">
+          <div style="border-radius: 8px; background: #F6F7F9; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px">
+            <span style="color: #5B6472; font-size: 12px">{{d.day}}</span>
+            <span style="font-weight: 600; font-variant-numeric: tabular-nums">{{d.n}}</span>
+            <span style="color: #5B6472; font-size: 12px">{{d.note}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 8px; background: #F6F7F9; font-size: 13px; color: #3D4552">
+      <div style="font-weight: 600; color: #14171C">Not included in the estimate</div>
+      <div>2,099 files on <strong>F:\Travel 2019-2024</strong> (unplugged): about 4 h 30 min of uploading once you plug it in.</div>
+      <div>12 files waiting for you on the <a href="Review.dc.html">Review tab</a>.</div>
+    </div>
+  </section>
+
+  <section aria-label="Computers" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
+      <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Computers</h2>
+      <span style="display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 13px; font-weight: 500">
+        <span style="width: 8px; height: 8px; border-radius: 50%; background: #1E8A55"></span>Shared folder reachable · synced 30 s ago
+      </span>
+      <span style="color: #5B6472; font-size: 13px; word-break: break-all">G:\My Drive\Apps\FlickrSync\shared</span>
+      <a href="Backups.dc.html" style="color: #7A4A00; font-size: 13px; font-weight: 500">Google Drive space getting low · 3.8 GB free</a>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px">
+      <sc-for list="{{computers}}" as="c" hint-placeholder-count="2">
+        <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B6472" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"></rect><path d="M8 21h8"></path><path d="M12 17v4"></path></svg>
+            <span style="font-weight: 600">{{c.name}}</span>
+            <span style="color: #5B6472; font-size: 13px">{{c.tag}}</span>
+            <span style="margin-left: auto; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #E7F5EE; color: #16603C">{{c.state}}</span>
+          </div>
+          <div style="color: #3D4552; font-size: 13px">{{c.stats}}</div>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="display: flex; justify-content: space-between; font-size: 12px; color: #4A5260"><span>API calls this hour</span><span style="font-variant-numeric: tabular-nums">{{c.api}}</span></div>
+            <div role="progressbar" aria-label="API calls used this hour" aria-valuenow="{{c.apiPct}}" aria-valuemin="0" aria-valuemax="100" style="height: 6px; border-radius: 999px; background: #E3E6EB; overflow: hidden">
+              <div style="width: {{c.apiWidth}}; height: 100%; background: #1F5BD8"></div>
+            </div>
+          </div>
+          <div style="color: #5B6472; font-size: 12px">{{c.seen}}</div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="color: #4A5260; font-size: 13px">API budget: 2,500 calls an hour shared by 2 online computers, rebalanced every minute. 120 files claimed by this computer and settling (up to 10 min) before upload. 0 conflicts today.</div>
+  </section>
+
+  <section aria-label="Folders" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px">
+    <div style="width: 40px; height: 40px; border-radius: 10px; background: #EEF0F3; color: #4A5260; display: flex; align-items: center; justify-content: center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+    </div>
+    <div style="flex: 1 1 360px; min-width: 0">
+      <div style="font-weight: 600">3 watched folders · 4 upload-once folders</div>
+      <div style="color: #5B6472; font-size: 13px">F:\Travel 2019-2024 is offline · E:\Old Phone Backup 2014 is uploading (62%) · 1 upload-once folder is waiting for Review</div>
+    </div>
+    <a href="Folders.dc.html" style="font-weight: 500; padding: 10px 4px; min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center">Manage folders</a>
+  </section>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+    <section aria-label="Recent uploads" style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Recent uploads</h2>
+      <div style="display: flex; flex-direction: column">
+        <sc-for list="{{recent}}" as="r" hint-placeholder-count="5">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid #EEF0F3">
+            <span style="color: #1E8A55; display: flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span>
+            <div style="flex: 1 1 260px; min-width: 0"><span style="font-weight: 500">{{r.name}}</span> <span style="color: #5B6472; font-size: 13px">{{r.note}}</span></div>
+            <span style="color: #5B6472; font-size: 13px">{{r.when}}</span>
+            <a href="https://www.flickr.com/" style="font-size: 13px; font-weight: 500">View on Flickr</a>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-label="Problems" style="flex: 1 1 380px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+        <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Problems</h2>
+        <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Retry all</button>
+      </div>
+      <sc-for list="{{problems}}" as="p" hint-placeholder-count="3">
+        <div style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #FDF3F2">
+          <span style="color: #B42318; display: flex; padding-top: 2px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg></span>
+          <div style="min-width: 0">
+            <div style="font-weight: 500; word-break: break-all">{{p.name}}</div>
+            <div style="color: #8A1C12; font-size: 13px">{{p.msg}}</div>
+          </div>
+        </div>
+      </sc-for>
+
+      <h2 style="margin: 8px 0 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Activity</h2>
+      <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px">
+        <sc-for list="{{activity}}" as="a" hint-placeholder-count="6">
+          <div style="display: flex; gap: 12px"><span style="color: #5B6472; font-variant-numeric: tabular-nums; min-width: 64px">{{a.t}}</span><span>{{a.msg}}</span></div>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      tiles: [
+        { label: 'Uploaded by FlickrSync', value: '1,284', sub: 'new photos and videos', dot: '#1F5BD8' },
+        { label: 'Already on Flickr', value: '186,410', sub: 'matched in your library', dot: '#1E8A55' },
+        { label: 'Waiting', value: '12,205', sub: '2,099 on an unplugged drive', dot: '#8A9099' },
+        { label: 'Needs review', value: '12', sub: 'possible duplicates, on hold', dot: '#6B3FC9' },
+        { label: 'Skipped', value: '1,045', sub: 'local copies, RAW, too large', dot: '#B26B00' },
+        { label: 'Problems', value: '3', sub: 'will retry automatically', dot: '#B42318' }
+      ],
+      etaFacts: [
+        { label: 'Left to check', value: '10,106 files · 237 GB', sub: 'on drives that are plugged in now' },
+        { label: 'Expected to upload', value: '~7,880 files · 186 GB', sub: '22% of new files so far were already on Flickr' },
+        { label: 'Upload speed', value: '3.1 MB/s · 214 files/h', sub: 'while uploading, recent days count more' },
+        { label: 'Running time', value: '68% of the time', sub: 'last 14 days · asleep or paused the rest' }
+      ],
+      days: [
+        { day: 'Sun, Nov 15', n: '180', note: 'started 2 PM' },
+        { day: 'Mon, Nov 16', n: '240', note: '' },
+        { day: 'Tue, Nov 17', n: '310', note: '' },
+        { day: 'Thu, Nov 19', n: '135', note: 'paused 6 h' },
+        { day: 'Fri, Nov 20', n: '214', note: 'so far' }
+      ],
+      computers: [
+        { name: 'DESKTOP-OFFICE', tag: 'this computer', state: 'Uploading',
+          stats: '1,284 uploaded · est. finish Sat 11 PM · Windows 11', api: '612 of 2,262 · borrowing spare from idle LAPTOP', apiPct: 27, apiWidth: '27%', seen: 'Last seen just now' },
+        { name: 'LAPTOP', tag: '', state: 'Idle',
+          stats: '402 uploaded · nothing left to upload · Windows 11', api: '38 used · 200 always reserved', apiPct: 2, apiWidth: '2%', seen: 'Last seen 2 min ago (via shared folder)' }
+      ],
+
+      recent: [
+        { name: 'IMG_8841.HEIC', note: 'converted to JPEG · Pictures\\2024\\Fall', when: '2 min ago' },
+        { name: 'IMG_8840.MOV', note: 'Live Photo clip · Pictures\\2024\\Fall', when: '2 min ago' },
+        { name: 'IMG_8840.HEIC', note: 'converted to JPEG · Pictures\\2024\\Fall', when: '3 min ago' },
+        { name: 'DSC_7710.JPG', note: 'Photos Archive\\2023\\Hawaii', when: '6 min ago' },
+        { name: 'DSC_7709.JPG', note: 'Photos Archive\\2023\\Hawaii', when: '6 min ago' }
+      ],
+      problems: [
+        { name: 'VID_2016_0711.AVI', msg: 'Flickr could not process this video (unsupported codec). Not retried.' },
+        { name: 'IMG_3302.JPG', msg: 'Network problem talking to Flickr. Retrying in 2 min.' },
+        { name: 'PANO_0004.JPG', msg: 'Flickr rejected the size (panorama too wide). Not retried.' }
+      ],
+      activity: [
+        { t: '12:31', msg: 'Uploaded IMG_8841.HEIC' },
+        { t: '12:29', msg: 'E:\\Photos Archive is reachable again, scanning' },
+        { t: '12:27', msg: 'Checked Flickr library: 6 new items' },
+        { t: '12:25', msg: 'Skipped IMG_7002.JPG: already uploaded by LAPTOP' },
+        { t: '12:20', msg: 'Sent IMG_5512.JPG to Review (3 similar photos)' },
+        { t: '12:14', msg: 'F:\\Travel 2019-2024 went offline' },
+        { t: '12:02', msg: 'Skipped 40 RAW files (.CR2) in Pictures\\2024' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

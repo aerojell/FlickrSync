@@ -1,0 +1,10 @@
+{"v":1,"computer":"c7f3a1","kind":"photo","t":1763740100,"e":"start","sha1":"3f786850e387550fdab836ed7e6dc881de23001b","size":4823311,"root":"C:\\Users\\you\\Pictures","vol":"9C2E-11F0","path":"2024/Fall/IMG_8812.HEIC","conv":"heic-jpeg"}
+{"v":1,"computer":"c7f3a1","kind":"photo","t":1763740109,"e":"done","sha1":"3f786850e387550fdab836ed7e6dc881de23001b","size":4823311,"root":"C:\\Users\\you\\Pictures","vol":"9C2E-11F0","path":"2024/Fall/IMG_8812.HEIC","conv":"heic-jpeg","id":"53201876543"}
+{"v":1,"computer":"c7f3a1","kind":"photo","t":1763740200,"e":"match","sha1":"9a0c4e1f6b2d8a7c3e5f9b1d2c4a6e8f0b1377e1","size":6100422,"root":"E:\\Photos Archive","vol":"5A1B-3C2D","path":"2023/Hawaii/DSC_7702.JPG","id":"40112233445","how":"size"}
+this line is not JSON
+{"v":1,"computer":"c7f3a1","kind":"photo","t":1763740300,"e":"match","sha1":"5b2e9d7c1a3f4e6b8d0c2a4f6e8b0d1c3a5e7f90","size":2200100,"root":"E:\\Photos Archive","vol":"5A1B-3C2D","path":"2023/Hawaii/DSC_7703.JPG","id":"40112233446","how":"strong","future_field":{"x":1}}
+{"v":1,"computer":"c7f3a1","kind":"photo","t":1763740350,"e":"x_future_event","sha1":"5b2e9d7c1a3f4e6b8d0c2a4f6e8b0d1c3a5e7f90","size":2200100,"root":"E:\\Photos Archive","vol":"5A1B-3C2D","path":"2023/Hawaii/DSC_7703.JPG"}
+{"v":2,"computer":"c7f3a1","kind":"photo","t":1763740360,"e":"done","sha1":"0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e","size":10,"root":"E:\\Photos Archive","vol":"5A1B-3C2D","path":"v2.JPG","id":"1"}
+{"v":1,"computer":"c7f3a1","kind":"video","t":1763740400,"e":"fail","sha1":"0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e","size":88000000,"root":"E:\\Photos Archive","vol":"5A1B-3C2D","path":"2023/Hawaii/MVI_0042.MOV","err":"Flickr: video processing failed"}
+{"v":1,"computer":"c7f3a1","kind":"video","t":1763740500,"e":"done","sha1":"0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e","size":88000000,"root":"E:\\Photos Archive","vol":"5A1B-3C2D","path":"2025/Café Ørsted/MVI_0042.MOV","id":"53201876544"}
+{"v":1,"t":1763740600,"e":"start","sha1":"

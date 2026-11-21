@@ -1,0 +1,377 @@
+# Decision log
+
+All of these decisions were made on 2026-11-20 while planning with Claude. Newest entries go at the bottom. Each entry gives the decision, the reason, and any alternatives that were rejected.
+
+## Foundations
+
+**1. Python, standard library only, with a browser dashboard on localhost.**
+- *Why:* It's cross-platform, there's nothing to install beyond Python, it uses few resources, and it's easy to run in the background.
+- *Rejected:*
+  - A desktop window or tray icon: it needs extra packages and per-OS work.
+  - A standalone .exe: it can be added later with PyInstaller.
+
+**2. Run natively on Windows, not WSL.**
+- *Why:* WSL doesn't reliably see USB drives being plugged in and unplugged.
+
+**3. Plain Python install. New uploads are private by default. Upload oldest first.**
+- *Why:* These were offered as defaults and accepted. Oldest first keeps the Flickr photostream in date order.
+
+## Existing Flickr library (more than 1 TB, uploaded with the web uploader or Uploadr)
+
+**4. Detect duplicates with a local catalog plus metadata matching, not per-file API searches or file hashes.**
+- *Why:*
+  - Flickr's API doesn't expose file hashes.
+  - Old uploads have no tags from this app.
+  - One search per file would blow the 3,600 calls/hour limit.
+- *How:*
+  - Read the whole library once (about 400 calls for 200k items) and keep it locally.
+  - Match local files on date taken, dimensions, format and filename.
+  - Confirm uncertain matches with a HEAD request for the original's file size. Flickr's documentation says originals are stored as the exact uploaded file, and these requests aren't API calls.
+- *Rejected:* downloading every original to hash it (far too slow at this scale).
+
+**5. Tag new uploads with hidden `flickrsync:sha1=…` and `flickrsync:by=<computer>` tags.**
+- *Why:* Future duplicate checks become exact, even from another computer or after losing the database.
+
+**6. Never touch existing Flickr items (user requirement), with extra safeguards in code.**
+- *How:* An allowlist of three API methods, `write` permission only (never `delete`), and a build-failing safety test.
+- *Rejected:* adding the fingerprint tag to existing photos ("backfill").
+
+**7. No albums at all.** Nothing is created, and nothing is added to existing albums (user requirement).
+
+**8. Uncertain matches are held on a Review tab and never uploaded automatically** (user requirement).
+
+## Apple files
+
+**9. HEIC is converted to a temporary JPEG at upload time** (the original is never changed).
+- *Why:* Flickr's upload API doesn't accept HEIC.
+- *How:* Conversion needs `pillow` + `pillow-heif`. HEIC files are matched against the library by date + dimensions, because Flickr holds converted JPEGs.
+
+**10. Live Photo clips (.MOV) are uploaded as separate short videos** (user choice). The skip alternative was rejected.
+
+**11. RAW files (.CR2, .NEF, .ARW, .DNG…) are not uploaded.** Flickr doesn't accept RAW.
+
+## Records
+
+**12. A permanent skip log** shows every file that wasn't uploaded and why. It's on its own Skipped tab with filters and a CSV download (user requirement).
+
+## Several computers
+
+**13. Any number of computers can upload to one Flickr account.** Two are planned today; this started as 2 and was generalised to n.
+
+**14. Hybrid coordination.** Each computer keeps its own SQLite database. A shared Google Drive folder (same Google account on every computer) holds only per-computer, append-only files: heartbeats, ledgers, claims, decisions, snapshots and backups.
+- *Rejected:* putting the database itself on Google Drive.
+  - SQLite file locks don't work across Drive, so corruption is likely.
+  - Drive creates "[Conflict]" copies.
+  - Sync lag means it wouldn't prevent duplicate uploads anyway.
+
+**15. Claim protocol for new files.**
+- A computer claims a file, waits 10 minutes for Drive to sync, and then the earliest claim wins (ties broken by computer ID).
+- Just before uploading, the app refreshes the Flickr catalog.
+- A safety net lists any duplicates the app did create, with links. The app never deletes them.
+
+**16. If the shared folder can't be reached, that computer pauses uploads** (user choice).
+- The other option was to continue with Flickr-only checks, which carried a small risk of duplicates.
+
+**17. The API budget is split dynamically** (user request). The total is 2,500 calls/hour.
+- Each online computer gets a fair share.
+- Idle computers keep a small reserve, and their spare is pooled and split among busy computers, so allowances always add up to 2,500.
+- Calls already made keep counting for the rest of the hour.
+- A computer that loses the shared folder is capped at a small allowance.
+
+**18. Export and import of the catalog, fingerprints and Review decisions,** plus automatic snapshots in the shared folder.
+- New computers start from a snapshot instead of re-reading Flickr.
+- Exports never include login tokens or local paths.
+
+**19. Clone protection and retiring computers.**
+- Each computer has a random ID and a machine fingerprint, so a copied data folder is detected.
+- Computers unseen for 30 days are shown as inactive and can be forgotten. Their ledgers always count.
+
+## Setup and operation
+
+**20. Setup tab** (user request): a 10-step checklist that the app checks itself. Uploads are blocked until the required steps pass.
+- Added on request:
+  - "Install for me" for the HEIC packages, using a fixed command
+  - A Google Drive test whose "seen by another computer" echo proves sync works
+  - A final dry-run check
+- The API key is entered and changed **only** in Setup. It was removed from Settings at the user's request.
+
+**21. Start at login on Windows, macOS and Linux** (user request).
+- Windows: Startup folder. macOS: LaunchAgent. Linux: desktop autostart, with a systemd user service option for computers with no desktop.
+- The Settings Startup card is worded for the system it's running on.
+
+**22. Time-to-finish estimate on Overview** (user request).
+- It's based on the last 7 days of upload statistics stored in the local database, or all history if there's less.
+- It models photos and videos separately and takes into account the API limit and how often the computer is actually running.
+- It shows a likely range and excludes unplugged drives and Review files.
+
+**23. Backups** (user request).
+- **What:** the database, settings and identity are backed up using SQLite's online backup, and each backup is verified.
+- **When:** every **4 hours** by default. The user first asked about 1 hour and settled on 4 as a compromise. Also on shutdown, before updates, imports and restores.
+- **Kept:** 8 recent, 7 daily and 4 weekly, capped at 2 GB.
+- **Off the computer:** a daily copy goes to Google Drive *without* the Flickr login.
+- **Recovery:**
+  - A damaged database or settings file is restored automatically at start-up.
+  - The ledger is replayed so nothing is uploaded twice.
+  - Uploads interrupted by a crash are confirmed on Flickr by their fingerprint tag before they're retried.
+
+**24. Two backup refinements** (user request).
+- A scheduled backup is skipped when nothing has changed.
+- On battery, a scheduled backup waits for power unless the last good backup is more than 6 hours old.
+
+## Storage
+
+**25. Compact database design** (user request: "no unnecessary large footprint").
+- **Expected size:** about 70 MB per computer at today's scale, against about 170 MB for the original naive design. Compressed backups are about 25 MB.
+- **How:**
+  - Paths are stored once, through a `folders` table and relative paths.
+  - Flickr IDs, timestamps and dates are integers, and fingerprints are 20-byte binary.
+  - Statuses and skip reasons are small codes.
+  - Nothing that can be derived is stored (original URLs, lowercase titles, detail sentences).
+  - Only partial indexes where needed.
+  - Incremental vacuum, a capped WAL, idle compaction and a daily `PRAGMA optimize`.
+  - Raw statistics are kept for 14 days, then rolled up per day.
+  - Each computer compresses its own ledger files once they're more than 3 months old.
+- **Enforced by:**
+  - A size-budget test: a synthetic database at full scale must stay under 90 MB, and dashboard queries must use indexes.
+  - The database size by table, shown in Settings and printed by `--db-report`.
+- *Rejected:* keeping full paths, text IDs and hex fingerprints for readability. The dashboard and the CSV export show readable text anyway.
+
+## Efficiency
+
+**26. Seventeen efficiency changes, all adopted** (user request: "add everything").
+- **Storage:**
+  - The database is split into `state.db` (~32 MB) and a rebuildable `catalog.db` (~25 MB), so `state.db` backups are ~12 MB.
+  - The skip log is read from the file index. Only skips for files that vanish from disk are stored separately (~16 MB → ~2 MB).
+  - Drive backups go to a separate **online-only** `FlickrSync-backups` folder, so computers don't download each other's backups.
+  - One shared library snapshot, and one computer does the weekly full re-read, chosen through the claim protocol.
+  - Claims files rotate daily and are cleaned up after 2 days.
+  - Heartbeats are written on change or every 4 minutes. *Online* is now under 10 minutes; *stale* is after 15.
+  - HEIC is converted in memory, with no temporary files.
+- **Disk and CPU:**
+  - Quick rescans every 15 minutes only re-list folders whose modification time changed. Full rescans run every 6 hours, on plug-in and on Scan now. FAT32 drives always get full rescans.
+  - External drives are rescanned every 6 hours after plug-in, so they can sleep (adjustable).
+  - Files are fingerprinted right before upload, so the upload reads from cache.
+  - The dashboard uses running totals instead of recounting.
+- **Network and API:**
+  - The catalog is refreshed at most every 5 minutes instead of before every upload, which about halves API calls.
+  - Persistent HTTPS connections, and gzip-compressed API replies.
+  - Up to 4 size checks at once (at most 10 a second).
+  - Two small photos (under 20 MB) upload at once, adaptively. This is on by default and can be switched off.
+- **Dashboard:** polls every 3 seconds when visible, 30 seconds when hidden, and not at all when closed. The status sends only what changed.
+- *Trade-offs accepted:*
+  - An in-place edit to a photo may take up to 6 hours to be noticed.
+  - New files on an external drive that's already plugged in are found within 6 hours unless you click Scan now.
+  - An upload from another tool, such as the Flickr phone app, in the last 5 minutes could slip past the catalog check. The duplicate safety net would list it.
+  - Two-at-a-time uploads use more bandwidth.
+
+## Dashboard layout
+
+**27. Folders and Backups get their own tabs; new "Upload once" folders** (user request, 20 Nov 2026, 23:52).
+- **Tabs are now:** Overview · Folders · Review · Skipped · Backups · Settings · Setup.
+  - The watched-folder list moved off Overview, which keeps a one-line summary.
+  - The Backups card moved off Settings, which keeps a link.
+- **Folders tab** has two sections:
+  - **Watched:** the existing behaviour.
+  - **Upload once:** for archives and old backups. The user asked for a better name than "One Time", and this one was chosen because it says what happens.
+- **Upload-once behaviour:**
+  - One full scan when added; no background rescans after that, which also lets the drive sleep.
+  - Marked **Completed** with the date once every file has a final outcome, including decisions in Review.
+  - **Rescan for new files** queues only new or changed files. It records the rescan date and result, keeps the original completion date, and is disabled while the drive is unplugged.
+- Folders can be switched between the two kinds, and removing a folder never deletes anything.
+
+## Moving to a new computer
+
+**28. Export and import split up and moved to Google Drive** (user request, 21 Nov 2026).
+- **Where they live now:**
+  - **Export** is on the Backups tab and **import** is Setup step 7. Settings only points to them.
+  - Exports are stored in the online-only `FlickrSync-backups/exports/` folder, with the 3 newest kept per computer.
+- **What an export now carries** (items 1–4 of Claude's proposal, user's choice):
+  - shared settings
+  - folder suggestions for external drives, identified by volume ID rather than drive letter
+  - upload-once results
+  - the external-drive file index
+
+  This is on top of the catalog, fingerprints and Review decisions, for about 40 MB in total.
+- *Rejected:* putting the API key and secret in the export (item 5). Instead:
+  - The key is pre-filled from the shared folder.
+  - The secret is copied from Flickr's "your apps" page, or revealed for 60 seconds on an existing computer. That reveal is logged and never written to Drive.
+- Imported folder suggestions are never added automatically, and settings are applied only after you confirm.
+
+**29. New private mockup canvas** (user request, 21 Nov 2026). The original mockup had been made public and can't be changed from a Claude session, so all mockup work continues in a new private copy: https://claude.ai/artifact/KaQJakKfK2kR4XeTwUF3z3
+
+**30. The API key and secret always come from Flickr** (user request, 21 Nov 2026). This replaces part of #28.
+- The "Show for 60 seconds" reveal and the key pre-fill from the shared folder are removed.
+- On every computer, Setup step 3 links to Flickr's "your apps" page, where you copy both the key and the secret.
+- FlickrSync never shows them again once saved, and never writes them to Google Drive, the shared folder or exports.
+- Heartbeats carry only a hash of the key, so Setup can still warn about a mismatched key.
+
+## Setup
+
+**31. Two Setup paths, Python guidance, and FlickrSync's own Python environment** (user request, 21 Nov 2026).
+- **Two paths:**
+  - The Setup tab has **First computer** and **Adding another computer**, with the same 10-step order. Google Drive moved to step 3 so the app can detect other computers and switch paths automatically.
+  - The first computer creates the Drive folders and the Flickr app, and reads the whole library. It finishes with a prompt to export for the next computer.
+  - Later computers reuse both and import an export.
+- **Python:**
+  - The minimum is now **3.10**, because `pillow-heif` requires it.
+  - A start-up file on each system checks for Python before anything else and shows install steps if it's missing. On Windows it offers `winget install Python.Python.3.14`, but only after you confirm.
+  - Step 1 shows the same steps for reference.
+- **HEIC support** is installed into FlickrSync's own venv in its data folder, not with `pip --user`.
+  - *Why:* recent Ubuntu/Debian refuse pip installs outside a virtual environment, and a private environment affects nothing else on the computer.
+  - "Install for me" does only the two fixed steps (create the venv, install the two packages). `run.py --install-heic` is the manual fallback.
+- **Other software:** only Python, Google Drive for desktop and a web browser (plus `python3-venv` on Ubuntu/Debian). The HEIC library comes bundled with `pillow-heif`. No Git, ffmpeg, ExifTool or compilers.
+
+**32. Exports become a one-time new-computer package; regular sharing is its own process** (user request, 21 Nov 2026). This replaces the export parts of #18 and #28.
+- **The package:**
+  - It's created on the Settings tab (**Prepare a new computer**; briefly on the Backups tab, moved back per R47) only when adding a computer, and imported in Setup step 7.
+  - It's **deleted from Google Drive right after a verified import**, or after 7 days if unused. A failed import keeps it.
+  - One per computer at a time, stored in `FlickrSync-backups/new-computer/`.
+  - Deleting it is the only time a computer removes another computer's file. That's safe, because the package is finished and never written again.
+- **Regular sharing:** everything computers need from each other is shared continuously through the Drive folders, one writer per file:
+  - heartbeats, ledgers, claims and Review decisions (as before)
+  - plus new **shared settings** (`settings/<id>.json`, most recent change wins)
+  - **known external drives** with upload-once results (`drives/<id>.jsonl`)
+  - **drive file indexes** (online-only `drive-index/`, downloaded only when that drive is connected)
+  - and the library snapshot.
+- **Settings are now tagged Shared or This computer.**
+  - **Shared:** privacy, tags, order, file types and limits, uncertain-match handling, claim wait, re-read interval, backup schedule.
+  - **This computer:** name, folders, speed cap, two-at-a-time, scan intervals, start at login.
+- A new computer can also build itself from the shared folder alone, so the package is a speed-up, not a requirement.
+
+**33. One FlickrSync folder in a Google Drive location the user chooses** (user request, 21 Nov 2026).
+- In Setup step 3 the user picks where in Google Drive FlickrSync should keep its files. The app creates a base `FlickrSync` folder there, with subfolders it manages itself:
+  - `shared` (available offline)
+  - `backups`, `export` (one-time new-computer packages) and `drive-index` (online-only)
+- Other computers choose the same location; the existing `FlickrSync` folder is found and reused, never duplicated.
+- The location is a per-computer setting, because the Drive path differs between systems.
+- This replaces the two top-level folders `FlickrSync-shared` and `FlickrSync-backups`. The new-computer package folder is now `export`, the name the user asked for.
+- The user still sets `FlickrSync/shared` to available offline by hand, because Google Drive for desktop offers apps no reliable way to do it. Setup checks it.
+
+**34. Two history windows for the time-to-finish estimate** (user approved Claude's suggestion, 21 Nov 2026). Refines #22.
+- **Upload speed:** last 7 days, recent days weighted more (2-day half-life). Speed changes with real events (network, speed cap, video-heavy drives), so it should react quickly.
+- **Running time:** last 14 days, all days equal. It follows a weekly routine, so two full weeks average weekends and workdays fairly.
+- Fewer days of history → all history is used.
+- *Rejected:* stretching everything to 14 days or more. With the weighting, speed would barely change and would react more slowly; past 14 days, old habits would linger.
+- No storage cost: `activity_hours` is already kept 90 days and raw `upload_stats` 14 days.
+
+**35. Google Drive space card on the Backups tab** (user request, 21 Nov 2026).
+- Shows Google account storage (used, total, free; FlickrSync vs everything else), FlickrSync's use per subfolder, weekly growth, and a space level.
+- Measured from the operating system's free/total space for the Google Drive volume and from file listings, so no Google API or extra login is needed.
+- **Levels:** Getting low under 5 GB or 10% free; Almost full under 1 GB, which pauses the Google Drive backup copy and new-computer packages while local backups continue; Full pauses uploads like an unreachable shared folder.
+- FlickrSync never deletes anything to free space beyond its normal backup retention.
+
+**36. Memory rules, a self-restart safety net and a soak test, planned now** (user request, 21 Nov 2026).
+- *Why now:* how memory is bounded shapes how the code is written; finding actual leaks needs running code, so that part happens in Claude Code during the build.
+- **Budget:** about 150 MB normally, with short HEIC peaks; shown in the dashboard header.
+- **Rules:** bounded queues, caches and logs; the catalog and file index stay in SQLite; streaming reads; `with` blocks for images, cursors, responses and files; only file positions kept for other computers' ledgers.
+- **Safety net:** above 400 MB for 10 minutes, FlickrSync restarts itself when idle and resumes from the database. Three restarts in a day raise a Problem.
+- **Soak test** with `tracemalloc` in the test suite, plus watching memory on the real computers.
+
+**37. A Storage section with budgets for every place FlickrSync stores data** (user request, 21 Nov 2026).
+- **On each computer:** about 460 MB typical (mostly local backups), about 2.2 GB worst case with the default 2 GB backup cap. Each item has a limit: databases (size tests), WAL (64 MB), backups (retention and cap), logs (5 × 5 MB), HEIC support (~45 MB, installed with `--no-cache-dir`), `damaged/` (30 days, newest kept), downloads (deleted after import), no temporary photo copies.
+- **In Google Drive:** about 600 MB for two computers, kept in check by retention, one shared snapshot, claims clean-up, compressed old ledgers and single-use packages.
+- **Rules:** anything that can grow needs a size, a limit and a clean-up rule first; never copy photos or store what can be derived; delete what's done; only clean up FlickrSync's own files.
+- **Checked by:** a "On this computer" line on the Backups tab, `run.py --footprint` (replaces `--db-report`), and a footprint test simulating a year of use.
+- Moved-aside damaged files are now removed after 30 days (newest set kept) instead of being kept forever.
+
+**38. Ten efficiency fixes after reviewing the day's changes** (user request: "please add the ten", 21 Nov 2026).
+1. Google Drive backup figures corrected: the Drive copy never includes the library list, so ~130 MB per computer, not ~235.
+2. Drive file indexes are written only when the drive's files changed, at most once a day, plus once on unplug.
+3. One current index per drive: write only if newer, delete your own older copy (the snapshot rule).
+4. Library snapshot and new-computer package are compressed (~10 MB and ~18 MB); the snapshot is skipped when the library is unchanged.
+5. The known-drives file is compacted in one step once mostly outdated.
+6. Only the 2 newest local daily backups keep the library list (local backups ~330 → ~250 MB).
+7. Google Drive space is checked every 6 hours (plus after Drive copies, failed writes and Check now) instead of hourly.
+8. One importer: the package is a compressed bundle of the shared-folder data, so package import and "build from the shared folder" share code.
+9. "Uploaded per day" reads the per-day totals (kept a year), so it works across long gaps.
+10. Soak and footprint tests are marked slow and run with `FLICKRSYNC_SLOW_TESTS=1`.
+- **Net:** ~380 MB per computer (was ~460), ~400 MB in Google Drive for two computers (was ~600), and about 200 MB a day less Drive syncing with a few external drives plugged in.
+
+**39. Seven efficiency fixes for the changes made after the first efficiency check** (R36 and R39–R43; user request, 21 Nov 2026).
+1. "Rescan for new files" on upload-once folders is a quick rescan (changed subfolders only); FAT32 and a new **Full rescan** link read everything.
+2. Per-folder running counters drive the Folders tab's progress and the move to Completed; rebuilt nightly with the other counters.
+3. One reachability check per drive every 15 seconds, not per folder; folders on unplugged drives aren't checked.
+4. Setup checks run only while the Setup tab is open, on request or after a failure; afterwards a quick health check at start-up and daily.
+5. Google Drive echo tokens exist only while a computer is in Setup and expire after an hour, so heartbeats never collect them.
+6. Pillow and pillow-heif load on first use, saving ~25–30 MB of memory on computers with no HEIC work.
+7. The start-up file uses FlickrSync's own Python environment directly when it exists.
+
+**40. Parallel uploads: automatic, up to 4** (user approved Claude's suggestion, 21 Nov 2026). Replaces the on/off "two at a time" switch from #26.
+- **Setting:** "Uploads at the same time": Automatic (up to 4, default) or a fixed 1–4, per computer.
+- **Automatic:** starts at 2; every 10 minutes steps up only if the last step made uploads at least 15% faster, the connection isn't saturated and the API allowance has room; steps down when gains stop, on 429 or errors (to 1, retrying after 30 minutes), at the speed cap and for files over 20 MB.
+- **Limits:** at most 2 from removable drives (a spinning disk shouldn't seek between files); two HEIC conversions at once only with 1 GB free memory.
+- *Why not simply 4:* gains depend on the connection's upload speed, the shared API budget caps the total, and Flickr publishes no concurrency limit, so the level adapts instead. The real gain is to be measured during the build.
+
+**41. Working alongside the user's other Flickr apps** (user request, 21 Nov 2026; the planned apps organise and may delete items).
+- **Separate API keys** for each app, instead of a shared budget folder or a gateway program. Each key has its own limit, and FlickrSync keeps `write` permission only while organizers can have `delete`.
+- **FlickrSync shares read-only:** library snapshot (with tombstones and aliases), upload history and decisions, described in `FlickrSync/shared/FOR-OTHER-APPS.md` with a format version.
+- **Other apps publish** in `CedarwoodApps/<app>/`: `deleted.jsonl` (required if they delete), `edited.jsonl` (optional), `app.json`.
+- **Tombstones:** deleted items (from notices, or found missing at the weekly re-read) are kept with their metadata, and matching local files are skipped as "Deleted on Flickr", never re-uploaded unless the user chooses Upload again.
+- **Aliases:** the first date taken and title seen are kept, so edits on Flickr don't make local files look new.
+- **New safety rule 8:** other apps' files can only reduce uploads.
+- *Rejected:* a shared budget folder (only needed with a shared key) and a gateway program (single point of failure; would need the broadest permissions).
+
+**42. Data-exchange spec v1 written before either app is built** (user request, 21 Nov 2026). `docs/FOR-OTHER-APPS.md` fixes:
+- the folders: `FlickrSync/` is read-only for others, and each app owns `CedarwoodApps/<app>/`
+- common encodings: UTC Unix seconds, date taken as local `"YYYY-MM-DD HH:MM:SS"`, Flickr IDs as strings, SHA-1 as lowercase hex
+- exact fields for heartbeats, ledger, decisions, the snapshot schema (`photos`, `tombstones`, `aliases`, `meta`), `app.json`, `deleted.jsonl` and `edited.jsonl`
+- reading rules and versioning: minor changes are additive; a major change keeps v1 files written for 3 months
+- Deletions are logged only **after** Flickr confirms them.
+- Ledger lines carry the folder, volume ID and path, so other apps know where originals live (ledger estimate ~20 MB per 200k uploads compressed).
+- The snapshot keeps only FlickrSync's own tags.
+
+**43. Shared code, contract tests and spec v1.1** (user approved Claude's suggestions, 21 Nov 2026).
+- **One repository** with `spec/v1/` (spec, JSON Schemas, samples), a shared `flickrcommon` package (spec readers and writers, Flickr client with OAuth and back-off, matching rules, header readers), `flickrsync/` and `organizer/`. *Why:* the apps must agree on what "the same item" is, and copies would drift.
+- `flickrcommon` has no Flickr method names; each app passes its allowlist. FlickrSync's safety test also scans `flickrcommon`.
+- **Contract tests** validate both apps' files against the schemas and samples.
+- **Spec v1.1:**
+  - items restored with Upload again are "kept by the user" and never proposed for deletion again, which prevents a delete/re-upload loop
+  - optional `dashboard_url` and `dashboard_item_url` in `app.json` for links between dashboards
+  - notes for the Organizer's plan: a "newly uploaded" inbox from the ledger, its own port (8766), easing off downloads while FlickrSync uploads
+- Build step 0 added for the repository, spec schemas and `flickrcommon`.
+
+**44. Working alongside a local photo app** (user request, 21 Nov 2026; the app displays, organises with possible face recognition, and de-duplicates files on a computer and its drives; name not yet decided). Spec v1.2.
+- **Local exchange, per computer** (`CedarwoodApps-local/`, never Google Drive): the app publishes `moved.jsonl`, `deleted-local.jsonl`, `fingerprints.db` and `status.json`; FlickrSync publishes its own `status.json`.
+- **FlickrSync:** applies moves without re-reading (only when size and time match); drops vanished files quietly; reuses fingerprints on exact size and time; waits for a removable drive another app is busy with (up to 30 minutes); shares its drive file lists read-only.
+- **Rules for the app:** never modify originals (use its own database or `.xmp` sidecars); face and people data stays on the computer; treat "file in use" as try again later; keep the copy FlickrSync knows; its library folder should be watched.
+- **Remove people tags from uploads**, a shared setting on by default: XMP face regions and person fields stripped from the uploaded JPEG copy in memory; unparseable XMP dropped; EXIF kept; originals untouched.
+- Section renamed **Your other photo apps**. `CLAUDE.md` safety rule 13.
+
+**45. A local API so other apps can check files and request uploads** (user request, 21 Nov 2026). Spec v1.3, section 12.
+- **Why an API:** the local photo app needs instant answers ("is this file on Flickr?") and an **Upload to Flickr** button for files the user picks. *Rejected:* a request file (no instant answers, harder to secure) and letting other apps upload themselves (a second uploader on the same key, duplicating every safety check).
+- **Shape:** `/api/v1/` on the dashboard's localhost server.
+  - pairing approved by the user, with **check** and **upload** permissions
+  - status
+  - file lookup, including files FlickrSync has never seen, checked on the spot without queuing
+  - upload requests that go through every normal check and appear under **Requested by other apps**
+  - request status and cancel
+  - a long-polling change feed
+- **Security:** localhost, Host check, custom header and JSON (blocks browsers), hashed bearer tokens, rate limits.
+- **Safety rule 9** (plan) / **14** (`CLAUDE.md`): the API is the only way another app can cause an upload, and it can't delete, edit or change settings.
+- **Names:** the local app's name isn't decided, so the docs use the placeholder "local photo app" / `LocalPhotoApp`, replacing the earlier example name. FlickrSync never hard-codes app names; it shows what each app's `app.json` or pairing request reports.
+
+**46. The shared app folders are `CedarwoodApps/` (Google Drive) and `CedarwoodApps-local/` (each computer)** (user request, 21 Nov 2026). They were `FlickrApps/` and `FlickrApps-local/`. The general name covers all of the user's apps, including ones not related to Flickr. Nothing had been built, so nothing needs migrating.
+
+**47. No master app; shared code split; a launcher noted as maybe later** (user request, 21 Nov 2026).
+- **No master app now.** The spec, the shared packages and the contract tests already coordinate the apps. A master app would be one more thing that must run, a single point of failure, and (if it handled Flickr for everyone) would need the broadest permissions, which would weaken FlickrSync's upload-only safety.
+- **Shared code split in two:** `cedarwoodcommon` (general: files, app and status files, local exchange, volumes, header readers, local API base) and `flickrcommon` (Flickr: FlickrSync's formats, the Flickr client, matching rules). Dependencies go one way, so non-Flickr apps reuse only the general part.
+- **Maybe later: a Cedarwood launcher.** It reads each app's `app.json` and `status.json`, shows health and links, and optionally starts the apps. It holds no data and has no permissions, so it can be added without changing any app. Revisit once two apps run together.
+
+**48. Install with git, update with git pull, and check versions across computers** (user approved Claude's recommendation, 21 Nov 2026).
+- **Install:** `git clone` of the repository (or a zip) into one folder holding all the apps, then the start-up file.
+- **Update:** pause, `git pull`, restart. Code and data are kept apart, so updates never touch data. Migrations are forward-only, with a backup first; an older version refuses a migrated database and offers the backup.
+- **Versions:** one repository version, shown in Settings and per computer; a banner when computers differ; a newer major shared-file format pauses uploads on the older computer.
+- *Rejected for now:* `pipx` (little gain), standalone apps or installers (per-system builds, paid code signing, antivirus false alarms). They're worth revisiting only if FlickrSync is shared with people who don't have Python.
+- **Git in "What you need"** (21 Nov 2026, later): Git is listed as required for the git install; downloading the repository as a zip needs no Git. This replaces "No Git" in #31.
+
+## Building
+
+**49. How build step 0 is done** (user approved Claude's proposal, 21 Nov 2026).
+- **Four parts with a review after each:** 0a layout, spec and file helpers; 0b the rest of `cedarwoodcommon`; 0c `flickrcommon`; 0d contract, dependency and early safety tests.
+- **Python on the build machine:** installed natively on Windows with `winget install Python.Python.3.14` (user scope), because Windows is the main target. Testing in WSL was rejected: it can't exercise the Windows-only code, such as volume IDs.
+- **One `VERSION` file** at the repository root, starting at `0.1.0`. Shared files stay at spec v1.
+- **Schemas are checked by a small test-only checker** (`tests/schemacheck.py`), because the standard-library rule rules out the `jsonschema` package. It refuses keywords it doesn't support, so a schema can't depend on a rule that's silently ignored.
+- **`spec/v1/FOR-OTHER-APPS.md` is a copy of `docs/FOR-OTHER-APPS.md`,** kept identical by a test, so neither the docs nor the code-side spec can drift.
+- **Sample files are marked binary in `.gitattributes`,** so git's CRLF conversion on Windows can't change them.
+- **A file another program holds open** (Google Drive, antivirus) is reported as "unreadable, try again later", never as an error or as bad data.
+- **No commits** unless the user asks.

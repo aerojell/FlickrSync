@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "api.schema.json",
+  "title": "Local API /api/v1/ request and response bodies (spec 12)",
+  "description": "Each message is one entry under $defs; refer to it as api.schema.json#/$defs/<name>. Fields may be added (spec 12.1, Versions), so extra fields are allowed.",
+  "$defs": {
+    "permission": {"enum": ["check", "upload"]},
+    "permissions": {"type": "array", "items": {"$ref": "#/$defs/permission"}, "uniqueItems": true},
+    "file_state": {
+      "enum": ["on_flickr", "uploading", "queued", "review", "skipped", "deleted_on_flickr", "not_on_flickr", "unknown"]
+    },
+    "file_result": {
+      "description": "One file's answer (12.4 table); also used by 12.6",
+      "type": "object",
+      "required": ["i", "state"],
+      "properties": {
+        "i": {"type": "integer", "minimum": 0},
+        "state": {"$ref": "#/$defs/file_state"},
+        "flickr_id": {"$ref": "common.schema.json#/$defs/flickr_id"},
+        "url": {"type": "string", "pattern": "^https://"},
+        "how": {"enum": ["exact", "strong", "size", "heic", "video", "review"]},
+        "by": {"type": "string"},
+        "progress": {"type": "number", "minimum": 0, "maximum": 1},
+        "position": {"type": "integer", "minimum": 0},
+        "reason": {"type": "string"},
+        "deleted_by": {"type": "string"}
+      },
+      "allOf": [
+        {"if": {"properties": {"state": {"const": "on_flickr"}}}, "then": {"required": ["flickr_id", "url"]}},
+        {"if": {"properties": {"state": {"const": "deleted_on_flickr"}}}, "then": {"required": ["flickr_id"]}},
+        {
+          "if": {"properties": {"state": {"const": "skipped"}}},
+          "then": {
+            "required": ["reason"],
+            "properties": {
+              "reason": {"enum": ["unsupported_format", "too_large", "empty", "copy_of_local_file", "marked_same"]}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"state": {"const": "unknown"}}},
+          "then": {"required": ["reason"], "properties": {"reason": {"enum": ["not_checked", "not_found", "unreadable"]}}}
+        }
+      ]
+    },
+
+    "error": {
+      "description": "12.1 errors",
+      "type": "object",
+      "required": ["error", "message"],
+      "properties": {
+        "error": {"enum": ["bad_request", "unauthorized", "not_allowed", "not_ready", "too_many_files", "slow_down"]},
+        "message": {"type": "string"}
+      }
+    },
+
+    "pair_request": {
+      "description": "POST /api/v1/pair (12.2)",
+      "type": "object",
+      "required": ["app", "name", "version", "wants"],
+      "properties": {
+        "app": {"$ref": "common.schema.json#/$defs/app_name"},
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "wants": {"allOf": [{"$ref": "#/$defs/permissions"}, {"minItems": 1}]}
+      }
+    },
+    "pair_response": {
+      "type": "object",
+      "required": ["pairing_id", "state"],
+      "properties": {"pairing_id": {"type": "string", "minLength": 1}, "state": {"const": "pending"}}
+    },
+    "pair_poll_response": {
+      "description": "GET /api/v1/pair/<pairing_id>. The spec defines 'pending' and 'approved'; other states are an OPEN QUESTION (see STATUS.md).",
+      "type": "object",
+      "required": ["state"],
+      "properties": {
+        "state": {"type": "string", "minLength": 1},
+        "token": {"type": "string", "minLength": 1},
+        "allowed": {"$ref": "#/$defs/permissions"}
+      },
+      "if": {"properties": {"state": {"const": "approved"}}},
+      "then": {"required": ["token", "allowed"]}
+    },
+
+    "status_response": {
+      "description": "GET /api/v1/status (12.3)",
+      "type": "object",
+      "required": ["api", "flickrsync_version", "computer", "state", "uploads_allowed", "allowed"],
+      "properties": {
+        "api": {"const": 1},
+        "flickrsync_version": {"type": "string", "minLength": 1},
+        "account_nsid": {"$ref": "common.schema.json#/$defs/account_nsid"},
+        "computer": {"type": "string", "minLength": 1},
+        "state": {"enum": ["running", "paused", "setup", "recovering"]},
+        "uploads_allowed": {"type": "boolean"},
+        "allowed": {"$ref": "#/$defs/permissions"}
+      }
+    },
+
+    "lookup_request": {
+      "description": "POST /api/v1/files/lookup (12.4)",
+      "type": "object",
+      "required": ["files"],
+      "properties": {
+        "files": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/file_ref"}, "maxItems": 1000},
+        "check_unknown": {"type": "boolean"}
+      }
+    },
+    "lookup_response": {
+      "type": "object",
+      "required": ["results"],
+      "properties": {"results": {"type": "array", "items": {"$ref": "#/$defs/file_result"}}}
+    },
+
+    "uploads_request": {
+      "description": "POST /api/v1/uploads (12.5)",
+      "type": "object",
+      "required": ["files"],
+      "properties": {
+        "files": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/file_ref"}, "maxItems": 5000},
+        "note": {"type": "string"},
+        "even_if_deleted": {"type": "boolean"}
+      }
+    },
+    "uploads_response": {
+      "type": "object",
+      "required": ["request_id", "accepted", "rejected"],
+      "properties": {
+        "request_id": {"type": "string", "minLength": 1},
+        "accepted": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "rejected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["i", "reason"],
+            "properties": {
+              "i": {"type": "integer", "minimum": 0},
+              "reason": {
+                "enum": ["on_flickr", "uploading", "queued", "unsupported_format", "too_large", "empty", "not_found", "deleted_on_flickr"]
+              },
+              "flickr_id": {"$ref": "common.schema.json#/$defs/flickr_id"}
+            }
+          }
+        }
+      }
+    },
+    "upload_status_response": {
+      "description": "GET /api/v1/uploads/<request_id> (12.6)",
+      "type": "object",
+      "required": ["request_id", "files"],
+      "properties": {
+        "request_id": {"type": "string", "minLength": 1},
+        "files": {"type": "array", "items": {"$ref": "#/$defs/file_result"}}
+      }
+    },
+
+    "changes_response": {
+      "description": "GET /api/v1/changes?since=<cursor> (12.7)",
+      "type": "object",
+      "required": ["cursor"],
+      "properties": {
+        "cursor": {"type": "string", "minLength": 1},
+        "reset": {"const": true},
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["vol", "path", "state"],
+            "properties": {
+              "vol": {"$ref": "common.schema.json#/$defs/vol"},
+              "path": {"$ref": "common.schema.json#/$defs/rel_path"},
+              "state": {"$ref": "#/$defs/file_state"},
+              "flickr_id": {"$ref": "common.schema.json#/$defs/flickr_id"}
+            }
+          }
+        }
+      },
+      "if": {"required": ["reset"]},
+      "else": {"required": ["changes"]}
+    }
+  }
+}

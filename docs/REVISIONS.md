@@ -1,0 +1,539 @@
+# FlickrSync: revision history
+
+Every request in the planning conversation, from the original prompt to now, with what changed as a result. All times are US Eastern; entries without a date are from Friday 20 November 2026.
+
+**Status at the end of this history:** planning and design are complete; no application code has been written.
+
+**Where everything lives:**
+- Plan: `docs/PLAN.md` (also in the Flickr Uploader project as `claude/flickrsync-plan.md`)
+- Decision log: `docs/DECISIONS.md`
+- Status and next steps: `docs/STATUS.md`
+- Instructions for Claude: `CLAUDE.md`
+- Dashboard mockup: https://claude.ai/artifact/KaQJakKfK2kR4XeTwUF3z3 (private; sources in `docs/mockup/`)
+- User manual (private doc): https://claude.ai/artifact/EbbmNzDArivLriVREy6Xij
+
+---
+
+## R0 · 11:53 · Original prompt
+
+> create a cross platform application that i could run locally to upload picture and movies to flickr. i want to be able to specify multiple folders of pictures and movies (including external hard drives that could be plugged or unplugged). it will also check if the file was already uploaded to flickr before uploading. i want to have a dashboard that will keep me updated on what's going on. Finally, i would like this application to be able to run on the background and not take up a lot of computing resources
+
+**Result:** Claude chose Python (standard library only) with a local browser dashboard and started writing code: settings, database, folder scanner, Flickr client and sync engine.
+
+## R1 · 11:58 · "Let's start over. Before writing code, outline the files and steps"
+
+**Result:** The draft code was set aside, and it isn't part of the project. Claude produced the first plan:
+- the file layout and how each part works
+- duplicate checks using a local fingerprint record plus a hidden tag on new uploads
+- a build order
+- four open questions: dashboard style, albums, default privacy, Windows vs WSL
+
+## R2 · 12:02 · Better duplicate checking for an existing library of more than 1 TB
+
+**Result:** Claude replaced per-file Flickr searches with a new approach:
+- Read the whole Flickr library once into a local catalog.
+- Match local files by date taken, dimensions, format and filename.
+- Confirm uncertain matches with a free file-size check against the original on Flickr's image server.
+- Send anything still unclear to a **Review** list.
+
+Researched along the way: Flickr's API extras, its rate limit of 3,600 calls/hour, and the fact that originals are stored byte-for-byte.
+
+## R3 · 12:10 · The existing library was uploaded through Flickr's web uploader and Uploadr
+
+**Result:** Confirmed that exact matches on originals will cover nearly everything. Build started on the revised database.
+
+## R4 · 12:11 · "The app should not touch existing photos or movies… extra precaution"
+
+**Result:** Safety guarantees were added:
+- The Flickr client gets an allowlist of read-only methods plus upload.
+- It requests "write" permission only, never "delete".
+- There's no replace endpoint.
+- A safety test fails the build if any of this is broken.
+- The tag backfill on existing photos was removed.
+
+## R5 · 12:14 · "Continue reviewing the plan before writing more code"
+
+**Result:** Coding paused. Claude presented a consolidated plan with the safety rules, and listed the open questions.
+
+## R6 · 12:17 · Browser dashboard; no albums at all; uncertain matches on the dashboard; native Windows, not WSL
+
+**Result:** All four decisions were recorded. Three small defaults were proposed: plain Python install, private uploads, oldest first.
+
+## R7 · 12:18 · "How would it handle HEIC files from Apple?"
+
+**Result:** Research showed Flickr's upload API doesn't accept HEIC. Claude proposed:
+- Converting HEIC to JPEG on the fly.
+- Matching HEIC files by date + dimensions, because Flickr holds the JPEG versions.
+- Handling Live Photos, `.AAE` sidecars, ProRAW and HEVC video.
+
+## R8 · 12:22 · Convert HEIC to JPEG; upload Live Photo clips as separate videos
+
+**Result:** Both decisions were recorded, and the full plan was saved to the Flickr Uploader project for the first time.
+
+## R9 · 12:23 · "Please keep a log of files that were skipped"
+
+**Result:** A permanent **skip log** with a reason per file, shown on a **Skipped** tab with filters and CSV export. It's kept separate from upload Problems.
+
+## R10 · 12:23 · "Could you give me a mockup of the dashboard?"
+
+**Result:** A design canvas with four screens: **Overview**, **Review**, **Skipped** and **Settings**, with clickable tabs and sample data.
+
+## R11 · 12:29 · Run from several computers to one Flickr account; export the database; prevent conflicts
+
+**Result:** Claude proposed:
+- export/import of the catalog and decisions
+- a shared coordination folder (ledgers, claims, heartbeats, snapshots)
+- a claim-and-wait protocol so only one computer uploads each new file
+- a safety net that reports duplicates
+- three questions: which shared folder, what to do when it's unreachable, and how many computers
+
+## R12 · 12:34 · Two computers, Google Drive on the same account; pros and cons of hosting the database on Drive
+
+**Result:** Researched SQLite on synced folders (corruption risk, conflict copies). Claude recommended a **hybrid**: a local database on each computer plus append-only, one-writer-per-file sharing through Google Drive.
+
+## R13 · 12:37 · Go with the hybrid; pause uploads if the shared folder can't be reached
+
+**Result:** Plan updated. The mockup gained a **Computers** card, a **Multiple computers** section in Settings, and new skip reasons for files handled by another computer.
+
+## R14 · 12:38 · Split API calls dynamically between online computers · "Pause any code creation right now"
+
+**Result:** Paused. Claude described the dynamic budget: heartbeats, fair shares, borrowing from idle computers, start-up and stale rules, and an offline cap.
+
+## R15 · 12:40 · Add it to the plan and publish the updated mockup
+
+**Result:** Both done.
+
+## R16 · 13:35 · Change from 2 computers to *n*
+
+**Result:** Generalised to any number of computers:
+- **Claims:** the earliest claim wins among all computers.
+- **Budget:** a pooled spare split among busy computers, so allowances always add up to 2,500.
+- **Identity:** a random computer ID, protection against copied (cloned) installs, and forgetting retired computers.
+- Scale guidance added, and tests now simulate 2, 5 and 12 computers.
+
+## R17 · 13:38 · Show the compact table in the mockup
+
+**Result:** A new artboard shows the Computers card as a table with eight sample computers, including allowances, an asleep computer and an inactive one.
+
+## R18 · 13:48 · A Setup tab with the initial steps, including Python packages and a Google Drive test
+
+**Result:** A new **Setup** tab with a 10-step checklist:
+- Python, then HEIC packages with "Install for me"
+- API key, then connect to Flickr
+- The Google Drive test, which includes a cross-computer echo
+- Name this computer, load the library, choose folders
+- Start at login, then a final dry-run check
+
+## R19 · 14:52 · Setup step 9: start-at-login for macOS and Linux too
+
+**Result:** Step 9 now has a Windows / macOS / Linux switch, each with its command, install location, logs and how to turn it off. Linux also gets a systemd option for computers with no desktop.
+
+## R20 · 14:53 · Add all four new Setup items to the plan
+
+**Result:** The plan gained a **Setup tab** section covering:
+- the fixed-command "Install for me"
+- the Google Drive test with the echo
+- the final check
+- the per-OS start-at-login table, including systemd
+
+## R21 · 14:56 · Remove the API key, secret and "Get a key" link from Settings
+
+**Result:** Removed. Settings now points to the Setup tab, which is the only place the key is entered or changed.
+
+## R22 · 14:59 · Seven-day upload statistics, a time-to-finish estimate on Overview, stored in a database
+
+**Result:**
+- Statistics tables added to the local database.
+- An estimate model:
+  - per-kind speed fit
+  - the API limit
+  - running time
+  - a likely range
+  - a fallback when there isn't enough history yet
+- Overview gained an **Estimated time to finish** card.
+- Each computer reports its finish time to the Computers card.
+
+## R23 · 15:02 · Regular backups of important files so the app can recover from any failure
+
+**Result:**
+- Verified backups of the database, settings and identity, with retention rules.
+- A daily copy to Google Drive without the Flickr login.
+- Automatic recovery at start-up, with the ledger replayed so nothing is uploaded twice.
+- Interrupted uploads confirmed on Flickr before they're retried.
+- Restoring a rebuilt computer.
+- A **Backups** section in Settings.
+
+## R24 · 15:06 · Would hourly backups hurt performance?
+
+**Result:** Analysis: well under 1% of the computer's time, with no growth in disk space. Two refinements were suggested.
+
+## R25 · 15:08 · "Let's compromise and do it every four hours"
+
+**Result:** The default backup interval is now 4 hours, in the plan and the mockup.
+
+## R26 · 15:09 · Add both refinements
+
+**Result:**
+- Scheduled backups are skipped when nothing has changed.
+- On battery, they wait for power unless the last backup is more than 6 hours old.
+
+## R27 · 15:10 · Update the Settings Startup card for macOS and Linux
+
+**Result:** The Startup card is worded for each system. On Linux it offers a choice between desktop session and background service.
+
+## R28 · 15:12 · Files to download so the project can be reloaded into Claude later
+
+**Result:** `flickrsync-handoff.zip` containing:
+- `CLAUDE.md`
+- `PLAN.md`, `DECISIONS.md`, `STATUS.md`
+- `RESUME_PROMPTS.md`
+- the mockup sources
+
+The same documents were also saved to the Flickr Uploader project.
+
+## R29 · 15:28 · Check the database for size and efficiency
+
+**Result:** No database exists yet, so the planned schema was reviewed. Estimated footprint: ~170 MB per computer as planned, down to ~70 MB with eight fixes:
+- paths stored once
+- numeric IDs and binary fingerprints
+- codes instead of text
+- nothing that can be derived is stored
+- partial indexes
+- automatic space reclaim
+- shorter raw statistics
+- compressed old ledgers
+
+## R30 · 15:31 · Add the database changes to the plan and handoff files
+
+**Result:**
+- A **Database design and footprint** section in the plan, with a size-budget test.
+- The database size shown in the Settings mockup.
+- Decision #25 in the log.
+
+## R31 · 15:33 · Look for other storage and general efficiencies
+
+**Result:** Seventeen proposals across storage, disk/CPU, network/API and the dashboard.
+
+## R32 · 23:06 · "Please add everything"
+
+**Result:** All 17 were added to the plan, mockup, decision log (#26), status and handoff kit:
+- the database split into `state.db` + `catalog.db`
+- the skip log read from the file index
+- an online-only backup folder on Drive
+- one shared snapshot, and one computer doing the weekly re-read
+- claims cleanup, and heartbeats only on change
+- HEIC converted in memory
+- quick rescans, and sleeping external drives
+- fingerprinting right before upload
+- running totals for the dashboard
+- the catalog refreshed every 5 minutes
+- reused connections and gzip
+- parallel size checks
+- two-at-a-time photo uploads
+- lean dashboard polling
+
+## R33 · 23:11 · Show the current mockup
+
+**Result:** Links to the canvas and each of its six screens.
+
+## R34 · 23:37 · A list of revisions in a markdown file, from the original prompt to now
+
+**Result:** This file (`docs/REVISIONS.md`), added to the handoff kit and the Flickr Uploader project.
+
+## R35 · 23:39 · A PDF of REVISIONS.md for easier reading
+
+**Result:** `FlickrSync-REVISIONS.pdf`, generated from this file with the dashboard's fonts and colours.
+
+## R36 · 23:52 · Move Backups to its own tab; move watched folders to a new "Folders" tab with "Watched" and "One Time" sections
+
+**Result:**
+- **Backups tab:** the backup card moved here from Settings, plus a new Recovery card. Settings keeps a link.
+- **Folders tab:** the watched-folder list moved here from Overview, which keeps a one-line summary. A shared Add-a-folder bar lets you choose **Watch** or **Upload once**.
+- **"Upload once"** (Claude's suggested name for "One Time"): folders uploaded a single time and then left alone. They show progress, then **Completed** with the date, a **Rescan for new files** button, and the last rescan's date and result.
+- The plan gained the upload-once lifecycle, new database fields, tests and decision #27. Setup step 8 now says "Choose folders".
+
+## R37 · Nov 21, 12:02 · Continue planning in Claude Code?
+
+**Result:** Install steps for Windows, macOS and Linux, setting up a git repo from the handoff kit, and a first prompt to paste in. Noted that Claude Code can't edit the design canvas.
+
+## R38 · Nov 21, 12:04 · Pros and cons of switching to Claude Code vs staying here
+
+**Result:** A comparison covering the mockup canvas, where code runs, real-machine testing, files and git, context, and cost. The recommendation: finish design here, then build in Claude Code with the git repo as the single source of truth.
+
+## R39 · Nov 21, 12:22 · Split export/import (export → Backups tab, import → Setup); store exports in Google Drive; what's exported, and what else would help?
+
+**Result:**
+- Export moved to a new card on the Backups tab, and import moved to Setup step 7, both using `FlickrSync-backups/exports/` in Google Drive.
+- Listed what an export contained and proposed five additions.
+- The original mockup turned out to be public and couldn't be changed, so the changes waited for R40.
+
+## R40 · Nov 21, 12:24 · Make a new private copy of the mockups
+
+**Result:** A new private canvas with all eight screens and the R39 changes: https://claude.ai/artifact/KaQJakKfK2kR4XeTwUF3z3. The old public one is left as it was.
+
+## R41 · Nov 21, 12:27 · Add items 1–4 to exports, plus a way to get the API key and secret on new computers
+
+**Result:**
+- **Exports** now also carry shared settings, folder suggestions for external drives (matched by volume ID), upload-once results and the external-drive file index, for about 40 MB.
+- **Setup step 7** gained a "Bring over" checklist.
+- **The Folders tab** shows suggested folders from an import, with Add or Dismiss.
+- **Setup step 3:** the key is pre-filled from the shared folder. The secret comes from Flickr's "your apps" page, or **Show for 60 seconds** on an existing computer. It's never stored in Drive.
+- Plan, decision log (#28–29) and handoff kit updated.
+
+## R42 · Nov 21, 12:34 · Remove the 60-second reveal in Setup step 3; the key and secret should always come from Flickr
+
+**Result:**
+- Setup step 3 now only points to Flickr's "your apps" page for both the key and the secret. The reveal and the key pre-fill are gone.
+- FlickrSync never shows them again once saved.
+- Heartbeats carry only a hash of the key, for the mismatch warning.
+- Plan, decision log (#30) and mockup updated.
+
+## R43 · Nov 21, 12:37 · How to install Python if it's missing; any other software needed; separate setup for the first computer and later ones
+
+**Result:**
+- **Software:** confirmed Python, Google Drive for desktop and a browser are all that's needed (plus `python3-venv` on Ubuntu/Debian).
+- **Python 3.10:** the minimum rises from 3.9 because `pillow-heif` needs it.
+- **Start-up file:** added for each system. It checks for Python and shows how to install it before the dashboard can open.
+- **HEIC packages:** now install into FlickrSync's own Python environment.
+- **Setup tab:** split into **First computer** and **Adding another computer** paths. Google Drive moved to step 3, and a "What you need" panel was added.
+- **New mockup screen:** "Setup · first computer".
+
+## R44 · Nov 21, 12:40 · "Please stop writing code… let's focus on planning and design"
+
+**Result:** Work paused. Claude explained that the scripts it had been running only build the mockup screens and the docs; no application code had been written.
+
+## R45 · Nov 21, 12:42 · Continue updating the plan, docs and mockup
+
+**Result:**
+- **Mockup:** both Setup paths published.
+- **Plan:** the Setup section was rewritten. An editing slip temporarily dropped several sections of the plan; they were restored from the previous copy and checked line by line.
+- **Docs:** step references renumbered, the API key is now step 4 and Connect is step 5. Decision #31 added.
+
+## R46 · Nov 21, 13:48 · Exports only for adding a new machine and deleted after import; regularly shared data needs its own process to Google Drive
+
+**Result:**
+- **New-computer package:** exports became a one-time package. It's created on the Backups tab, imported in Setup step 7, deleted right after a verified import, and expires after 7 days if unused.
+- **Regular sharing:** a new process shares data between computers all the time. Shared settings (newest change wins), known external drives with upload-once results, and drive file indexes joined the existing upload history, claims, decisions and snapshot.
+- **Mockup:**
+  - **Settings:** a **Shared** or **This computer** tag on every setting, and a "Shared automatically" table.
+  - **Backups:** a **Prepare a new computer** card.
+  - **Setup step 7:** **Start from another computer**, including "build from the shared folder".
+  - **Folders:** **Known drives from your other computers**.
+- Plan, decision #32, `CLAUDE.md` safety rules 9–10 and the handoff kit updated.
+
+## R47 · Nov 21, 13:56 · Move the "Prepare a new computer" card back to the Settings tab
+
+**Result:** The card now sits on Settings, right below Multiple computers, next to the "Shared automatically" table. The Backups tab is back to backups and recovery only. The first-computer Setup note, plan and docs now point to Settings.
+
+## R48 · Nov 21, 14:25 · Setup step 4 (adding another computer): remove "No key yet? Create one on Flickr"
+
+**Result:** Removed from the mockup. On an additional computer the key always already exists, so step 4 only says to copy the same key and secret from Flickr's "your apps" page. Creating the app stays on the first-computer path.
+
+## R49 · Nov 21, 14:27 · Let the user choose the Google Drive location; the app creates a "FlickrSync" folder with "shared", "export" and any other subfolders it needs
+
+**Result:**
+- **Setup step 3** asks for one **Google Drive location**. On the first computer, **Create folders** makes `FlickrSync` there with `shared`, `backups`, `export` and `drive-index`; other computers pick the same location and reuse it.
+- Only `FlickrSync/shared` is set to available offline; the rest stay online-only.
+- **Settings** shows one Google Drive location (a This computer setting) and the subfolders in use, replacing the two folder fields.
+- New-computer packages now go to `FlickrSync/export`. Plan, decision #33, `CLAUDE.md`, status and mockup updated.
+
+## R50 · Nov 21, 14:33 · Overview estimate card: "Uploaded per day" shows the last five days with uploads, skips empty days, and shows month and date
+
+**Result:** The row now lists the 5 most recent days on which files were uploaded, labelled like "Thu, Nov 19". Days with nothing uploaded are left out (in the mockup, Wed, Nov 18 is skipped). The estimate itself still uses the last 7 calendar days. Plan and mockup updated.
+
+## R51 · Nov 21, 14:34 · Should more days be used for the time-to-finish estimate?
+
+**Result:** Claude suggested keeping 7 days (weighted) for upload speed, and using 14 days (unweighted) for running time so weekly routines are averaged fairly.
+
+## R52 · Nov 21, 14:35 · "Yes, please do"
+
+**Result:** Plan, decision #34 and the Overview mockup updated. The estimate card now says "speed from the last 7 days, running time from the last 14", and the Running time figure notes "last 14 days".
+
+## R53 · Nov 21, 14:37 · Backups tab: a Google Drive card with free space, FlickrSync's use, and a warning when space runs low
+
+**Result:**
+- **New card:** "Google Drive space" on the Backups tab: a storage bar (other things / FlickrSync / free), FlickrSync's use per subfolder, weekly growth, and the space level with what each level means. In the mockup it shows **Getting low** (3.8 GB of 100 GB free).
+- **Overview:** a "Google Drive space getting low" note links to the card.
+- **Plan:** how space is measured, the four levels and what each pauses, plus tests. Decision #35.
+
+## R54 · Nov 21, 14:40 · The "What the warnings mean" section on the Google Drive card looked empty
+
+**Result:** It was a collapsible section that clicks on the canvas couldn't open. It's now always visible and lists the four space levels.
+
+## R55 · Nov 21, 14:42 · Should memory leaks be handled now or in Claude Code?
+
+**Result:** Claude suggested both: set the memory rules in the plan now, and find and fix real leaks in Claude Code with running code.
+
+## R56 · Nov 21, 14:42 · "Yes, please"
+
+**Result:**
+- **Plan:** a new **Memory** section: a ~150 MB budget, rules for the code (bounded queues and caches, data stays in SQLite, streaming, always closing resources), a self-restart when memory stays above 400 MB, and a `tracemalloc` soak test. Build step 5, the engine module and the tests updated.
+- **Mockup:** the Overview header shows "Memory 96 MB · CPU 2%".
+- `CLAUDE.md` gained a "Keep memory flat" rule. Decision #36.
+
+## R57 · Nov 21, 14:44 · A storage section in the plan to keep the app's footprint slim
+
+**Result:**
+- **Plan:** a new **Storage** section with two budget tables, one for each computer's data folder (~460 MB typical) and one for the `FlickrSync` folder in Google Drive (~600 MB for two computers). Each item has a limit and a clean-up rule, plus rules for the code, `run.py --footprint`, and a footprint test that simulates a year of use.
+- **Small changes it brought:** HEIC packages installed with `--no-cache-dir`; `damaged/` cleaned after 30 days; `--db-report` became `--footprint`.
+- **Mockup:** the Backups tab shows "On this computer: 462 MB" with a breakdown.
+- `CLAUDE.md` gained a "Keep the footprint slim" rule. Decision #37.
+
+## R58 · Nov 21, 14:51 · Check today's changes for efficiencies
+
+**Result:** Claude found ten: two corrections to its own figures (Drive backups counted the library list; drive file lists re-uploaded every 6 hours) and eight savings in Drive traffic, local backups, code and tests.
+
+## R59 · Nov 21, 14:53 · "Please add the ten"
+
+**Result:**
+- **Plan:** all ten applied across *Regular sharing*, *One shared snapshot*, the new-computer package, *Backups and recovery*, *Google Drive space*, *Storage*, *Efficiency* (three new rows), the time estimate and the tests.
+- **Mockup:** Backups shows 380 MB on this computer, Google Drive use of 393 MB, Drive backup copies of 12 MB; the package is 18 MB; "Build it from the shared folder" uses the same import.
+- `CLAUDE.md` testing and storage rules updated. Decision #38.
+
+## R60 · Nov 21, 14:55 · Were there revisions after the first efficiency check yesterday? Check those too
+
+**Result:** Yes: R36 (Folders and Backups tabs, upload-once folders) yesterday, and R39–R43 this morning (export split, API key, Setup paths, start-up files), which the R58 check hadn't covered. Claude proposed seven improvements.
+
+## R61 · Nov 21, 14:57 · "Yes, please add them"
+
+**Result:**
+- **Plan:** quick "Rescan for new files" with a Full rescan option; per-folder counters; one reachability check per drive; Setup checks only when needed plus a daily health check; expiring echo tokens; HEIC support loaded on first use; start-up file prefers the venv. Tests and a new *Efficiency* row added.
+- **Mockup:** a **Full rescan** link next to **Rescan for new files** on the Folders tab.
+- Decision #39.
+
+## R62 · Nov 21, 14:59 · Could more than 2 files upload at the same time?
+
+**Result:** Claude explained the limits (connection upload speed, the API budget, external hard drives, Flickr pushing back, HEIC conversion) and suggested an automatic level up to 4.
+
+## R63 · Nov 21, 15:00 · "Yes"
+
+**Result:**
+- **Plan:** *Uploading* describes the automatic level: start at 2, step up only while it helps and there's room, step down on errors or large files, at most 2 from removable drives. Resource, memory, efficiency and test sections updated.
+- **Mockup:** Settings replaces "Upload two small files at a time" with **Uploads at the same time** (Automatic up to 4, or 1–4), showing "Now: 3 at a time · 1,140 photos/hour". Overview's current-upload line mentions the level.
+- Decision #40; measuring the real gain added to the status file.
+
+## R64 · Nov 21, 15:01 · What percent of Flickr's API limit is our ceiling?
+
+**Result:** About 69% (2,500 of 3,600 calls an hour); the rest is a safety margin.
+
+## R65 · Nov 21, 15:02 · Keep it as is; should it be lowered?
+
+**Result:** No. Lower it only if another tool ever shares FlickrSync's API key.
+
+## R66 · Nov 21, 15:04 · A separate Google Drive folder to share API calls between future apps? Or a better solution?
+
+**Result:** Claude recommended separate API keys per app, with the apps sharing FlickrSync's data (library snapshot, upload history) instead of a budget. A shared budget folder and a gateway program were considered and rejected.
+
+## R67 · Nov 21, 15:07 · "Yes, please". The other apps will organise and possibly delete items on Flickr
+
+**Result:**
+- **Plan:** new section **Your other Flickr apps**: separate keys; FlickrSync's data shared read-only with a versioned spec (`FOR-OTHER-APPS.md`); apps publish `deleted.jsonl` and optionally `edited.jsonl` in `FlickrApps/<app>/`; deleted items become **tombstones** and are never re-uploaded; edited dates and titles kept as **aliases**; **Upload again** on the Skipped tab. New safety rule 8: other apps' files can only reduce uploads.
+- **Mockup:** Settings has a **Your other Flickr apps** card; the Skipped tab has a **Deleted on Flickr** reason.
+- Decision #41; `CLAUDE.md` safety rule 11.
+
+## R68 · Nov 21, 15:13 · Is there enough information to build FlickrOrganizer and have it work with FlickrSync?
+
+**Result:** Not yet. The rules existed but not the exact file formats, and FlickrOrganizer itself hadn't been designed. Claude proposed writing a v1 spec now, then planning FlickrOrganizer separately.
+
+## R69 · Nov 21, 15:14 · "Yes"
+
+**Result:** `docs/FOR-OTHER-APPS.md` (spec v1): ground rules, folder layout, common encodings, exact fields and examples for heartbeats, upload history, Review decisions, the library snapshot's SQLite schema, and the `app.json`, `deleted.jsonl` and `edited.jsonl` files other apps write. Also reading rules, versioning, what FlickrSync does with each file, advice for apps that delete, and what to do if FlickrSync isn't running yet. The plan points to it; decision #42.
+
+## R70 · Nov 21, 15:17 · Anything else needed for the two apps to work well together?
+
+**Result:** Claude suggested three additions now (shared code package, machine-checkable spec with contract tests, a rule against delete/re-upload loops) and three notes for FlickrOrganizer's plan (newly-uploaded inbox, separate port and bandwidth sharing, links between dashboards).
+
+## R71 · Nov 21, 15:18 · "Yes"
+
+**Result:**
+- **Spec v1.1:** the "kept by the user" rule, `dashboard_url` / `dashboard_item_url`, a section of notes for the Organizer's plan, and a section on shared code and contract tests.
+- **Plan:** one repository with `spec/v1/`, `flickrcommon/`, `flickrsync/` and `organizer/`; the safety test also covers `flickrcommon`; new build step 0.
+- **Mockup:** an **Open** link to Flickr Organizer on Settings; "Deleted on Flickr" rows link to it.
+- `CLAUDE.md` safety rule 12. Decision #43.
+
+## R72 · Nov 21, 15:24 · A third app will display, organise (maybe with face recognition) and de-duplicate photos and videos on a computer and its drives. Anything to consider for FlickrSync?
+
+**Result:** Claude listed nine considerations. Two important ones: never modify originals, and keep face data off Flickr and Google Drive. The rest: files vanishing mid-queue, moves, which duplicate to keep, folder layout, sharing fingerprints and drive scans, and sharing the computer.
+
+## R73 · Nov 21, 15:27 · "Yes"
+
+**Result:**
+- **Spec v1.2:** rules 10–11 and a new section 11 (local exchange: moves, local deletions, fingerprints, drive status, people tags, readable drive file lists, files in use, folders).
+- **Plan:** section renamed **Your other photo apps**, with a **Your local photo app** part; people tags removed from uploads (new shared setting); vanished files handled quietly; `strip.py`; tests.
+- **Mockup:** Settings has **Remove people tags from uploads**, and the card is renamed **Your other photo apps**, now listing Photo Library (this computer) with moves applied, fingerprints reused and the drive it's busy with.
+- Decision #44; `CLAUDE.md` safety rule 13.
+
+## R74 · Nov 21, 15:30 · Should the media display app be built first, since FlickrSync would benefit from its hashing?
+
+**Result:** No. Claude corrected an earlier overstatement: FlickrSync hashes only files it's about to upload, which it reads anyway, so the gain is small. Recommended order: FlickrSync first, as the off-site backup before any app deletes local duplicates. The media app gains more from FlickrSync (drive file lists, upload history, shared code) than the reverse.
+
+## R75 · Nov 21, 15:33 · A hook in the media app to check whether files are on Flickr and offer to upload the ones the user picks: could FlickrSync provide an API?
+
+**Result:** Claude proposed a local API on FlickrSync's dashboard server: pairing with user approval, check and upload permissions, file lookup, upload requests through FlickrSync's normal checks, and a change feed.
+
+## R76 · Nov 21, 15:35 · "Yes", but keep the app's name out; use a generic name
+
+**Result:**
+- **Spec v1.3:** section 12, *Local API*, with endpoints, states, errors, limits, pairing and security; rule 6 updated.
+- **Plan:** a *Local API for your other apps* section, safety rule 9, `localapi.py`, tests, build step 9.
+- **Mockup:**
+  - Settings: a pairing request (Allow / Check only / Deny) and a paired-apps table with permissions and Revoke.
+  - Folders: **Requested by other apps**.
+- **Names:** the local app is now "local photo app" / `LocalPhotoApp` everywhere. Decision #45; `CLAUDE.md` safety rule 14.
+
+## R77 · Nov 21, 15:39 · Rename "FlickrApps-local" to "CedarwoodApps-local" in the spec: a general name for all of the user's apps
+
+**Result:** Renamed in the spec, plan, `CLAUDE.md`, decisions and the Settings mockup. The spec notes why, and its change list records the rename. Decision #46.
+
+## R78 · Nov 21, 15:41 · Also rename "FlickrApps" to "CedarwoodApps" everywhere
+
+**Result:** The Google Drive folder is now `CedarwoodApps/`. All 22 references were updated in the spec, plan, `CLAUDE.md`, decisions and the Settings mockup. Decision #46 covers both folders.
+
+## R79 · Nov 21, 15:42 · How much time was spent in the Claude app yesterday and today?
+
+**Result:** Estimated from message times: about 2 h 30 min on Nov 20 and 2 h 35 min on Nov 21 (up to 3 h 40 min if a 66-minute gap was reading time), so roughly 5–6 hours in all.
+
+## R80 · Nov 21, 15:46 · A master app to manage all the apps, or is the spec enough?
+
+**Result:** Claude recommended no master app for now: the spec, shared code and contract tests are enough. It suggested splitting the shared code into general and Flickr parts, and noting a small launcher as a "maybe later".
+
+## R81 · Nov 21, 15:47 · "Yes please"
+
+**Result:** The plan, spec and `CLAUDE.md` now have two shared packages, `cedarwoodcommon` (general) and `flickrcommon` (Flickr), with one-way dependencies and the safety test scanning both. A "Maybe later: a Cedarwood launcher" note was added to the plan. Decision #47.
+
+## R82 · Nov 21, 15:51 · An instruction manual for using FlickrSync
+
+**Result:** A *FlickrSync user manual* doc (draft, written from the plan): what it does, what you need, installing, setup on the first and other computers, folders, the Overview, Review and Skipped, Backups and Google Drive space, Settings, several computers, other apps, what it never does, troubleshooting, and a quick reference.
+
+## R83 · Nov 21, 15:54 · What's recommended for installation?
+
+**Result:** Claude recommended `git clone` plus the start-up file and `git pull` to update, with version checks across computers. It suggested skipping `pipx`, standalone apps and installers for now.
+
+## R84 · Nov 21, 15:55 · "Yes please"
+
+**Result:**
+- **Manual:** the install steps use `git clone`, plus a new **Updating** section, a versions note in Troubleshooting, and install and update commands in the Quick reference.
+- **Plan:** a new **Installing and updating** section (code/data split, forward-only migrations with a backup, going back, version banner, format guard), a version in Settings and on the Computers card, tests and build step 10.
+- `CLAUDE.md` gained *Install, update, versions*. Decision #48.
+
+## R85 · Nov 21, 17:33 · Manual: say Git is required as one of the installation options
+
+**Result:**
+- **Manual:** the "What you need" section now says Git is required for the `git clone` install (also the easiest way to update), and that a zip download doesn't need it. A **Git** row was added to its table. The "Not needed" line no longer lists Git.
+- **Plan:** the *Dependencies* row and the Setup tab's "What you need" panel say the same. A note was added to decision #48.
+
+## R86 · Nov 21, 17:37 · Refresh the handoff kit before moving to Claude Code
+
+**Result:** The kit was rebuilt from the latest project docs as files for the git repo: `CLAUDE.md`, plus `PLAN.md`, `DECISIONS.md`, `STATUS.md`, `REVISIONS.md` and `FOR-OTHER-APPS.md` in `docs/`, with a starter `.gitignore`. `RESUME_PROMPTS.md` still comes from the earlier zip.
+
+## R87 · Nov 21, 18:17 · Convert the mockup to files
+
+**Result:** The nine screens were copied from the private canvas into `docs/mockup/` (`Main`, `Folders`, `Review`, `Skipped`, `Backups`, `Settings`, `SetupFirst`, `Setup`, `ComputersTable`, each `.dc.html`, plus `canvas.json`), with a new `MOCKUP.md` describing each screen, how the files are built, and the colours and fonts. `CLAUDE.md` now says nine screens, not six.
+
+## R88 · Nov 21, 18:21 · The earlier handoff zip (from 15:56) uploaded
+
+**Result:** Checked it against the rebuilt kit. Its mockup files and spec were identical, and every other doc was the same apart from the changes in R85–R87. From it, the kit gained `docs/RESUME_PROMPTS.md` (unchanged) and `README.md` (now listing `.gitignore`, the spec as v1.3 and the manual's link). Its fuller `MOCKUP.md` replaced the one written in R87, updated for **Uploads at the same time** and the Setup final-check note, plus a line about working offline. `FlickrSync-REVISIONS.pdf` was left out, because it stops before R85.
+
+## R89 · Nov 21 · Start the build in Claude Code
+
+**Result:** Claude summarised the project and proposed doing build step 0 in four parts (0a–0d), with three defaults: install Python natively on Windows with winget, no commits unless asked, and a `VERSION` file at `0.1.0`. The user said "go". Python 3.14.10 was installed, and part 0a was built: the repository layout, `spec/v1/` (spec copy, JSON Schemas, SQLite schemas, samples with a manifest), `cedarwoodcommon/files.py`, a test-only schema checker and contract tests (50 tests, all passing). Two open spec questions were recorded in STATUS.md. Decision #49.

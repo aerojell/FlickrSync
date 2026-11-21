@@ -1,0 +1,38 @@
+# Dashboard mockup
+
+Live canvas, nine artboards, private to you (open it while signed in to Claude): https://claude.ai/artifact/KaQJakKfK2kR4XeTwUF3z3
+
+An older public copy at https://claude.ai/artifact/Dcp9E4kurLQu9BnDsjqbWU is no longer updated.
+
+All numbers, filenames and folders in the mockup are **sample data**.
+
+## Screens
+
+| File | Screen | Shows |
+|---|---|---|
+| `Main.dc.html` | Overview | Status bar, library index strip, six totals, now uploading, **estimated time to finish**, a one-line **folders summary** linking to Folders, Computers card, recent uploads, problems, activity |
+| `ComputersTable.dc.html` | Overview, 5+ computers | Compact table version of the Computers card: per-computer allowance (fair share + pooled spare), asleep and inactive computers |
+| `Folders.dc.html` | Folders | **Known drives from your other computers** (Add / Dismiss), Add-a-folder bar (Watch / Upload once). **Watched:** online/offline drives with counts. **Upload once:** progress, Completed with date, Waiting for Review, offline drive, **Rescan for new files**; **Requested by other apps** (requests with progress and Cancel the rest) |
+| `Review.dc.html` | Review | Possible duplicates next to their Flickr candidates. "Same file, skip" / "Not a duplicate, upload it", plus bulk actions |
+| `Skipped.dc.html` | Skipped | Permanent skip log: reason filters with counts (incl. **Deleted on Flickr**), search, folder filter, CSV download |
+| `Backups.dc.html` | Backups | Backup status, schedule, retention, `state.db`/`catalog.db` size by table, Google Drive copy, backup list with Restore…, **Google Drive space** (storage bar, FlickrSync use per folder, Getting low warning), Recovery card |
+| `Settings.dc.html` | Settings | Flickr account (no key fields; those are on Setup), new-upload options incl. **Uploads at the same time** (Automatic up to 4, or 1–4), scanning incl. external drives, **Shared / This computer** tags on every setting, multiple computers with the Google Drive location and its FlickrSync subfolders and a **Shared automatically** table, **Your other photo apps** card (Flickr Organizer and the local photo app, pairing request, paired apps with permissions), **Remove people tags from uploads**, **Prepare a new computer** (one-time package, deleted after import), link to Backups, **Startup** (Windows/macOS/Linux), safety guarantees |
+| `SetupFirst.dc.html` | Setup · first computer | Path switch, "What you need" panel, 10 steps: Python (with install steps), HEIC support (own environment), **create** the Drive folders, **create** the Flickr app, connect, name, **read the whole library** (in progress), folders, start at login, final check, with a note that the one-time new-computer package is created on Settings |
+| `Setup.dc.html` | Setup · adding another computer | Same structure: **choose** existing Drive folders with the cross-computer echo, **copy** the key and secret from Flickr, **start from another computer** (one-time package with Bring over, or build from the shared folder), known-drive suggestions |
+
+## Design notes
+
+- **Type:** Inter for body text, Space Grotesk for headings and numbers, JetBrains Mono for commands and paths.
+- **Colours:** background `#F6F7F9`; cards white with a `#E3E6EB` border and 12 px radius; text `#14171C`; muted text `#4A5260` / `#5B6472`; accent blue `#1F5BD8`.
+- **Status colours:** green `#16603C` on `#E7F5EE` (good), amber `#7A4A00` on `#FFF4E0` (attention), red `#B42318` / `#8A1C12` on `#FDECEA` (problem), purple `#4A2A93` on `#F1ECFC` (review).
+- **Layout:**
+  - Max content width 1280 px. Grids use `auto-fit` columns so they work on a phone.
+  - Wide tables scroll sideways inside their card.
+  - Touch targets are at least 44 px.
+- **Tabs:** Overview · Folders · Review (count) · Skipped · Backups · Settings · Setup (progress, e.g. 7/10).
+
+## About the files
+
+The `.dc.html` files are the sources of Claude's design canvas. They need the canvas runtime, so opening them straight in a browser won't render them properly. To edit or re-create the mockup, give them to Claude and ask for a design canvas built from them. `canvas.json` holds the artboard layout.
+
+When building the real dashboard (`flickrsync/dashboard.html`), treat these as the visual spec. The real page is plain HTML/CSS/JS that polls the local API, not canvas markup. It must work offline on localhost, so bundle the fonts or fall back to `system-ui` instead of loading Google Fonts.

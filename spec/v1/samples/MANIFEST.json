@@ -1,0 +1,217 @@
+{
+ "description": "Every sample file, the schema it follows and what a correct reader gets from it. records = lines a reader returns; invalid = lines that aren't JSON objects with an integer v; newer = lines with a higher major version; ignored_e = returned lines whose e value is unknown (they fail the schema and readers ignore them); partial_tail = the last line has no newline yet.",
+ "files": [
+  {
+   "path": "CedarwoodApps-local/FlickrSync/status.json",
+   "kind": "json",
+   "schema": "status.schema.json",
+   "note": ""
+  },
+  {
+   "path": "CedarwoodApps-local/LocalPhotoApp/app.json",
+   "kind": "json",
+   "schema": "app.schema.json",
+   "note": "local scope: no account_nsid needed"
+  },
+  {
+   "path": "CedarwoodApps-local/LocalPhotoApp/deleted-local.jsonl",
+   "kind": "jsonl",
+   "schema": "deleted-local-line.schema.json",
+   "records": 2,
+   "invalid": 0,
+   "newer": 0,
+   "ignored_e": 0,
+   "partial_tail": false,
+   "note": ""
+  },
+  {
+   "path": "CedarwoodApps-local/LocalPhotoApp/moved.jsonl",
+   "kind": "jsonl",
+   "schema": "moved-line.schema.json",
+   "records": 2,
+   "invalid": 0,
+   "newer": 0,
+   "ignored_e": 0,
+   "partial_tail": false,
+   "note": ""
+  },
+  {
+   "path": "CedarwoodApps-local/LocalPhotoApp/status.json",
+   "kind": "json",
+   "schema": "status.schema.json",
+   "note": ""
+  },
+  {
+   "path": "CedarwoodApps/FlickrOrganizer/app.json",
+   "kind": "json",
+   "schema": "app.schema.json",
+   "note": ""
+  },
+  {
+   "path": "CedarwoodApps/FlickrOrganizer/deleted.jsonl",
+   "kind": "jsonl",
+   "schema": "deleted-line.schema.json",
+   "records": 3,
+   "invalid": 0,
+   "newer": 1,
+   "ignored_e": 0,
+   "partial_tail": true,
+   "note": "full and minimal lines, a v2 line, partial last line"
+  },
+  {
+   "path": "CedarwoodApps/FlickrOrganizer/edited-laptop-2025-11.jsonl",
+   "kind": "jsonl",
+   "schema": "edited-line.schema.json",
+   "records": 2,
+   "invalid": 0,
+   "newer": 0,
+   "ignored_e": 0,
+   "partial_tail": false,
+   "note": "instance and month in the file name"
+  },
+  {
+   "path": "FlickrSync/shared/computers/c7f3a1 (1).json",
+   "kind": "ignored",
+   "note": "Google Drive duplicate copy: readers skip it"
+  },
+  {
+   "path": "FlickrSync/shared/computers/c7f3a1.json",
+   "kind": "json",
+   "schema": "heartbeat.schema.json",
+   "note": "contract fields plus non-contract fields readers must ignore"
+  },
+  {
+   "path": "FlickrSync/shared/computers/d2e4b9.json",
+   "kind": "json",
+   "schema": "heartbeat.schema.json",
+   "note": "in setup: not connected to Flickr yet, so no account_nsid"
+  },
+  {
+   "path": "FlickrSync/shared/decisions/c7f3a1.jsonl",
+   "kind": "jsonl",
+   "schema": "decision-line.schema.json",
+   "records": 5,
+   "invalid": 0,
+   "newer": 0,
+   "ignored_e": 0,
+   "partial_tail": false,
+   "note": "the four public e values plus one FlickrSync-internal value readers ignore"
+  },
+  {
+   "path": "FlickrSync/shared/ledger/c7f3a1/2025-11 [Conflict].jsonl",
+   "kind": "ignored",
+   "note": "Google Drive conflict copy: readers skip it"
+  },
+  {
+   "path": "FlickrSync/shared/ledger/c7f3a1/2025-11.jsonl",
+   "kind": "jsonl",
+   "schema": "ledger-line.schema.json",
+   "records": 7,
+   "invalid": 1,
+   "newer": 1,
+   "ignored_e": 1,
+   "partial_tail": true,
+   "note": "valid lines, one non-JSON line, unknown field, unknown e, a v2 line, non-ASCII path, partial last line"
+  },
+  {
+   "path": "api/changes_response-reset.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/changes_response",
+   "note": "stale cursor: look the files up again"
+  },
+  {
+   "path": "api/changes_response.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/changes_response",
+   "note": ""
+  },
+  {
+   "path": "api/error.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/error",
+   "note": ""
+  },
+  {
+   "path": "api/lookup_request.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/lookup_request",
+   "note": ""
+  },
+  {
+   "path": "api/lookup_response.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/lookup_response",
+   "note": ""
+  },
+  {
+   "path": "api/pair_poll_response.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/pair_poll_response",
+   "note": ""
+  },
+  {
+   "path": "api/pair_request.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/pair_request",
+   "note": ""
+  },
+  {
+   "path": "api/pair_response.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/pair_response",
+   "note": ""
+  },
+  {
+   "path": "api/status_response.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/status_response",
+   "note": ""
+  },
+  {
+   "path": "api/upload_status_response.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/upload_status_response",
+   "note": ""
+  },
+  {
+   "path": "api/uploads_request.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/uploads_request",
+   "note": ""
+  },
+  {
+   "path": "api/uploads_response.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/uploads_response",
+   "note": ""
+  },
+  {
+   "path": "sql/drive-index-data.sql",
+   "kind": "sql",
+   "schema": "drive-index.sql",
+   "counts": {
+    "files": 3,
+    "meta": 4
+   }
+  },
+  {
+   "path": "sql/fingerprints-data.sql",
+   "kind": "sql",
+   "schema": "fingerprints.sql",
+   "counts": {
+    "files": 2
+   }
+  },
+  {
+   "path": "sql/snapshot-data.sql",
+   "kind": "sql",
+   "schema": "snapshot.sql",
+   "counts": {
+    "photos": 4,
+    "tombstones": 2,
+    "aliases": 1,
+    "meta": 6
+   }
+  }
+ ]
+}

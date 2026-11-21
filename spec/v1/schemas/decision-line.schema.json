@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "decision-line.schema.json",
+  "title": "One line of FlickrSync/shared/decisions/<computer-id>.jsonl (spec 4.3)",
+  "description": "e values other than the four listed are FlickrSync-internal; readers ignore them. OPEN QUESTION: for e=forget_computer the spec's extra field 'computer' collides with the 'computer' every line carries (the writer); see STATUS.md.",
+  "type": "object",
+  "required": ["v", "t", "e", "computer"],
+  "properties": {
+    "v": {"$ref": "common.schema.json#/$defs/v1"},
+    "t": {"$ref": "common.schema.json#/$defs/utc_seconds"},
+    "e": {"type": "string", "minLength": 1},
+    "computer": {"$ref": "common.schema.json#/$defs/computer_id"},
+    "sha1": {"$ref": "common.schema.json#/$defs/sha1"},
+    "id": {"$ref": "common.schema.json#/$defs/flickr_id"}
+  },
+  "allOf": [
+    {"if": {"properties": {"e": {"enum": ["same", "upload_again"]}}}, "then": {"required": ["sha1", "id"]}},
+    {"if": {"properties": {"e": {"const": "upload"}}}, "then": {"required": ["sha1"]}}
+  ]
+}

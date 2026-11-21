@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "status.schema.json",
+  "title": "CedarwoodApps-local/<app-name>/status.json (spec 11.8; api_port from 12.1)",
+  "description": "Replaced in one step, at most once a minute. Older than 2 minutes counts as idle.",
+  "type": "object",
+  "required": ["v", "app", "updated_t", "busy_vols"],
+  "properties": {
+    "v": {"$ref": "common.schema.json#/$defs/v1"},
+    "app": {"$ref": "common.schema.json#/$defs/app_name"},
+    "updated_t": {"$ref": "common.schema.json#/$defs/utc_seconds"},
+    "busy_vols": {"type": "array", "items": {"$ref": "common.schema.json#/$defs/vol"}, "uniqueItems": true},
+    "heavy": {"type": "boolean"},
+    "on_battery_pause": {"type": "boolean"},
+    "api_port": {"type": "integer", "minimum": 1, "maximum": 65535}
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "moved-line.schema.json",
+  "title": "One line of CedarwoodApps-local/<app-name>/moved[-<YYYY-MM>].jsonl (spec 11.3)",
+  "type": "object",
+  "required": ["v", "t", "vol", "from", "to", "size", "mtime"],
+  "properties": {
+    "v": {"$ref": "common.schema.json#/$defs/v1"},
+    "t": {"$ref": "common.schema.json#/$defs/utc_seconds"},
+    "vol": {"$ref": "common.schema.json#/$defs/vol"},
+    "from": {"$ref": "common.schema.json#/$defs/rel_path"},
+    "to": {"$ref": "common.schema.json#/$defs/rel_path"},
+    "to_vol": {"$ref": "common.schema.json#/$defs/vol"},
+    "size": {"$ref": "common.schema.json#/$defs/size"},
+    "mtime": {"$ref": "common.schema.json#/$defs/utc_seconds"},
+    "sha1": {"$ref": "common.schema.json#/$defs/sha1"}
+  }
+}

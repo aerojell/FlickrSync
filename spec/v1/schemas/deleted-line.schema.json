@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "deleted-line.schema.json",
+  "title": "One line of CedarwoodApps/<app-name>/deleted[-<instance>][-<YYYY-MM>].jsonl[.gz] (spec 5.2)",
+  "description": "Written only after Flickr confirms the delete. media, taken, w, h, format and title are recommended.",
+  "type": "object",
+  "required": ["v", "t", "id"],
+  "properties": {
+    "v": {"$ref": "common.schema.json#/$defs/v1"},
+    "t": {"$ref": "common.schema.json#/$defs/utc_seconds"},
+    "id": {"$ref": "common.schema.json#/$defs/flickr_id"},
+    "media": {"$ref": "common.schema.json#/$defs/media"},
+    "taken": {"$ref": "common.schema.json#/$defs/taken"},
+    "w": {"$ref": "common.schema.json#/$defs/dimension"},
+    "h": {"$ref": "common.schema.json#/$defs/dimension"},
+    "format": {"$ref": "common.schema.json#/$defs/format"},
+    "title": {"type": "string"},
+    "size": {"$ref": "common.schema.json#/$defs/size"},
+    "sha1": {"$ref": "common.schema.json#/$defs/sha1"},
+    "reason": {"type": "string"},
+    "kept": {"$ref": "common.schema.json#/$defs/flickr_id"}
+  }
+}

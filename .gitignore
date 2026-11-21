@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# FlickrSync never writes into the code folder, but keep stray local data out of git just in case
+*.db
+*.db-wal
+*.db-shm
+*.fsdb
+*.fsdb.gz
+*.log
+settings.json
+secrets.json
+oauth*.json
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code local settings
+.claude/settings.local.json
