@@ -544,3 +544,10 @@ The same documents were also saved to the Flickr Uploader project.
 - **Spec v1.4:** `forget_computer` decision lines use a new `forget` field, and pairing polls can answer `denied` and `expired`. Applied to `docs/FOR-OTHER-APPS.md`, `spec/v1/`, the schemas, the samples and the version mentions in `CLAUDE.md`, `README.md` and `PLAN.md`. Decision #50.
 - **Part 0b built:** `cedarwoodcommon/apps.py`, `volumes.py`, `metadata.py` and `localapi.py`, with tests. Before `localapi.py` was written, PLAN.md's Storage table gained the `api_apps` row. 127 quick tests pass on Windows. One bug was found and fixed: a damaged `fingerprints.db` was left open. Decision #51.
 - **Found on this computer:** Google Drive's `G:` reports FAT32.
+
+## R91 · Nov 21 · "commit code as Build 0b", then "go" for part 0c
+
+**Result:**
+- Everything from 0b and spec v1.4 was committed as **Build 0b**.
+- **Part 0c built:** `flickrcommon/exchange.py`, `flickrclient.py` and `match.py`, with unit tests, a fake HTTP server for the client, and contract tests. 192 quick tests pass on Windows. One bug was found and fixed while testing: titles lost anything after a dot (`Trip.v2`), so they wouldn't match their own file. Decision #52.
+

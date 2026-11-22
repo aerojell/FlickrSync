@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-21: build step 0 is under way. Parts 0a and 0b are done; 0b is waiting for review.**
+**As of 2026-11-21: build step 0 is under way. Parts 0a–0c are done; 0c is waiting for review.**
 
 ## Build progress
 
@@ -20,7 +20,7 @@ Step 0 is done in four parts, each followed by a review stop:
     - `read_json`, with statuses: ok, missing, invalid, newer, unreadable
     - gzip/gunzip, the date-taken and SHA-1 encodings, and `utc_month`
   - **`tests/schemacheck.py`:** a test-only JSON Schema checker, because only the standard library is allowed. It refuses any keyword it doesn't support. Tests also make sure broken samples fail it.
-- **0b: done.** The rest of `cedarwoodcommon`. **127 quick tests pass on Windows (Python 3.14.10)**; 1 is skipped there because it needs Linux symlinks.
+- **0b: done (reviewed, committed as "Build 0b").** The rest of `cedarwoodcommon`. 127 quick tests passed at that point.
   - **`apps.py`:**
     - `app.json` writing and discovery; an `app.json` that names a different app than its folder is ignored
     - `StatusPublisher`: writes `status.json` on change, at most once a minute, and refreshes it every minute only while busy
@@ -46,7 +46,25 @@ Step 0 is done in four parts, each followed by a review stop:
     - permission bits; token-bucket rate limits with a fixed number of keys
   - **Contract tests** also check what these modules write and answer (`app.json`, `status.json`, pairing replies, errors) against the schemas.
   - **Bug found and fixed:** a damaged `fingerprints.db` was left open, which on Windows locks it against the other app.
-- **0c: next.** `flickrcommon`: `exchange.py`, `flickrclient.py`, `match.py`.
+- **0c: done.** `flickrcommon`. **192 quick tests pass on Windows (Python 3.14.10)**; 1 is skipped there because it needs Linux symlinks.
+  - **`exchange.py`:**
+    - checked readers and writers for ledger lines, decisions (including v1.4's `forget`), heartbeats, and other apps' `deleted` and `edited` lines
+    - writers refuse a line that breaks the spec, or that belongs to another computer
+    - readers refuse a line whose `computer` differs from the folder or file it's in, and drop a wrong optional field in a `deleted` line without losing the line
+    - `FolderReader` / `LedgerReader` / `DecisionReader`: incremental across many files, one byte position per file, carried over when a month file is gzipped
+    - the snapshot: built in a local work folder from streamed rows, compressed straight into a temporary file, then renamed; opened from a local copy, read-only, and the copy deleted afterwards; `newest_snapshot` by `meta.written_t`, skipping damaged ones and other accounts; a newer major format raises instead of quietly using an older snapshot
+  - **`flickrclient.py`:**
+    - the allowlist is required, has no default and is checked before anything is built or sent (an upload that isn't allowed doesn't even read the file); `UPLOAD` is a separate entry, not a method name
+    - OAuth 1.0a signing (checked against a published worked example) and the three login steps; the app passes the permission level
+    - persistent keep-alive connections per host, `Accept-Encoding: gzip`, and caps on reply size (16 MB for API replies, 64 KB for upload and login replies, gzip bombs included)
+    - HTTP 429: no API request is sent until `Retry-After` or the back-off (1 minute, doubling to 1 hour) has passed; a success resets it
+    - reads retried twice on network and server errors; POSTs and uploads never retried by the client
+    - streaming multipart uploads in 64 KB pieces, with progress; the item ID from Flickr's XML reply
+    - HEAD size checks only to `*.staticflickr.com` over HTTPS, at most 10 a second; not counted as API calls
+    - tested against a fake HTTP server on `127.0.0.1`; nothing talks to Flickr
+  - **`match.py`:** the rules table from PLAN.md as pure functions: exact, strong, HEIC, video (±26 h, compatible dimensions), size check (asks the caller for at most 6 sizes), tombstones (library items first, so the kept copy of a deleted duplicate wins), aliases, Review otherwise. Also `local_twins` for HEIC/JPG pairs.
+  - **Contract tests** check the ledger, decision and heartbeat output against the schemas, that the snapshot tables equal `snapshot.sql` column for column, and that the readers get exactly the manifest's counts from every sample.
+  - **Checked early:** no Flickr method names or replace endpoint in either shared package, `cedarwoodcommon` imports nothing from `flickrcommon`, and both packages parse as Python 3.10. 0d turns these into tests.
 - **0d:** contract tests for everything the packages write, the dependency-direction test, and an early safety scan of both packages.
 
 **Running the tests on Windows:** `python -m unittest discover -s tests` from the repository folder. Python was installed with winget for the current user; open a new terminal so it's on PATH, or use `%LOCALAPPDATA%\Programs\Python\Python314\python.exe`. The code avoids anything newer than Python 3.10, but it has only been run on 3.14 so far.

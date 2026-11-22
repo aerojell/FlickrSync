@@ -388,3 +388,14 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **An `app.json` that names another app than its folder is ignored,** so one app can't speak for another.
 - **Header readers find the file type from its first bytes,** not the extension, and every read has a byte budget.
 - **Video dates** are the container's UTC creation time on the wall-clock scale, without conversion; the ±26 h video matching rule covers the time-zone difference. Apple's QuickTime `creationdate` key (local time with zone) isn't read yet; it can be added if real files need it.
+
+**52. Choices made while building `flickrcommon`** (part 0c, 21 Nov 2026).
+- **The allowlist is a required argument with no default,** checked before a request is built. Uploading is its own entry (`UPLOAD`), so an app can be upload-only or never upload. The login permission level is also passed in by the app. *Why:* the shared client must not decide what any app may do.
+- **HTTP 429 blocks every API request from that client** until `Retry-After` or an exponential back-off (1 minute doubling to 1 hour) has passed, whichever is longer. Reads are retried twice on network or server errors; POSTs and uploads never are, because they may have arrived. *Why:* Flickr may limit a whole account, and a retried upload could create a duplicate.
+- **Size checks go only to Flickr's image servers over HTTPS, at most 10 a second,** and aren't counted as API calls.
+- **Matching tries library items before tombstones,** so when an organizer deletes one of two duplicates, a local file matching both is "on Flickr", not "deleted". Size checks are limited to 6 candidates per file. A candidate tagged with a different `flickrsync:sha1` can still match on metadata, because HEIC/JPG twins and re-saved copies are the same photo.
+- **Names are compared case-folded, with only photo and video extensions removed,** so a title like `Trip.v2` keeps its `.v2`.
+- **Video dimensions are "compatible"** if equal either way, if either side is unknown, or if the shapes agree within 2% (Flickr may report a re-encoded size).
+- **A snapshot from a newer major format stops the reader** with an error rather than letting it fall back to an older snapshot (spec 7).
+- **The snapshot's `meta.format_minor` is 4,** following the spec's minor version.
+
