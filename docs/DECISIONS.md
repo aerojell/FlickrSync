@@ -399,3 +399,10 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **A snapshot from a newer major format stops the reader** with an error rather than letting it fall back to an older snapshot (spec 7).
 - **The snapshot's `meta.format_minor` is 4,** following the spec's minor version.
 
+**53. How the safety, dependency and compatibility checks work** (part 0d, 21 Nov 2026).
+- **They read the source, not just running code:** one test-only module (`tests/codescan.py`) scans every `.py` file in `cedarwoodcommon/`, `flickrcommon/`, `flickrsync/` and `run.py`. Method names are caught whole, without their `flickr.` prefix, glued from pieces, in f-strings, and in comments and docstrings. *Why:* a name in a comment is harmless, but forbidding it keeps the rule simple and the scan strict.
+- **Every check is tested against deliberately bad code,** so a broken check fails instead of passing quietly.
+- **Only `flickrcommon/flickrclient.py` may name the upload endpoint;** the replace endpoint may appear nowhere.
+- **Import direction is checked twice:** statically (including `importlib.import_module` and `__import__`) and by importing each package in a fresh Python. Pillow and pillow-heif are allowed only in `flickrsync`, and only inside functions.
+- **Python 3.10 is checked without installing it:** the parser's 3.10 mode plus a list of newer standard-library names. *Rejected for now:* installing a second Python just for tests. Running the suite once on a real 3.10 is noted in STATUS.md.
+

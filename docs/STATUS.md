@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-21: build step 0 is under way. Parts 0a–0c are done; 0c is waiting for review.**
+**As of 2026-11-21: build step 0 is done (parts 0a–0d); 0d is waiting for review. Step 1 is next.**
 
 ## Build progress
 
@@ -46,7 +46,7 @@ Step 0 is done in four parts, each followed by a review stop:
     - permission bits; token-bucket rate limits with a fixed number of keys
   - **Contract tests** also check what these modules write and answer (`app.json`, `status.json`, pairing replies, errors) against the schemas.
   - **Bug found and fixed:** a damaged `fingerprints.db` was left open, which on Windows locks it against the other app.
-- **0c: done.** `flickrcommon`. **192 quick tests pass on Windows (Python 3.14.10)**; 1 is skipped there because it needs Linux symlinks.
+- **0c: done (reviewed, committed as "Build 0c").** `flickrcommon`. 192 quick tests passed at that point.
   - **`exchange.py`:**
     - checked readers and writers for ledger lines, decisions (including v1.4's `forget`), heartbeats, and other apps' `deleted` and `edited` lines
     - writers refuse a line that breaks the spec, or that belongs to another computer
@@ -64,8 +64,15 @@ Step 0 is done in four parts, each followed by a review stop:
     - tested against a fake HTTP server on `127.0.0.1`; nothing talks to Flickr
   - **`match.py`:** the rules table from PLAN.md as pure functions: exact, strong, HEIC, video (±26 h, compatible dimensions), size check (asks the caller for at most 6 sizes), tombstones (library items first, so the kept copy of a deleted duplicate wins), aliases, Review otherwise. Also `local_twins` for HEIC/JPG pairs.
   - **Contract tests** check the ledger, decision and heartbeat output against the schemas, that the snapshot tables equal `snapshot.sql` column for column, and that the readers get exactly the manifest's counts from every sample.
-  - **Checked early:** no Flickr method names or replace endpoint in either shared package, `cedarwoodcommon` imports nothing from `flickrcommon`, and both packages parse as Python 3.10. 0d turns these into tests.
-- **0d:** contract tests for everything the packages write, the dependency-direction test, and an early safety scan of both packages.
+- **0d: done.** **204 quick tests pass on Windows (Python 3.14.10)**; 1 is skipped there because it needs Linux symlinks.
+  - **`tests/codescan.py`**, a test-only set of source checks, each with its own tests on deliberately bad code (`tests/test_codescan.py`), so a check can't pass by finding nothing.
+  - **Safety scan** (`tests/test_safety.py`) over `cedarwoodcommon/`, `flickrcommon/`, `flickrsync/` and `run.py`:
+    - no Flickr method names at all in the shared packages; in FlickrSync only `flickr.test.login` and `flickr.people.getPhotos`
+    - catches names written whole, without the `flickr.` prefix, glued from pieces (`"flickr.photos." + verb`, f-strings), and in comments and docstrings
+    - the replace endpoint appears nowhere; only `flickrcommon/flickrclient.py` may name the upload endpoint
+  - **Dependency direction:** `cedarwoodcommon` imports only the standard library; `flickrcommon` adds `cedarwoodcommon`; `flickrsync` adds both, plus Pillow and pillow-heif only inside functions. `importlib.import_module` and `__import__` count too. A second test imports every module of each package in a fresh Python and checks nothing above it got loaded.
+  - **Python 3.10:** every file in the packages and the tests must parse as 3.10, and must not use standard-library names added later (`datetime.UTC`, `tomllib`, `typing.Self`, `itertools.batched` and others). This catches most problems without a 3.10 install; running the tests on a real 3.10 is still worth doing once.
+  - **Contract coverage for step 0:** everything the packages write (`app.json`, `status.json`, pairing replies, errors, ledger, decisions, heartbeats, snapshots) is checked against the schemas, and every sample file is read back with the manifest's counts. The local API's other replies (lookup, uploads, changes) are written by FlickrSync's server in step 9 and get their contract tests then.
 
 **Running the tests on Windows:** `python -m unittest discover -s tests` from the repository folder. Python was installed with winget for the current user; open a new terminal so it's on PATH, or use `%LOCALAPPDATA%\Programs\Python\Python314\python.exe`. The code avoids anything newer than Python 3.10, but it has only been run on 3.14 so far.
 
@@ -90,7 +97,7 @@ Some draft code was written early in the first session, before the plan existed.
 
 ## Next steps (build order from PLAN.md)
 
-0. *(in progress, see Build progress above)* Repository layout, `spec/v1/` schemas and samples, `cedarwoodcommon` (files, apps, volumes, metadata, local API base) and `flickrcommon` (exchange, client, match) with contract tests
+0. *(done, see Build progress above)* Repository layout, `spec/v1/` schemas and samples, `cedarwoodcommon` (files, apps, volumes, metadata, local API base) and `flickrcommon` (exchange, client, match) with contract tests
 1. Config, databases (`state.db` + `catalog.db`, compact schema, skip log as a view, housekeeping, running totals, size-budget tests), scanner (quick and full rescans)
 2. Flickr client (persistent gzip connections, HEAD pool) + safety allowlist test
 3. Metadata reader, HEIC converter, catalog, matcher, with tests for bursts, edited copies, missing dates, HEIC/JPG twins and Live Photo clips

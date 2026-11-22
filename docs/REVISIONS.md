@@ -551,3 +551,9 @@ The same documents were also saved to the Flickr Uploader project.
 - Everything from 0b and spec v1.4 was committed as **Build 0b**.
 - **Part 0c built:** `flickrcommon/exchange.py`, `flickrclient.py` and `match.py`, with unit tests, a fake HTTP server for the client, and contract tests. 192 quick tests pass on Windows. One bug was found and fixed while testing: titles lost anything after a dot (`Trip.v2`), so they wouldn't match their own file. Decision #52.
 
+## R92 · Nov 21 · "commit code as Build 0c", then "go" for part 0d
+
+**Result:**
+- Part 0c was committed as **Build 0c**.
+- **Part 0d built:** `tests/codescan.py` with the safety scan for Flickr method names, the import-direction check and the Python 3.10 check, each tested on deliberately bad code. 204 quick tests pass on Windows. Build step 0 is complete. Decision #53.
+
