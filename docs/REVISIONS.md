@@ -537,3 +537,10 @@ The same documents were also saved to the Flickr Uploader project.
 ## R89 · Nov 21 · Start the build in Claude Code
 
 **Result:** Claude summarised the project and proposed doing build step 0 in four parts (0a–0d), with three defaults: install Python natively on Windows with winget, no commits unless asked, and a `VERSION` file at `0.1.0`. The user said "go". Python 3.14.10 was installed, and part 0a was built: the repository layout, `spec/v1/` (spec copy, JSON Schemas, SQLite schemas, samples with a manifest), `cedarwoodcommon/files.py`, a test-only schema checker and contract tests (50 tests, all passing). Two open spec questions were recorded in STATUS.md. Decision #49.
+
+## R90 · Nov 21 · "go and add the spec two fixes"
+
+**Result:**
+- **Spec v1.4:** `forget_computer` decision lines use a new `forget` field, and pairing polls can answer `denied` and `expired`. Applied to `docs/FOR-OTHER-APPS.md`, `spec/v1/`, the schemas, the samples and the version mentions in `CLAUDE.md`, `README.md` and `PLAN.md`. Decision #50.
+- **Part 0b built:** `cedarwoodcommon/apps.py`, `volumes.py`, `metadata.py` and `localapi.py`, with tests. Before `localapi.py` was written, PLAN.md's Storage table gained the `api_apps` row. 127 quick tests pass on Windows. One bug was found and fixed: a damaged `fingerprints.db` was left open. Decision #51.
+- **Found on this computer:** Google Drive's `G:` reports FAT32.

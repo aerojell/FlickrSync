@@ -375,3 +375,16 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Sample files are marked binary in `.gitattributes`,** so git's CRLF conversion on Windows can't change them.
 - **A file another program holds open** (Google Drive, antivirus) is reported as "unreadable, try again later", never as an error or as bad data.
 - **No commits** unless the user asks.
+
+**50. Spec v1.4: two gaps fixed before any app wrote the files** (user approved, 21 Nov 2026).
+- `forget_computer` lines in `decisions/` name the hidden computer in a new `forget` field. *Why:* every line already uses `computer` for the computer that wrote it, so one field couldn't hold both.
+- Pairing polls can answer `denied` (the user chose Deny) and `expired` (no answer in 10 minutes, the token already collected, or the pairing unknown, e.g. after a restart).
+- Treated as a minor change (`v` stays 1), because nothing has written these files yet.
+
+**51. Choices made while building `cedarwoodcommon`** (part 0b, 21 Nov 2026).
+- **Pending pairings live only in memory** (at most 5, 10 minutes). A restart answers `expired` and the app pairs again; nothing about an unanswered request is ever stored. Paired apps are kept in a small `api_apps` table (token hashes only, at most 20 apps), added to PLAN.md's Storage table first.
+- **Removable drives on Windows** are recognised by the disk's bus (USB, FireWire, SD) as well as the drive type, because USB hard drives report "fixed". This needs no administrator rights.
+- **`status.json` is written as little as possible:** on change (at most once a minute), refreshed every minute only while busy, and not at all while idle and unchanged.
+- **An `app.json` that names another app than its folder is ignored,** so one app can't speak for another.
+- **Header readers find the file type from its first bytes,** not the extension, and every read has a byte budget.
+- **Video dates** are the container's UTC creation time on the wall-clock scale, without conversion; the ±26 h video matching rule covers the time-zone difference. Apple's QuickTime `creationdate` key (local time with zone) isn't read yet; it can be added if real files need it.

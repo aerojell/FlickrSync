@@ -1,6 +1,6 @@
-# FlickrSync data exchange: specification v1.3
+# FlickrSync data exchange: specification v1.4
 
-**Status:** v1.3 draft, 21 Nov 2026, written before either app is built. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
+**Status:** v1.4 draft, 21 Nov 2026, written before either app is built. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
 
 **Who it's for:** your other photo apps:
 - **FlickrOrganizer**, which organises (and may delete) items on Flickr
@@ -137,7 +137,7 @@ Examples:
 | `same` | `sha1`, `id` | You said this local file is the same as Flickr item `id`; it isn't uploaded |
 | `upload` | `sha1` | You said "Upload anyway" in Review |
 | `upload_again` | `sha1`, `id` (the deleted item) | You chose **Upload again** for a file whose Flickr copy was deleted. The new Flickr item is the next `done` line for this `sha1` in the ledger; **treat it as kept by the user** and never propose deleting it |
-| `forget_computer` | `computer` | A retired computer was hidden from the dashboard |
+| `forget_computer` | `forget` (the hidden computer's ID) | A retired computer was hidden from the dashboard. `computer` is still the computer that wrote the line (v1.4) |
 
 Other `e` values are FlickrSync-internal; ignore them. Every line also has `v`, `t` and `computer`.
 
@@ -450,6 +450,14 @@ The user approves each app once, in FlickrSync's dashboard.
 1. `POST /api/v1/pair` with `{"app":"LocalPhotoApp","name":"Local photo app","version":"0.1.0","wants":["check","upload"]}`. Response: `{"pairing_id":"p_9f2c","state":"pending"}`.
 2. FlickrSync shows on its dashboard: *"Local photo app wants to check files and request uploads. Allow?"* The user chooses **Allow**, **Check only** or **Deny**.
 3. The app polls `GET /api/v1/pair/p_9f2c` (at most every 2 seconds, for up to 10 minutes). When approved: `{"state":"approved","token":"…","allowed":["check","upload"]}`. **The token is returned once.** The app stores it in its own `CedarwoodApps-local/<app>/` folder, readable only by the user.
+4. The poll answers with one of these `state` values (v1.4):
+
+| `state` | Meaning | What the app does |
+|---|---|---|
+| `pending` | The user hasn't answered yet | Keep polling |
+| `approved` | Allowed; `token` and `allowed` are included, this once | Store the token and stop polling |
+| `denied` | The user chose **Deny** | Stop polling; ask again only when the user asks |
+| `expired` | No answer within 10 minutes, the token was already collected, or FlickrSync doesn't know this `pairing_id` (e.g. it restarted) | Stop polling; start a new pairing if the user still wants it |
 
 - **Permissions:** `check` (status and lookups; harmless) and `upload` (request uploads). The user can change or revoke them any time in **Settings › Your other photo apps**.
 - Tokens are random, 32 bytes, and stored by FlickrSync only as a hash. A revoked or forgotten token gets 401; the app pairs again.
@@ -553,3 +561,4 @@ If your app is built first, there's no snapshot or ledger yet. Read the library 
 - **v1.3 (21 Nov 2026):** local API (section 12): pairing with user approval, `check` and `upload` permissions, status, file lookup (including files FlickrSync has never seen), upload requests, cancel, change feed. The local app is named generically (`LocalPhotoApp`) until its name is decided. All additive.
 - **v1.3 (21 Nov 2026, later):** the app folders renamed from `FlickrApps/` and `FlickrApps-local/` to `CedarwoodApps/` (Google Drive) and `CedarwoodApps-local/` (each computer), a general name for all of your apps. Nothing had been built yet, so nothing needs migrating.
 - **v1.3 (21 Nov 2026, later):** shared code split into `cedarwoodcommon` (general) and `flickrcommon` (Flickr-specific) (section 10). No file formats changed.
+- **v1.4 (21 Nov 2026):** two gaps found while building, fixed before any app wrote these files. `forget_computer` decision lines name the hidden computer in a new `forget` field, because `computer` is always the writer (4.3). Pairing polls can also answer `denied` and `expired` (12.2). `v` stays 1.

@@ -182,6 +182,12 @@ class CheckerCatchesBreakageTest(unittest.TestCase):
 
         decision = {"v": 1, "t": 1, "e": "same", "computer": "c7f3a1", "sha1": ledger["sha1"]}
         self.assertInvalid(decision, "decision-line.schema.json#")
+        forget = {"v": 1, "t": 1, "e": "forget_computer", "computer": "c7f3a1"}
+        self.assertInvalid(forget, "decision-line.schema.json#")  # v1.4: the hidden computer is in 'forget'
+        self.assertEqual(REGISTRY.errors(dict(forget, forget="a0b1c2"), "decision-line.schema.json#"), [])
+        for state in ["pending", "denied", "expired"]:
+            self.assertEqual(REGISTRY.errors({"state": state}, "api.schema.json#/$defs/pair_poll_response"), [])
+        self.assertInvalid({"state": "maybe"}, "api.schema.json#/$defs/pair_poll_response")
 
         app = json.loads((SAMPLES / "CedarwoodApps/FlickrOrganizer/app.json").read_text("utf-8"))
         del app["account_nsid"]

@@ -277,7 +277,7 @@ You plan to build one or two more apps that organise your Flickr collection and 
 - **Library snapshot** (`snapshots/*-latest.fsdb.gz`): every item with Flickr ID, date taken, upload date, dimensions, format, title and FlickrSync's own tags (other tags aren't kept), plus tombstones and aliases. A new app starts with the whole library at no API cost, then fetches only what's newer than the snapshot's watermark.
 - **Upload history** (`ledger/`): which local file (fingerprint, folder, path) became which Flickr item, when, and from which computer.
 - **Review decisions** (`decisions/`), if useful.
-- **A written spec,** **v1.1 is in the kit as `docs/FOR-OTHER-APPS.md`** (exact fields for every shared file, examples, reading rules) and FlickrSync copies it to `FlickrSync/shared/FOR-OTHER-APPS.md`. It covers file formats, a **format version** (the snapshot's SQLite `user_version`, a `v` field in each JSON line), and the rules. Formats only change in ways old readers can ignore (new fields, new tables); anything else bumps the major version, and FlickrSync keeps writing the old format alongside for 3 months.
+- **A written spec,** **v1.4 is in the kit as `docs/FOR-OTHER-APPS.md`** (and `spec/v1/` in the code) (exact fields for every shared file, examples, reading rules) and FlickrSync copies it to `FlickrSync/shared/FOR-OTHER-APPS.md`. It covers file formats, a **format version** (the snapshot's SQLite `user_version`, a `v` field in each JSON line), and the rules. Formats only change in ways old readers can ignore (new fields, new tables); anything else bumps the major version, and FlickrSync keeps writing the old format alongside for 3 months.
 - **Please keep FlickrSync's hidden tags.** Organizer apps should leave the `flickrsync:sha1=` and `flickrsync:by=` machine tags on items they edit; they make duplicate checks exact. If they're removed, FlickrSync falls back to metadata matching.
 
 **What your apps tell FlickrSync.** A neutral folder next to FlickrSync, `<Drive location>/CedarwoodApps/<app-name>/`, where each app writes only its own files:
@@ -340,7 +340,7 @@ So the local photo app (or any app you pair) can show which files are on Flickr 
 - **Change feed:** a long-polling "what changed since cursor" call, so badges update as uploads finish.
 - **Security:** localhost only, Host check, the custom header and JSON content type (which keep web pages out), a bearer token on every call, rate limits (HTTP 429), and at most 5 pending pairings.
 - **When FlickrSync isn't running,** apps read the snapshot and upload history and use `flickrcommon.match` for badges. Upload buttons are disabled ("Start FlickrSync to upload").
-- **Storage:** paired apps (hash of token, permissions) and requests are small tables in `state.db`. Requested files join the file index like an upload-once folder.
+- **Storage:** paired apps (hash of token, permissions) and requests are small tables in `state.db`. Requested files join the file index like an upload-once folder. Pending pairing requests live only in memory, so after a restart an app's poll gets `expired` and it pairs again (spec 12.2).
 
 
 
@@ -750,6 +750,7 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 |---|---|---|---|
 | `state.db` | ~32 MB | 45 MB (test) | Compact schema (see *Database design and footprint*) |
 | `catalog.db` | ~25 MB | 35 MB (test) | Same; rebuildable, so only one copy kept locally. Includes tombstones and aliases (~40 bytes each) |
+| Local API: paired apps (`api_apps` in `state.db`) | < 1 KB | 20 apps | One row per paired app (name, version, SHA-256 of the token, permission bits, times); a revoked app's row is deleted. Pending pairing requests are held only in memory (at most 5, gone after 10 minutes or a restart) |
 | Write-ahead logs | ~0–10 MB | 64 MB each | `journal_size_limit`, truncated when idle |
 | Local backups | ~250 MB | 2 GB (setting) | Retention 8 recent / 7 daily / 4 weekly; library list only in the 2 newest daily; compressed; skipped when nothing changed |
 | Log files | ~10 MB | 25 MB | Rotated: 5 files of 5 MB |

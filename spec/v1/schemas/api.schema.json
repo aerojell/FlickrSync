@@ -71,11 +71,11 @@
       "properties": {"pairing_id": {"type": "string", "minLength": 1}, "state": {"const": "pending"}}
     },
     "pair_poll_response": {
-      "description": "GET /api/v1/pair/<pairing_id>. The spec defines 'pending' and 'approved'; other states are an OPEN QUESTION (see STATUS.md).",
+      "description": "GET /api/v1/pair/<pairing_id> (12.2, states from v1.4)",
       "type": "object",
       "required": ["state"],
       "properties": {
-        "state": {"type": "string", "minLength": 1},
+        "state": {"enum": ["pending", "approved", "denied", "expired"]},
         "token": {"type": "string", "minLength": 1},
         "allowed": {"$ref": "#/$defs/permissions"}
       },

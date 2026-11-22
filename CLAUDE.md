@@ -7,7 +7,7 @@ FlickrSync is a background app that uploads photos and videos from local folders
 1. `docs/STATUS.md`: where the project stands and what comes next.
 2. `docs/PLAN.md`: the full specification. **This is the source of truth.**
 3. `docs/DECISIONS.md`: why each choice was made and which alternatives were rejected. Check it before proposing something that was already considered.
-4. `docs/FOR-OTHER-APPS.md`: the **v1.3 data-exchange spec and local API** with the user's other photo apps (FlickrOrganizer, and a local photo app). Shared files must match it exactly; change it only by its *Versions* rules.
+4. `docs/FOR-OTHER-APPS.md`: the **v1.4 data-exchange spec and local API** with the user's other photo apps (FlickrOrganizer, and a local photo app). Shared files must match it exactly; change it only by its *Versions* rules.
 5. `docs/mockup/MOCKUP.md`: the dashboard design (nine screens).
 
 ## How this user likes to work

@@ -144,6 +144,12 @@
    "note": ""
   },
   {
+   "path": "api/pair_poll_response-denied.json",
+   "kind": "json",
+   "schema": "api.schema.json#/$defs/pair_poll_response",
+   "note": "the user chose Deny"
+  },
+  {
    "path": "api/pair_poll_response.json",
    "kind": "json",
    "schema": "api.schema.json#/$defs/pair_poll_response",

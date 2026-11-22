@@ -1,12 +1,12 @@
 # Status
 
-**As of 2026-11-21: build step 0 has started. Part 0a is done and waiting for review.**
+**As of 2026-11-21: build step 0 is under way. Parts 0a and 0b are done; 0b is waiting for review.**
 
 ## Build progress
 
 Step 0 is done in four parts, each followed by a review stop:
 
-- **0a: done.** Layout, `spec/v1/`, `cedarwoodcommon/files.py`, contract tests. 50 quick tests pass on Windows (Python 3.14.10).
+- **0a: done (reviewed).** Layout, `spec/v1/`, `cedarwoodcommon/files.py`, contract tests.
   - **Layout:** `cedarwoodcommon/`, `flickrcommon/`, `flickrsync/` (empty packages so far), `tests/` and `tests/contract/`, a `VERSION` file (`0.1.0`), `.gitignore`, and `.gitattributes`. The `.gitattributes` keeps the sample files byte-exact, because this repo has `core.autocrlf=true`.
   - **`spec/v1/FOR-OTHER-APPS.md`:** a copy of `docs/FOR-OTHER-APPS.md`. A test fails if the two differ, so change both together.
   - **`spec/v1/schemas/`:** JSON Schemas for the heartbeat, ledger, decisions, `app.json`, `deleted`, `edited`, `moved`, `deleted-local`, `status.json` and every local API message (`api.schema.json`), plus shared definitions in `common.schema.json`. Also the three SQLite formats as `.sql` (snapshot, `fingerprints.db`, drive index); a test checks they match the spec text word for word.
@@ -20,20 +20,46 @@ Step 0 is done in four parts, each followed by a review stop:
     - `read_json`, with statuses: ok, missing, invalid, newer, unreadable
     - gzip/gunzip, the date-taken and SHA-1 encodings, and `utc_month`
   - **`tests/schemacheck.py`:** a test-only JSON Schema checker, because only the standard library is allowed. It refuses any keyword it doesn't support. Tests also make sure broken samples fail it.
-- **0b: next.** `cedarwoodcommon`: `apps.py`, `volumes.py`, `metadata.py`, `localapi.py`. Before `localapi.py` adds its two small tables, add them to PLAN.md's Storage table.
-- **0c:** `flickrcommon`: `exchange.py`, `flickrclient.py`, `match.py`.
+- **0b: done.** The rest of `cedarwoodcommon`. **127 quick tests pass on Windows (Python 3.14.10)**; 1 is skipped there because it needs Linux symlinks.
+  - **`apps.py`:**
+    - `app.json` writing and discovery; an `app.json` that names a different app than its folder is ignored
+    - `StatusPublisher`: writes `status.json` on change, at most once a minute, and refreshes it every minute only while busy
+    - `DriveTurns`: waits up to 30 minutes for another app busy with a removable drive; a status older than 2 minutes counts as idle
+    - stream file names (`moved[-YYYY-MM].jsonl[.gz]`, optional instances)
+    - checked parsing of `moved` / `deleted-local` lines; paths with `..`, `\` or a leading `/` are refused
+    - `FingerprintLookup`: opens the other app's `fingerprints.db` read-only and trusts a row only on an exact size and mtime match; a missing, damaged or newer-format database just means "not known"
+  - **`volumes.py`:**
+    - **Windows:** volume serial `XXXX-XXXX`, label and file system. Removable means a removable drive type, or a disk on a USB, FireWire or SD bus, because USB hard drives say "fixed".
+    - **macOS:** `diskutil info -plist`.
+    - **Linux:** `/proc/self/mountinfo`, `/dev/disk/by-uuid` and `by-label`, `/sys/class/block`.
+    - Also `is_fat` (FAT drives always get full rescans) and `path_on_volume`.
+    - Tested for real on Windows; the macOS and Linux parts with made-up system output.
+  - **`metadata.py`:**
+    - header-only readers for JPEG and TIFF (EXIF DateTimeOriginal, else DateTimeDigitized; orientation), PNG, GIF, HEIC (primary item's `ispe`/`irot` and its EXIF item) and MP4/MOV (`mvhd` creation time, the video track's `tkhd` size and rotation, `moov` at either end)
+    - the type comes from the file's first bytes, not its extension
+    - every read has a byte budget (4 MB at most), and damaged files give partial results, never exceptions
+    - tests build every format byte by byte, including truncated and corrupt files and a 6 MB `mdat` that's never read
+  - **`localapi.py`:**
+    - request checks: Host must be this computer on the right port; the custom header is required; any `Origin` is refused; POSTs must be JSON
+    - pairing in memory only: at most 5 waiting, 10-minute expiry, the token handed out once, `denied` and `expired` per spec v1.4
+    - paired apps in an `api_apps` table holding only SHA-256 token hashes, at most 20 apps, `last_used_t` written at most hourly
+    - permission bits; token-bucket rate limits with a fixed number of keys
+  - **Contract tests** also check what these modules write and answer (`app.json`, `status.json`, pairing replies, errors) against the schemas.
+  - **Bug found and fixed:** a damaged `fingerprints.db` was left open, which on Windows locks it against the other app.
+- **0c: next.** `flickrcommon`: `exchange.py`, `flickrclient.py`, `match.py`.
 - **0d:** contract tests for everything the packages write, the dependency-direction test, and an early safety scan of both packages.
 
 **Running the tests on Windows:** `python -m unittest discover -s tests` from the repository folder. Python was installed with winget for the current user; open a new terminal so it's on PATH, or use `%LOCALAPPDATA%\Programs\Python\Python314\python.exe`. The code avoids anything newer than Python 3.10, but it has only been run on 3.14 so far.
 
-## Open questions found while building (spec v1.3)
+## Spec changes during the build
 
-Neither one blocks 0b. Both should be settled before 0c writes the decisions file and the pairing endpoints.
+- **v1.4 (21 Nov 2026), approved by the user:** `forget_computer` decision lines name the hidden computer in a new `forget` field, because `computer` is always the writer. Pairing polls can also answer `denied` and `expired`. Decision #50.
+- Noticed, not changed: the spec's example times (e.g. `1763740800`) are in November **2025**, not 2026. This is harmless, and the samples follow the spec's numbers, so the sample month files are named `2025-11`.
 
-1. **`forget_computer` in `decisions/*.jsonl` (4.3):** the spec gives the extra field as `computer`, but every line already has `computer` for the computer that wrote it. One field can't hold both. *Suggested fix:* add a field `forget` holding the forgotten computer's ID. That only adds a field, so it's a minor (v1.4) change.
-2. **Pairing poll (12.2):** the spec only defines the `pending` and `approved` states. It doesn't say what the app gets after **Deny**, or after 10 minutes with no answer. *Suggested fix:* add `denied` and `expired` (also v1.4).
+## Found on the real machine
 
-Also noticed: the spec's example times (e.g. `1763740800`) are in November **2025**, not 2026. This is harmless, and the samples follow the spec's numbers, so the sample month files are named `2025-11`.
+- **Google Drive for desktop's `G:` reports its file system as FAT32** (volume ID `1983-1116`, label "Google Drive"). So a watched folder inside Google Drive would always get full rescans, never quick ones. Worth remembering if the user ever watches a folder there.
+- WSL Debian on this machine has no Python, so the Linux-only test hasn't run yet.
 
 ## Done (planning)
 
