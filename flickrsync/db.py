@@ -25,7 +25,7 @@ import contextlib
 import sqlite3
 import threading
 from pathlib import Path
-from typing import Callable, Dict, Iterator, Mapping, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 from cedarwoodcommon import localapi
 from flickrcommon import exchange
@@ -106,6 +106,34 @@ WHY = Codes(SEVERAL=(1, "Several candidates"), UNCONFIRMED=(2, "Similar, not con
 
 
 # --------------------------------------------------------------------------- schemas
+
+def _totals_change(sign: str, row: str) -> str:
+    """One trigger statement adding (sign '+') or removing ('-') a file row."""
+    return (
+        "INSERT INTO totals (folder_id, status, reason, n, bytes) VALUES "
+        f"((SELECT folder_id FROM dirs WHERE id = {row}.dir_id), {row}.status, coalesce({row}.reason, 0), "
+        f"{sign}1, {sign}{row}.size) "
+        f"ON CONFLICT (folder_id, status, reason) DO UPDATE SET n = n {sign} 1, bytes = bytes {sign} {row}.size;"
+    )
+
+
+#: Every change to a file's status, reason, size or subfolder updates the
+#: totals in the same transaction, whatever code made it (decision #54).
+TOTALS_TRIGGERS = f"""
+CREATE TRIGGER files_totals_insert AFTER INSERT ON files BEGIN
+  {_totals_change("+", "NEW")}
+END;
+CREATE TRIGGER files_totals_delete AFTER DELETE ON files BEGIN
+  {_totals_change("-", "OLD")}
+END;
+CREATE TRIGGER files_totals_update AFTER UPDATE OF status, reason, size, dir_id ON files
+WHEN OLD.status IS NOT NEW.status OR OLD.reason IS NOT NEW.reason OR OLD.size IS NOT NEW.size
+  OR OLD.dir_id IS NOT NEW.dir_id
+BEGIN
+  {_totals_change("-", "OLD")}
+  {_totals_change("+", "NEW")}
+END;
+"""
 
 STATE_SCHEMA = f"""
 CREATE TABLE folders (
@@ -198,7 +226,15 @@ CREATE TABLE activity_hours (            -- kept 90 days
   running_s INTEGER NOT NULL DEFAULT 0, idle_s INTEGER NOT NULL DEFAULT 0, paused_s INTEGER NOT NULL DEFAULT 0,
   allowance_s INTEGER NOT NULL DEFAULT 0, shared_s INTEGER NOT NULL DEFAULT 0, off_s INTEGER NOT NULL DEFAULT 0
 );
-""" + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
+CREATE TABLE totals (                    -- running totals, kept by the triggers below
+  folder_id INTEGER NOT NULL,
+  status    INTEGER NOT NULL,
+  reason    INTEGER NOT NULL,              -- 0 when the file has no skip reason
+  n         INTEGER NOT NULL,
+  bytes     INTEGER NOT NULL,
+  PRIMARY KEY (folder_id, status, reason)
+) WITHOUT ROWID;
+""" + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
 
 #: The snapshot's tables (spec 4.4) plus the indexes matching needs.
 CATALOG_SCHEMA = exchange.SNAPSHOT_SCHEMA + """
@@ -434,3 +470,120 @@ class Database:
                 count = con.execute(f"PRAGMA {schema}.page_count").fetchone()[0]
                 out[f"{schema}.(all)"] = page * count
         return out
+
+
+# --------------------------------------------------------------------------- running totals
+
+_RECOUNT = ("SELECT d.folder_id, f.status, coalesce(f.reason, 0), count(*), sum(f.size) "
+            "FROM files f JOIN dirs d ON d.id = f.dir_id GROUP BY 1, 2, 3")
+
+
+def rebuild_totals(database: "Database") -> bool:
+    """Recount the totals from the file index (nightly). Returns True if the
+    kept totals were already right. Rows that reached zero are dropped."""
+    with database.transaction() as con:
+        fresh = {r[:3]: r[3:] for r in con.execute(_RECOUNT)}
+        kept = {r[:3]: r[3:] for r in con.execute(
+            "SELECT folder_id, status, reason, n, bytes FROM totals WHERE n != 0 OR bytes != 0")}
+        con.execute("DELETE FROM totals")
+        con.executemany("INSERT INTO totals VALUES (?,?,?,?,?)", (k + v for k, v in fresh.items()))
+    return fresh == kept
+
+
+def folder_totals(database: "Database", folder_id: Optional[int] = None) -> Dict[Tuple[int, int], Tuple[int, int]]:
+    """``{(status, reason): (files, bytes)}`` for one folder, or for all folders."""
+    sql = "SELECT status, reason, sum(n), sum(bytes) FROM totals"
+    args: tuple = ()
+    if folder_id is not None:
+        sql += " WHERE folder_id = ?"
+        args = (folder_id,)
+    return {(s, r): (n, b) for s, r, n, b in database.con.execute(sql + " GROUP BY 1, 2", args) if n}
+
+
+# --------------------------------------------------------------------------- housekeeping (when idle)
+
+RAW_STATS_DAYS = 14
+DAILY_STATS_DAYS = 365
+ACTIVITY_DAYS = 90
+MAX_EVENTS = 2000
+COMPACT_FREE_FRACTION = 0.20
+_SCHEMAS = ("main", CATALOG)
+
+
+def free_fraction(database: "Database", schema: str = "main") -> float:
+    con = database.con
+    pages = con.execute(f"PRAGMA {schema}.page_count").fetchone()[0]
+    free = con.execute(f"PRAGMA {schema}.freelist_count").fetchone()[0]
+    return free / pages if pages else 0.0
+
+
+def return_free_pages(database: "Database", pages: int = 0) -> None:
+    """``incremental_vacuum``: give free pages back to the disk (0 = all)."""
+    con = database.con
+    for schema in _SCHEMAS:
+        con.execute(f"PRAGMA {schema}.incremental_vacuum({int(pages)})").fetchall()
+
+
+def checkpoint(database: "Database") -> None:
+    """Fold the write-ahead logs into the databases and shrink them to nothing."""
+    for schema in _SCHEMAS:
+        database.con.execute(f"PRAGMA {schema}.wal_checkpoint(TRUNCATE)").fetchall()
+
+
+def compact_if_needed(database: "Database", *, idle: bool, on_power: bool) -> List[str]:
+    """``VACUUM`` a database whose free space is over 20%, only when idle and
+    on power. Returns the schemas compacted."""
+    done: List[str] = []
+    if not (idle and on_power):
+        return done
+    for schema in _SCHEMAS:
+        if free_fraction(database, schema) > COMPACT_FREE_FRACTION:
+            database.con.execute(f"VACUUM {schema}")
+            done.append(schema)
+    return done
+
+
+def roll_up_stats(database: "Database", now: int, utc_offset: int = 0) -> int:
+    """Roll raw ``upload_stats`` older than 14 days into one row per local day
+    and kind, and drop daily rows older than a year. Returns raw rows rolled up."""
+    cutoff = now - RAW_STATS_DAYS * 86400
+    day = f"(t + {int(utc_offset)}) / 86400"
+    with database.transaction() as con:
+        con.execute(
+            f"INSERT INTO upload_days (day, kind, files, bytes, uploaded, matched, skipped, errors, upload_ms) "
+            f"SELECT {day}, kind, count(*), sum(size), sum(outcome = 0), sum(outcome = 1), sum(outcome = 2), "
+            f"sum(outcome = 3), coalesce(sum(upload_ms), 0) FROM upload_stats WHERE t < ? GROUP BY 1, 2 "
+            f"ON CONFLICT (day, kind) DO UPDATE SET files = files + excluded.files, bytes = bytes + excluded.bytes, "
+            f"uploaded = uploaded + excluded.uploaded, matched = matched + excluded.matched, "
+            f"skipped = skipped + excluded.skipped, errors = errors + excluded.errors, "
+            f"upload_ms = upload_ms + excluded.upload_ms", (cutoff,))
+        rolled = con.execute("DELETE FROM upload_stats WHERE t < ?", (cutoff,)).rowcount
+        con.execute("DELETE FROM upload_days WHERE day < ?", ((now + utc_offset) // 86400 - DAILY_STATS_DAYS,))
+    return rolled
+
+
+def prune(database: "Database", now: int) -> Dict[str, int]:
+    """Drop activity hours older than 90 days and events beyond the newest 2,000."""
+    with database.transaction() as con:
+        hours = con.execute("DELETE FROM activity_hours WHERE hour < ?",
+                            (now // 3600 - ACTIVITY_DAYS * 24,)).rowcount
+        events = con.execute(
+            "DELETE FROM events WHERE id <= (SELECT id FROM events ORDER BY id DESC LIMIT 1 OFFSET ?)",
+            (MAX_EVENTS,)).rowcount
+    return {"activity_hours": hours, "events": events}
+
+
+def idle_housekeeping(database: "Database", *, on_power: bool) -> Dict[str, object]:
+    """The light work done whenever FlickrSync is idle."""
+    return_free_pages(database)
+    checkpoint(database)
+    return {"compacted": compact_if_needed(database, idle=True, on_power=on_power)}
+
+
+def nightly_housekeeping(database: "Database", now: int, utc_offset: int = 0) -> Dict[str, object]:
+    """Once a day: exact totals, statistics roll-up, pruning, query statistics."""
+    report: Dict[str, object] = {"totals_were_right": rebuild_totals(database),
+                                 "stats_rolled_up": roll_up_stats(database, now, utc_offset)}
+    report.update(prune(database, now))
+    database.con.execute("PRAGMA optimize")
+    return report

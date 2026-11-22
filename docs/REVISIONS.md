@@ -576,3 +576,11 @@ The same documents were also saved to the Flickr Uploader project.
 - The uncertain-match option was committed as **Build 1a uncertain option**.
 - **Part 1b built:** `flickrsync/db.py` (both databases, codes, forward-only migrations with a backup hook, refusal inside Google Drive) with tests, plus full-scale size-budget and query-plan tests: `state.db` 20.9 MB and `catalog.db` 20.9 MB against budgets of 45 and 35 MB. 240 quick tests pass. One bug was found and fixed: a failed open left the files locked on Windows. Decision #57.
 
+
+## R96 · Nov 21 · Never read PLAN.md whole
+
+**Result:** CLAUDE.md's "Read first" now says to search docs/PLAN.md for the section needed, or read only those lines, never the whole file.
+
+## R97 · Nov 21 · "go" for part 1c
+
+**Result:** Part 1c built in `flickrsync/db.py`: a `totals` table kept by triggers (added to PLAN.md's Storage table first), a nightly rebuild that must match a full recount, and idle and nightly housekeeping (free-page return, WAL truncation, compaction when idle and on power, 14-day statistics roll-up, 90-day activity, 2,000-event cap, query statistics). 250 quick tests pass. Decision #58.

@@ -41,7 +41,7 @@ class CreateTest(TmpTest):
         main = {r[0] for r in con.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
         cat = {r[0] for r in con.execute("SELECT name FROM cat.sqlite_master WHERE type='table'")}
         self.assertEqual(main, {"folders", "dirs", "files", "review", "skip_archive", "events", "state",
-                                "upload_stats", "upload_days", "activity_hours", "api_apps"})
+                                "upload_stats", "upload_days", "activity_hours", "api_apps", "totals"})
         self.assertEqual(cat, {"meta", "photos", "tombstones", "aliases"})
 
     def test_catalog_has_the_snapshot_layout(self):

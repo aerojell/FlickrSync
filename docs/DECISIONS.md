@@ -433,3 +433,9 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Migrations require the backup hook.** Without it, opening a database that needs migrating fails, so a migration can never run without a backup first.
 - **The size-budget and query-plan tests run with the quick tests** (about 3 s), so the budgets are checked on every run rather than only before a release.
 
+**58. Choices made for running totals and housekeeping** (part 1c, 21 Nov 2026).
+- **One `totals` table keyed by folder, status and skip reason,** holding file counts and bytes. Every figure the dashboard needs (checked, uploaded, already on Flickr, skipped by reason, in Review, problems) is a sum over a few rows. *Rejected:* one column per figure, which would need trigger changes whenever a figure is added.
+- **The triggers fire only when status, reason, size or subfolder actually change,** so routine updates (metadata, fingerprints, times) cost nothing extra.
+- **Added to schema version 1 directly,** with no migration, because no database has been created outside tests yet.
+- **Statistics roll up by local day,** using the computer's UTC offset at roll-up time, so "uploaded per day" matches the user's calendar.
+- **Housekeeping is a set of functions; the engine decides when.** Compaction still requires idle and on power, as PLAN.md says.

@@ -753,6 +753,7 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 |---|---|---|---|
 | `state.db` | ~32 MB | 45 MB (test) | Compact schema (see *Database design and footprint*) |
 | `catalog.db` | ~25 MB | 35 MB (test) | Same; rebuildable, so only one copy kept locally. Includes tombstones and aliases (~40 bytes each) |
+| Running totals (`totals` in `state.db`) | < 50 KB | One row per folder × status × skip reason (a few hundred) | Kept by triggers; rebuilt from scratch nightly, which also drops rows that reached zero |
 | Subfolders (`dirs` in `state.db`) | ~1 MB (20k subfolders) | Part of the `state.db` budget | One row per subfolder of a watched or upload-once folder; deleted with its folder, or when a rescan finds the subfolder gone |
 | Settings and identity (`settings.json`, `identity.json`, `login.json`, `flickrsync.lock`) | < 20 KB | (fixed) | Replaced in one step, never appended; the lock file is empty |
 | Local API: paired apps (`api_apps` in `state.db`) | < 1 KB | 20 apps | One row per paired app (name, version, SHA-256 of the token, permission bits, times); a revoked app's row is deleted. Pending pairing requests are held only in memory (at most 5, gone after 10 minutes or a restart) |

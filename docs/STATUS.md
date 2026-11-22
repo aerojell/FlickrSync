@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-21: build step 0 is done. Build step 1 is under way: parts 1a and 1b are done; 1b is waiting for review.**
+**As of 2026-11-21: build step 0 is done. Build step 1 is under way: parts 1a–1c are done; 1c is waiting for review.**
 
 ## Build progress
 
@@ -83,7 +83,7 @@ Step 1 is done in four parts, each followed by a review stop (decision #54):
   - **`login.json`:** API key, secret and token; never in the object's printed form; only the owner may read it on macOS and Linux. Its key fingerprint (an 8-character hash) is for heartbeats.
   - **Single-instance lock** on `flickrsync.lock`, released by the operating system if FlickrSync crashes.
   - **Uncertain matches (user's choice, decision #56):** **Hold in Review** (default) or **Skip as a possible match**. Either way they're never uploaded automatically. Spec v1.5 adds the matching lookup reason. The matcher (step 3) and the Skipped tab (step 9) will use it.
-- **1b: done.** `flickrsync/db.py`. **240 quick tests pass on Windows (Python 3.14.10)**; 1 is skipped there because it needs Linux symlinks.
+- **1b: done (reviewed, committed as "Build 1b").** `flickrsync/db.py`. 240 quick tests passed at that point.
   - **`state.db`:** `folders`, `dirs`, `files` (subfolder + name), `review` (candidates packed 8 bytes each), `skip_archive`, `events`, `state`, `upload_stats`, `upload_days`, `activity_hours`, and the local API's `api_apps`. **`catalog.db`:** exactly the snapshot's four tables (checked column for column against `snapshot.sql`) plus the matching indexes. It's attached as `cat`.
   - **Codes with their labels in code:** file status (the "still to do" ones are 0–4, so one partial index covers the queue), skip reason (including **Possible match on Flickr**), match method, kind, format, event level, folder mode, why a file is in Review.
   - **Files on disk:** incremental vacuum and write-ahead logging set at creation, a 64 MB WAL limit, an `application_id` so a foreign database is refused, one connection per thread.
@@ -92,8 +92,13 @@ Step 1 is done in four parts, each followed by a review stop (decision #54):
   - **Size budget at today's scale** (200k library items, 150k files in 20k subfolders, 40k archived skips, 14 days of statistics; built in about 3 s): **`state.db` 20.9 MB** (budget 45, plan's estimate ~32) and **`catalog.db` 20.9 MB** (budget 35, estimate ~25).
   - **Query plans:** 23 queries the app depends on (catalog and tombstone lookups by date, title and fingerprint; the upload queue in date order; the Skipped tab by reason and time; folder scans) must use their indexes, with no full table scans and no extra sorting. A check makes sure the scan detector itself fires.
   - **Bug found and fixed:** a database that failed to open (for example, too new) was left open, which on Windows locks the files.
-- **1c:** running totals (database triggers, nightly rebuild) and idle housekeeping.
-- **1d:** `scanner.py`.
+- **1c: done.** Running totals and housekeeping, in `flickrsync/db.py`. **250 quick tests pass on Windows (Python 3.14.10)**; 1 is skipped there because it needs Linux symlinks.
+  - **Running totals:** a small `totals` table (folder × status × skip reason: number of files and bytes), added to PLAN.md's Storage table first. Three triggers update it in the same transaction as every insert, delete, or change of a file's status, reason, size or subfolder, so a rolled-back change leaves it alone. The dashboard's counts and each folder's progress come from it without counting files.
+  - **Nightly rebuild** recounts from the file index, reports whether the kept totals were already right, and drops rows that reached zero. Tests: 3,000 random inserts, updates, moves and deletes always match a recount; deliberate drift is found and fixed; at full scale (150k files) the totals match too. The triggers add about 1.5 s to inserting 150k files.
+  - **Idle housekeeping:** free pages returned to the disk, write-ahead logs folded in and truncated, and a full `VACUUM` when over 20% of a file is free, only when idle and on power.
+  - **Nightly housekeeping:** totals rebuild; raw upload statistics older than 14 days rolled into one row per local day and kind (sums kept exactly, merged if a day is rolled twice), daily rows kept a year; activity hours kept 90 days; events capped at the newest 2,000; `PRAGMA optimize`.
+  - When these run is the engine's job (step 5); 1c provides the functions.
+- **1d: next.** `scanner.py`.
 
 **Running the tests on Windows:** `python -m unittest discover -s tests` from the repository folder. Python was installed with winget for the current user; open a new terminal so it's on PATH, or use `%LOCALAPPDATA%\Programs\Python\Python314\python.exe`. The code avoids anything newer than Python 3.10, but it has only been run on 3.14 so far.
 

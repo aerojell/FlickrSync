@@ -81,6 +81,11 @@ class BudgetTest(unittest.TestCase):
         skipped = con.execute(f"SELECT count(*) FROM files WHERE status = {SK}").fetchone()[0] + dbfill.SCALE["skip_archive"]
         self.assertGreater(skipped, 180_000)  # about 190k skip entries in all
 
+    def test_running_totals_match_a_recount(self):
+        self.assertTrue(D.rebuild_totals(self.db))
+        totals = D.folder_totals(self.db)
+        self.assertEqual(sum(n for n, _ in totals.values()), dbfill.SCALE["files"])
+
     def test_size_budget(self):
         state = os.path.getsize(self.db.state_path)
         catalog = os.path.getsize(self.db.catalog_path)
