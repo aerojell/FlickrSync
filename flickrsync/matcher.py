@@ -1,0 +1,301 @@
+"""Checks waiting files against the library (PLAN.md -> Duplicate detection).
+
+For each file that is "waiting to be checked" the matcher reads the header
+(date taken, dimensions, real type), asks the catalog for candidates and applies
+``flickrcommon.match``. The outcome moves the file on:
+
+* a certain match -> **Skipped** ("Already on Flickr", or "Deleted on Flickr"
+  for a tombstone), with how it matched and the Flickr ID;
+* a local HEIC/JPG twin already on its way -> **Skipped** ("Duplicate of a local file");
+* uncertain -> **In Review**, or, with the *skip* setting, **Skipped** as
+  "Possible match on Flickr". Never uploaded either way (safety rule 8);
+* nothing similar -> **Waiting to upload**.
+
+Nothing here uploads, writes to Flickr or changes a local file. File sizes of
+a few candidates are looked up with HEAD requests to the image server (not API
+calls), only when the metadata alone isn't conclusive. Checking waits until
+the catalog has been read completely.
+
+Standard library only; Python 3.10+.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from typing import Callable, Dict, Optional, Sequence, Set, Tuple
+
+from cedarwoodcommon import metadata
+from flickrcommon import match
+from flickrcommon.match import Local
+from flickrsync.catalog import Catalog
+from flickrsync.db import FORMAT, HOW, KIND, REASON, STATUS, WHY, WORKING_MAX, Database, pack_ids, unpack_ids
+
+#: A hook for other computers' ledgers (step 4): given the local file, return
+#: ``(reason, computer ID, Flickr ID or None)`` if another computer has uploaded or claimed it.
+PeerCheck = Callable[[Local], Optional[Tuple[int, str, Optional[int]]]]
+#: Looks up an original's size on the image server; ``None`` if it's gone. May raise on network trouble.
+SizeLookup = Callable[[str], Optional[int]]
+
+_FORMAT_CODE = {name: code for name, code in FORMAT}
+_FORMAT_NAME = {code: name for name, code in FORMAT}
+_HOW_CODE = {name: code for name, code in HOW}
+_STATUS_TWINS = (STATUS.QUEUED, STATUS.CLAIMED, STATUS.UPLOADING)
+
+IMAGE_URL = "https://live.staticflickr.com/{server}/{id}_{secret}_o.{fmt}"
+
+
+@dataclass
+class CheckResult:
+    checked: int = 0
+    queued: int = 0
+    on_flickr: int = 0
+    deleted: int = 0  #: matched a tombstone
+    twins: int = 0
+    by_other: int = 0
+    review: int = 0
+    possible: int = 0  #: skipped as a possible match
+    unsupported: int = 0
+    deferred: int = 0  #: couldn't be checked now (drive gone, no answer); left waiting
+    size_lookups: int = 0
+    unavailable_folders: Set[int] = field(default_factory=set)
+
+
+def original_url(server: Optional[str], secret: Optional[str], item_id: int, fmt: Optional[str]) -> Optional[str]:
+    """Where an original lives on the image server, or None if the catalog doesn't know."""
+    if not server or not secret or not fmt:
+        return None
+    return IMAGE_URL.format(server=server, id=item_id, secret=secret, fmt=fmt)
+
+
+class Matcher:
+    def __init__(self, database: Database, catalog: Catalog, *, uncertain: Callable[[], str] = lambda: "review",
+                 head_size: Optional[SizeLookup] = None, peer_check: Optional[PeerCheck] = None):
+        self.db = database
+        self.catalog = catalog
+        self._uncertain = uncertain
+        self._head_size = head_size
+        self._peer_check = peer_check
+
+    # ------------------------------------------------------------- the pass
+
+    def ready(self) -> bool:
+        return self.catalog.ready
+
+    def check_pending(self, now: int, *, limit: int = 200, stop: Optional[Callable[[], bool]] = None) -> CheckResult:
+        """Check up to ``limit`` waiting files, oldest first. Does nothing until the catalog is ready."""
+        result = CheckResult()
+        if not self.ready():
+            return result
+        sizes: Dict[int, Optional[int]] = {}
+        seen: Set[int] = set()
+        while result.checked + result.deferred < limit:
+            if stop is not None and stop():
+                break
+            row = self._next_pending(result.unavailable_folders, seen)
+            if row is None:
+                break
+            seen.add(row[0])
+            self._check_one(row, now, result, sizes)
+        return result
+
+    def _next_pending(self, skip_folders: Set[int], seen: Set[int]) -> Optional[tuple]:
+        sql = ("SELECT f.id, f.dir_id, f.name, f.size, f.sha1, d.folder_id, d.path, o.path "
+               "FROM files f JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id "
+               f"WHERE f.status <= {WORKING_MAX} AND f.status = {STATUS.PENDING} ")
+        args: list = []
+        if skip_folders:
+            sql += f"AND d.folder_id NOT IN ({','.join('?' * len(skip_folders))}) "
+            args += sorted(skip_folders)
+        # ``seen`` is bounded by ``limit``; a few extra rows cover the files deferred earlier in this pass
+        sql += "ORDER BY f.taken, f.id LIMIT ?"
+        args.append(len(seen) + 1)
+        for row in self.db.con.execute(sql, args):
+            if row[0] not in seen:
+                return row
+        return None
+
+    def _check_one(self, row: tuple, now: int, result: CheckResult, sizes: Dict[int, Optional[int]]) -> None:
+        fid, dir_id, name, size, sha1, folder_id, rel, root = row
+        path = os.path.join(root, *rel.split("/"), name) if rel else os.path.join(root, name)
+        try:
+            info = metadata.read_media(path)
+        except OSError:
+            result.deferred += 1
+            if not os.path.isdir(root):
+                result.unavailable_folders.add(folder_id)
+            return
+        if info is None:
+            self._set(fid, now, STATUS.SKIPPED, reason=REASON.UNSUPPORTED)
+            result.checked += 1
+            result.unsupported += 1
+            return
+        width, height = info.display_size
+        local = Local(kind=info.kind, name=name, format=info.format, width=width, height=height,
+                      taken=info.taken, size=size, sha1=sha1)
+        meta = dict(kind=_kind_code(info.kind), fmt=_FORMAT_CODE.get(info.format), taken=info.taken,
+                    width=width, height=height)
+
+        outcome = self._decide(local, fid, result, sizes)
+        if outcome is None:  # a size lookup failed on the network: try again later, as it was
+            result.deferred += 1
+            return
+        status, extra = outcome
+        self._set(fid, now, status, **meta, **extra)
+        result.checked += 1
+
+    # ------------------------------------------------------------- deciding
+
+    def _decide(self, local: Local, fid: int, result: CheckResult,
+                sizes: Dict[int, Optional[int]]) -> Optional[Tuple[int, dict]]:
+        peer = self._peer_check(local) if self._peer_check is not None and local.sha1 else None
+        if peer is not None:
+            reason, computer, flickr_id = peer
+            result.by_other += 1
+            return STATUS.SKIPPED, dict(reason=reason, peer=computer, flickr_id=flickr_id)
+
+        cands = self.catalog.find_candidates(local)
+        res = match.match(local, cands, sizes)
+        if res.need_sizes:
+            if not self._fetch_sizes(res.need_sizes, sizes, result):
+                return None
+            res = match.match(local, cands, sizes)
+
+        if res.certain:
+            if res.deleted:
+                result.deleted += 1
+                reason = REASON.DELETED
+            else:
+                result.on_flickr += 1
+                reason = REASON.ON_FLICKR
+            return STATUS.SKIPPED, dict(reason=reason, how=_HOW_CODE[res.how], flickr_id=res.id)
+
+        if res.how == match.REVIEW:
+            return self._uncertain_outcome(res, cands, result)
+
+        twin = self._local_twin(local, fid)
+        if twin is not None:
+            result.twins += 1
+            return STATUS.SKIPPED, dict(reason=REASON.LOCAL_COPY, dup_id=twin)
+        result.queued += 1
+        return STATUS.QUEUED, {}
+
+    def _uncertain_outcome(self, res: match.Result, cands: Sequence, result: CheckResult) -> Tuple[int, dict]:
+        live = {c.id for c in cands if not c.deleted}
+        similar = res.similar
+        if not any(i in live for i in similar):
+            why = WHY.TOMBSTONE
+        elif len(similar) > 1:
+            why = WHY.SEVERAL
+        else:
+            why = WHY.UNCONFIRMED
+        extra = dict(review=(why, similar), flickr_id=similar[0] if similar else None)
+        if self._uncertain() == "skip":
+            result.possible += 1
+            return STATUS.SKIPPED, dict(reason=REASON.POSSIBLE_MATCH, **extra)
+        result.review += 1
+        return STATUS.REVIEW, extra
+
+    def _fetch_sizes(self, ids: Sequence[int], sizes: Dict[int, Optional[int]], result: CheckResult) -> bool:
+        """Look up original sizes (HEAD requests). False if the network failed and the file should wait."""
+        con = self.db.con
+        for item_id in ids:
+            if item_id in sizes:
+                continue
+            row = con.execute("SELECT server, osecret, format FROM cat.photos WHERE id = ?", (item_id,)).fetchone()
+            url = original_url(*row[:2], item_id, row[2]) if row else None
+            if url is None or self._head_size is None:
+                sizes[item_id] = None  # a tombstone, or nothing to ask: not confirmable
+                continue
+            try:
+                sizes[item_id] = self._head_size(url)
+                result.size_lookups += 1
+            except Exception:  # network trouble: don't decide on missing information
+                return False
+        return True
+
+    def _local_twin(self, local: Local, fid: int) -> Optional[int]:
+        """An earlier file that is the same shot (HEIC and its exported JPG) and is already on its way to Flickr."""
+        if local.kind != "photo" or local.taken is None or match.norm_format(local.format) not in ("heic", "jpg"):
+            return None
+        con = self.db.con
+        for status in _STATUS_TWINS:
+            for other, fmt, w, h, name in con.execute(
+                    f"SELECT id, fmt, width, height, name FROM files WHERE status <= {WORKING_MAX} AND status = {int(status)} AND taken = ? AND id != ?",
+                    (local.taken, fid)):
+                theirs = Local(kind="photo", name=name, format=_FORMAT_NAME.get(fmt), width=w, height=h,
+                               taken=local.taken)
+                if match.local_twins(local, theirs):
+                    return other
+        return None
+
+    # ------------------------------------------------------------- writing
+
+    def _set(self, fid: int, now: int, status: int, *, reason: Optional[int] = None, how: Optional[int] = None,
+             flickr_id: Optional[int] = None, peer: Optional[str] = None, dup_id: Optional[int] = None,
+             review: Optional[Tuple[int, Sequence[int]]] = None, kind: Optional[int] = None,
+             fmt: Optional[int] = None, taken: Optional[int] = None, width: Optional[int] = None,
+             height: Optional[int] = None) -> None:
+        with self.db.transaction() as con:
+            con.execute(
+                "UPDATE files SET status = ?, status_t = ?, reason = ?, how = ?, flickr_id = ?, peer = ?, "
+                "dup_id = ?, kind = coalesce(?, kind), fmt = ?, taken = ?, width = ?, height = ? WHERE id = ?",
+                (status, now, reason, how, flickr_id, peer, dup_id, kind, fmt, taken, width, height, fid))
+            con.execute("DELETE FROM review WHERE file_id = ?", (fid,))
+            if review is not None:
+                con.execute("INSERT INTO review (file_id, t, why, cands) VALUES (?,?,?,?)",
+                            (fid, now, review[0], pack_ids(review[1])))
+
+    # ------------------------------------------------------------- Review decisions (the user's own choices)
+
+    def decide_same(self, file_id: int, flickr_id: int, now: int) -> bool:
+        """"Same, skip": the user says the file is already on Flickr as ``flickr_id``."""
+        return self._decide_from(file_id, now, STATUS.SKIPPED, reason=REASON.MARKED_SAME, how=_HOW_CODE["review"],
+                                 flickr_id=flickr_id)
+
+    def decide_upload(self, file_id: int, now: int) -> bool:
+        """"Upload anyway", or "Upload again" for a file skipped as deleted: the user's own choice."""
+        return self._decide_from(file_id, now, STATUS.QUEUED)
+
+    def _decide_from(self, file_id: int, now: int, status: int, **kw) -> bool:
+        with self.db.transaction() as con:
+            row = con.execute("SELECT status, reason FROM files WHERE id = ?", (file_id,)).fetchone()
+            if row is None or not _decidable(*row):
+                return False
+            con.execute("UPDATE files SET status = ?, status_t = ?, reason = ?, how = ?, flickr_id = ?, peer = NULL, "
+                        "dup_id = NULL WHERE id = ?",
+                        (status, now, kw.get("reason"), kw.get("how"), kw.get("flickr_id"), file_id))
+            con.execute("DELETE FROM review WHERE file_id = ?", (file_id,))
+        return True
+
+    def apply_uncertain_setting(self, now: int) -> int:
+        """After the *uncertain matches* setting changed: move waiting uncertain files between the Review
+        tab and "Possible match on Flickr". Nothing is ever uploaded by this. Returns files moved."""
+        con = self.db.con
+        if self._uncertain() == "skip":
+            to, reason, flickr = STATUS.SKIPPED, REASON.POSSIBLE_MATCH, True
+            where, args = f"status = {STATUS.REVIEW} AND id IN (SELECT file_id FROM review)", ()
+        else:
+            to, reason, flickr = STATUS.REVIEW, None, False
+            where, args = f"status = {STATUS.SKIPPED} AND reason = {REASON.POSSIBLE_MATCH}", ()
+        with self.db.transaction():
+            ids = [r[0] for r in con.execute(f"SELECT id FROM files WHERE {where}", args)]
+            for fid in ids:
+                first = None
+                if flickr:
+                    blob = con.execute("SELECT cands FROM review WHERE file_id = ?", (fid,)).fetchone()
+                    cands = unpack_ids(blob[0]) if blob else ()
+                    first = cands[0] if cands else None
+                con.execute("UPDATE files SET status = ?, status_t = ?, reason = ?, flickr_id = ? WHERE id = ?",
+                            (to, now, reason, first, fid))
+        return len(ids)
+
+
+def _decidable(status: int, reason: Optional[int]) -> bool:
+    """Files the user may decide on: in Review, skipped as a possible match, or skipped as deleted on Flickr."""
+    if status == STATUS.REVIEW:
+        return True
+    return status == STATUS.SKIPPED and reason in (REASON.POSSIBLE_MATCH, REASON.DELETED)
+
+
+def _kind_code(kind: str) -> int:
+    return KIND.code("video") if kind == "video" else KIND.code("photo")

@@ -1,0 +1,340 @@
+"""flickrsync.matcher: checking waiting files against the catalog."""
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+import support  # noqa: F401
+from cedarwoodcommon import files
+from flickrsync import catalog as K
+from flickrsync import db as D
+from flickrsync import matcher as M
+from flickrsync import scanner as S
+from test_metadata import heic, jpeg, tiff, video
+
+ST, RE, WHY = D.STATUS, D.REASON, D.WHY
+NOW = 1_800_000_000
+OLD = NOW - 86_400
+SHOT = "2019:06:02 14:03:11"  # EXIF style
+SHOT_FLICKR = "2019-06-02 14:03:11"
+
+
+def photo(taken=SHOT, width=4032, height=3024, scan=b"\x00" * 64):
+    return jpeg(width, height, exif=tiff(original=taken) if taken else None, scan=scan)
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.root = self.tmp / "photos"
+        self.root.mkdir()
+        self.db = D.Database(self.tmp / "data")
+        self.addCleanup(self.db.close)
+        self.con = self.db.con
+        self.cat = K.Catalog(self.db)
+        self.cat.set_meta("full_read_t", NOW)
+        self.folder = S.add_folder(self.db, str(self.root), D.MODE.WATCHED, NOW)
+        self.setting = "review"
+        self.sizes = {}
+        self.head_calls = []
+        self.peer = None
+        self.m = M.Matcher(self.db, self.cat, uncertain=lambda: self.setting, head_size=self.head,
+                           peer_check=lambda local: self.peer)
+        self.n = 0
+
+    def head(self, url):
+        self.head_calls.append(url)
+        got = self.sizes.get(url, "missing")
+        if isinstance(got, Exception):
+            raise got
+        return None if got == "missing" else got
+
+    def make(self, rel, data):
+        p = self.root.joinpath(*rel.split("/"))
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        os.utime(p, (OLD, OLD))
+        return p
+
+    def scan(self):
+        S.scan_folder(self.db, self.folder, full=True, now=NOW)
+
+    def flickr(self, fid, **kw):
+        d = {"id": fid, "uploaded": 5, "taken": SHOT_FLICKR, "width": 4032, "height": 3024, "format": "jpg",
+             "title": "IMG_0001", "server": "srv", "osecret": "sec"}
+        d.update(kw)
+        self.cat.upsert(d, NOW)
+
+    def row(self, name):
+        return self.con.execute(
+            "SELECT status, reason, how, flickr_id, taken, width, height, fmt, kind, dup_id, id FROM files "
+            "WHERE name = ?", (name,)).fetchone()
+
+    def check(self, **kw):
+        self.scan()
+        return self.m.check_pending(NOW, **kw)
+
+
+class OutcomeTest(Base):
+    def test_waits_until_the_catalog_is_ready(self):
+        self.cat.set_meta("full_read_t", 0)
+        self.make("IMG_0001.jpg", photo())
+        r = self.check()
+        self.assertEqual(r.checked, 0)
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.PENDING)
+
+    def test_nothing_similar_is_queued_and_the_header_is_recorded(self):
+        self.make("IMG_0001.jpg", photo())
+        r = self.check()
+        self.assertEqual((r.checked, r.queued), (1, 1))
+        status, reason, how, fid, taken, w, h, fmt, kind, dup, _ = self.row("IMG_0001.jpg")
+        self.assertEqual(status, ST.QUEUED)
+        self.assertEqual((taken, w, h, fmt, kind), (files.taken_to_seconds(SHOT_FLICKR), 4032, 3024, D.FORMAT.jpg, 0))
+
+    def test_strong_match_is_skipped_as_on_flickr(self):
+        self.flickr(77)
+        self.make("IMG_0001.jpg", photo())
+        r = self.check()
+        status, reason, how, fid, *_ = self.row("IMG_0001.jpg")
+        self.assertEqual((status, reason, how, fid), (ST.SKIPPED, RE.ON_FLICKR, D.HOW.strong, 77))
+        self.assertEqual(r.on_flickr, 1)
+        self.assertEqual(self.head_calls, [])  # no size check needed
+
+    def test_rotated_local_file_still_matches(self):
+        self.flickr(77, width=3024, height=4032)
+        self.make("IMG_0001.jpg", photo())
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.SKIPPED)
+
+    def test_a_date_changed_on_flickr_still_matches_through_the_alias(self):
+        self.flickr(77, taken="2020-01-01 00:00:00")
+        self.cat.add_alias(77, NOW, taken=files.taken_to_seconds(SHOT_FLICKR))
+        self.make("IMG_0001.jpg", photo())
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[:2], (ST.SKIPPED, RE.ON_FLICKR))
+
+    def test_tombstone_is_deleted_on_flickr_and_the_user_can_upload_again(self):
+        self.flickr(77)
+        self.cat.tombstone(77, NOW, "reread")
+        self.make("IMG_0001.jpg", photo())
+        r = self.check()
+        row = self.row("IMG_0001.jpg")
+        self.assertEqual((row[0], row[1], r.deleted), (ST.SKIPPED, RE.DELETED, 1))
+        self.assertTrue(self.m.decide_upload(row[10], NOW))
+        self.assertEqual(self.row("IMG_0001.jpg")[:2], (ST.QUEUED, None))
+
+    def test_unsupported_content_is_skipped(self):
+        self.make("notes.jpg", b"this is not a picture at all" * 3)
+        r = self.check()
+        self.assertEqual(self.row("notes.jpg")[:2], (ST.SKIPPED, RE.UNSUPPORTED))
+        self.assertEqual(r.unsupported, 1)
+
+    def test_photo_without_a_date_goes_to_review_not_upload(self):
+        self.flickr(77, taken=None)
+        self.make("IMG_0001.jpg", photo(taken=None))
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+
+    def test_exact_fingerprint(self):
+        sha = bytes.fromhex("ab" * 20)
+        self.flickr(77, taken="2001-01-01 00:00:00", title="other", machine_tags=f"flickrsync:sha1={'ab' * 20}")
+        self.make("IMG_0001.jpg", photo())
+        self.scan()
+        self.con.execute("UPDATE files SET sha1 = ?", (sha,))
+        self.m.check_pending(NOW)
+        self.assertEqual(self.row("IMG_0001.jpg")[:4], (ST.SKIPPED, RE.ON_FLICKR, D.HOW.exact, 77))
+
+    def test_other_computer_hook(self):
+        self.peer = (RE.BY_OTHER, "AB12CD", 5)
+        self.make("IMG_0001.jpg", photo())
+        self.scan()
+        self.con.execute("UPDATE files SET sha1 = ?", (b"\x01" * 20,))
+        r = self.m.check_pending(NOW)
+        self.assertEqual(r.by_other, 1)
+        self.assertEqual(self.con.execute("SELECT status, reason, peer FROM files").fetchone(),
+                         (ST.SKIPPED, RE.BY_OTHER, "AB12CD"))
+
+
+class UncertainTest(Base):
+    def burst(self):
+        self.flickr(1, title="IMG_0001")
+        self.flickr(2, title="IMG_0002")
+        self.make("IMG_0003.jpg", photo())
+
+    def test_burst_goes_to_review_with_its_candidates(self):
+        self.burst()
+        r = self.check()
+        self.assertEqual((self.row("IMG_0003.jpg")[0], r.review), (ST.REVIEW, 1))
+        why, cands = self.con.execute("SELECT why, cands FROM review").fetchone()
+        self.assertEqual((why, D.unpack_ids(cands)), (WHY.SEVERAL, (1, 2)))
+
+    def test_single_unconfirmed_candidate_and_why(self):
+        self.flickr(1, title="Holiday")  # same moment, another name, nothing confirming it
+        self.make("IMG_0003.jpg", photo())
+        self.check()
+        self.assertEqual(self.row("IMG_0003.jpg")[0], ST.REVIEW)
+        self.assertEqual(self.con.execute("SELECT why FROM review").fetchone()[0], WHY.UNCONFIRMED)
+
+    def test_only_a_tombstone_is_similar(self):
+        self.flickr(1, title="Holiday")
+        self.cat.tombstone(1, NOW, "reread")
+        self.make("IMG_0003.jpg", photo())
+        self.check()
+        self.assertEqual(self.con.execute("SELECT why FROM review").fetchone()[0], WHY.TOMBSTONE)
+
+    def test_skip_setting_skips_as_possible_match_and_keeps_the_candidates(self):
+        self.setting = "skip"
+        self.burst()
+        r = self.check()
+        row = self.row("IMG_0003.jpg")
+        self.assertEqual((row[0], row[1], row[3], r.possible), (ST.SKIPPED, RE.POSSIBLE_MATCH, 1, 1))
+        self.assertEqual(D.unpack_ids(self.con.execute("SELECT cands FROM review").fetchone()[0]), (1, 2))
+
+    def test_switching_the_setting_moves_files_both_ways_and_uploads_nothing(self):
+        self.burst()
+        self.check()
+        self.setting = "skip"
+        self.assertEqual(self.m.apply_uncertain_setting(NOW), 1)
+        self.assertEqual(self.row("IMG_0003.jpg")[:2], (ST.SKIPPED, RE.POSSIBLE_MATCH))
+        self.setting = "review"
+        self.assertEqual(self.m.apply_uncertain_setting(NOW), 1)
+        self.assertEqual(self.row("IMG_0003.jpg")[:2], (ST.REVIEW, None))
+        self.assertEqual(self.con.execute("SELECT count(*) FROM files WHERE status IN (1,2,3)").fetchone()[0], 0)
+
+    def test_decisions_are_the_users_and_only_apply_to_uncertain_files(self):
+        self.burst()
+        self.make("IMG_0099.jpg", photo(taken="2010:01:01 01:01:01"))
+        self.check()
+        fid = self.row("IMG_0003.jpg")[10]
+        self.assertTrue(self.m.decide_same(fid, 2, NOW))
+        self.assertEqual(self.row("IMG_0003.jpg")[:4], (ST.SKIPPED, RE.MARKED_SAME, D.HOW.review, 2))
+        self.assertEqual(self.con.execute("SELECT count(*) FROM review").fetchone()[0], 0)
+        queued = self.row("IMG_0099.jpg")
+        self.assertEqual(queued[0], ST.QUEUED)
+        self.assertFalse(self.m.decide_same(queued[10], 1, NOW))  # not in Review
+        self.assertFalse(self.m.decide_upload(queued[10], NOW))
+        self.assertFalse(self.m.decide_upload(99999, NOW))
+
+
+class SizeCheckTest(Base):
+    URL = "https://live.staticflickr.com/srv/77_sec_o.jpg"
+
+    def similar(self):
+        self.flickr(77, title="Holiday")
+        self.make("IMG_0001.jpg", photo())
+        self.size = (self.root / "IMG_0001.jpg").stat().st_size
+
+    def test_equal_size_confirms(self):
+        self.similar()
+        self.sizes[self.URL] = self.size
+        r = self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[:4], (ST.SKIPPED, RE.ON_FLICKR, D.HOW.size, 77))
+        self.assertEqual((self.head_calls, r.size_lookups), ([self.URL], 1))
+
+    def test_different_size_goes_to_review(self):
+        self.similar()
+        self.sizes[self.URL] = self.size + 1
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+
+    def test_gone_original_goes_to_review(self):
+        self.similar()  # the lookup answers "not there"
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+
+    def test_network_trouble_leaves_the_file_waiting(self):
+        self.similar()
+        self.sizes[self.URL] = OSError("offline")
+        r = self.check()
+        self.assertEqual((self.row("IMG_0001.jpg")[0], r.deferred, r.checked), (ST.PENDING, 1, 0))
+        self.sizes[self.URL] = self.size  # and next time it works
+        self.m.check_pending(NOW)
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.SKIPPED)
+
+    def test_without_a_size_lookup_it_is_never_confirmed(self):
+        self.similar()
+        self.m = M.Matcher(self.db, self.cat)
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+
+    def test_original_url(self):
+        self.assertEqual(M.original_url("s", "o", 5, "png"), "https://live.staticflickr.com/s/5_o_o.png")
+        self.assertIsNone(M.original_url(None, "o", 5, "png"))
+
+
+class KindsTest(Base):
+    def test_heic_matches_flickrs_converted_jpeg(self):
+        self.flickr(5, title="Something else", format="jpg")
+        self.make("IMG_0042.HEIC", heic(exif=tiff(original=SHOT)))
+        self.check()
+        self.assertEqual(self.row("IMG_0042.HEIC")[:4], (ST.SKIPPED, RE.ON_FLICKR, D.HOW.heic, 5))
+
+    def test_video_within_the_time_zone_window(self):
+        utc = files.taken_to_seconds(SHOT_FLICKR) + 5 * 3600
+        self.flickr(9, media="video", title="MVI_0001", width=1920, height=1080, format="mov")
+        self.make("MVI_0001.mov", video(brand=b"qt  ", created=utc))
+        self.check()
+        self.assertEqual(self.row("MVI_0001.mov")[:4], (ST.SKIPPED, RE.ON_FLICKR, D.HOW.video, 9))
+
+    def test_heic_and_jpg_twins_upload_only_one(self):
+        self.make("IMG_0042.HEIC", heic(exif=tiff(original=SHOT)))
+        self.make("IMG_0042.JPG", photo())
+        r = self.check()
+        rows = [self.row("IMG_0042.HEIC"), self.row("IMG_0042.JPG")]
+        self.assertEqual(sorted(x[0] for x in rows), [ST.QUEUED, ST.SKIPPED])
+        skipped = next(x for x in rows if x[0] == ST.SKIPPED)
+        queued = next(x for x in rows if x[0] == ST.QUEUED)
+        self.assertEqual((skipped[1], skipped[9]), (RE.LOCAL_COPY, queued[10]))
+        self.assertEqual(r.twins, 1)
+
+    def test_different_shots_are_not_twins(self):
+        self.make("A.HEIC", heic(exif=tiff(original=SHOT)))
+        self.make("B.JPG", photo(taken="2019:06:02 14:03:12"))
+        self.check()
+        self.assertEqual(self.con.execute("SELECT count(*) FROM files WHERE status = ?", (ST.QUEUED,)).fetchone()[0], 2)
+
+
+class DriveTest(Base):
+    def test_an_unplugged_folder_is_deferred_and_others_still_get_checked(self):
+        other = self.tmp / "usb"
+        other.mkdir()
+        usb = S.add_folder(self.db, str(other), D.MODE.WATCHED, NOW)
+        (other / "A.jpg").write_bytes(photo(taken="2001:01:01 01:01:01"))
+        os.utime(other / "A.jpg", (OLD, OLD))
+        S.scan_folder(self.db, usb, full=True, now=NOW)
+        self.make("B.jpg", photo(taken="2002:02:02 02:02:02"))
+        self.scan()
+        shutil.rmtree(other)
+        r = self.m.check_pending(NOW)
+        self.assertEqual((r.checked, r.deferred, r.unavailable_folders), (1, 1, {usb}))
+        self.assertEqual(self.row("A.jpg")[0], ST.PENDING)
+        self.assertEqual(self.row("B.jpg")[0], ST.QUEUED)
+
+    def test_limit_and_stop(self):
+        for i in range(5):
+            self.make(f"{i}.jpg", photo(taken=f"2010:01:0{i + 1} 00:00:00"))
+        self.scan()
+        self.assertEqual(self.m.check_pending(NOW, limit=2).checked, 2)
+        self.assertEqual(self.m.check_pending(NOW, stop=lambda: True).checked, 0)
+        self.assertEqual(self.m.check_pending(NOW).checked, 3)
+
+    def test_local_files_are_only_read(self):
+        p = self.make("IMG_0001.jpg", photo())
+        before = (p.read_bytes(), p.stat().st_mtime)
+        self.check()
+        self.assertEqual((p.read_bytes(), p.stat().st_mtime), before)
+        self.assertEqual(sorted(os.listdir(self.root)), ["IMG_0001.jpg"])
+
+    def test_twin_lookup_uses_the_work_index(self):
+        plan = " ".join(r[3] for r in self.con.execute(
+            f"EXPLAIN QUERY PLAN SELECT id, fmt, width, height, name FROM files WHERE status <= {D.WORKING_MAX} AND status = {ST.QUEUED} "
+            "AND taken = ? AND id != ?", (1, 2)))
+        self.assertIn("files_work", plan)
+        self.assertNotIn("SCAN files", plan)
+
+
+if __name__ == "__main__":
+    unittest.main()

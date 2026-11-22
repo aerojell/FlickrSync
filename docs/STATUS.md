@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-21: build steps 0, 1 and 2 are done. Step 3 is in progress: parts 3a (catalog) and 3b (HEIC converter) are built; the matcher (3c) is next.**
+**As of 2026-11-21: build steps 0, 1 and 2 are done. Step 3 is built: 3a (catalog), 3b (HEIC converter) and 3c (matcher), waiting for review. Step 4 (shared folder and regular sharing) is next.**
 
 ## Build progress
 
@@ -120,7 +120,7 @@ Step 3 (in parts, each followed by a review stop):
 
 - **3a: done (committed as "Build 3a: the catalog").** `flickrsync/catalog.py`: windowed first read, weekly re-read, tombstones, aliases, candidate lookups. Decision #60.
 - **3b: done, waiting for review.** `flickrsync/heic.py`: HEIC→JPEG in memory (quality 95, EXIF date and colour profile kept, orientation reset), Review thumbnails, imports Pillow only on first use, no temporary files, pictures over 150 megapixels refused. `HeicUnavailable` (not installed) is separate from `HeicError` (damaged file). **321 quick tests pass.** The 6 conversion tests need pillow and pillow-heif, so they skip on this machine's Python (neither is installed); they were run for real in a throwaway venv outside the repo (pillow 13.0, pillow-heif 1.8). Decision #61.
-- **3c (matcher): next.**
+- **3c: done, waiting for review.** `flickrsync/matcher.py`: checks waiting files once the catalog is ready. Reads headers (type, date, dimensions), finds candidates, applies `flickrcommon.match`, looks up sizes on the image server only when needed. Outcomes: skipped as already on Flickr or deleted on Flickr, skipped as a local HEIC/JPG twin, Review (or *Possible match* with the skip setting), or queued. Files it can't check now (unplugged drive, network trouble) stay waiting. Also the user's Review decisions and moving files when the uncertain setting changes. Another computer's ledger is a hook until step 4. **351 quick tests pass.** Decision #62.
 
 **Running the tests on Windows:** `python -m unittest discover -s tests` from the repository folder. Python was installed with winget for the current user; open a new terminal so it's on PATH, or use `%LOCALAPPDATA%\Programs\Python\Python314\python.exe`. The code avoids anything newer than Python 3.10, but it has only been run on 3.14 so far.
 
@@ -148,8 +148,8 @@ Some draft code was written early in the first session, before the plan existed.
 
 0. *(done)* Repository layout, `spec/v1/` schemas and samples, `cedarwoodcommon` (files, apps, volumes, metadata, local API base) and `flickrcommon` (exchange, client, match) with contract tests
 1. *(done)* Config, databases (`state.db` + `catalog.db`, compact schema, skip log as a view, housekeeping, running totals, size-budget tests), scanner (quick and full rescans)
-2. *(done, waiting for review)* Flickr client (persistent gzip connections, HEAD pool) + safety allowlist test
-3. *(3a catalog and 3b HEIC done; 3c matcher next)* Metadata reader, HEIC converter, catalog, matcher, with tests for bursts, edited copies, missing dates, HEIC/JPG twins and Live Photo clips
+2. *(done)* Flickr client (persistent gzip connections, HEAD pool) + safety allowlist test
+3. *(done, waiting for review)* Metadata reader, HEIC converter, catalog, matcher, with tests for bursts, edited copies, missing dates, HEIC/JPG twins and Live Photo clips
 4. Shared folder and regular sharing, other-apps exchange (tombstones, aliases, FOR-OTHER-APPS.md) (incl. shared settings, known drives, drive file indexes), API budget, one-time new-computer package, with the n-computer simulation tests
 5. Engine, recording upload statistics, with the memory rules, self-restart and soak test
 6. Backups and start-up recovery, plus the footprint report and footprint test

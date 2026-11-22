@@ -466,3 +466,15 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Pictures over 150 megapixels are refused** before decoding (about 600 MB decoded) and wait under Problems, which keeps the memory rule.
 - **Not installed is its own error** (`HeicUnavailable`), apart from a damaged file (`HeicError`), so the engine can show "HEIC support isn't installed" instead of a file problem.
 - `available()` uses `find_spec`, so the health check never loads the libraries.
+
+**62. Choices made for the matcher** (part 3c, 21 Nov 2026).
+- **It waits for the catalog.** Nothing is checked until the library has been read completely (or a snapshot loaded), so no file is wrongly treated as new.
+- **It reads each file's header itself** (real type, date taken, display dimensions) and records them in the file index; the scanner never does. A file that isn't a supported type becomes "Unsupported format".
+- **A file it can't check right now stays "waiting".** An unreadable file or an unplugged folder is deferred without changing anything, and the rest of that folder is skipped for the pass so one missing drive can't hold up the others. A failed size lookup (network) also leaves the file waiting; it is never decided on missing information.
+- **Size lookups ask the image server only when the metadata alone isn't conclusive**, at most 6 candidates, never for tombstones (they can't be fetched; a tombstone's stored size is used if known). A missing original counts as "not the same size".
+- **Uncertain files keep their candidates in the `review` table in both settings.** With *Hold in Review* the file is "In Review"; with *Skip* it is "Possible match on Flickr" with the first candidate as its Flickr ID. Switching the setting moves files between the two and uploads nothing, so the Review tab shows only files whose status is "In Review".
+- **Why a file is in Review:** only tombstones similar → "Possibly deleted on Flickr"; several similar → "Several candidates"; otherwise "Similar, not confirmed".
+- **HEIC and exported JPG twins:** after the Flickr check finds nothing, a file is skipped as "Duplicate of a local file" if an earlier twin (same date and dimensions, one HEIC, one JPG) is already waiting to upload, claimed or uploading. The first one checked is kept.
+- **The user's choices are the only way out of Review or "Deleted on Flickr":** "Same, skip", "Upload anyway" and "Upload again" refuse files in any other state.
+- **Another computer's ledger is a hook for now** (step 4 supplies it). It's consulted only for files whose fingerprint is known.
+- **Queries on the work queue state `status <= 4` as well as the exact status,** because SQLite only uses a partial index when the query repeats its condition.
