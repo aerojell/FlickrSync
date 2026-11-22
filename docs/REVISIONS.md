@@ -588,3 +588,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R98 · Nov 21 · "go" (after Build 1c)
 
 **Result:** Part 1d built: `flickrsync/scanner.py` (quick and full rescans, add/remove folder with nesting refused, size limits, unplugged-drive protection, recent-file wait, skip-log archive on removal) with 27 tests. 277 quick tests pass. Decision #59.
+
+## R99 · Nov 21 · "A" (1d approved, start step 2)
+
+**Result:** 1d marked reviewed. Step 2 built: `flickrsync/flickr.py` (allowlist, write-only login, library page reads, upload fields and machine tags) with 8 tests. 286 quick tests pass. No new decisions: it follows PLAN.md's build order.

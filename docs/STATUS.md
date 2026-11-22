@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-21: build step 0 is done. Build step 1 is under way: parts 1a–1d are done; 1d is waiting for review.**
+**As of 2026-11-21: build steps 0 and 1 are done. Step 2 is built and waiting for review.**
 
 ## Build progress
 
@@ -98,14 +98,23 @@ Step 1 is done in four parts, each followed by a review stop (decision #54):
   - **Idle housekeeping:** free pages returned to the disk, write-ahead logs folded in and truncated, and a full `VACUUM` when over 20% of a file is free, only when idle and on power.
   - **Nightly housekeeping:** totals rebuild; raw upload statistics older than 14 days rolled into one row per local day and kind (sums kept exactly, merged if a day is rolled twice), daily rows kept a year; activity hours kept 90 days; events capped at the newest 2,000; `PRAGMA optimize`.
   - When these run is the engine's job (step 5); 1c provides the functions.
-- **1d: done, waiting for review.** `flickrsync/scanner.py`. **278 quick tests pass on Windows (Python 3.14.10)**; 2 are skipped there (Linux symlinks, and the slow tests).
+- **1d: done (reviewed).** `flickrsync/scanner.py`. **278 quick tests pass on Windows (Python 3.14.10)**; 2 are skipped there (Linux symlinks, and the slow tests).
   - **Quick rescan:** known subfolders are checked by modification time, page by page from the database; only changed ones are listed, and new subfolders are listed in full. **Full rescan:** everything is listed; folders no longer there are removed. FAT drives, a first scan and "Full rescan" always go full.
   - **Files:** only photos, videos and camera RAW are recorded. New files start as "waiting to be checked"; RAW, empty and too-large files go straight to Skipped. A file whose size or time changed is reset for re-checking. Files under 2 minutes old wait, and their folder is listed again next time.
   - **Safety for unplugged drives:** a folder that doesn't answer, or a populated folder that lists as empty, changes nothing. Folder links (symlinks and Windows junctions) aren't followed.
   - **Removal:** files that disappeared leave the index; skipped ones move to `skip_archive` first. `add_folder` refuses nested and repeated folders; `remove_folder` keeps the skip log.
   - `apply_size_limits` re-applies changed size settings. A scan can be stopped between subfolders.
   - Not in the scanner: dates and fingerprints (step 3 and the uploader), and *when* scans run (the engine, step 5).
-- **Step 1 is complete once 1d is reviewed.**
+- **Step 1 is complete.**
+
+Step 2 (one part, then a review stop):
+
+- **2: done, waiting for review.** `flickrsync/flickr.py`, on top of `flickrcommon.flickrclient` (which already had the allowlist mechanism, 429 back-off, streaming upload and HEAD checks from 0c). **286 quick tests pass on Windows (Python 3.14.10).**
+  - **Allowlist:** exactly `flickr.test.login`, `flickr.people.getPhotos` and upload. Anything else, including delete, set-meta, album and replace names, is refused before a request is built (tested; nothing reaches the fake server).
+  - **Login:** asks for `write`; a grant of any other level is refused.
+  - **Library reads:** `get_photos_page` (500 per page, optional upload-date window, the extras the catalog needs, plain-typed items) and `test_login`.
+  - **Uploads:** `upload_params` builds the privacy flags, the user's tags and the two machine tags (`flickrsync:sha1`, `flickrsync:by`); `upload` streams from an open file.
+  - The safety scan already covers `flickrsync/` and passes with the new file.
 
 **Running the tests on Windows:** `python -m unittest discover -s tests` from the repository folder. Python was installed with winget for the current user; open a new terminal so it's on PATH, or use `%LOCALAPPDATA%\Programs\Python\Python314\python.exe`. The code avoids anything newer than Python 3.10, but it has only been run on 3.14 so far.
 
@@ -132,8 +141,8 @@ Some draft code was written early in the first session, before the plan existed.
 ## Next steps (build order from PLAN.md)
 
 0. *(done)* Repository layout, `spec/v1/` schemas and samples, `cedarwoodcommon` (files, apps, volumes, metadata, local API base) and `flickrcommon` (exchange, client, match) with contract tests
-1. *(in progress, see Build progress above)* Config, databases (`state.db` + `catalog.db`, compact schema, skip log as a view, housekeeping, running totals, size-budget tests), scanner (quick and full rescans)
-2. Flickr client (persistent gzip connections, HEAD pool) + safety allowlist test
+1. *(done)* Config, databases (`state.db` + `catalog.db`, compact schema, skip log as a view, housekeeping, running totals, size-budget tests), scanner (quick and full rescans)
+2. *(done, waiting for review)* Flickr client (persistent gzip connections, HEAD pool) + safety allowlist test
 3. Metadata reader, HEIC converter, catalog, matcher, with tests for bursts, edited copies, missing dates, HEIC/JPG twins and Live Photo clips
 4. Shared folder and regular sharing, other-apps exchange (tombstones, aliases, FOR-OTHER-APPS.md) (incl. shared settings, known drives, drive file indexes), API budget, one-time new-computer package, with the n-computer simulation tests
 5. Engine, recording upload statistics, with the memory rules, self-restart and soak test
