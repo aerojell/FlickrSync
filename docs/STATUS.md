@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-21: build step 0 is done. Build step 1 is under way: part 1a is done (committed as "Build 1a"), plus a second choice for uncertain matches; 1b is next.**
+**As of 2026-11-21: build step 0 is done. Build step 1 is under way: parts 1a and 1b are done; 1b is waiting for review.**
 
 ## Build progress
 
@@ -76,14 +76,22 @@ Step 0 is done in four parts, each followed by a review stop:
 
 Step 1 is done in four parts, each followed by a review stop (decision #54):
 
-- **1a: done.** `flickrsync/config.py`. **220 quick tests pass on Windows (Python 3.14.10)**; 1 is skipped there because it needs Linux symlinks.
+- **1a: done (reviewed, committed as "Build 1a" and "Build 1a uncertain option").** `flickrsync/config.py`. 221 quick tests passed at that point.
   - **Data folder:** `%APPDATA%\FlickrSync`, `~/Library/Application Support/FlickrSync` or `~/.config/flickrsync`. `FLICKRSYNC_DATA` overrides it (tests use this). It's refused if it points inside the code folder.
   - **`settings.json`:** 14 shared settings (privacy, tags, upload order, photo/video types and size limits, uncertain matches, people tags, claim wait, re-read interval, backup interval, cap and Drive copy) and 7 for this computer (name, Google Drive location, speed cap, uploads at the same time, rescan intervals, start at login). Each shared change records its time and computer; `adopt` takes another computer's change only if it's newer (equal times: the larger computer ID wins). Invalid values in the file fall back to the default and are reported; unknown keys from a newer version are kept; a newer major file format stops start-up.
   - **`identity.json`:** a random 6-character computer ID and a 16-character hash of this machine's ID (Windows MachineGuid, macOS hardware UUID, Linux `machine-id`). A data folder copied to another machine is flagged as moved and isn't rewritten until the user makes it a new computer.
   - **`login.json`:** API key, secret and token; never in the object's printed form; only the owner may read it on macOS and Linux. Its key fingerprint (an 8-character hash) is for heartbeats.
   - **Single-instance lock** on `flickrsync.lock`, released by the operating system if FlickrSync crashes.
   - **Uncertain matches (user's choice, decision #56):** **Hold in Review** (default) or **Skip as a possible match**. Either way they're never uploaded automatically. Spec v1.5 adds the matching lookup reason. The matcher (step 3) and the Skipped tab (step 9) will use it.
-- **1b: next.** `db.py`: both databases, schema with the new `dirs` table, codes, forward-only migrations, size-budget and query-plan tests.
+- **1b: done.** `flickrsync/db.py`. **240 quick tests pass on Windows (Python 3.14.10)**; 1 is skipped there because it needs Linux symlinks.
+  - **`state.db`:** `folders`, `dirs`, `files` (subfolder + name), `review` (candidates packed 8 bytes each), `skip_archive`, `events`, `state`, `upload_stats`, `upload_days`, `activity_hours`, and the local API's `api_apps`. **`catalog.db`:** exactly the snapshot's four tables (checked column for column against `snapshot.sql`) plus the matching indexes. It's attached as `cat`.
+  - **Codes with their labels in code:** file status (the "still to do" ones are 0–4, so one partial index covers the queue), skip reason (including **Possible match on Flickr**), match method, kind, format, event level, folder mode, why a file is in Review.
+  - **Files on disk:** incremental vacuum and write-ahead logging set at creation, a 64 MB WAL limit, an `application_id` so a foreign database is refused, one connection per thread.
+  - **Versions:** each file has its format number. Migrations only move forward, each in its own transaction (a failed one rolls back), and only after the `before_migrate` hook has made a backup; an older FlickrSync refuses a migrated database with `NewerDatabase`.
+  - **Never in Google Drive:** refused inside the chosen Drive location or on a path with a Google Drive folder name, before anything is created.
+  - **Size budget at today's scale** (200k library items, 150k files in 20k subfolders, 40k archived skips, 14 days of statistics; built in about 3 s): **`state.db` 20.9 MB** (budget 45, plan's estimate ~32) and **`catalog.db` 20.9 MB** (budget 35, estimate ~25).
+  - **Query plans:** 23 queries the app depends on (catalog and tombstone lookups by date, title and fingerprint; the upload queue in date order; the Skipped tab by reason and time; folder scans) must use their indexes, with no full table scans and no extra sorting. A check makes sure the scan detector itself fires.
+  - **Bug found and fixed:** a database that failed to open (for example, too new) was left open, which on Windows locks the files.
 - **1c:** running totals (database triggers, nightly rebuild) and idle housekeeping.
 - **1d:** `scanner.py`.
 

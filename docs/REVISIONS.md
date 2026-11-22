@@ -570,3 +570,9 @@ The same documents were also saved to the Flickr Uploader project.
 - Part 1a was committed as **Build 1a**.
 - The shared setting **Uncertain matches** now offers **Hold in Review** (default) or **Skip as a possible match**; uncertain matches are still never uploaded automatically. PLAN.md (decisions table, matching rules, shared settings, skip log), CLAUDE.md's rule 8 wording, and spec **v1.5** (a `possible_match` lookup reason with `flickr_ids`, schema, sample, contract test) were updated. 221 quick tests pass. Decision #56.
 
+## R95 · Nov 21 · "commit code as Build 1a uncertain option", then "go" for part 1b
+
+**Result:**
+- The uncertain-match option was committed as **Build 1a uncertain option**.
+- **Part 1b built:** `flickrsync/db.py` (both databases, codes, forward-only migrations with a backup hook, refusal inside Google Drive) with tests, plus full-scale size-budget and query-plan tests: `state.db` 20.9 MB and `catalog.db` 20.9 MB against budgets of 45 and 35 MB. 240 quick tests pass. One bug was found and fixed: a failed open left the files locked on Windows. Decision #57.
+

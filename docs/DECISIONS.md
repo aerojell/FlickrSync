@@ -425,3 +425,11 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Spec v1.5 (additive):** a lookup can answer `skipped` with reason `possible_match` and the candidates in `flickr_ids`. The schema requires `flickr_ids` for that reason; the sample shows one. The snapshot's `meta.format_minor` follows to 5. *Why:* other apps must be able to tell a possible match from a certain one.
 - *Rejected:* "treat as already on Flickr" without a separate reason, because the dashboard and other apps would then show uncertain matches as certain.
 
+**57. Choices made while building `db.py`** (part 1b, 21 Nov 2026).
+- **`catalog.db` uses the snapshot's tables unchanged,** with matching indexes added. *Why:* writing the shared snapshot becomes a straight copy, and reading one needs no conversion.
+- **File statuses still to do are numbered 0–4,** so the queue's partial index is `WHERE status <= 4` and queries name that condition, which SQLite needs in order to use a partial index.
+- **Review candidates are packed into one blob** (8 bytes per Flickr ID) instead of a separate table, because there are only a few per file and they're always read together.
+- **An `application_id` marks both files as FlickrSync's,** so a foreign or damaged database is refused instead of being used or migrated.
+- **Migrations require the backup hook.** Without it, opening a database that needs migrating fails, so a migration can never run without a backup first.
+- **The size-budget and query-plan tests run with the quick tests** (about 3 s), so the budgets are checked on every run rather than only before a release.
+
