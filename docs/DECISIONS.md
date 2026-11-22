@@ -406,3 +406,16 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Import direction is checked twice:** statically (including `importlib.import_module` and `__import__`) and by importing each package in a fresh Python. Pillow and pillow-heif are allowed only in `flickrsync`, and only inside functions.
 - **Python 3.10 is checked without installing it:** the parser's 3.10 mode plus a list of newer standard-library names. *Rejected for now:* installing a second Python just for tests. Running the suite once on a real 3.10 is noted in STATUS.md.
 
+**54. How build step 1 is done** (user approved Claude's proposal, 21 Nov 2026).
+- **Four parts with a review after each:** 1a `config.py`; 1b `db.py` (schema, migrations, size-budget tests); 1c running totals and housekeeping; 1d `scanner.py`.
+- **A `dirs` table, and files stored as subfolder + file name.** Quick rescans need each subfolder's modification time, which had no table. Storing each subfolder's path once also makes `state.db` smaller than repeating the path inside the folder on every file. The full path is rebuilt by a join when needed. PLAN.md's database rules, indexes and Storage table were updated first.
+- **Running totals are kept by database triggers,** so every status change updates the counters in the same transaction, whatever code made it. *Rejected:* updating them in Python, which is slightly faster for bulk scans but easier to get out of step.
+- **Size-budget scale:** 150k file rows (most of them skipped) plus 40k `skip_archive` rows for files that have since gone, 190k skip entries in all. PLAN.md's wording was clarified.
+
+**55. Choices made while building `config.py`** (part 1a, 21 Nov 2026).
+- **Three small files instead of one:** `settings.json`, `identity.json` and `login.json`. *Why:* the Google Drive backup copy must leave the login out, and the identity must survive a settings reset.
+- **Equal change times are settled by the larger computer ID,** so every computer picks the same winner.
+- **Computer IDs are 6 hex characters,** as in the spec's examples, chosen to avoid IDs already seen in the shared folder.
+- **The machine fingerprint is a hash of the operating system's own machine ID,** never the raw value. If the data folder turns up on another machine, FlickrSync flags it and waits for the user instead of rewriting the identity.
+- **Settings from a newer version are kept, not dropped,** so going back a version and forward again loses nothing.
+

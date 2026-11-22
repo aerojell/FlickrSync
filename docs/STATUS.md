@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-21: build step 0 is done (parts 0a–0d); 0d is waiting for review. Step 1 is next.**
+**As of 2026-11-21: build step 0 is done. Build step 1 is under way: part 1a is done and waiting for review.**
 
 ## Build progress
 
@@ -64,7 +64,7 @@ Step 0 is done in four parts, each followed by a review stop:
     - tested against a fake HTTP server on `127.0.0.1`; nothing talks to Flickr
   - **`match.py`:** the rules table from PLAN.md as pure functions: exact, strong, HEIC, video (±26 h, compatible dimensions), size check (asks the caller for at most 6 sizes), tombstones (library items first, so the kept copy of a deleted duplicate wins), aliases, Review otherwise. Also `local_twins` for HEIC/JPG pairs.
   - **Contract tests** check the ledger, decision and heartbeat output against the schemas, that the snapshot tables equal `snapshot.sql` column for column, and that the readers get exactly the manifest's counts from every sample.
-- **0d: done.** **204 quick tests pass on Windows (Python 3.14.10)**; 1 is skipped there because it needs Linux symlinks.
+- **0d: done (reviewed, committed as "Build 0d").** 204 quick tests passed at that point.
   - **`tests/codescan.py`**, a test-only set of source checks, each with its own tests on deliberately bad code (`tests/test_codescan.py`), so a check can't pass by finding nothing.
   - **Safety scan** (`tests/test_safety.py`) over `cedarwoodcommon/`, `flickrcommon/`, `flickrsync/` and `run.py`:
     - no Flickr method names at all in the shared packages; in FlickrSync only `flickr.test.login` and `flickr.people.getPhotos`
@@ -73,6 +73,19 @@ Step 0 is done in four parts, each followed by a review stop:
   - **Dependency direction:** `cedarwoodcommon` imports only the standard library; `flickrcommon` adds `cedarwoodcommon`; `flickrsync` adds both, plus Pillow and pillow-heif only inside functions. `importlib.import_module` and `__import__` count too. A second test imports every module of each package in a fresh Python and checks nothing above it got loaded.
   - **Python 3.10:** every file in the packages and the tests must parse as 3.10, and must not use standard-library names added later (`datetime.UTC`, `tomllib`, `typing.Self`, `itertools.batched` and others). This catches most problems without a 3.10 install; running the tests on a real 3.10 is still worth doing once.
   - **Contract coverage for step 0:** everything the packages write (`app.json`, `status.json`, pairing replies, errors, ledger, decisions, heartbeats, snapshots) is checked against the schemas, and every sample file is read back with the manifest's counts. The local API's other replies (lookup, uploads, changes) are written by FlickrSync's server in step 9 and get their contract tests then.
+
+Step 1 is done in four parts, each followed by a review stop (decision #54):
+
+- **1a: done.** `flickrsync/config.py`. **220 quick tests pass on Windows (Python 3.14.10)**; 1 is skipped there because it needs Linux symlinks.
+  - **Data folder:** `%APPDATA%\FlickrSync`, `~/Library/Application Support/FlickrSync` or `~/.config/flickrsync`. `FLICKRSYNC_DATA` overrides it (tests use this). It's refused if it points inside the code folder.
+  - **`settings.json`:** 14 shared settings (privacy, tags, upload order, photo/video types and size limits, uncertain matches, people tags, claim wait, re-read interval, backup interval, cap and Drive copy) and 7 for this computer (name, Google Drive location, speed cap, uploads at the same time, rescan intervals, start at login). Each shared change records its time and computer; `adopt` takes another computer's change only if it's newer (equal times: the larger computer ID wins). Invalid values in the file fall back to the default and are reported; unknown keys from a newer version are kept; a newer major file format stops start-up.
+  - **`identity.json`:** a random 6-character computer ID and a 16-character hash of this machine's ID (Windows MachineGuid, macOS hardware UUID, Linux `machine-id`). A data folder copied to another machine is flagged as moved and isn't rewritten until the user makes it a new computer.
+  - **`login.json`:** API key, secret and token; never in the object's printed form; only the owner may read it on macOS and Linux. Its key fingerprint (an 8-character hash) is for heartbeats.
+  - **Single-instance lock** on `flickrsync.lock`, released by the operating system if FlickrSync crashes.
+  - **Open question:** PLAN.md lists "uncertain-match handling" as a shared setting, but safety rule 8 says uncertain matches always go to Review. It's in place with "review" as its only value. Is a second choice wanted (for example "treat as already on Flickr")?
+- **1b: next.** `db.py`: both databases, schema with the new `dirs` table, codes, forward-only migrations, size-budget and query-plan tests.
+- **1c:** running totals (database triggers, nightly rebuild) and idle housekeeping.
+- **1d:** `scanner.py`.
 
 **Running the tests on Windows:** `python -m unittest discover -s tests` from the repository folder. Python was installed with winget for the current user; open a new terminal so it's on PATH, or use `%LOCALAPPDATA%\Programs\Python\Python314\python.exe`. The code avoids anything newer than Python 3.10, but it has only been run on 3.14 so far.
 
@@ -97,8 +110,8 @@ Some draft code was written early in the first session, before the plan existed.
 
 ## Next steps (build order from PLAN.md)
 
-0. *(done, see Build progress above)* Repository layout, `spec/v1/` schemas and samples, `cedarwoodcommon` (files, apps, volumes, metadata, local API base) and `flickrcommon` (exchange, client, match) with contract tests
-1. Config, databases (`state.db` + `catalog.db`, compact schema, skip log as a view, housekeeping, running totals, size-budget tests), scanner (quick and full rescans)
+0. *(done)* Repository layout, `spec/v1/` schemas and samples, `cedarwoodcommon` (files, apps, volumes, metadata, local API base) and `flickrcommon` (exchange, client, match) with contract tests
+1. *(in progress, see Build progress above)* Config, databases (`state.db` + `catalog.db`, compact schema, skip log as a view, housekeeping, running totals, size-budget tests), scanner (quick and full rescans)
 2. Flickr client (persistent gzip connections, HEAD pool) + safety allowlist test
 3. Metadata reader, HEIC converter, catalog, matcher, with tests for bursts, edited copies, missing dates, HEIC/JPG twins and Live Photo clips
 4. Shared folder and regular sharing, other-apps exchange (tombstones, aliases, FOR-OTHER-APPS.md) (incl. shared settings, known drives, drive file indexes), API budget, one-time new-computer package, with the n-computer simulation tests

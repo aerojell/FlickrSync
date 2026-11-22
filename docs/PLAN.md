@@ -359,8 +359,9 @@ Each computer keeps two SQLite files in its data folder:
 **Storage rules**
 - **Paths stored once.**
   - A `folders` table holds each folder: id, path, mode (watched / upload once), and for upload-once folders the date added, the date first completed, and the date and result of the last rescan.
-  - Files are stored as `folder_id` + the path relative to that folder, with an integer `id` primary key and a unique index on (folder_id, relative path).
-  - Every other table (review, skip log, upload statistics) refers to files by `id`, or by `folder_id` + relative path where the entry has to outlive the file.
+  - A `dirs` table holds each subfolder once: id, folder_id, its path inside the folder, and its modification time at the last scan (which quick rescans compare). About 20k rows at today's scale.
+  - Files are stored as `dir_id` + file name, with an integer `id` primary key and a unique index on (dir_id, name). The path inside the folder is rebuilt by a join when a ledger line, the skip log or the dashboard needs it.
+  - Every other table (review, skip log, upload statistics) refers to files by `id`, or by `folder_id` + relative path where the entry has to outlive the file (`skip_archive`).
 - **Numbers as numbers:**
   - Flickr IDs are `INTEGER`.
   - SHA-1 fingerprints are 20-byte `BLOB`s.
@@ -376,7 +377,8 @@ Each computer keeps two SQLite files in its data folder:
 - **Only the indexes the app needs:**
   - catalog: date taken; title (NOCASE); fingerprint (partial: only rows that have one)
   - tombstones and aliases: date taken; title (NOCASE); fingerprint (partial)
-  - files: (folder_id, relative path) unique; status (partial: only waiting/working rows); fingerprint (partial: only hashed files)
+  - dirs: (folder_id, path) unique
+  - files: (dir_id, name) unique; status (partial: only waiting/working rows); fingerprint (partial: only hashed files)
   - files: skip reason + time (partial: only skipped rows), for the Skipped tab's filter and paging
 - **Fingerprints only when needed.** Files matched to the library by metadata or file size are never hashed, so most rows have no fingerprint and add nothing to its index.
 
@@ -390,7 +392,7 @@ Each computer keeps two SQLite files in its data folder:
 **Shared-folder ledger.** Each computer compresses its own ledger month files once they're more than 3 months old (`<YYYY-MM>.jsonl` → `.jsonl.gz`). Readers handle both. Only the owner touches its files, so there are no conflicts. This keeps each computer's ledger to roughly 20 MB per 200k uploads instead of about 80 MB (each line carries the folder and path, per the spec).
 
 **Checking it**
-- **Size-budget tests:** the test suite builds synthetic databases at today's scale (200k catalog items, 150k files, 190k skipped files, 14 days of statistics). They fail if `state.db` goes over **45 MB** or `catalog.db` over **35 MB**, or if a query used by the dashboard does a full table scan where an index is expected.
+- **Size-budget tests:** the test suite builds synthetic databases at today's scale (200k catalog items; 150k files in 20k subfolders, most of them skipped; 40k `skip_archive` rows for files since gone, so 190k skip entries in all; 14 days of statistics). They fail if `state.db` goes over **45 MB** or `catalog.db` over **35 MB**, or if a query used by the dashboard does a full table scan where an index is expected.
 - **Visible size:** the Backups tab shows the database size, the size of each table and the free space. `run.py --footprint` prints the same, with the rest of the footprint (see *Storage*), using the `dbstat` virtual table where available, or page counts otherwise.
 
 ## Upload statistics and time estimate
@@ -750,6 +752,8 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 |---|---|---|---|
 | `state.db` | ~32 MB | 45 MB (test) | Compact schema (see *Database design and footprint*) |
 | `catalog.db` | ~25 MB | 35 MB (test) | Same; rebuildable, so only one copy kept locally. Includes tombstones and aliases (~40 bytes each) |
+| Subfolders (`dirs` in `state.db`) | ~1 MB (20k subfolders) | Part of the `state.db` budget | One row per subfolder of a watched or upload-once folder; deleted with its folder, or when a rescan finds the subfolder gone |
+| Settings and identity (`settings.json`, `identity.json`, `login.json`, `flickrsync.lock`) | < 20 KB | (fixed) | Replaced in one step, never appended; the lock file is empty |
 | Local API: paired apps (`api_apps` in `state.db`) | < 1 KB | 20 apps | One row per paired app (name, version, SHA-256 of the token, permission bits, times); a revoked app's row is deleted. Pending pairing requests are held only in memory (at most 5, gone after 10 minutes or a restart) |
 | Write-ahead logs | ~0–10 MB | 64 MB each | `journal_size_limit`, truncated when idle |
 | Local backups | ~250 MB | 2 GB (setting) | Retention 8 recent / 7 daily / 4 weekly; library list only in the 2 newest daily; compressed; skipped when nothing changed |
@@ -850,7 +854,7 @@ Summary of the savings built into the design. Each item is described in full in 
 - **Lean updates:**
   - **Polling:** every 3 seconds while the tab is visible, every 30 seconds when it's hidden, and not at all when it's closed.
   - **Only changes are sent.** The status call sends only the parts that changed since the browser's last version number. Lists (recent uploads, problems, activity) refresh every 15 seconds.
-  - **Running totals.** Totals are kept as counters, updated as files change status, so the dashboard never recounts 150k rows. **Each folder has its own counters** too (checked, uploaded, already on Flickr, skipped, in Review, problems), which drive the Folders tab's progress bars and the move to **Completed** without any counting query. All counters are rebuilt from scratch nightly to stay exact.
+  - **Running totals.** Totals are kept as counters, updated by database triggers in the same transaction as each file's status change (whatever code made it), so the dashboard never recounts 150k rows. **Each folder has its own counters** too (checked, uploaded, already on Flickr, skipped, in Review, problems), which drive the Folders tab's progress bars and the move to **Completed** without any counting query. All counters are rebuilt from scratch nightly to stay exact.
 - **Folders** also lists **Requested by other apps**: each request with its app, files, progress and **Cancel the rest**.
 - **Settings › Your other photo apps** also shows pairing requests (**Allow** / **Check only** / **Deny**) and paired apps with their permissions and **Revoke**.
 - **Security:** the dashboard listens on 127.0.0.1 only, checks the Host header, and requires a custom header on every POST, which blocks other websites and DNS rebinding.

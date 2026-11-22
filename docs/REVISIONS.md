@@ -557,3 +557,10 @@ The same documents were also saved to the Flickr Uploader project.
 - Part 0c was committed as **Build 0c**.
 - **Part 0d built:** `tests/codescan.py` with the safety scan for Flickr method names, the import-direction check and the Python 3.10 check, each tested on deliberately bad code. 204 quick tests pass on Windows. Build step 0 is complete. Decision #53.
 
+## R93 · Nov 21 · "commit code as Build 0d", then "go" for step 1 and its three recommendations
+
+**Result:**
+- Part 0d was committed as **Build 0d**.
+- Claude proposed step 1 in four parts with three recommendations (a `dirs` table with files stored as subfolder + name; running totals by triggers; the size-test scale); the user accepted all three. PLAN.md was updated first. Decision #54.
+- **Part 1a built:** `flickrsync/config.py` (data folder, settings with newest-change-wins, identity with machine fingerprint, Flickr login file, single-instance lock). 220 quick tests pass on Windows. One open question recorded: the "uncertain-match handling" setting has only one allowed value. Decision #55.
+
