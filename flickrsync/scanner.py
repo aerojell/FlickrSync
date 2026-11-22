@@ -1,0 +1,437 @@
+"""Folder scanning (PLAN.md -> *Folders and drives*).
+
+* **Quick rescan:** only subfolders whose modification time changed since the
+  last scan are listed again. New, deleted and renamed files change their
+  folder's time, so they're found. Subfolders that appeared are listed in full.
+* **Full rescan:** every subfolder is listed. This also catches photos edited
+  in place (they change the file's time, not the folder's). FAT drives always
+  get full rescans, because their folder times aren't reliable.
+* Only files whose size or modified time changed are touched. Local files are
+  only listed and ``stat``-ed, never opened or modified (safety rule 4).
+* Memory stays flat: one directory's listing at a time, subfolders found by an
+  explicit stack, "seen" marks kept in a temporary SQLite table.
+* A previously populated folder that looks empty, or whose drive stops
+  answering, is treated as unplugged: its records are kept.
+* Files modified in the last 2 minutes wait for the next scan, and their
+  subfolder is listed again then even if its time hasn't changed.
+
+The scanner only fills the file index (status "waiting to be checked", or
+"skipped" for unsupported, empty and too-large files). Dates, dimensions and
+fingerprints come later (matcher, uploader).
+
+Standard library only; Python 3.10+.
+"""
+from __future__ import annotations
+
+import os
+import sqlite3
+import stat
+from collections import deque
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Deque, Dict, List, Optional, Sequence, Tuple
+
+from cedarwoodcommon import volumes
+
+from .db import KIND, MODE, REASON, STATUS, Database
+
+RECENT_SECONDS = 120  #: files newer than this wait for the next scan
+PHOTO_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff", ".heic", ".heif"})
+VIDEO_EXTENSIONS = frozenset({".mp4", ".mov", ".m4v", ".avi", ".wmv", ".mpg", ".mpeg", ".3gp", ".mts", ".m2ts"})
+#: Camera RAW: recorded in the skip log as "Unsupported format".
+RAW_EXTENSIONS = frozenset({".cr2", ".cr3", ".crw", ".nef", ".nrw", ".arw", ".srf", ".sr2", ".dng", ".raf",
+                            ".orf", ".rw2", ".pef", ".srw", ".raw", ".3fr", ".erf", ".kdc", ".mrw", ".x3f"})
+#: Subfolders never entered.
+SKIP_DIRS = frozenset({"$recycle.bin", "system volume information", "@eadir", "lost+found"})
+_CHUNK = 500
+
+
+@dataclass(frozen=True)
+class Limits:
+    """Largest file sizes in bytes (settings ``max_photo_mb`` / ``max_video_mb``)."""
+    photo: int = 200 << 20
+    video: int = 1024 << 20
+
+    @classmethod
+    def from_settings(cls, settings) -> "Limits":
+        return cls(settings.get("max_photo_mb") << 20, settings.get("max_video_mb") << 20)
+
+
+@dataclass
+class ScanResult:
+    status: str = "ok"  #: "ok", "offline" (nothing changed) or "stopped" (partly done)
+    full: bool = False
+    dirs_listed: int = 0
+    new: int = 0
+    changed: int = 0
+    removed: int = 0
+    waiting: int = 0  #: too recent, left for the next scan
+    errors: int = 0
+
+
+class FolderError(ValueError):
+    """A folder can't be added (message is shown to the user)."""
+
+
+# --------------------------------------------------------------------------- classification
+
+
+def classify(name: str, size: int, limits: Limits) -> Optional[Tuple[Optional[int], int, Optional[int]]]:
+    """``(kind, status, reason)`` for a file, or None if it isn't a photo, video or RAW
+    (documents, sidecars and system files aren't logged)."""
+    ext = os.path.splitext(name)[1].lower()
+    if ext in PHOTO_EXTENSIONS:
+        kind, cap = KIND.photo, limits.photo
+    elif ext in VIDEO_EXTENSIONS:
+        kind, cap = KIND.video, limits.video
+    elif ext in RAW_EXTENSIONS:
+        return None, STATUS.SKIPPED, REASON.UNSUPPORTED
+    else:
+        return None
+    if size == 0:
+        return kind, STATUS.SKIPPED, REASON.EMPTY
+    if size > cap:
+        return kind, STATUS.SKIPPED, REASON.TOO_LARGE
+    return kind, STATUS.PENDING, None
+
+
+def apply_size_limits(database: Database, limits: Limits, now: int) -> int:
+    """After the size settings change: move waiting files over a limit to Skipped, and
+    skipped files that now fit back to waiting. Returns how many changed."""
+    n = 0
+    with database.transaction() as con:
+        n += con.execute(
+            "UPDATE files SET status = ?, reason = ?, status_t = ? WHERE status IN (?, ?) AND "
+            "((kind = ? AND size > ?) OR (kind = ? AND size > ?))",
+            (STATUS.SKIPPED, REASON.TOO_LARGE, now, STATUS.PENDING, STATUS.QUEUED,
+             KIND.photo, limits.photo, KIND.video, limits.video)).rowcount
+        n += con.execute(
+            "UPDATE files SET status = ?, reason = NULL, status_t = ? WHERE status = ? AND reason = ? AND "
+            "((kind = ? AND size <= ?) OR (kind = ? AND size <= ?))",
+            (STATUS.PENDING, now, STATUS.SKIPPED, REASON.TOO_LARGE,
+             KIND.photo, limits.photo, KIND.video, limits.video)).rowcount
+    return n
+
+
+# --------------------------------------------------------------------------- folders
+
+
+def _norm(path: str) -> str:
+    return os.path.normcase(os.path.abspath(path))
+
+
+def _inside(inner: str, outer: str) -> bool:
+    return inner == outer or inner.startswith(outer.rstrip("\\/") + os.sep)
+
+
+def add_folder(database: Database, path: str, mode: int, now: int) -> int:
+    """Add a watched or upload-once folder. Nested folders (one inside another, of either
+    kind) and repeats are refused. Returns the folder ID; the first scan is the caller's."""
+    if mode not in (MODE.WATCHED, MODE.ONCE):
+        raise FolderError("Unknown folder kind.")
+    shown = os.path.abspath(path)
+    if not os.path.isdir(shown):
+        raise FolderError(f"{shown} isn't a folder this computer can reach.")
+    new = _norm(shown)
+    for (other,) in database.con.execute("SELECT path FROM folders"):
+        old = _norm(other)
+        if old == new:
+            raise FolderError(f"{shown} is already added.")
+        if _inside(new, old) or _inside(old, new):
+            raise FolderError(f"{shown} and {other} are nested; one folder can't be inside another.")
+    info = volumes.volume_for_path(shown)
+    with database.transaction() as con:
+        cur = con.execute("INSERT INTO folders (path, vol, mode, added_t) VALUES (?,?,?,?)",
+                          (shown, (info.id or None) if info else None, mode, now))
+        return int(cur.lastrowid)
+
+
+def set_folder_mode(database: Database, folder_id: int, mode: int) -> None:
+    """Switch a folder between watched and upload once."""
+    database.con.execute("UPDATE folders SET mode = ? WHERE id = ?", (mode, folder_id))
+
+
+def remove_folder(database: Database, folder_id: int, now: int) -> None:
+    """Stop looking at a folder. Nothing on disk or Flickr changes; skip entries of its files
+    are kept in the archive."""
+    with database.transaction() as con:
+        _retire(con, "f.dir_id IN (SELECT id FROM dirs WHERE folder_id = ?)", (folder_id,), now)
+        con.execute("DELETE FROM dirs WHERE folder_id = ?", (folder_id,))
+        con.execute("DELETE FROM folders WHERE id = ?", (folder_id,))
+
+
+def _retire(con: sqlite3.Connection, where: str, args: Sequence, now: int) -> int:
+    """Remove file rows matching ``where`` (alias ``f``). Skipped ones go to ``skip_archive``
+    first, so the skip log stays permanent. Returns the number removed."""
+    con.execute(
+        "INSERT INTO skip_archive (folder_id, path, size, reason, how, flickr_id, peer, t) "
+        "SELECT d.folder_id, CASE WHEN d.path = '' THEN f.name ELSE d.path || '/' || f.name END, "
+        "f.size, f.reason, f.how, f.flickr_id, f.peer, ? "
+        f"FROM files f JOIN dirs d ON d.id = f.dir_id WHERE f.status = ? AND f.reason IS NOT NULL AND ({where})",
+        (now, STATUS.SKIPPED, *args))
+    ids = f"SELECT f.id FROM files f WHERE {where}"
+    con.execute(f"DELETE FROM review WHERE file_id IN ({ids})", args)
+    return con.execute(f"DELETE FROM files WHERE id IN ({ids})", args).rowcount
+
+
+# --------------------------------------------------------------------------- listing
+
+_Entry = Tuple[str, int, int]  # name, size, mtime
+
+
+def _list_dir(path: str) -> Tuple[List[str], List[_Entry], set, int]:
+    """``(subfolders, media files, names that couldn't be read, errors)`` of one directory.
+    Raises OSError if the directory itself can't be listed."""
+    subdirs: List[str] = []
+    files: List[_Entry] = []
+    unreadable: set = set()
+    errors = 0
+    with os.scandir(path) as it:
+        for entry in it:
+            name = entry.name
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    low = name.lower()
+                    if not name.startswith(".") and low not in SKIP_DIRS:
+                        subdirs.append(name)
+                    continue
+                if name.startswith((".", "~$")):
+                    continue
+                ext = os.path.splitext(name)[1].lower()
+                if ext not in PHOTO_EXTENSIONS and ext not in VIDEO_EXTENSIONS and ext not in RAW_EXTENSIONS:
+                    continue
+                if not entry.is_file():
+                    continue
+                st = entry.stat()
+                files.append((name, st.st_size, int(st.st_mtime)))
+            except OSError:
+                unreadable.add(name)
+                errors += 1
+    return subdirs, files, unreadable, errors
+
+
+def _join(rel: str, name: str) -> str:
+    return f"{rel}/{name}" if rel else name
+
+
+def _abs(root: str, rel: str) -> str:
+    return os.path.join(root, *rel.split("/")) if rel else root
+
+
+# --------------------------------------------------------------------------- the scan
+
+
+class _Scan:
+    def __init__(self, database: Database, folder_id: int, root: str, full: bool, now: int, limits: Limits,
+                 should_stop: Optional[Callable[[], bool]]):
+        self.db = database
+        self.con = database.con
+        self.folder_id = folder_id
+        self.root = root
+        self.full = full
+        self.now = now
+        self.limits = limits
+        self.should_stop = should_stop
+        self.result = ScanResult(full=full)
+
+    # -- helpers
+
+    def root_answers(self) -> bool:
+        try:
+            return os.path.isdir(self.root) and os.stat(self.root) is not None
+        except OSError:
+            return False
+
+    def had_files(self) -> bool:
+        return self.con.execute(
+            "SELECT 1 FROM files f JOIN dirs d ON d.id = f.dir_id WHERE d.folder_id = ? LIMIT 1",
+            (self.folder_id,)).fetchone() is not None
+
+    def dir_row(self, rel: str) -> Optional[Tuple[int, Optional[int]]]:
+        return self.con.execute("SELECT id, mtime FROM dirs WHERE folder_id = ? AND path = ?",
+                                (self.folder_id, rel)).fetchone()
+
+    def stopping(self) -> bool:
+        return bool(self.should_stop and self.should_stop())
+
+    # -- one directory
+
+    def list_one(self, rel: str) -> Optional[List[str]]:
+        """List one directory and bring its rows up to date. Returns the subfolders found
+        (None if the directory couldn't be read, or the whole folder looks unplugged)."""
+        path = _abs(self.root, rel)
+        try:
+            before = int(os.stat(path).st_mtime)
+            subdirs, files, unreadable, errors = _list_dir(path)
+        except OSError:
+            self.result.errors += 1
+            return None
+        self.result.errors += errors
+        if rel == "" and not subdirs and not files and not unreadable and self.had_files():
+            self.result.status = "offline"  # populated before, empty now: assume unplugged
+            return None
+        self.result.dirs_listed += 1
+        recent = False
+        with self.db.transaction() as con:
+            row = self.dir_row(rel)
+            if row is None:
+                dir_id = int(con.execute("INSERT INTO dirs (folder_id, path) VALUES (?, ?)",
+                                         (self.folder_id, rel)).lastrowid)
+            else:
+                dir_id = row[0]
+            existing: Dict[str, Tuple[int, int, int, int]] = {
+                name: (fid, size, mtime, status) for fid, name, size, mtime, status in con.execute(
+                    "SELECT id, name, size, mtime, status FROM files WHERE dir_id = ?", (dir_id,))}
+            found = set()
+            for name, size, mtime in files:
+                found.add(name)
+                if self.now - mtime < RECENT_SECONDS:
+                    recent = True
+                    self.result.waiting += 1
+                    continue
+                old = existing.get(name)
+                cls = classify(name, size, self.limits)
+                if cls is None:
+                    continue
+                kind, status, reason = cls
+                if old is None:
+                    con.execute(
+                        "INSERT INTO files (dir_id, name, size, mtime, kind, status, status_t, reason) "
+                        "VALUES (?,?,?,?,?,?,?,?)", (dir_id, name, size, mtime, kind, status, self.now, reason))
+                    self.result.new += 1
+                elif (old[1], old[2]) != (size, mtime) and old[3] != STATUS.UPLOADING:
+                    con.execute(
+                        "UPDATE files SET size=?, mtime=?, kind=?, fmt=NULL, taken=NULL, width=NULL, height=NULL, "
+                        "sha1=NULL, status=?, status_t=?, reason=?, how=NULL, flickr_id=NULL, peer=NULL, "
+                        "dup_id=NULL WHERE id=?", (size, mtime, kind, status, self.now, reason, old[0]))
+                    con.execute("DELETE FROM review WHERE file_id = ?", (old[0],))
+                    self.result.changed += 1
+            gone = [v[0] for n, v in existing.items() if n not in found and n not in unreadable]
+            for i in range(0, len(gone), _CHUNK):
+                part = gone[i:i + _CHUNK]
+                marks = ",".join("?" * len(part))
+                self.result.removed += _retire(con, f"f.id IN ({marks})", part, self.now)
+            # A too-recent file keeps this folder's time unset, so the next quick rescan lists it again.
+            con.execute("UPDATE dirs SET mtime = ? WHERE id = ?", (None if recent else before, dir_id))
+            con.execute("INSERT OR IGNORE INTO scan_seen (dir_id) VALUES (?)", (dir_id,))
+        return subdirs
+
+    def drop_dir(self, dir_id: int) -> None:
+        with self.db.transaction() as con:
+            self.result.removed += _retire(con, "f.dir_id = ?", (dir_id,), self.now)
+            con.execute("DELETE FROM dirs WHERE id = ?", (dir_id,))
+
+    # -- walks
+
+    def new_tree(self, stack: Deque[str]) -> None:
+        """List directories from ``stack`` and everything below them."""
+        while stack:
+            if self.stopping():
+                self.result.status = "stopped"
+                return
+            rel = stack.pop()
+            subdirs = self.list_one(rel)
+            if self.result.status == "offline":
+                return
+            if subdirs is None:
+                row = self.dir_row(rel)  # unreadable: keep what we know
+                if row:
+                    self.con.execute("INSERT OR IGNORE INTO scan_seen (dir_id) VALUES (?)", (row[0],))
+                    self.keep_below(rel)  # its subfolders stay as they were
+                continue
+            for name in subdirs:
+                stack.append(_join(rel, name))
+
+    def keep_below(self, rel: str) -> None:
+        """Mark known subfolders of an unreadable folder as seen, so a full scan keeps them."""
+        prefix = f"{rel}/" if rel else ""
+        self.con.execute(
+            "INSERT OR IGNORE INTO scan_seen (dir_id) SELECT id FROM dirs WHERE folder_id = ? AND "
+            "path != '' AND substr(path, 1, ?) = ?", (self.folder_id, len(prefix), prefix))
+
+    def full_scan(self) -> None:
+        self.new_tree(deque([""]))
+        if self.result.status != "ok":
+            return
+        with self.db.transaction() as con:
+            for (dir_id,) in con.execute(
+                    "SELECT id FROM dirs WHERE folder_id = ? AND id NOT IN (SELECT dir_id FROM scan_seen)",
+                    (self.folder_id,)).fetchall():
+                self.result.removed += _retire(con, "f.dir_id = ?", (dir_id,), self.now)
+                con.execute("DELETE FROM dirs WHERE id = ?", (dir_id,))
+
+    def quick_scan(self) -> None:
+        last_id = int(self.con.execute("SELECT coalesce(max(id), 0) FROM dirs WHERE folder_id = ?",
+                                       (self.folder_id,)).fetchone()[0])
+        after = 0
+        while True:
+            page = self.con.execute(
+                "SELECT id, path, mtime FROM dirs WHERE folder_id = ? AND id > ? AND id <= ? ORDER BY id LIMIT ?",
+                (self.folder_id, after, last_id, _CHUNK)).fetchall()
+            if not page:
+                return
+            after = page[-1][0]
+            for dir_id, rel, stored in page:
+                if self.stopping():
+                    self.result.status = "stopped"
+                    return
+                try:
+                    st = os.stat(_abs(self.root, rel))
+                except (FileNotFoundError, NotADirectoryError):
+                    st = None
+                except OSError:  # can't be read right now: keep what we know
+                    self.result.errors += 1
+                    continue
+                if st is None or not stat.S_ISDIR(st.st_mode):
+                    if not self.root_answers():
+                        self.result.status = "offline"  # the drive went away, not the folder
+                        return
+                    self.drop_dir(dir_id)
+                    continue
+                if stored is not None and int(st.st_mtime) == stored:
+                    continue
+                subdirs = self.list_one(rel)
+                if self.result.status == "offline":
+                    return
+                if subdirs is None:
+                    continue
+                fresh = deque(_join(rel, n) for n in subdirs if self.dir_row(_join(rel, n)) is None)
+                self.new_tree(fresh)
+                if self.result.status != "ok":
+                    return
+
+
+def scan_folder(database: Database, folder_id: int, *, full: bool = False, now: int, limits: Limits = Limits(),
+                rescan: bool = False, fat: Optional[bool] = None,
+                should_stop: Optional[Callable[[], bool]] = None) -> ScanResult:
+    """Scan one folder. ``full`` lists every subfolder; otherwise only changed ones (FAT drives
+    and a folder never scanned before get a full scan anyway). ``rescan`` marks an upload-once
+    "Rescan for new files". ``should_stop`` is checked between subfolders."""
+    con = database.con
+    row = con.execute("SELECT path, scan_t FROM folders WHERE id = ?", (folder_id,)).fetchone()
+    if row is None:
+        raise KeyError(folder_id)
+    root, scan_t = row
+    if fat is None:
+        info = volumes.volume_for_path(root)
+        fat = bool(info and volumes.is_fat(info.fs))
+    known = con.execute("SELECT 1 FROM dirs WHERE folder_id = ? LIMIT 1", (folder_id,)).fetchone() is not None
+    do_full = full or fat or not known or scan_t is None
+    scan = _Scan(database, folder_id, root, do_full, now, limits, should_stop)
+    if not scan.root_answers():
+        scan.result.status = "offline"
+        return scan.result
+    con.execute("CREATE TEMP TABLE IF NOT EXISTS scan_seen (dir_id INTEGER PRIMARY KEY)")
+    con.execute("DELETE FROM scan_seen")
+    try:
+        scan.full_scan() if do_full else scan.quick_scan()
+    finally:
+        con.execute("DELETE FROM scan_seen")
+    result = scan.result
+    if result.status == "ok":
+        if rescan:
+            con.execute("UPDATE folders SET scan_t = ?, rescan_t = ?, rescan_new = ? WHERE id = ?",
+                        (now, now, result.new, folder_id))
+        else:
+            con.execute("UPDATE folders SET scan_t = ? WHERE id = ?", (now, folder_id))
+    return result

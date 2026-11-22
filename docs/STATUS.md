@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-21: build step 0 is done. Build step 1 is under way: parts 1a–1c are done; 1c is waiting for review.**
+**As of 2026-11-21: build step 0 is done. Build step 1 is under way: parts 1a–1d are done; 1d is waiting for review.**
 
 ## Build progress
 
@@ -98,7 +98,14 @@ Step 1 is done in four parts, each followed by a review stop (decision #54):
   - **Idle housekeeping:** free pages returned to the disk, write-ahead logs folded in and truncated, and a full `VACUUM` when over 20% of a file is free, only when idle and on power.
   - **Nightly housekeeping:** totals rebuild; raw upload statistics older than 14 days rolled into one row per local day and kind (sums kept exactly, merged if a day is rolled twice), daily rows kept a year; activity hours kept 90 days; events capped at the newest 2,000; `PRAGMA optimize`.
   - When these run is the engine's job (step 5); 1c provides the functions.
-- **1d: next.** `scanner.py`.
+- **1d: done, waiting for review.** `flickrsync/scanner.py`. **277 quick tests pass on Windows (Python 3.14.10)**; 2 are skipped there (Linux symlinks, and the slow tests).
+  - **Quick rescan:** known subfolders are checked by modification time, page by page from the database; only changed ones are listed, and new subfolders are listed in full. **Full rescan:** everything is listed; folders no longer there are removed. FAT drives, a first scan and "Full rescan" always go full.
+  - **Files:** only photos, videos and camera RAW are recorded. New files start as "waiting to be checked"; RAW, empty and too-large files go straight to Skipped. A file whose size or time changed is reset for re-checking. Files under 2 minutes old wait, and their folder is listed again next time.
+  - **Safety for unplugged drives:** a folder that doesn't answer, or a populated folder that lists as empty, changes nothing. Folder links aren't followed.
+  - **Removal:** files that disappeared leave the index; skipped ones move to `skip_archive` first. `add_folder` refuses nested and repeated folders; `remove_folder` keeps the skip log.
+  - `apply_size_limits` re-applies changed size settings. A scan can be stopped between subfolders.
+  - Not in the scanner: dates and fingerprints (step 3 and the uploader), and *when* scans run (the engine, step 5).
+- **Step 1 is complete once 1d is reviewed.**
 
 **Running the tests on Windows:** `python -m unittest discover -s tests` from the repository folder. Python was installed with winget for the current user; open a new terminal so it's on PATH, or use `%LOCALAPPDATA%\Programs\Python\Python314\python.exe`. The code avoids anything newer than Python 3.10, but it has only been run on 3.14 so far.
 

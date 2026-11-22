@@ -439,3 +439,14 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Added to schema version 1 directly,** with no migration, because no database has been created outside tests yet.
 - **Statistics roll up by local day,** using the computer's UTC offset at roll-up time, so "uploaded per day" matches the user's calendar.
 - **Housekeeping is a set of functions; the engine decides when.** Compaction still requires idle and on power, as PLAN.md says.
+
+**59. Choices made for the scanner** (part 1d, 21 Nov 2026).
+- **Quick rescans stat the known subfolders from the database, page by page,** instead of walking the disk. A changed folder is listed again; a new subfolder is found in its parent's listing and listed in full. Memory stays flat, and a folder that was deleted is noticed because its own `stat` fails.
+- **A folder holding a too-recent file has its stored time cleared,** so the next quick rescan lists it again even if its time didn't change. Otherwise a file skipped for being under 2 minutes old would be missed until something else changed in that folder.
+- **"Looks unplugged" is checked three ways:** the folder itself doesn't answer, a populated folder lists as completely empty, or a subfolder vanishes while the folder itself no longer answers. In all three nothing in the index changes.
+- **Only photos, videos and camera RAW are recorded.** RAW files become "Unsupported format" skips; documents and sidecars aren't logged. Names starting with `.` or `~$` and the recycle bin, `System Volume Information`, `@eaDir` and `lost+found` are never entered. Folder links aren't followed, so a link can't cause a loop or a scan outside the folder.
+- **The shared-folder rule that ignores names containing "(1)" does not apply to photos,** because `IMG (1).jpg` is a real photo.
+- **Changed files are reset to "waiting to be checked"** (dates, fingerprint and match cleared, Review entry removed), except one that is being uploaded, which is picked up by the next scan.
+- **Size limits are applied at scan time, and again by `apply_size_limits`** when the user changes them, so a changed setting doesn't need a full rescan.
+- **No hashing in the scanner.** PLAN.md listed it, but fingerprints are taken just before upload, and metadata comes from the matcher (step 3).
+- **Removing a folder moves its skip entries to `skip_archive`** with the folder's old ID, so the log is kept.

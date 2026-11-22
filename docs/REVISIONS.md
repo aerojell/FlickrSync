@@ -584,3 +584,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R97 · Nov 21 · "go" for part 1c
 
 **Result:** Part 1c built in `flickrsync/db.py`: a `totals` table kept by triggers (added to PLAN.md's Storage table first), a nightly rebuild that must match a full recount, and idle and nightly housekeeping (free-page return, WAL truncation, compaction when idle and on power, 14-day statistics roll-up, 90-day activity, 2,000-event cap, query statistics). 250 quick tests pass. Decision #58.
+
+## R98 · Nov 21 · "go" (after Build 1c)
+
+**Result:** Part 1d built: `flickrsync/scanner.py` (quick and full rescans, add/remove folder with nesting refused, size limits, unplugged-drive protection, recent-file wait, skip-log archive on removal) with 27 tests. 277 quick tests pass. Decision #59.

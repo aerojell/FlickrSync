@@ -953,7 +953,7 @@ flickrsync/
   db.py           state.db + attached catalog.db; compact schema (folders, files, review, skip_archive,
                   events, state, upload_stats, daily rollups, activity_hours; catalog), codes and labels,
                   partial indexes, running totals, idle housekeeping
-  scanner.py      quick (changed folders) and full folder walks, filesystem detection, hashing
+  scanner.py      quick (changed folders) and full folder walks, filesystem detection, add/remove folder (fingerprints are taken just before upload)
   heic.py         HEIC→JPEG conversion in memory
   strip.py        removes people tags (XMP face regions and person fields) from the JPEG stream in memory
   flickr.py       FlickrSync's allowlist (test.login, people.getPhotos, upload) on top of
