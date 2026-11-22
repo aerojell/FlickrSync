@@ -460,3 +460,9 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **A deletion notice for an item not in the catalog makes no tombstone,** since there's no metadata to match. (A later listing can't bring it back, because it isn't listed.)
 - **Candidate lookups use indexes only and are capped at 40 per table.** The matcher still sees "more than one", so the cap can't turn a burst into a false "exactly one".
 - `flickr.parse_item` now also returns the date-taken granularity, server and original secret, which the catalog stores.
+
+**61. Choices made for the HEIC converter** (part 3b, 21 Nov 2026).
+- **Orientation is reset to 1 in the kept EXIF** (pillow-heif has already turned the pixels), so Flickr doesn't rotate twice. A broken EXIF block is dropped rather than failing the upload.
+- **Pictures over 150 megapixels are refused** before decoding (about 600 MB decoded) and wait under Problems, which keeps the memory rule.
+- **Not installed is its own error** (`HeicUnavailable`), apart from a damaged file (`HeicError`), so the engine can show "HEIC support isn't installed" instead of a file problem.
+- `available()` uses `find_spec`, so the health check never loads the libraries.

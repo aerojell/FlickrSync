@@ -596,3 +596,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R100 · Nov 21 · "go" (after Build 2)
 
 **Result:** Step 3 started, as part 3a: `flickrsync/catalog.py` (windowed first read and weekly re-read, refresh from the watermark, tombstones, aliases, candidate lookups for the matcher) with 27 tests, plus three extra fields in `flickr.parse_item`. 313 quick tests pass. Decision #60. Still to do in step 3: the HEIC converter (3b) and the matcher (3c).
+
+## R101 · Nov 21 · "go" (after Build 3a)
+
+**Result:** Part 3b built: `flickrsync/heic.py` (in-memory HEIC→JPEG at quality 95 keeping EXIF date and colour profile, orientation reset, Review thumbnails, lazy imports, no temporary files) with 8 tests. They ran for real against pillow 13.0 and pillow-heif 1.8 in a throwaway venv outside the repo; without those packages the conversion tests skip. 321 quick tests pass either way. Decision #61. Still to do in step 3: the matcher (3c).
