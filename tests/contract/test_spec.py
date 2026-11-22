@@ -200,6 +200,11 @@ class CheckerCatchesBreakageTest(unittest.TestCase):
         self.assertInvalid({"v": 1, "app": "X", "updated_t": 1, "busy_vols": "5A1B"}, "status.schema.json#")
         self.assertInvalid({"results": [{"i": 0, "state": "on_flickr"}]}, "api.schema.json#/$defs/lookup_response")
         self.assertInvalid({"results": [{"i": 0, "state": "skipped", "reason": "bored"}]}, "api.schema.json#/$defs/lookup_response")
+        # v1.5: a skipped possible match names its candidates
+        self.assertInvalid({"results": [{"i": 0, "state": "skipped", "reason": "possible_match"}]},
+                           "api.schema.json#/$defs/lookup_response")
+        self.assertInvalid({"results": [{"i": 0, "state": "skipped", "reason": "possible_match", "flickr_ids": []}]},
+                           "api.schema.json#/$defs/lookup_response")
         self.assertInvalid({"state": "approved"}, "api.schema.json#/$defs/pair_poll_response")
         self.assertInvalid({"cursor": "c_1"}, "api.schema.json#/$defs/changes_response")
         fr = {"vol": "V", "path": "a.jpg", "size": 1, "mtime": 1}

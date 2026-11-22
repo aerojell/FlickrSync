@@ -525,7 +525,7 @@ class DecisionReader(FolderReader):
 
 SNAPSHOT_USER_VERSION = 1
 #: The snapshot's minor format, written to ``meta.format_minor``.
-SNAPSHOT_FORMAT_MINOR = 4
+SNAPSHOT_FORMAT_MINOR = 5
 SNAPSHOT_META_KEYS = ("account_nsid", "written_by", "written_t", "watermark_t", "full_read_t", "format_minor")
 
 #: The snapshot tables, exactly as in spec/v1/schemas/snapshot.sql (a contract test compares them).

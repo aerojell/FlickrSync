@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-21: build step 0 is done. Build step 1 is under way: part 1a is done and waiting for review.**
+**As of 2026-11-21: build step 0 is done. Build step 1 is under way: part 1a is done (committed as "Build 1a"), plus a second choice for uncertain matches; 1b is next.**
 
 ## Build progress
 
@@ -82,7 +82,7 @@ Step 1 is done in four parts, each followed by a review stop (decision #54):
   - **`identity.json`:** a random 6-character computer ID and a 16-character hash of this machine's ID (Windows MachineGuid, macOS hardware UUID, Linux `machine-id`). A data folder copied to another machine is flagged as moved and isn't rewritten until the user makes it a new computer.
   - **`login.json`:** API key, secret and token; never in the object's printed form; only the owner may read it on macOS and Linux. Its key fingerprint (an 8-character hash) is for heartbeats.
   - **Single-instance lock** on `flickrsync.lock`, released by the operating system if FlickrSync crashes.
-  - **Open question:** PLAN.md lists "uncertain-match handling" as a shared setting, but safety rule 8 says uncertain matches always go to Review. It's in place with "review" as its only value. Is a second choice wanted (for example "treat as already on Flickr")?
+  - **Uncertain matches (user's choice, decision #56):** **Hold in Review** (default) or **Skip as a possible match**. Either way they're never uploaded automatically. Spec v1.5 adds the matching lookup reason. The matcher (step 3) and the Skipped tab (step 9) will use it.
 - **1b: next.** `db.py`: both databases, schema with the new `dirs` table, codes, forward-only migrations, size-budget and query-plan tests.
 - **1c:** running totals (database triggers, nightly rebuild) and idle housekeeping.
 - **1d:** `scanner.py`.
@@ -92,6 +92,7 @@ Step 1 is done in four parts, each followed by a review stop (decision #54):
 ## Spec changes during the build
 
 - **v1.4 (21 Nov 2026), approved by the user:** `forget_computer` decision lines name the hidden computer in a new `forget` field, because `computer` is always the writer. Pairing polls can also answer `denied` and `expired`. Decision #50.
+- **v1.5 (21 Nov 2026), from the user's request for a second uncertain-match choice:** a lookup can answer `skipped` with reason `possible_match` and the candidates in `flickr_ids`. Decision #56.
 - Noticed, not changed: the spec's example times (e.g. `1763740800`) are in November **2025**, not 2026. This is harmless, and the samples follow the spec's numbers, so the sample month files are named `2025-11`.
 
 ## Found on the real machine

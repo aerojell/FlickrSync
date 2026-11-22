@@ -7,7 +7,7 @@ FlickrSync is a background app that uploads photos and videos from local folders
 1. `docs/STATUS.md`: where the project stands and what comes next.
 2. `docs/PLAN.md`: the full specification. **This is the source of truth.**
 3. `docs/DECISIONS.md`: why each choice was made and which alternatives were rejected. Check it before proposing something that was already considered.
-4. `docs/FOR-OTHER-APPS.md`: the **v1.4 data-exchange spec and local API** with the user's other photo apps (FlickrOrganizer, and a local photo app). Shared files must match it exactly; change it only by its *Versions* rules.
+4. `docs/FOR-OTHER-APPS.md`: the **v1.5 data-exchange spec and local API** with the user's other photo apps (FlickrOrganizer, and a local photo app). Shared files must match it exactly; change it only by its *Versions* rules.
 5. `docs/mockup/MOCKUP.md`: the dashboard design (nine screens).
 
 ## How this user likes to work
@@ -29,7 +29,7 @@ These are enforced in code and covered by tests. Never weaken them, even if aske
 5. **A safety test** fails the build if any Flickr method outside the allowlist appears in the code.
 6. **API budget:** all computers together stay under 2,500 calls/hour, below Flickr's 3,600. Back off on HTTP 429.
 7. **"Install for me"** can only create FlickrSync's venv in its data folder and install `pillow` and `pillow-heif` into it. It accepts no input.
-8. **Uncertain duplicate matches are never uploaded automatically.** They go to the Review tab.
+8. **Uncertain duplicate matches are never uploaded automatically.** They go to the Review tab, or, if the user chose the *skip* setting, they're skipped as possible matches. Only the user's own choice uploads them.
 9. **The SQLite databases never live in the Google Drive folders.**
    - Each computer writes only its own files there. The one exception: after a verified import, the new computer deletes the one-time new-computer package.
    - Everything in Google Drive lives under one `FlickrSync` folder that the app creates in the location the user chooses. Only `FlickrSync/shared` is available offline; `backups`, `export` (new-computer packages) and `drive-index` are online-only.

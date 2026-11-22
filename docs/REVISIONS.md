@@ -564,3 +564,9 @@ The same documents were also saved to the Flickr Uploader project.
 - Claude proposed step 1 in four parts with three recommendations (a `dirs` table with files stored as subfolder + name; running totals by triggers; the size-test scale); the user accepted all three. PLAN.md was updated first. Decision #54.
 - **Part 1a built:** `flickrsync/config.py` (data folder, settings with newest-change-wins, identity with machine fingerprint, Flickr login file, single-instance lock). 220 quick tests pass on Windows. One open question recorded: the "uncertain-match handling" setting has only one allowed value. Decision #55.
 
+## R94 · Nov 21 · "commit code as Build 1a", then "for uncertain-match handling, add second option"
+
+**Result:**
+- Part 1a was committed as **Build 1a**.
+- The shared setting **Uncertain matches** now offers **Hold in Review** (default) or **Skip as a possible match**; uncertain matches are still never uploaded automatically. PLAN.md (decisions table, matching rules, shared settings, skip log), CLAUDE.md's rule 8 wording, and spec **v1.5** (a `possible_match` lookup reason with `flickr_ids`, schema, sample, contract test) were updated. 221 quick tests pass. Decision #56.
+

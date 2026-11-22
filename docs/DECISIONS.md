@@ -419,3 +419,9 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **The machine fingerprint is a hash of the operating system's own machine ID,** never the raw value. If the data folder turns up on another machine, FlickrSync flags it and waits for the user instead of rewriting the identity.
 - **Settings from a newer version are kept, not dropped,** so going back a version and forward again loses nothing.
 
+**56. A second choice for uncertain matches: skip them as possible matches** (user request, 21 Nov 2026).
+- The shared setting **Uncertain matches** offers **Hold in Review** (default) or **Skip as a possible match**. With *skip*, an uncertain match is recorded in the skip log as **Possible match on Flickr**, with its candidates and **Upload anyway**. Switching back to Review moves those files onto the Review tab.
+- **Safety rule 8 still holds:** an uncertain match is never uploaded automatically; only the user's own choice uploads it. CLAUDE.md's wording of rule 8 now mentions the skip choice.
+- **Spec v1.5 (additive):** a lookup can answer `skipped` with reason `possible_match` and the candidates in `flickr_ids`. The schema requires `flickr_ids` for that reason; the sample shows one. The snapshot's `meta.format_minor` follows to 5. *Why:* other apps must be able to tell a possible match from a certain one.
+- *Rejected:* "treat as already on Flickr" without a separate reason, because the dashboard and other apps would then show uncertain matches as certain.
+

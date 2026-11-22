@@ -12,7 +12,7 @@ Everything needed to pick this project up again with Claude: the specification, 
 | `docs/DECISIONS.md` | Every decision, with its reason and rejected alternatives |
 | `docs/REVISIONS.md` | Every request from the original prompt onward, and what changed as a result |
 | `docs/RESUME_PROMPTS.md` | Ready-to-paste prompts: continue building, fix a bug, add a feature, review safety |
-| `docs/FOR-OTHER-APPS.md` | v1.4 spec for sharing data with your other photo apps (FlickrOrganizer and the local photo app), including the local API; give it to Claude when building those apps |
+| `docs/FOR-OTHER-APPS.md` | v1.5 spec for sharing data with your other photo apps (FlickrOrganizer and the local photo app), including the local API; give it to Claude when building those apps |
 | `docs/mockup/` | Dashboard design: nine screens plus `MOCKUP.md` |
 | `.gitignore` | Keeps secrets, databases, logs and Python build files out of git |
 

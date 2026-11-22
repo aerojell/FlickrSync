@@ -70,12 +70,18 @@ class SettingsTest(TmpTest):
                          ("claim_wait_min", 10.0), ("backup_hours", 5), ("tags", ["a", "a"]),
                          ("tags", ["flickrsync:sha1=x"]), ("tags", ['a"b']), ("tags", ["x"] * 21), ("tags", "a"),
                          ("name", ""), ("name", " x"), ("name", "a\nb"), ("max_photo_mb", 201),
-                         ("uncertain", "upload"), ("strip_people", 1)]:
+                         ("uncertain", "upload"), ("strip_people", 1)]:  # uncertain matches are never uploaded
             with self.subTest((key, bad)):
                 with self.assertRaises(ValueError):
                     s.set(key, bad, 1)
         with self.assertRaises(KeyError):
             s.set("no_such_setting", 1, 1)
+
+    def test_uncertain_matches_review_or_skip(self):
+        s = C.Settings(self.dir, "c7f3a1")
+        self.assertEqual(s.get("uncertain"), "review")
+        self.assertTrue(s.set("uncertain", "skip", 1))
+        self.assertEqual(s.get("uncertain"), "skip")
 
     def test_newest_change_wins(self):
         s = C.Settings(self.dir, "c7f3a1")

@@ -17,6 +17,10 @@
         "i": {"type": "integer", "minimum": 0},
         "state": {"$ref": "#/$defs/file_state"},
         "flickr_id": {"$ref": "common.schema.json#/$defs/flickr_id"},
+        "flickr_ids": {
+          "description": "v1.5: the candidates of a possible match",
+          "type": "array", "minItems": 1, "maxItems": 20, "items": {"$ref": "common.schema.json#/$defs/flickr_id"}
+        },
         "url": {"type": "string", "pattern": "^https://"},
         "how": {"enum": ["exact", "strong", "size", "heic", "video", "review"]},
         "by": {"type": "string"},
@@ -33,9 +37,14 @@
           "then": {
             "required": ["reason"],
             "properties": {
-              "reason": {"enum": ["unsupported_format", "too_large", "empty", "copy_of_local_file", "marked_same"]}
+              "reason": {"enum": ["unsupported_format", "too_large", "empty", "copy_of_local_file", "marked_same",
+                                  "possible_match"]}
             }
           }
+        },
+        {
+          "if": {"required": ["reason"], "properties": {"state": {"const": "skipped"}, "reason": {"const": "possible_match"}}},
+          "then": {"required": ["flickr_ids"]}
         },
         {
           "if": {"properties": {"state": {"const": "unknown"}}},

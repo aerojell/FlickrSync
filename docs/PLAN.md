@@ -13,7 +13,7 @@ A background app for native Windows (it also works on macOS and Linux). It watch
 | Albums | None: no albums are created and existing albums are never changed |
 | Privacy for new uploads | Private by default (can be changed in Settings; affects only future uploads) |
 | Upload order | Oldest first |
-| Uncertain duplicate matches | Held and shown on the dashboard's Review tab; never uploaded automatically |
+| Uncertain duplicate matches | Never uploaded automatically. Held on the dashboard's Review tab (default), or, with the shared setting **Uncertain matches: skip**, skipped as **Possible match on Flickr** |
 | HEIC | Converted to JPEG in memory at upload time; the original is never modified and no temporary file is written |
 | Live Photo clips | Uploaded as separate short videos |
 | RAW (.CR2, .NEF, .ARW, .DNG…) | Not uploaded (Flickr doesn't accept RAW); recorded in the skip log |
@@ -83,7 +83,7 @@ A background app for native Windows (it also works on macOS and Linux). It watch
 | HEIC | Date taken + dimensions with exactly one candidate (HEIC counts as JPG, because Flickr's copy of an iPhone upload is a converted JPEG) | Skip |
 | Video | Filename + date within ±26 h (handles time zones) + compatible dimensions, with exactly one candidate | Skip |
 | Deleted on Flickr | Matches a **tombstone**: an item that was on Flickr and has since been deleted (see *Your other photo apps*), by the same rules as above | Skip, never re-uploaded unless you choose **Upload again** |
-| Uncertain | Similar candidates but no confirmation (bursts, edited copies, several candidates), including uncertain tombstone matches | Review tab |
+| Uncertain | Similar candidates but no confirmation (bursts, edited copies, several candidates), including uncertain tombstone matches | Review tab, or skipped as **Possible match on Flickr** with the *skip* setting |
 | None | No candidate | Upload (after the claim step below) |
 
 **4. Local copies.** The same content in two folders or drives is caught by SHA-1 before upload. A HEIC and its exported JPG twin match each other through date + dimensions.
@@ -203,7 +203,7 @@ FlickrSync/drive-index/
   - **Shared** settings describe *what* gets uploaded and how it looks on Flickr, plus the rules computers must agree on:
     - privacy, tags, upload order
     - file types and size limits
-    - uncertain-match handling
+    - uncertain-match handling: **Hold in Review** (default) or **Skip as a possible match**. Either way an uncertain match is never uploaded automatically. Switching back to Review moves the skipped possible matches onto the Review tab; nothing is uploaded until you decide
     - remove people tags from uploads
     - claim wait
     - full library re-read interval
@@ -277,7 +277,7 @@ You plan to build one or two more apps that organise your Flickr collection and 
 - **Library snapshot** (`snapshots/*-latest.fsdb.gz`): every item with Flickr ID, date taken, upload date, dimensions, format, title and FlickrSync's own tags (other tags aren't kept), plus tombstones and aliases. A new app starts with the whole library at no API cost, then fetches only what's newer than the snapshot's watermark.
 - **Upload history** (`ledger/`): which local file (fingerprint, folder, path) became which Flickr item, when, and from which computer.
 - **Review decisions** (`decisions/`), if useful.
-- **A written spec,** **v1.4 is in the kit as `docs/FOR-OTHER-APPS.md`** (and `spec/v1/` in the code) (exact fields for every shared file, examples, reading rules) and FlickrSync copies it to `FlickrSync/shared/FOR-OTHER-APPS.md`. It covers file formats, a **format version** (the snapshot's SQLite `user_version`, a `v` field in each JSON line), and the rules. Formats only change in ways old readers can ignore (new fields, new tables); anything else bumps the major version, and FlickrSync keeps writing the old format alongside for 3 months.
+- **A written spec,** **v1.5 is in the kit as `docs/FOR-OTHER-APPS.md`** (and `spec/v1/` in the code) (exact fields for every shared file, examples, reading rules) and FlickrSync copies it to `FlickrSync/shared/FOR-OTHER-APPS.md`. It covers file formats, a **format version** (the snapshot's SQLite `user_version`, a `v` field in each JSON line), and the rules. Formats only change in ways old readers can ignore (new fields, new tables); anything else bumps the major version, and FlickrSync keeps writing the old format alongside for 3 months.
 - **Please keep FlickrSync's hidden tags.** Organizer apps should leave the `flickrsync:sha1=` and `flickrsync:by=` machine tags on items they edit; they make duplicate checks exact. If they're removed, FlickrSync falls back to metadata matching.
 
 **What your apps tell FlickrSync.** A neutral folder next to FlickrSync, `<Drive location>/CedarwoodApps/<app-name>/`, where each app writes only its own files:
@@ -628,6 +628,7 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 | Too large | Size vs Flickr's limit (200 MB photo / 1 GB video) |
 | Empty file | (none) |
 | Deleted on Flickr | Which app deleted it and when, or "missing at the weekly re-read"; **Upload again** puts it back in the queue |
+| Possible match on Flickr | Only with **Uncertain matches: skip**. The candidate Flickr IDs and why it was uncertain (burst, edited copy, several candidates); **Upload anyway** puts it back in the queue |
 
 - For files still on disk, the entry is the file's own row in the file index: status, reason code, match method or other detail (as codes or IDs), Flickr ID (if any), and time. When a skipped file disappears from disk, its entry moves to the small `skip_archive` table (folder, relative path, size and the same codes), so the log stays permanent. The readable wording is built when shown or exported.
 - One entry per file. If the reason changes later (e.g. a file is edited and re-checked), the entry is updated.

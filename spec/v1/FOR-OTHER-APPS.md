@@ -1,6 +1,6 @@
-# FlickrSync data exchange: specification v1.4
+# FlickrSync data exchange: specification v1.5
 
-**Status:** v1.4 draft, 21 Nov 2026, written before either app is built. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
+**Status:** v1.5 draft, 21 Nov 2026, written before either app is built. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
 
 **Who it's for:** your other photo apps:
 - **FlickrOrganizer**, which organises (and may delete) items on Flickr
@@ -491,7 +491,7 @@ Response, in the same order:
 | `uploading` | Being uploaded now | `progress` (0–1) |
 | `queued` | Waiting to upload (incl. waiting for a claim or a drive) | `position` (approximate) |
 | `review` | Possible match; waiting for the user in FlickrSync's Review | |
-| `skipped` | FlickrSync won't upload it | `reason`: `unsupported_format`, `too_large`, `empty`, `copy_of_local_file`, `marked_same` |
+| `skipped` | FlickrSync won't upload it | `reason`: `unsupported_format`, `too_large`, `empty`, `copy_of_local_file`, `marked_same`, `possible_match` (v1.5: an uncertain match skipped because the user chose to skip uncertain matches; `flickr_ids` lists the candidates) |
 | `deleted_on_flickr` | It was on Flickr and was deleted | `flickr_id`, `deleted_by` |
 | `not_on_flickr` | Checked: no match on Flickr | |
 | `unknown` | Not in FlickrSync's records and `check_unknown` was false, or the file can't be read | `reason`: `not_checked`, `not_found`, `unreadable` |
@@ -562,3 +562,4 @@ If your app is built first, there's no snapshot or ledger yet. Read the library 
 - **v1.3 (21 Nov 2026, later):** the app folders renamed from `FlickrApps/` and `FlickrApps-local/` to `CedarwoodApps/` (Google Drive) and `CedarwoodApps-local/` (each computer), a general name for all of your apps. Nothing had been built yet, so nothing needs migrating.
 - **v1.3 (21 Nov 2026, later):** shared code split into `cedarwoodcommon` (general) and `flickrcommon` (Flickr-specific) (section 10). No file formats changed.
 - **v1.4 (21 Nov 2026):** two gaps found while building, fixed before any app wrote these files. `forget_computer` decision lines name the hidden computer in a new `forget` field, because `computer` is always the writer (4.3). Pairing polls can also answer `denied` and `expired` (12.2). `v` stays 1.
+- **v1.5 (21 Nov 2026):** a lookup can answer `skipped` with the reason `possible_match` and the candidates in `flickr_ids`, for users who chose to skip uncertain matches instead of reviewing them (12.4). Additive, so `v` stays 1.
