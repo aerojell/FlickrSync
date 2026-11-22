@@ -450,3 +450,13 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Size limits are applied at scan time, and again by `apply_size_limits`** when the user changes them, so a changed setting doesn't need a full rescan.
 - **No hashing in the scanner.** PLAN.md listed it, but fingerprints are taken just before upload, and metadata comes from the matcher (step 3).
 - **Removing a folder moves its skip entries to `skip_archive`** with the folder's old ID, so the log is kept.
+
+**60. Choices made for the catalog** (part 3a, 21 Nov 2026).
+- **Windows split by halving, not by a guessed paging limit.** A window of upload dates with more than 8 pages (4,000 items) is split in half and read again, so the whole library is read whatever Flickr's real limit is. Only a single second with more than 4,000 uploads can't be split; it's reported as `truncated`, never hidden.
+- **Only a complete, plausible re-read makes tombstones.** A failed or stopped read changes nothing. If a re-read would tombstone more than 20% of a catalog of over 100 items, it's treated as a bad read (an API hiccup): nothing is tombstoned and the "last full read" time doesn't move. Items uploaded in the last hour are never tombstoned, because new uploads can take a while to be listed.
+- **The listing is authoritative.** An item in the tombstones that Flickr lists again goes back to the catalog. Either way a local copy still matches it, so this can't cause an upload.
+- **A removed `flickrsync:sha1` tag doesn't make the catalog forget the fingerprint.** Keeping it only ever means fewer uploads.
+- **Aliases keep the first values seen, at most 5 per item, never repeated.** A change of date or title adds the old value; the catalog stores the new one.
+- **A deletion notice for an item not in the catalog makes no tombstone,** since there's no metadata to match. (A later listing can't bring it back, because it isn't listed.)
+- **Candidate lookups use indexes only and are capped at 40 per table.** The matcher still sees "more than one", so the cap can't turn a burst into a false "exactly one".
+- `flickr.parse_item` now also returns the date-taken granularity, server and original secret, which the catalog stores.

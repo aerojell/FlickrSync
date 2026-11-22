@@ -592,3 +592,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R99 · Nov 21 · "A" (1d approved, start step 2)
 
 **Result:** 1d marked reviewed. Step 2 built: `flickrsync/flickr.py` (allowlist, write-only login, library page reads, upload fields and machine tags) with 8 tests. 286 quick tests pass. No new decisions: it follows PLAN.md's build order.
+
+## R100 · Nov 21 · "go" (after Build 2)
+
+**Result:** Step 3 started, as part 3a: `flickrsync/catalog.py` (windowed first read and weekly re-read, refresh from the watermark, tombstones, aliases, candidate lookups for the matcher) with 27 tests, plus three extra fields in `flickr.parse_item`. 313 quick tests pass. Decision #60. Still to do in step 3: the HEIC converter (3b) and the matcher (3c).

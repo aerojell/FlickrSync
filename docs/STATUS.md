@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-21: build steps 0 and 1 are done. Step 2 is built and waiting for review.**
+**As of 2026-11-21: build steps 0, 1 and 2 are done. Step 3 is in progress: part 3a (the catalog) is built and waiting for review.**
 
 ## Build progress
 
@@ -109,7 +109,7 @@ Step 1 is done in four parts, each followed by a review stop (decision #54):
 
 Step 2 (one part, then a review stop):
 
-- **2: done, waiting for review.** `flickrsync/flickr.py`, on top of `flickrcommon.flickrclient` (which already had the allowlist mechanism, 429 back-off, streaming upload and HEAD checks from 0c). **286 quick tests pass on Windows (Python 3.14.10).**
+- **2: done (reviewed, committed as "Build 2").** `flickrsync/flickr.py`, on top of `flickrcommon.flickrclient` (which already had the allowlist mechanism, 429 back-off, streaming upload and HEAD checks from 0c). **286 quick tests pass on Windows (Python 3.14.10).**
   - **Allowlist:** exactly `flickr.test.login`, `flickr.people.getPhotos` and upload. Anything else, including delete, set-meta, album and replace names, is refused before a request is built (tested; nothing reaches the fake server).
   - **Login:** asks for `write`; a grant of any other level is refused.
   - **Library reads:** `get_photos_page` (500 per page, optional upload-date window, the extras the catalog needs, plain-typed items) and `test_login`.
@@ -143,7 +143,7 @@ Some draft code was written early in the first session, before the plan existed.
 0. *(done)* Repository layout, `spec/v1/` schemas and samples, `cedarwoodcommon` (files, apps, volumes, metadata, local API base) and `flickrcommon` (exchange, client, match) with contract tests
 1. *(done)* Config, databases (`state.db` + `catalog.db`, compact schema, skip log as a view, housekeeping, running totals, size-budget tests), scanner (quick and full rescans)
 2. *(done, waiting for review)* Flickr client (persistent gzip connections, HEAD pool) + safety allowlist test
-3. Metadata reader, HEIC converter, catalog, matcher, with tests for bursts, edited copies, missing dates, HEIC/JPG twins and Live Photo clips
+3. *(3a catalog done, waiting for review; 3b HEIC and 3c matcher next)* Metadata reader, HEIC converter, catalog, matcher, with tests for bursts, edited copies, missing dates, HEIC/JPG twins and Live Photo clips
 4. Shared folder and regular sharing, other-apps exchange (tombstones, aliases, FOR-OTHER-APPS.md) (incl. shared settings, known drives, drive file indexes), API budget, one-time new-computer package, with the n-computer simulation tests
 5. Engine, recording upload statistics, with the memory rules, self-restart and soak test
 6. Backups and start-up recovery, plus the footprint report and footprint test
