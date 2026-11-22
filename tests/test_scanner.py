@@ -217,6 +217,24 @@ class FullScanTest(ScanCase):
         self.assertEqual(set(self.rows()), {"a.jpg"})
 
 
+    @unittest.skipUnless(os.name == "nt", "junctions are Windows only")
+    def test_junction_is_not_followed(self):
+        import subprocess
+        outside = self.root.parent / "outside"
+        outside.mkdir()
+        (outside / "z.jpg").write_bytes(b"x")
+        made = subprocess.run(["cmd", "/c", "mklink", "/J", str(self.root / "jct"), str(outside)],
+                              capture_output=True)
+        if made.returncode != 0:
+            self.skipTest("mklink /J failed")
+        (self.root / "loop").mkdir()
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(self.root / "loop" / "up"), str(self.root)],
+                       capture_output=True)
+        self.make("a.jpg")
+        self.scan(full=True)
+        self.assertEqual(set(self.rows()), {"a.jpg"})
+
+
 class QuickScanTest(ScanCase):
     def setUp(self):
         super().setUp()

@@ -179,6 +179,13 @@ def _retire(con: sqlite3.Connection, where: str, args: Sequence, now: int) -> in
 _Entry = Tuple[str, int, int]  # name, size, mtime
 
 
+def _is_reparse_point(entry: "os.DirEntry") -> bool:
+    """True for Windows junctions and other reparse points (not reported as symlinks), so
+    folder links aren't followed there either. Always False off Windows."""
+    attrs = getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0)
+    return bool(attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
 def _list_dir(path: str) -> Tuple[List[str], List[_Entry], set, int]:
     """``(subfolders, media files, names that couldn't be read, errors)`` of one directory.
     Raises OSError if the directory itself can't be listed."""
@@ -192,7 +199,7 @@ def _list_dir(path: str) -> Tuple[List[str], List[_Entry], set, int]:
             try:
                 if entry.is_dir(follow_symlinks=False):
                     low = name.lower()
-                    if not name.startswith(".") and low not in SKIP_DIRS:
+                    if not name.startswith(".") and low not in SKIP_DIRS and not _is_reparse_point(entry):
                         subdirs.append(name)
                     continue
                 if name.startswith((".", "~$")):
