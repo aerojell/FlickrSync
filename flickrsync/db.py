@@ -162,7 +162,8 @@ CREATE TABLE decisions (
 #: ``decisions.e``
 DECISION = Codes(SAME=(1, "Same, skip"), UPLOAD=(2, "Upload anyway"), UPLOAD_AGAIN=(3, "Upload again"))
 #: ``events.code``; the wording is built when shown.
-EVENT = Codes(REMOVED_BY_APP=(1, "Removed from disk by another app"), MOVED_BY_APP=(2, "Moved by another app"))
+EVENT = Codes(REMOVED_BY_APP=(1, "Removed from disk by another app"), MOVED_BY_APP=(2, "Moved by another app"),
+              UPLOAD_PROBLEM=(3, "A file could not be uploaded"))
 
 STATE_SCHEMA = f"""
 CREATE TABLE folders (

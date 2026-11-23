@@ -148,10 +148,33 @@ class Matcher:
         self._set(fid, now, status, **meta, **extra)
         result.checked += 1
 
+    def recheck(self, file_id: int, sha1: bytes, now: int) -> Optional[int]:
+        """Check a queued or claimed file again once its fingerprint is known (just before it is uploaded).
+
+        Applies the user's earlier decisions, other computers' ledgers and the catalog (whose
+        fingerprint tags may now match) with the same rules as the first check. A file that
+        turns out to be on Flickr is skipped, and one that is now uncertain goes to Review (or is
+        skipped as a possible match). Returns the file's new status, or ``None`` if nothing changed
+        (including when a size lookup failed on the network). The local-twin rule isn't applied again.
+        """
+        row = self.db.con.execute(
+            "SELECT name, size, kind, fmt, taken, width, height FROM files WHERE id = ?", (file_id,)).fetchone()
+        if row is None:
+            return None
+        name, size, kind, fmt, taken, width, height = row
+        local = Local(kind="video" if kind == KIND.video else "photo", name=name, format=_FORMAT_NAME.get(fmt),
+                      width=width, height=height, taken=taken, size=size, sha1=sha1)
+        outcome = self._decide(local, file_id, now, CheckResult(), {}, twins=False)
+        if outcome is None or outcome[0] == STATUS.QUEUED:
+            return None
+        status, extra = outcome
+        self._set(file_id, now, status, kind=kind, fmt=fmt, taken=taken, width=width, height=height, **extra)
+        return status
+
     # ------------------------------------------------------------- deciding
 
     def _decide(self, local: Local, fid: int, now: int, result: CheckResult,
-                sizes: Dict[int, Optional[int]]) -> Optional[Tuple[int, dict]]:
+                sizes: Dict[int, Optional[int]], twins: bool = True) -> Optional[Tuple[int, dict]]:
         # The user's own earlier choice about this content comes first, whatever another computer did.
         decided = self._decision_check(local.sha1) if self._decision_check is not None and local.sha1 else None
         if decided is not None:
@@ -186,7 +209,7 @@ class Matcher:
         if res.how == match.REVIEW:
             return self._uncertain_outcome(res, cands, result)
 
-        twin = self._local_twin(local, fid)
+        twin = self._local_twin(local, fid) if twins else None
         if twin is not None:
             other, other_status, other_is_heic = twin
             result.twins += 1

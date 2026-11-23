@@ -534,3 +534,11 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Names are removed wherever they're copied:** a name found in a face region or a `People|` branch is also removed from plain keyword lists (`dc:subject`), because tools write both. The cost is that a real keyword equal to a person's name goes too.
 - **Out of scope, noted:** IPTC keywords in an APP13 segment and data stored after the image end. Both can be added later.
 - **A DOCTYPE or entity in XMP is refused outright** (no entity expansion), and the rewritten packet must fit one segment.
+
+**71. Choices made for the single-upload pipeline, part 5b** (23 Nov 2026).
+- **The fingerprint comes before the claim.** The plan's first draft of the step order put the claim before the fingerprint, but the claim's key is the SHA-1. So a file is hashed when it is claimed (up to 100 files ahead) and the upload reuses that fingerprint after checking size and modified time again. This gives up some of the "hash just before sending, from the OS cache" saving, which only mattered for files hashed and sent back to back.
+- **The check is repeated just before the upload** (`Matcher.recheck`): the user's decisions, other computers' ledgers and the catalog may have changed during the 10-minute claim wait. It leaves out the HEIC/JPG twin rule, which would otherwise make two claimed twins skip each other.
+- **A crash mid-upload leaves the file *Uploading*, and it is not retried** until start-up recovery (step 6) has checked the library for its fingerprint tag. Retrying sooner could upload it twice.
+- **Retry timers and the ready list live in memory with fixed sizes** (500 timers, 50 ready files). After a restart, claimed files are resolved again, which is cheap and safe.
+- **The history line "started" must be written before uploading;** if the shared folder can't be written, nothing is sent. A "finished" line that can't be written is kept (at most 500) and retried, and the file is already marked uploaded locally.
+- **Flickr's upload error codes** (6 upload limit, 7 to 10 and 95 to 100 login or signature, 0, 3, 11, 105 temporary) are from Flickr's documentation as remembered and are on the list to check against the real service. Any other code is a Problem.

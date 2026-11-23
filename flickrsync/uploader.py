@@ -1,0 +1,492 @@
+"""Uploads one file at a time through every check (PLAN.md -> *Uploading*, *Upload protocol*).
+
+This module has no threads. The engine (step 5d) calls three methods on its own schedule:
+
+* ``claim_next``: takes files that are *waiting to upload*, fingerprints them, checks them against the
+  user's decisions, other computers' ledgers and the catalog, and writes a claim for each one
+  that is still to be uploaded (status *Claim settling*).
+* ``settle``: after the claim wait, resolves the claims with every other computer's claims. Losers are
+  skipped ("Claimed by <computer>"); winners become ready to upload. Claims older than 5 hours are renewed.
+* ``upload_next``: takes one ready file, checks it still is what was claimed, checks again with
+  its fingerprint, waits for the API allowance, writes "upload started" to this computer's ledger,
+  removes people tags or converts HEIC in memory, uploads, then writes "upload finished".
+
+The order matters: the claim's key is the file's SHA-1, so a file is fingerprinted before it is
+claimed (and not again before the upload; its size and modified time must still match).
+
+Nothing here changes a local file or calls Flickr except the upload itself (safety rules 1, 4).
+Everything held in memory has a fixed size: at most ``READY_MAX`` files ready, ``RETRY_MAX`` retry
+timers and ``LEDGER_BACKLOG`` ledger lines waiting for the shared folder.
+
+Standard library only; Python 3.10+.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+
+from cedarwoodcommon import files as cfiles
+from flickrcommon import exchange
+from flickrcommon import flickrclient as fc
+from flickrsync import flickr, heic, scanner, strip
+from flickrsync.db import EVENT, FORMAT, KIND, LEVEL, REASON, STATUS, Database
+from flickrsync.matcher import Matcher
+from flickrsync.shared import Claims
+
+CLAIM_AHEAD = 100  #: files claimed ahead of the upload queue at most
+READY_MAX = 50  #: claimed files that won and wait for their turn
+RENEW_S = 5 * 3600  #: a claim that is still unused after this long is renewed (it only blocks for 6 hours)
+RETRY_MAX = 500
+RETRY_FIRST_S = 60
+RETRY_LAST_S = 3600
+DEFERRED_S = 300  #: a file on a drive that doesn't answer is looked at again after this long
+LEDGER_BACKLOG = 500
+HASH_CHUNK = 1 << 20
+MESSAGE_MAX = 200
+
+#: Flickr's upload error codes (documented by Flickr; to be verified against the real service).
+_FULL = {6}  #: the user exceeded the upload limit
+_LOGIN = {7, 8, 9, 10, 95, 96, 97, 98, 99, 100}  #: signature, key or token rejected
+_TRANSIENT = {0, 3, 11, 105}  #: general failure, service unavailable
+
+_CONTENT_TYPE = {"jpg": "image/jpeg", "png": "image/png", "gif": "image/gif", "tiff": "image/tiff",
+                 "heic": "image/heic", "mp4": "video/mp4", "mov": "video/quicktime"}
+_FORMAT_NAME = {code: name for name, code in FORMAT}
+
+
+@dataclass
+class ClaimResult:
+    claimed: int = 0
+    skipped: int = 0  #: found to be on Flickr, uploaded by another computer, a local copy, or decided in Review
+    changed: int = 0  #: size or time changed; sent back to be checked again
+    vanished: int = 0
+    deferred: int = 0  #: unreadable now (unplugged drive); stays waiting
+    error: Optional[str] = None  #: the claim couldn't be written (shared folder unreachable)
+
+
+@dataclass
+class SettleResult:
+    won: int = 0
+    lost: int = 0
+    renewed: int = 0
+    error: Optional[str] = None
+
+
+@dataclass
+class UploadResult:
+    """What ``upload_next`` did. ``kind`` is one of: ``idle`` (nothing ready), ``paused`` (``message`` says
+    why), ``waiting`` (API allowance used up; try again in ``wait_s``), ``uploaded``, ``skipped``,
+    ``vanished``, ``changed``, ``deferred``, ``retry`` (will try again), ``problem``."""
+    kind: str
+    file_id: Optional[int] = None
+    flickr_id: Optional[int] = None
+    message: str = ""
+    wait_s: int = 0
+    size: int = 0
+    media: Optional[int] = None  #: KIND code
+    upload_ms: int = 0
+    throttled: bool = False  #: Flickr said 429
+
+
+@dataclass
+class _Row:
+    id: int
+    name: str
+    size: int
+    mtime: int
+    kind: Optional[int]
+    fmt: Optional[int]
+    sha1: Optional[bytes]
+    status: int
+    folder_id: int
+    rel: str
+    root: str
+    vol: Optional[str]
+
+    @property
+    def path(self) -> str:
+        return os.path.join(self.root, *self.rel.split("/"), self.name) if self.rel else os.path.join(self.root, self.name)
+
+    @property
+    def rel_path(self) -> str:
+        return f"{self.rel}/{self.name}" if self.rel else self.name
+
+
+_SELECT = ("SELECT f.id, f.name, f.size, f.mtime, f.kind, f.fmt, f.sha1, f.status, d.folder_id, d.path, o.path, o.vol "
+           "FROM files f JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id ")
+
+
+def sha1_of(path: str, stop: Optional[Callable[[], bool]] = None) -> Optional[bytes]:
+    """SHA-1 of a file, read in pieces. ``None`` if ``stop`` says so part-way."""
+    h = hashlib.sha1()
+    with open(path, "rb") as f:
+        while True:
+            chunk = f.read(HASH_CHUNK)
+            if not chunk:
+                return h.digest()
+            h.update(chunk)
+            if stop is not None and stop():
+                return None
+
+
+def _short(text: object) -> str:
+    return " ".join(str(text).split())[:MESSAGE_MAX]
+
+
+class Uploader:
+    def __init__(self, database: Database, matcher: Matcher, client: Any, claims: Claims,
+                 ledger: exchange.LedgerWriter, computer_id: str, computer_name: str,
+                 setting: Callable[[str], Any], *,
+                 pause_reason: Callable[[], Optional[str]] = lambda: None,
+                 budget_wait: Callable[[int], int] = lambda now: 0,
+                 clock: Callable[[], float] = time.monotonic):
+        self.db = database
+        self.matcher = matcher
+        self.client = client
+        self.claims = claims
+        self.ledger = ledger
+        self.me = computer_id
+        self.name = computer_name
+        self.setting = setting
+        self._pause_reason = pause_reason
+        self._budget_wait = budget_wait
+        self._clock = clock
+        self._ready: List[int] = []
+        self._retry: Dict[int, Tuple[int, int]] = {}  # file id -> (not before, tries)
+        self._backlog: List[exchange.LedgerLine] = []
+        self.block: Optional[str] = None  #: set when Flickr says the login failed or the account is full
+
+    # ------------------------------------------------------------- helpers
+
+    def _order(self) -> str:
+        return "DESC" if self.setting("upload_order") == "newest" else "ASC"
+
+    def _rows(self, where: str, args: tuple, limit: int, skip_folders: Set[int] = frozenset()) -> List[_Row]:
+        order = self._order()
+        if skip_folders:
+            where += f" AND d.folder_id NOT IN ({','.join('?' * len(skip_folders))})"
+            args = (*args, *sorted(skip_folders))
+        sql = f"{_SELECT} WHERE {where} ORDER BY f.taken {order}, f.id {order} LIMIT ?"
+        return [_Row(*r) for r in self.db.con.execute(sql, (*args, limit))]
+
+    def _row(self, file_id: int) -> Optional[_Row]:
+        r = self.db.con.execute(f"{_SELECT} WHERE f.id = ?", (file_id,)).fetchone()
+        return _Row(*r) if r else None
+
+    def _event(self, now: int, level: int, file_id: Optional[int], detail: str) -> None:
+        with self.db.transaction() as con:
+            con.execute("INSERT INTO events (t, level, code, file_id, detail) VALUES (?,?,?,?,?)",
+                        (now, level, EVENT.UPLOAD_PROBLEM, file_id, _short(detail)))
+
+    def _set(self, file_id: int, now: int, status: int, **cols: Any) -> None:
+        sets = ", ".join(f"{k} = ?" for k in cols)
+        with self.db.transaction() as con:
+            con.execute(f"UPDATE files SET status = ?, status_t = ?{', ' + sets if sets else ''} WHERE id = ?",
+                        (status, now, *cols.values(), file_id))
+            if status != STATUS.REVIEW:
+                con.execute("DELETE FROM review WHERE file_id = ?", (file_id,))
+
+    def _check_unchanged(self, row: _Row, now: int) -> Optional[str]:
+        """``None`` if the file is as recorded; otherwise what happened to it (and the row is dealt with):
+        ``vanished``, ``changed`` or ``deferred``."""
+        try:
+            st = os.stat(row.path)
+        except FileNotFoundError:
+            if os.path.isdir(row.root):
+                with self.db.transaction() as con:
+                    scanner.retire(con, "f.id = ?", (row.id,), now)
+                return "vanished"
+            return "deferred"
+        except OSError:
+            return "deferred"
+        if st.st_size != row.size or int(st.st_mtime) != row.mtime:
+            with self.db.transaction() as con:
+                con.execute("UPDATE files SET size = ?, mtime = ?, fmt = NULL, taken = NULL, width = NULL, "
+                            "height = NULL, sha1 = NULL, status = ?, status_t = ?, reason = NULL, how = NULL, "
+                            "flickr_id = NULL, peer = NULL, dup_id = NULL WHERE id = ?",
+                            (st.st_size, int(st.st_mtime), STATUS.PENDING, now, row.id))
+                con.execute("DELETE FROM review WHERE file_id = ?", (row.id,))
+            return "changed"
+        return None
+
+    def _line(self, event: str, row: _Row, now: int, **kw: Any) -> exchange.LedgerLine:
+        return exchange.LedgerLine(
+            t=now, e=event, sha1=row.sha1 or b"", computer=self.me,
+            kind="video" if row.kind == KIND.video else "photo", size=row.size, root=row.root,
+            vol=row.vol or "unknown", path=row.rel_path, **kw)
+
+    def _write_ledger(self, line: exchange.LedgerLine) -> None:
+        """Append a line; one the shared folder won't take now waits (bounded) and is retried."""
+        try:
+            self.ledger.append([line])
+        except OSError:
+            if len(self._backlog) >= LEDGER_BACKLOG:
+                del self._backlog[0]
+            self._backlog.append(line)
+
+    def flush_ledger(self) -> int:
+        """Retry ledger lines that couldn't be written. Returns how many are still waiting."""
+        while self._backlog:
+            try:
+                self.ledger.append([self._backlog[0]])
+            except OSError:
+                break
+            del self._backlog[0]
+        return len(self._backlog)
+
+    def clear_block(self) -> None:
+        """After the user fixed the login or freed space on the account."""
+        self.block = None
+
+    # ------------------------------------------------------------- 1. fingerprint, check, claim
+
+    def claim_next(self, now: int, *, limit: int = 20, stop: Optional[Callable[[], bool]] = None) -> ClaimResult:
+        result = ClaimResult()
+        have = self.db.con.execute("SELECT count(*) FROM files WHERE status = ?", (STATUS.CLAIMED,)).fetchone()[0]
+        room = min(limit, CLAIM_AHEAD - have)
+        unavailable: Set[int] = set()
+        keys: List[str] = []
+        ids: List[int] = []
+        while room > 0 and not (stop is not None and stop()):
+            # every file dealt with leaves "waiting to upload", except those on a drive that didn't
+            # answer, and that drive is left out of the next look
+            rows = self._rows(f"f.status = {STATUS.QUEUED}", (), 1, unavailable)
+            if not rows:
+                break
+            row = rows[0]
+            problem = self._check_unchanged(row, now)
+            if problem is not None:
+                setattr(result, problem, getattr(result, problem) + 1)
+                if problem == "deferred":
+                    unavailable.add(row.folder_id)
+                continue
+            sha1 = row.sha1
+            if sha1 is None:
+                try:
+                    sha1 = sha1_of(row.path, stop)
+                except OSError:
+                    result.deferred += 1
+                    unavailable.add(row.folder_id)
+                    continue
+                if sha1 is None:
+                    break  # asked to stop part-way through a big file
+                with self.db.transaction() as con:
+                    con.execute("UPDATE files SET sha1 = ? WHERE id = ?", (sha1, row.id))
+            twin = self.db.con.execute(
+                "SELECT id FROM files WHERE sha1 = ? AND id != ? AND status IN (?,?,?) ORDER BY id LIMIT 1",
+                (sha1, row.id, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED)).fetchone()
+            if twin is not None:
+                self._set(row.id, now, STATUS.SKIPPED, reason=REASON.LOCAL_COPY, dup_id=twin[0])
+                result.skipped += 1
+                continue
+            if self.matcher.recheck(row.id, sha1, now) is not None:
+                result.skipped += 1
+                continue
+            self._set(row.id, now, STATUS.CLAIMED)
+            ids.append(row.id)
+            keys.append(cfiles.sha1_to_hex(sha1))
+            room -= 1
+        if keys:
+            try:
+                self.claims.claim(keys, now)
+            except OSError as exc:
+                result.error = _short(exc)
+                with self.db.transaction() as con:  # nothing was claimed, so the files go back to waiting
+                    con.executemany("UPDATE files SET status = ?, status_t = ? WHERE id = ? AND status = ?",
+                                    [(STATUS.QUEUED, now, i, STATUS.CLAIMED) for i in ids])
+                return result
+            result.claimed = len(keys)
+        return result
+
+    # ------------------------------------------------------------- 2. wait for the claim, resolve it
+
+    def settle(self, now: int, *, limit: int = READY_MAX) -> SettleResult:
+        result = SettleResult()
+        wait = int(self.setting("claim_wait_min")) * 60
+        try:
+            old = self._rows(f"f.status = {STATUS.CLAIMED} AND f.status_t <= ?", (now - RENEW_S,), 100)
+            if old:
+                self.claims.claim([cfiles.sha1_to_hex(r.sha1) for r in old if r.sha1], now)
+                with self.db.transaction() as con:
+                    con.executemany("UPDATE files SET status_t = ? WHERE id = ? AND status = ?",
+                                    [(now, r.id, STATUS.CLAIMED) for r in old])
+                gone = {r.id for r in old}
+                self._ready = [i for i in self._ready if i not in gone]
+                result.renewed = len(old)
+            room = min(limit, READY_MAX - len(self._ready))
+            if room <= 0:
+                return result
+            held = set(self._ready)
+            rows = [r for r in self._rows(f"f.status = {STATUS.CLAIMED} AND f.status_t <= ?", (now - wait,),
+                                          room + len(held)) if r.id not in held and r.sha1][:room]
+            if not rows:
+                return result
+            mine = {cfiles.sha1_to_hex(r.sha1): self._claim_t(r.id) for r in rows}
+            winners = self.claims.resolve(mine)
+        except OSError as exc:
+            result.error = _short(exc)
+            return result
+        for r in rows:
+            winner = winners.get(cfiles.sha1_to_hex(r.sha1))
+            if winner is None:
+                self._ready.append(r.id)
+                result.won += 1
+            else:
+                self._set(r.id, now, STATUS.SKIPPED, reason=REASON.CLAIMED_BY_OTHER, peer=winner)
+                result.lost += 1
+        return result
+
+    def _claim_t(self, file_id: int) -> int:
+        return self.db.con.execute("SELECT status_t FROM files WHERE id = ?", (file_id,)).fetchone()[0]
+
+    def ready_count(self) -> int:
+        return len(self._ready)
+
+    # ------------------------------------------------------------- 3. upload
+
+    def _retry_in(self, file_id: int, now: int, tries: Optional[int] = None, after: Optional[int] = None) -> None:
+        old = self._retry.get(file_id, (0, 0))[1]
+        n = (old + 1) if tries is None else tries
+        delay = after if after is not None else min(RETRY_LAST_S, RETRY_FIRST_S * 2 ** (n - 1))
+        if file_id not in self._retry and len(self._retry) >= RETRY_MAX:
+            self._retry.pop(next(iter(self._retry)))
+        self._retry[file_id] = (now + delay, n)
+
+    def _take_ready(self, now: int) -> Optional[int]:
+        for i, fid in enumerate(self._ready):
+            if self._retry.get(fid, (0, 0))[0] <= now:
+                del self._ready[i]
+                return fid
+        return None
+
+    def upload_next(self, now: int, *, on_progress: Optional[Callable[[int], None]] = None) -> UploadResult:
+        self.flush_ledger()
+        if self.block is not None:
+            return UploadResult("paused", message=self.block)
+        why = self._pause_reason()
+        if why:
+            return UploadResult("paused", message=why)
+        fid = self._take_ready(now)
+        if fid is None:
+            return UploadResult("idle")
+        row = self._row(fid)
+        if row is None or row.status != STATUS.CLAIMED or row.sha1 is None:
+            return UploadResult("skipped", file_id=fid, message="no longer waiting")
+        result = self._upload(row, now, on_progress)
+        result.file_id = fid
+        return result
+
+    def _put_back(self, fid: int) -> None:
+        self._ready.insert(0, fid)
+
+    def _upload(self, row: _Row, now: int, on_progress: Optional[Callable[[int], None]]) -> UploadResult:
+        fid = row.id
+        problem = self._check_unchanged(row, now)
+        if problem is not None:
+            if problem == "deferred":
+                self._retry_in(fid, now, 1, DEFERRED_S)
+                self._put_back(fid)
+            return UploadResult(problem, size=row.size)
+        status = self.matcher.recheck(fid, row.sha1, now)
+        if status is not None:
+            return UploadResult("skipped", size=row.size, message="found to be on Flickr or decided elsewhere")
+        wait = self._budget_wait(now)
+        if wait > 0:
+            self._put_back(fid)
+            return UploadResult("waiting", wait_s=wait)
+
+        sha1_hex = cfiles.sha1_to_hex(row.sha1)
+        is_heic = row.fmt == FORMAT.heic
+        self._set(fid, now, STATUS.UPLOADING)
+        try:
+            self.ledger.append([self._line("start", row, now, conv="heic-jpeg" if is_heic else None)])
+        except OSError as exc:  # no history entry, no upload
+            self._set(fid, now, STATUS.CLAIMED)
+            self._put_back(fid)
+            return UploadResult("paused", message=f"The shared folder can't be written: {_short(exc)}")
+
+        started = self._clock()
+        stream = None
+        try:
+            if is_heic:
+                conv = heic.convert_to_jpeg(row.path)
+                fileobj, size, filename, ctype = conv.data, conv.size, conv.filename, "image/jpeg"
+                title = os.path.splitext(row.name)[0]
+            else:
+                stream = strip.open_for_upload(row.path, bool(self.setting("strip_people")) and row.fmt == FORMAT.jpg)
+                fileobj, size, filename, title = stream, stream.size, row.name, None
+                ctype = _CONTENT_TYPE.get(_FORMAT_NAME.get(row.fmt, ""), "application/octet-stream")
+            params = flickr.upload_params(privacy=self.setting("privacy"), tags=self.setting("tags"),
+                                          sha1_hex=sha1_hex, computer_name=self.name, title=title)
+            flickr_id = flickr.upload(self.client, fileobj, size, filename, params, content_type=ctype,
+                                      on_progress=on_progress)
+        except heic.HeicUnavailable:
+            return self._problem(row, now, "HEIC support isn't installed")
+        except (heic.HeicError, strip.StripError) as exc:
+            return self._problem(row, now, str(exc))
+        except FileNotFoundError:
+            self._ledger_fail(row, now, "file gone")
+            with self.db.transaction() as con:
+                scanner.retire(con, "f.id = ?", (fid,), now)
+            return UploadResult("vanished", size=row.size)
+        except fc.RateLimited as exc:
+            return self._retry_result(row, now, str(exc), after=exc.retry_after, throttled=True)
+        except fc.FlickrError as exc:
+            if exc.code in _FULL:
+                self.block = "Flickr says the account's upload limit is reached"
+                self._requeue(row, now, "upload limit")
+                return UploadResult("paused", message=self.block)
+            if exc.code in _LOGIN:
+                self.block = "Flickr rejected the login"
+                self._requeue(row, now, "login rejected")
+                return UploadResult("paused", message=self.block)
+            if exc.code in _TRANSIENT:
+                return self._retry_result(row, now, str(exc))
+            return self._problem(row, now, exc.message or str(exc))
+        except fc.HttpError as exc:
+            if exc.status >= 500 or exc.status in (408, 425):
+                return self._retry_result(row, now, str(exc))
+            return self._problem(row, now, str(exc))
+        except (fc.FlickrClientError, OSError) as exc:
+            return self._retry_result(row, now, str(exc))
+        finally:
+            if stream is not None:
+                stream.close()
+
+        done_t = int(now + (self._clock() - started))
+        self._set(fid, done_t, STATUS.UPLOADED, flickr_id=flickr_id, reason=None, how=None, peer=None)
+        self._write_ledger(self._line("done", row, done_t, id=flickr_id, conv="heic-jpeg" if is_heic else None))
+        self._retry.pop(fid, None)
+        return UploadResult("uploaded", flickr_id=flickr_id, size=row.size, media=row.kind,
+                            upload_ms=int((self._clock() - started) * 1000))
+
+    # ------------------------------------------------------------- outcomes
+
+    def _requeue(self, row: _Row, now: int, err: str) -> None:
+        """Back to *claim settling* with the claim kept, so the upload is tried again."""
+        self._set(row.id, now, STATUS.CLAIMED)
+        # the claim's time is kept as "now" so a long pause doesn't make it look stale
+        self._write_ledger(self._line("fail", row, now, err=_short(err)))
+        self._put_back(row.id)
+
+    def _ledger_fail(self, row: _Row, now: int, err: str) -> None:
+        self._write_ledger(self._line("fail", row, now, err=_short(err)))
+
+    def _retry_result(self, row: _Row, now: int, err: str, *, after: Optional[int] = None,
+                      throttled: bool = False) -> UploadResult:
+        self._requeue(row, now, err)
+        self._ready.remove(row.id)  # the retry timer decides when it is taken again
+        self._ready.append(row.id)
+        self._retry_in(row.id, now, after=after)
+        return UploadResult("retry", size=row.size, message=_short(err), throttled=throttled,
+                            wait_s=self._retry[row.id][0] - now)
+
+    def _problem(self, row: _Row, now: int, message: str) -> UploadResult:
+        self._set(row.id, now, STATUS.PROBLEM)
+        self._event(now, LEVEL.ERROR, row.id, f"{row.rel_path}: {message}")
+        self._ledger_fail(row, now, message)
+        self._retry.pop(row.id, None)
+        return UploadResult("problem", size=row.size, message=_short(message))

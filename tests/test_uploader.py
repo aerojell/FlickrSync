@@ -1,0 +1,502 @@
+"""flickrsync.uploader: fingerprint, check, claim, settle and upload one file at a time."""
+import hashlib
+import os
+import unittest
+from pathlib import Path
+
+import support  # noqa: F401
+from cedarwoodcommon import files
+from flickrcommon import exchange
+from flickrcommon import flickrclient as fc
+from flickrsync import heic, strip
+from flickrsync import db as D
+from flickrsync import shared
+from flickrsync import uploader as U
+from test_heic import HAVE as HAVE_HEIC, make_heic
+from test_matcher import NOW, OLD, Base as MatcherBase, photo
+from test_strip import REGIONS, KEEP, xmp
+
+ST, RE = D.STATUS, D.REASON
+ME, OTHER = "aaaaaa", "bbbbbb"
+WAIT = 600
+
+
+class FakeClient:
+    """Records what would be uploaded; ``script`` holds results or exceptions to give in turn."""
+
+    def __init__(self):
+        self.script = []
+        self.calls = []
+        self.next_id = 1000
+
+    def upload(self, fileobj, size, filename, params, *, content_type="", on_progress=None):
+        data = b""
+        while len(data) < size:
+            chunk = fileobj.read(min(65536, size - len(data)))
+            if not chunk:
+                break
+            data += chunk
+        self.calls.append(dict(data=data, size=size, filename=filename, params=dict(params), ctype=content_type))
+        if self.script:
+            step = self.script.pop(0)
+            if isinstance(step, BaseException):
+                raise step
+        self.next_id += 1
+        return self.next_id
+
+
+class FailingLedger(exchange.LedgerWriter):
+    fail = False
+
+    def append(self, lines):
+        if self.fail:
+            raise OSError("shared folder unreachable")
+        super().append(lines)
+
+
+class UploaderBase(MatcherBase):
+    def setUp(self):
+        super().setUp()
+        self.shared = self.tmp / "shared"
+        self.shared.mkdir()
+        self.client = FakeClient()
+        self.claims = shared.Claims(self.shared, ME)
+        self.ledger = FailingLedger(self.shared, ME)
+        self.settings = {"privacy": "private", "tags": ["holiday"], "strip_people": True,
+                         "claim_wait_min": WAIT // 60, "upload_order": "oldest"}
+        self.pause = None
+        self.budget = 0
+        self.up = U.Uploader(self.db, self.m, self.client, self.claims, self.ledger, ME, "Desk",
+                             self.settings.__getitem__, pause_reason=lambda: self.pause,
+                             budget_wait=lambda now: self.budget)
+        self.day = 0
+
+    def add(self, name, taken=None, scan=None, data=None):
+        """A new photo file, scanned and checked, so it is waiting to upload."""
+        self.day += 1
+        taken = taken or f"2018:03:{self.day:02d} 10:00:00"
+        data = data if data is not None else photo(taken=taken, scan=scan or name.encode() * 20)
+        p = self.make(name, data)
+        self.scan()
+        self.m.check_pending(NOW)
+        return p
+
+    def status(self, name):
+        return self.row(name)[0]
+
+    def ledger_lines(self, computer=ME):
+        out = []
+        for path in files.list_files(exchange.ledger_folder(self.shared, computer), (".jsonl",)):
+            out += [rec for rec, _ in files.iter_jsonl(path)]
+        return out
+
+    def run_to_ready(self, start=NOW):
+        r = self.up.claim_next(start)
+        s = self.up.settle(start + WAIT)
+        return r, s
+
+
+class FullRun(UploaderBase):
+    def test_one_file_goes_through_every_step(self):
+        p = self.add("a.jpg")
+        data = p.read_bytes()
+        r = self.up.claim_next(NOW)
+        self.assertEqual((r.claimed, r.skipped), (1, 0))
+        self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
+        sha = hashlib.sha1(data).hexdigest()
+        claim_lines = [rec for f in files.list_files(self.claims.folder(ME), (".jsonl",)) for rec, _ in files.iter_jsonl(f)]
+        self.assertEqual([c["key"] for c in claim_lines], [sha])
+
+        self.assertEqual(self.up.settle(NOW + WAIT - 1).won, 0)  # the claim hasn't settled yet
+        self.assertEqual(self.up.upload_next(NOW + WAIT - 1).kind, "idle")
+        self.assertEqual(self.up.settle(NOW + WAIT).won, 1)
+
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual(res.kind, "uploaded")
+        row = self.row("a.jpg")
+        self.assertEqual((row[0], row[3]), (ST.UPLOADED, res.flickr_id))
+        call = self.client.calls[0]
+        self.assertEqual(call["data"], data)
+        self.assertEqual(call["filename"], "a.jpg")
+        self.assertEqual(call["ctype"], "image/jpeg")
+        tags = call["params"]["tags"]
+        self.assertIn("holiday", tags)
+        self.assertIn(f"flickrsync:sha1={sha}", tags)
+        self.assertIn("flickrsync:by=Desk", tags)
+        self.assertEqual(call["params"]["is_public"], 0)
+        lines = self.ledger_lines()
+        self.assertEqual([x["e"] for x in lines], ["start", "done"])
+        self.assertEqual(lines[1]["id"], str(res.flickr_id))
+        self.assertEqual(lines[1]["sha1"], sha)
+        self.assertEqual(lines[0]["path"], "a.jpg")
+        self.assertEqual(p.read_bytes(), data)  # the original is untouched
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "idle")
+
+    def test_upload_order_setting(self):
+        self.add("old.jpg", taken="2010:01:01 00:00:00")
+        self.add("new.jpg", taken="2020:01:01 00:00:00")
+        self.settings["upload_order"] = "newest"
+        self.run_to_ready()
+        self.assertEqual(self.up.upload_next(NOW + WAIT).file_id, self.row("new.jpg")[10])
+
+    def test_claims_are_limited_ahead(self):
+        for i in range(5):
+            self.add(f"f{i}.jpg")
+        old = U.CLAIM_AHEAD
+        U.CLAIM_AHEAD = 3
+        self.addCleanup(setattr, U, "CLAIM_AHEAD", old)
+        self.assertEqual(self.up.claim_next(NOW).claimed, 3)
+        self.assertEqual(self.up.claim_next(NOW).claimed, 0)
+
+
+class BeforeClaiming(UploaderBase):
+    def test_on_flickr_by_fingerprint_found_after_the_first_check(self):
+        p = self.add("a.jpg")
+        sha = hashlib.sha1(p.read_bytes()).hexdigest()
+        self.flickr(77, taken="2001-01-01 00:00:00", machine_tags=f"flickrsync:sha1={sha}")
+        r = self.up.claim_next(NOW)
+        self.assertEqual((r.claimed, r.skipped), (0, 1))
+        row = self.row("a.jpg")
+        self.assertEqual((row[0], row[1], row[3]), (ST.SKIPPED, RE.ON_FLICKR, 77))
+        self.assertIsNotNone(row[4])  # the details read earlier are kept
+
+    def test_uploaded_by_another_computer(self):
+        self.add("a.jpg")
+        self.peer = (RE.BY_OTHER, OTHER, 5)
+        r = self.up.claim_next(NOW)
+        self.assertEqual(r.skipped, 1)
+        self.assertEqual(self.status("a.jpg"), ST.SKIPPED)
+
+    def test_the_same_content_twice_is_uploaded_once(self):
+        data = photo(taken="2018:03:01 10:00:00", scan=b"same")
+        self.add("a.jpg", data=data)
+        self.add("b.jpg", data=photo(taken="2018:03:02 10:00:00", scan=b"same2"))
+        # make b identical to a, as if copied: the same bytes under another name
+        (self.root / "b.jpg").write_bytes(data)
+        os.utime(self.root / "b.jpg", (OLD, OLD))
+        self.scan()
+        self.m.check_pending(NOW)
+        r = self.up.claim_next(NOW)
+        self.assertEqual((r.claimed, r.skipped), (1, 1))
+        skipped = [n for n in ("a.jpg", "b.jpg") if self.status(n) == ST.SKIPPED]
+        self.assertEqual(len(skipped), 1)
+        self.assertEqual(self.row(skipped[0])[1], RE.LOCAL_COPY)
+
+    def test_changed_file_goes_back_to_be_checked(self):
+        p = self.add("a.jpg")
+        p.write_bytes(p.read_bytes() + b"more")
+        os.utime(p, (OLD, OLD))
+        r = self.up.claim_next(NOW)
+        self.assertEqual((r.changed, r.claimed), (1, 0))
+        self.assertEqual(self.status("a.jpg"), ST.PENDING)
+
+    def test_vanished_file_leaves_quietly(self):
+        p = self.add("a.jpg")
+        p.unlink()
+        r = self.up.claim_next(NOW)
+        self.assertEqual(r.vanished, 1)
+        self.assertIsNone(self.row("a.jpg"))
+        self.assertEqual(self.con.execute("SELECT count(*) FROM events").fetchone()[0], 0)
+
+    def test_an_unplugged_drive_changes_nothing(self):
+        self.add("a.jpg")
+        os.rename(self.root, self.tmp / "away")
+        r = self.up.claim_next(NOW)
+        self.assertEqual((r.deferred, r.claimed, r.vanished), (1, 0, 0))
+        self.assertEqual(self.status("a.jpg"), ST.QUEUED)
+
+    def test_claim_that_cant_be_written_leaves_files_waiting(self):
+        self.add("a.jpg")
+
+        def boom(keys, now):
+            raise OSError("no folder")
+        self.claims.claim = boom
+        r = self.up.claim_next(NOW)
+        self.assertEqual((r.claimed, bool(r.error)), (0, True))
+        self.assertEqual(self.status("a.jpg"), ST.QUEUED)
+
+
+class Settling(UploaderBase):
+    def test_another_computers_earlier_claim_wins(self):
+        p = self.add("a.jpg")
+        sha = hashlib.sha1(p.read_bytes()).hexdigest()
+        shared.Claims(self.shared, OTHER).claim([sha], NOW - 30)
+        self.up.claim_next(NOW)
+        s = self.up.settle(NOW + WAIT)
+        self.assertEqual((s.won, s.lost), (0, 1))
+        row = self.row("a.jpg")
+        self.assertEqual((row[0], row[1]), (ST.SKIPPED, RE.CLAIMED_BY_OTHER))
+        self.assertEqual(self.con.execute("SELECT peer FROM files WHERE name='a.jpg'").fetchone()[0], OTHER)
+
+    def test_our_earlier_claim_wins(self):
+        p = self.add("a.jpg")
+        sha = hashlib.sha1(p.read_bytes()).hexdigest()
+        shared.Claims(self.shared, OTHER).claim([sha], NOW + 30)
+        self.up.claim_next(NOW)
+        self.assertEqual(self.up.settle(NOW + WAIT).won, 1)
+
+    def test_a_claim_unused_for_five_hours_is_renewed(self):
+        self.add("a.jpg")
+        self.up.claim_next(NOW)
+        self.up.settle(NOW + WAIT)
+        later = NOW + U.RENEW_S + 1
+        s = self.up.settle(later)
+        self.assertEqual(s.renewed, 1)
+        self.assertEqual(self.up.ready_count(), 0)  # waits for the renewed claim to settle
+        lines = [rec for f in files.list_files(self.claims.folder(ME), (".jsonl",)) for rec, _ in files.iter_jsonl(f)]
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(self.up.settle(later + WAIT).won, 1)
+
+    def test_the_ready_list_is_bounded(self):
+        for i in range(6):
+            self.add(f"f{i}.jpg")
+        old = U.READY_MAX
+        U.READY_MAX = 4
+        self.addCleanup(setattr, U, "READY_MAX", old)
+        self.up.claim_next(NOW)
+        self.assertEqual(self.up.settle(NOW + WAIT).won, 4)
+        self.assertEqual(self.up.settle(NOW + WAIT).won, 0)
+
+
+class Uploading(UploaderBase):
+    def ready(self, name="a.jpg", **kw):
+        p = self.add(name, **kw)
+        self.run_to_ready()
+        return p
+
+    def test_paused_conditions_stop_everything(self):
+        self.ready()
+        self.pause = "Setup isn't finished"
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual((res.kind, res.message), ("paused", "Setup isn't finished"))
+        self.assertEqual(self.client.calls, [])
+        self.assertEqual(self.ledger_lines(), [])
+        self.pause = None
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded")
+
+    def test_no_api_allowance_waits_without_failing(self):
+        self.ready()
+        self.budget = 90
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual((res.kind, res.wait_s), ("waiting", 90))
+        self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
+        self.assertEqual(self.ledger_lines(), [])
+        self.budget = 0
+        self.assertEqual(self.up.upload_next(NOW + WAIT + 90).kind, "uploaded")
+
+    def test_nothing_is_uploaded_when_the_history_cant_be_written(self):
+        self.ready()
+        self.ledger.fail = True
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual(res.kind, "paused")
+        self.assertEqual(self.client.calls, [])
+        self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
+        self.ledger.fail = False
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded")
+
+    def test_a_done_line_that_cant_be_written_is_kept_and_retried(self):
+        self.ready()
+
+        class Flaky(FakeClient):
+            def upload(s, *a, **kw):
+                r = FakeClient.upload(s, *a, **kw)
+                self.ledger.fail = True
+                return r
+        self.up.client = Flaky()
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded")
+        self.assertEqual(self.status("a.jpg"), ST.UPLOADED)
+        self.assertEqual([x["e"] for x in self.ledger_lines()], ["start"])
+        self.ledger.fail = False
+        self.assertEqual(self.up.flush_ledger(), 0)
+        self.assertEqual([x["e"] for x in self.ledger_lines()], ["start", "done"])
+
+    def test_file_changed_after_the_claim_is_checked_again(self):
+        p = self.ready()
+        p.write_bytes(p.read_bytes() + b"x")
+        os.utime(p, (OLD, OLD))
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual(res.kind, "changed")
+        self.assertEqual(self.client.calls, [])
+        self.assertEqual(self.status("a.jpg"), ST.PENDING)
+
+    def test_file_deleted_after_the_claim_leaves_quietly(self):
+        p = self.ready()
+        p.unlink()
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "vanished")
+        self.assertEqual(self.con.execute("SELECT count(*) FROM events").fetchone()[0], 0)
+
+    def test_found_on_flickr_just_before_uploading(self):
+        p = self.ready()
+        sha = hashlib.sha1(p.read_bytes()).hexdigest()
+        self.flickr(5, taken="2001-01-01 00:00:00", machine_tags=f"flickrsync:sha1={sha}")
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "skipped")
+        self.assertEqual(self.client.calls, [])
+        self.assertEqual(self.row("a.jpg")[1], RE.ON_FLICKR)
+
+    def test_people_tags_are_removed_from_the_uploaded_copy_only(self):
+        seg = (0xE1, strip.XMP_ID + xmp(KEEP + REGIONS))
+        data = photo(taken="2018:03:01 10:00:00")
+        from test_metadata import jpeg, tiff
+        data = jpeg(4032, 3024, exif=tiff(original="2018:03:01 10:00:00"), extra_segments=[seg], scan=b"q" * 90)
+        p = self.ready(data=data)
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded")
+        sent = self.client.calls[0]
+        self.assertNotIn(b"Alice", sent["data"])
+        self.assertIn(b"TestCam", sent["data"])
+        self.assertEqual(p.read_bytes(), data)
+        # the fingerprint tag still names the original's SHA-1
+        self.assertIn(f"flickrsync:sha1={hashlib.sha1(data).hexdigest()}", sent["params"]["tags"])
+        self.assertEqual(sent["size"], len(sent["data"]))
+
+    def test_people_tags_kept_when_the_setting_is_off(self):
+        from test_metadata import jpeg, tiff
+        seg = (0xE1, strip.XMP_ID + xmp(KEEP + REGIONS))
+        data = jpeg(4032, 3024, exif=tiff(original="2018:03:01 10:00:00"), extra_segments=[seg], scan=b"q" * 90)
+        self.settings["strip_people"] = False
+        self.ready(data=data)
+        self.up.upload_next(NOW + WAIT)
+        self.assertEqual(self.client.calls[0]["data"], data)
+
+    def test_strip_error_is_a_problem_and_nothing_is_sent(self):
+        from test_metadata import jpeg, tiff
+        data = jpeg(4032, 3024, exif=tiff(original="2018:03:01 10:00:00"), scan=b"q" * 90)
+        p = self.ready(data=data)
+        orig = strip.open_for_upload
+
+        def bad(*a, **k):
+            raise strip.StripError("header cut short")
+        strip.open_for_upload = bad
+        self.addCleanup(setattr, strip, "open_for_upload", orig)
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual(res.kind, "problem")
+        self.assertEqual(self.status("a.jpg"), ST.PROBLEM)
+        self.assertEqual(self.client.calls, [])
+        self.assertEqual(p.read_bytes(), data)
+
+    @unittest.skipUnless(HAVE_HEIC, "pillow and pillow-heif aren't installed")
+    def test_heic_is_converted_in_memory_and_noted_in_the_history(self):
+        path = self.root / "IMG_1.HEIC"
+        make_heic(str(path), date="2018:03:05 10:00:00")
+        os.utime(path, (OLD, OLD))
+        self.scan()
+        self.m.check_pending(NOW)
+        self.run_to_ready()
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded")
+        call = self.client.calls[0]
+        self.assertEqual((call["filename"], call["ctype"]), ("IMG_1.jpg", "image/jpeg"))
+        self.assertEqual(call["params"]["title"], "IMG_1")
+        self.assertTrue(call["data"].startswith(b"\xff\xd8"))
+        lines = self.ledger_lines()
+        self.assertEqual([x.get("conv") for x in lines], ["heic-jpeg", "heic-jpeg"])
+        self.assertEqual(lines[1]["sha1"], hashlib.sha1(path.read_bytes()).hexdigest())
+        self.assertEqual(os.listdir(self.tmp / "data").count("IMG_1.jpg"), 0)  # no temporary copy
+
+    @unittest.skipUnless(HAVE_HEIC, "pillow and pillow-heif aren't installed")
+    def test_heic_without_support_is_a_problem(self):
+        path = self.root / "IMG_1.HEIC"
+        make_heic(str(path), date="2018:03:05 10:00:00")
+        os.utime(path, (OLD, OLD))
+        self.scan()
+        self.m.check_pending(NOW)
+        self.run_to_ready()
+        orig = heic.convert_to_jpeg
+
+        def missing(*a, **k):
+            raise heic.HeicUnavailable()
+        heic.convert_to_jpeg = missing
+        self.addCleanup(setattr, heic, "convert_to_jpeg", orig)
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual((res.kind, self.status("IMG_1.HEIC")), ("problem", ST.PROBLEM))
+        self.assertIn("HEIC support", res.message)
+
+
+class Failures(UploaderBase):
+    def ready(self):
+        p = self.add("a.jpg")
+        self.run_to_ready()
+        return p
+
+    def test_network_error_retries_later_with_backoff(self):
+        self.ready()
+        self.client.script = [fc.TransientError("timed out"), fc.TransientError("again")]
+        t = NOW + WAIT
+        r1 = self.up.upload_next(t)
+        self.assertEqual((r1.kind, r1.wait_s), ("retry", U.RETRY_FIRST_S))
+        self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
+        self.assertEqual(self.up.upload_next(t + 10).kind, "idle")  # still waiting out the back-off
+        r2 = self.up.upload_next(t + U.RETRY_FIRST_S)
+        self.assertEqual((r2.kind, r2.wait_s), ("retry", 2 * U.RETRY_FIRST_S))
+        r3 = self.up.upload_next(t + U.RETRY_FIRST_S + 2 * U.RETRY_FIRST_S)
+        self.assertEqual(r3.kind, "uploaded")
+        events = [x["e"] for x in self.ledger_lines()]
+        self.assertEqual(events, ["start", "fail", "start", "fail", "start", "done"])
+
+    def test_429_waits_as_told(self):
+        self.ready()
+        self.client.script = [fc.RateLimited(900)]
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual((res.kind, res.throttled, res.wait_s), ("retry", True, 900))
+        self.assertEqual(self.up.upload_next(NOW + WAIT + 899).kind, "idle")
+        self.assertEqual(self.up.upload_next(NOW + WAIT + 900).kind, "uploaded")
+
+    def test_a_rejected_file_becomes_a_problem_with_flickrs_message(self):
+        p = self.ready()
+        self.client.script = [fc.FlickrError(5, "Filetype was not recognised")]
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual(res.kind, "problem")
+        self.assertEqual(self.status("a.jpg"), ST.PROBLEM)
+        ev = self.con.execute("SELECT level, code, detail, file_id FROM events").fetchone()
+        self.assertEqual((ev[0], ev[1]), (D.LEVEL.ERROR, D.EVENT.UPLOAD_PROBLEM))
+        self.assertIn("Filetype was not recognised", ev[2])
+        last = self.ledger_lines()[-1]
+        self.assertEqual((last["e"], last["err"]), ("fail", "Filetype was not recognised"))
+        self.assertEqual(p.exists(), True)
+
+    def test_login_rejected_pauses_until_cleared(self):
+        self.ready()
+        self.client.script = [fc.FlickrError(98, "Login failed")]
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual(res.kind, "paused")
+        self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
+        self.assertEqual(self.up.upload_next(NOW + WAIT + 5).kind, "paused")
+        self.assertEqual(len(self.client.calls), 1)
+        self.up.clear_block()
+        self.assertEqual(self.up.upload_next(NOW + WAIT + 10).kind, "uploaded")
+
+    def test_account_full_pauses(self):
+        self.ready()
+        self.client.script = [fc.FlickrError(6, "limit")]
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual(res.kind, "paused")
+        self.assertIn("limit", res.message)
+        self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
+
+    def test_server_errors_retry_and_client_errors_are_problems(self):
+        self.ready()
+        self.client.script = [fc.HttpError(503, "busy")]
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "retry")
+        self.client.script = [fc.HttpError(413, "too big")]
+        self.assertEqual(self.up.upload_next(NOW + WAIT + 100).kind, "problem")
+
+    def test_retry_timers_are_bounded(self):
+        old = U.RETRY_MAX
+        U.RETRY_MAX = 3
+        self.addCleanup(setattr, U, "RETRY_MAX", old)
+        for i in range(10):
+            self.up._retry_in(i, NOW)
+        self.assertEqual(len(self.up._retry), 3)
+
+    def test_ledger_backlog_is_bounded(self):
+        old = U.LEDGER_BACKLOG
+        U.LEDGER_BACKLOG = 2
+        self.addCleanup(setattr, U, "LEDGER_BACKLOG", old)
+        self.ledger.fail = True
+        self.add("a.jpg")
+        row = self.up._row(self.row("a.jpg")[10])
+        for _ in range(5):
+            self.up._write_ledger(self.up._line("fail", row, NOW, err="x"))
+        self.assertEqual(len(self.up._backlog), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

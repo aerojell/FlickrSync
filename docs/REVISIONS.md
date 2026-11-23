@@ -640,3 +640,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R111 · Nov 23 · "go" (5a), after "commit"
 
 **Result:** Part 5a built, not committed: `flickrsync/strip.py` and `tests/test_strip.py` (21 tests). 550 quick tests pass. Decision #70.
+
+## R112 · Nov 23 · "go" (5b), after "commit"
+
+**Result:** Part 5b built, not committed: `flickrsync/uploader.py` and `tests/test_uploader.py` (34 tests), `Matcher.recheck`, event code `UPLOAD_PROBLEM`. PLAN.md's pipeline order corrected (fingerprint before claim). 584 quick tests pass. Decision #71.
