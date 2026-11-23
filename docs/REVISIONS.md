@@ -658,3 +658,7 @@ The same documents were also saved to the Flickr Uploader project.
 **Result:** 5d proposed (threads, scheduling, pause conditions, tests) and approved with the recommended defaults. Docs updated before any code: PLAN.md has a new *Engine scheduling* subsection under *Resource use*; decision #74; STATUS.md notes 5d as planned. No code yet.
 
 **Result (5d built):** `flickrsync/engine.py` (`Engine`, `Job`, `hash_review`), `Database.close_thread()`, event code `JOB_PROBLEM`, `tests/test_engine.py` (35 tests). 663 quick tests pass. Not committed. A `/code-review` found 7 small issues; all fixed, 669 tests pass. The real job list is left to start-up wiring (steps 8 and 9); recorded in decision #74 and STATUS.md.
+
+## R116 · Nov 23 · "can you do a code review for all the code written so far?", then "save all the findings"
+
+**Result:** A whole-code-base review found 10 issues (7 important, 2 minor, 1 needing the real service). None is fixed; all are recorded in STATUS.md under *Open code review findings*. Not committed.
