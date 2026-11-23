@@ -616,3 +616,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R105 · Nov 23 · "agree with both suggestions"
 
 **Result:** PLAN.md updated first (claims expire after 6 hours; `peer_ledger` in the Storage table). Then built: claim expiry in `Claims.resolve`; `peer_ledger` (state.db format 2, migration, size-budget fill and query-plan checks); `shared.PeerLedger` (incremental intake, pruning, lookup, and the matcher's `peer_check` hook). 412 quick tests pass. Decision #64.
+
+## R106 · Nov 23 · "go" (after Build 4a)
+
+**Result:** Part 4b built: `flickrsync/otherapps.py` (reads other apps' `deleted` and `edited` files from `CedarwoodApps/` incrementally every 15 minutes into tombstones and aliases; per-app report for the Settings tab; copies the spec to `shared/`; publishes FlickrSync's own `app.json` and `status.json` in `CedarwoodApps-local/FlickrSync/`), plus `Catalog.tombstone_record`. 22 new tests, 434 quick tests pass. Decision #65.

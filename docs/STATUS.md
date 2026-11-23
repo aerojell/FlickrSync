@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-23: build steps 0, 1, 2 and 3 are done and pushed (latest commit `0d3f5a1`: the matcher always keeps the HEIC of a HEIC/JPG twin). Step 4 (shared folder and regular sharing) has started: part 4a (budget, heartbeats, claims, shared settings) is built and waiting for review.**
+**As of 2026-11-23: build steps 0, 1, 2 and 3 are done and pushed (latest commit `0d3f5a1`: the matcher always keeps the HEIC of a HEIC/JPG twin). Step 4 (shared folder and regular sharing) has started: parts 4a (budget, heartbeats, claims, shared settings, peer ledger; committed) and 4b (other apps' files) are built; 4b is waiting for review.**
 
 ## Build progress
 
@@ -126,4 +126,8 @@ Step 4 (in parts, each followed by a review stop):
 
 - **4a: built, waiting for review.** `flickrsync/budget.py`: rolling-hour call counter (60 one-minute buckets, fixed memory) and the shared allowance for n computers (fair share, idle reserve, spare split among busy computers, departed computers' calls still counted, start-up and unreachable cases, the >10 computers warning). `flickrsync/shared.py`: the heartbeat (written on change at most once a minute, otherwise every 4 minutes) with the clone, API-key and duplicate-name checks; claims (write, streaming resolution, own-file clean-up); shared settings (publish, adopt newest). **400 quick tests pass.** Decision #63.
 - **4a also gained (approved): claims expire after 6 hours, and `peer_ledger`** (other computers' upload history in `state.db`, format 2) with `shared.PeerLedger`, which is the matcher's `peer_check`. 412 quick tests pass. Decision #64.
-- **Next, 4b onward (not started):** other apps' files (`otherapps.py`), Review decision intake, known drives and drive indexes, snapshots, the new-computer package (`transfer.py`), and the n-computer simulation.
+- **4b: built, waiting for review.** `flickrsync/otherapps.py`: reads the apps in `CedarwoodApps/` (`deleted` and `edited` lines, instance, month and gzipped files) every 15 minutes, once the library has been read; deletions become tombstones, edits become aliases; per-app report (version, counts, bad lines, problem, dashboard links); copies the spec to `shared/`; writes FlickrSync's own `app.json` and `status.json` in `CedarwoodApps-local/FlickrSync/`. **434 quick tests pass.** Decision #65.
+- **Next (not started):**
+  - **4c:** the local exchange (`moved`, `deleted-local`, `fingerprints.db`, drive turns), which needs the file index, plus Review decision intake.
+  - **4d:** known drives and drive indexes, and snapshots.
+  - **4e:** the new-computer package (`transfer.py`) and the n-computer simulation.

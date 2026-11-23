@@ -260,6 +260,22 @@ class Catalog:
             con.execute("DELETE FROM cat.photos WHERE id = ?", (item_id,))
         return True
 
+    def tombstone_record(self, item_id: int, deleted_t: int, source: str, *, media: Optional[str] = None,
+                         taken: Optional[int] = None, width: Optional[int] = None, height: Optional[int] = None,
+                         fmt: Optional[str] = None, title: Optional[str] = None, size: Optional[int] = None,
+                         sha1: Optional[bytes] = None) -> bool:
+        """A tombstone for an item this catalog never saw, from what the app that deleted it told us.
+        Needs something to match on (date taken, title or fingerprint). An existing tombstone is kept
+        (the first notice wins). Returns True if one was added."""
+        if taken is None and not title and sha1 is None:
+            return False
+        cur = self.db.con.execute(
+            "INSERT OR IGNORE INTO cat.tombstones (id, deleted_t, source, media, taken, width, height, format, "
+            "title, size, sha1) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (item_id, deleted_t, source, _media(media), taken, width, height, _norm_format(fmt), title or None,
+             size, sha1))
+        return cur.rowcount > 0
+
     # ------------------------------------------------------------- reading from Flickr
 
     def _read_range(self, client, lo: int, hi: int, now: int, result: ReadResult,
