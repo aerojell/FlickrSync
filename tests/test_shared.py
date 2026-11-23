@@ -8,7 +8,7 @@ from cedarwoodcommon import files as F
 from flickrcommon import exchange
 from flickrsync import budget as B
 from flickrsync import shared as S
-from flickrsync.db import PEER, REASON, Database
+from flickrsync.db import DECISION, PEER, REASON, STATUS, Database
 from flickrsync.config import Settings
 
 NOW = 1_800_000_000
@@ -417,6 +417,98 @@ class PeerLedgerTest(TmpTest):
         plan = [r[3] for r in self.db.con.execute(
             "EXPLAIN QUERY PLAN SELECT e, flickr_id, computer FROM peer_ledger WHERE sha1 = x'00'")]
         self.assertTrue(any("SEARCH" in s and "PRIMARY KEY" in s for s in plan), plan)
+
+
+class DecisionsTest(TmpTest):
+    def setUp(self):
+        super().setUp()
+        self.db = Database(self.dir / "data")
+        self.a = S.Decisions(self.db, self.shared, "aaaaaa")
+        self.db2 = Database(self.dir / "data2")
+        self.b = S.Decisions(self.db2, self.shared, "bbbbbb")
+
+    def tearDown(self):
+        self.db.close()
+        self.db2.close()
+        super().tearDown()
+
+    def sha(self, n):
+        return bytes([n]) * 20
+
+    def test_a_decision_reaches_the_other_computer(self):
+        self.a.record(self.sha(1), DECISION.SAME, 777, NOW)
+        self.a.record(self.sha(2), DECISION.UPLOAD, None, NOW)
+        self.a.record(self.sha(3), DECISION.UPLOAD_AGAIN, 555, NOW)
+        self.assertEqual(self.b.poll(NOW), 3)
+        self.assertEqual(self.b.lookup(self.sha(1)), (DECISION.SAME, 777))
+        self.assertEqual(self.b.lookup(self.sha(2)), (DECISION.UPLOAD, None))
+        self.assertEqual(self.b.lookup(self.sha(3)), (DECISION.UPLOAD_AGAIN, 555))
+        self.assertIsNone(self.b.lookup(self.sha(4)))
+        self.assertEqual(self.a.lookup(self.sha(1)), (DECISION.SAME, 777))  # remembered here too
+        self.assertEqual(self.b.poll(NOW), 0)
+
+    def test_the_lines_written_are_valid_contract_decisions(self):
+        self.a.record(self.sha(1), DECISION.SAME, 777, NOW)
+        recs = F.JsonlCursor().read_all(exchange.decisions_file(self.shared, "aaaaaa"))
+        self.assertEqual([exchange.parse_decision(r).e for r in recs], ["same"])
+
+    def test_the_newest_decision_wins_on_every_computer(self):
+        self.a.record(self.sha(1), DECISION.SAME, 777, NOW)
+        self.b.record(self.sha(1), DECISION.UPLOAD, None, NOW + 60)
+        self.a.poll(NOW)
+        self.b.poll(NOW)
+        self.assertEqual(self.a.lookup(self.sha(1)), (DECISION.UPLOAD, None))
+        self.assertEqual(self.b.lookup(self.sha(1)), (DECISION.UPLOAD, None))
+
+    def test_a_tie_goes_to_the_larger_computer_id(self):
+        self.a.record(self.sha(1), DECISION.SAME, 777, NOW)
+        self.b.record(self.sha(1), DECISION.UPLOAD, None, NOW)
+        self.a.poll(NOW)
+        self.b.poll(NOW)
+        self.assertEqual(self.a.lookup(self.sha(1))[0], DECISION.UPLOAD)
+        self.assertEqual(self.b.lookup(self.sha(1))[0], DECISION.UPLOAD)
+
+    def test_a_decision_needs_its_flickr_id(self):
+        with self.assertRaises(ValueError):
+            self.a.record(self.sha(1), DECISION.SAME, None, NOW)
+
+    def test_forgetting_a_computer(self):
+        self.a.forget("cccccc", NOW)
+        self.assertEqual(self.a.forgotten(), {"cccccc"})
+        self.b.poll(NOW)
+        self.assertEqual(self.b.forgotten(), {"cccccc"})
+        with self.assertRaises(ValueError):
+            self.a.forget("aaaaaa", NOW)  # not itself
+
+    def test_forged_lines_are_ignored(self):
+        self.a.record(self.sha(1), DECISION.SAME, 777, NOW)
+        path = exchange.decisions_file(self.shared, "aaaaaa")
+        F.append_jsonl(path, [{"v": 1, "t": NOW + 5, "e": "upload", "computer": "cccccc", "sha1": "02" * 20}])
+        self.b.poll(NOW)
+        self.assertIsNone(self.b.lookup(self.sha(2)))
+
+    def test_decisions_apply_to_files_already_waiting(self):
+        from flickrsync import catalog as K
+        from flickrsync import matcher as M
+        con = self.db2.con
+        con.execute("INSERT INTO folders (id, path, mode, added_t) VALUES (1, 'x', 0, 1)")
+        con.execute("INSERT INTO dirs (id, folder_id, path) VALUES (1, 1, '')")
+        names = [("review.jpg", STATUS.REVIEW, None, 1), ("deleted.jpg", STATUS.SKIPPED, REASON.DELETED, 2),
+                 ("queued.jpg", STATUS.QUEUED, None, 1), ("other.jpg", STATUS.REVIEW, None, 9)]
+        for i, (name, status, reason, n) in enumerate(names, 1):
+            con.execute("INSERT INTO files (id, dir_id, name, size, mtime, status, status_t, reason, sha1) "
+                        "VALUES (?,1,?,1,1,?,1,?,?)", (i, name, status, reason, self.sha(n)))
+        matcher = M.Matcher(self.db2, K.Catalog(self.db2))
+        self.a.record(self.sha(1), DECISION.SAME, 777, NOW)
+        self.a.record(self.sha(2), DECISION.UPLOAD_AGAIN, 555, NOW)
+        self.b.poll(NOW)
+        self.assertEqual(self.b.apply_to_files(matcher, NOW), 2)
+        got = {r[0]: tuple(r[1:]) for r in con.execute("SELECT name, status, reason, flickr_id FROM files")}
+        self.assertEqual(got["review.jpg"], (STATUS.SKIPPED, REASON.MARKED_SAME, 777))
+        self.assertEqual(got["deleted.jpg"], (STATUS.QUEUED, None, None))
+        self.assertEqual(got["queued.jpg"], (STATUS.QUEUED, None, None))  # not waiting for a decision: untouched
+        self.assertEqual(got["other.jpg"], (STATUS.REVIEW, None, None))
+        self.assertEqual(self.b.apply_to_files(matcher, NOW), 0)  # nothing left to do
 
 
 if __name__ == "__main__":

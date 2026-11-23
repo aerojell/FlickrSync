@@ -78,6 +78,42 @@ class Base(unittest.TestCase):
         return self.m.check_pending(NOW, **kw)
 
 
+class DecisionCheckTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.decision = None
+        self.m = M.Matcher(self.db, self.cat, uncertain=lambda: self.setting, head_size=self.head,
+                           peer_check=lambda local: self.peer, decision_check=lambda sha1: self.decision)
+
+    def hashed(self):
+        self.make("IMG_0001.jpg", photo())
+        self.scan()
+        self.con.execute("UPDATE files SET sha1 = x'11111111111111111111111111111111111111aa'")
+
+    def test_an_earlier_same_decision_skips_the_file(self):
+        self.hashed()
+        self.decision = (D.DECISION.SAME, 77)
+        self.m.check_pending(NOW)
+        status, reason, how, fid, *_ = self.row("IMG_0001.jpg")
+        self.assertEqual((status, reason, how, fid), (ST.SKIPPED, RE.MARKED_SAME, D.HOW.review, 77))
+
+    def test_an_earlier_upload_decision_beats_a_match_and_another_computer(self):
+        self.flickr(77)  # it would be a certain match
+        self.peer = (RE.BY_OTHER, "bbbbbb", 5)
+        self.hashed()
+        self.decision = (D.DECISION.UPLOAD_AGAIN, 77)
+        self.m.check_pending(NOW)
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.QUEUED)
+
+    def test_without_a_decision_or_fingerprint_nothing_changes(self):
+        self.flickr(77)
+        self.make("IMG_0001.jpg", photo())
+        self.scan()
+        self.decision = (D.DECISION.UPLOAD, None)  # no fingerprint known: the hook isn't asked
+        self.m.check_pending(NOW)
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.SKIPPED)
+
+
 class OutcomeTest(Base):
     def test_waits_until_the_catalog_is_ready(self):
         self.cat.set_meta("full_read_t", 0)

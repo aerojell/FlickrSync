@@ -34,7 +34,7 @@ STATE_FILE = "state.db"
 CATALOG_FILE = "catalog.db"
 CATALOG = "cat"  #: schema name of the attached catalog
 APPLICATION_ID = 0x464C5359  #: "FLSY"
-STATE_VERSION = 2
+STATE_VERSION = 3
 CATALOG_VERSION = 1
 JOURNAL_LIMIT = 64 << 20
 
@@ -149,6 +149,21 @@ CREATE INDEX peer_ledger_open ON peer_ledger (t) WHERE e < 2;
 #: ``peer_ledger.e``
 PEER = Codes(STARTED=(0, "Upload started"), DONE=(1, "Upload finished"), MATCH=(2, "Confirmed match"))
 
+#: The user's Review decisions from every computer, one row per file fingerprint. Added in format 3.
+DECISIONS_SCHEMA = """
+CREATE TABLE decisions (
+  sha1      BLOB PRIMARY KEY,
+  e         INTEGER NOT NULL,              -- DECISION
+  flickr_id INTEGER,                       -- for "same" and "upload again" (the deleted item)
+  t         INTEGER NOT NULL,
+  computer  TEXT NOT NULL                  -- who decided
+) WITHOUT ROWID;
+"""
+#: ``decisions.e``
+DECISION = Codes(SAME=(1, "Same, skip"), UPLOAD=(2, "Upload anyway"), UPLOAD_AGAIN=(3, "Upload again"))
+#: ``events.code``; the wording is built when shown.
+EVENT = Codes(REMOVED_BY_APP=(1, "Removed from disk by another app"), MOVED_BY_APP=(2, "Moved by another app"))
+
 STATE_SCHEMA = f"""
 CREATE TABLE folders (
   id          INTEGER PRIMARY KEY,
@@ -248,7 +263,7 @@ CREATE TABLE totals (                    -- running totals, kept by the triggers
   bytes     INTEGER NOT NULL,
   PRIMARY KEY (folder_id, status, reason)
 ) WITHOUT ROWID;
-""" + PEER_LEDGER_SCHEMA + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
+""" + PEER_LEDGER_SCHEMA + DECISIONS_SCHEMA + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
 
 #: The snapshot's tables (spec 4.4) plus the indexes matching needs.
 CATALOG_SCHEMA = exchange.SNAPSHOT_SCHEMA + """
@@ -274,7 +289,14 @@ def _state_2(con: sqlite3.Connection, schema: str) -> None:
             con.execute(statement)
 
 
-MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2}, "catalog": {}}
+def _state_3(con: sqlite3.Connection, schema: str) -> None:
+    """Format 3: the user's Review decisions from every computer."""
+    for statement in DECISIONS_SCHEMA.split(";"):
+        if statement.strip():
+            con.execute(statement)
+
+
+MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2, 3: _state_3}, "catalog": {}}
 
 
 # --------------------------------------------------------------------------- errors

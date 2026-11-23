@@ -620,3 +620,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R106 · Nov 23 · "go" (after Build 4a)
 
 **Result:** Part 4b built: `flickrsync/otherapps.py` (reads other apps' `deleted` and `edited` files from `CedarwoodApps/` incrementally every 15 minutes into tombstones and aliases; per-app report for the Settings tab; copies the spec to `shared/`; publishes FlickrSync's own `app.json` and `status.json` in `CedarwoodApps-local/FlickrSync/`), plus `Catalog.tombstone_record`. 22 new tests, 434 quick tests pass. Decision #65.
+
+## R107 · Nov 23 · "go" (after Build 4b)
+
+**Result:** Part 4c built: `otherapps.LocalApps` (applies `moved` and `deleted-local`, `fingerprints.db` lookups with release, drive turns, per-app report, "files added since completion" count), `shared.Decisions` (Review decisions from every computer in a new `decisions` table, state.db format 3, with forgotten computers), and the matcher's `decision_check` hook. PLAN.md Storage updated first. 465 quick tests pass. Decision #66.

@@ -174,6 +174,10 @@ def _retire(con: sqlite3.Connection, where: str, args: Sequence, now: int) -> in
     return con.execute(f"DELETE FROM files WHERE id IN ({ids})", args).rowcount
 
 
+#: Public name for other modules (a file another app deleted leaves the index the same way).
+retire = _retire
+
+
 # --------------------------------------------------------------------------- listing
 
 _Entry = Tuple[str, int, int]  # name, size, mtime

@@ -41,7 +41,7 @@ class CreateTest(TmpTest):
         main = {r[0] for r in con.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
         cat = {r[0] for r in con.execute("SELECT name FROM cat.sqlite_master WHERE type='table'")}
         self.assertEqual(main, {"folders", "dirs", "files", "review", "skip_archive", "events", "state",
-                                "upload_stats", "upload_days", "activity_hours", "api_apps", "totals", "peer_ledger"})
+                                "upload_stats", "upload_days", "activity_hours", "api_apps", "totals", "peer_ledger", "decisions"})
         self.assertEqual(cat, {"meta", "photos", "tombstones", "aliases"})
 
     def test_catalog_has_the_snapshot_layout(self):
@@ -162,19 +162,21 @@ class VersionTest(TmpTest):
         with self.assertRaises(D.DatabaseError):
             D.Database(self.dir, state_version=D.STATE_VERSION + 1, migrations={}, before_migrate=lambda *a: None)
 
-    def test_a_format_1_database_gains_the_peer_ledger(self):
-        """A state.db made before step 4 (no peer_ledger) is migrated forward, after a backup."""
+    def test_a_format_1_database_gains_the_peer_ledger_and_decisions(self):
+        """A state.db made before step 4 is migrated forward, after a backup."""
         self.open().close()
         con = sqlite3.connect(self.dir / D.STATE_FILE)
         con.execute("DROP TABLE peer_ledger")
+        con.execute("DROP TABLE decisions")
         con.execute("PRAGMA user_version = 1")
         con.close()
         calls = []
         d = self.open(before_migrate=lambda which, old, new: calls.append((which, old, new)))
-        self.assertEqual(calls, [(D.STATE_FILE, 1, 2)])
+        self.assertEqual(calls, [(D.STATE_FILE, 1, D.STATE_VERSION)])
         self.assertEqual(d.opened["state"], "migrated")
         d.con.execute("INSERT INTO peer_ledger VALUES (x'00', 1, 5, 'bbbbbb', 1)")
-        self.assertEqual(d.con.execute("PRAGMA main.user_version").fetchone()[0], 2)
+        d.con.execute("INSERT INTO decisions VALUES (x'00', 1, 5, 1, 'bbbbbb')")
+        self.assertEqual(d.con.execute("PRAGMA main.user_version").fetchone()[0], D.STATE_VERSION)
         self.assertIn("peer_ledger_open", [r[0] for r in d.con.execute("SELECT name FROM main.sqlite_master")])
 
 

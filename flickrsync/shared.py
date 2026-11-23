@@ -23,7 +23,7 @@ from flickrcommon import exchange
 from flickrcommon.exchange import COMPUTERS_DIR, SHARED, valid_computer_id
 from flickrsync import budget
 from flickrsync.config import Settings
-from flickrsync.db import PEER, REASON, Database
+from flickrsync.db import DECISION, PEER, REASON, STATUS, Database
 
 CLAIMS_DIR = "claims"
 SETTINGS_DIR = "settings"
@@ -34,6 +34,9 @@ CLAIM_TTL_S = 6 * 3600  #: a claim only blocks another computer's claim made wit
 PEER_STARTED_KEEP_S = 2 * 86400  #: "upload started" rows of other computers are dropped after this
 PEER_DONE_KEEP_S = 30 * 86400  #: ... "upload finished" rows after this (the library list has them by then)
 PEER_POSITIONS_KEY = "peer_ledger_positions"
+DECISION_POSITIONS_KEY = "decision_positions"
+FORGOTTEN_KEY = "forgotten_computers"
+MAX_FORGOTTEN = 200
 _CLAIM_KEY_RE = re.compile(r"^[0-9a-z-]{1,64}$")
 _CLAIM_FILE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.jsonl$")
 CATALOG_REREAD = "catalog-reread"  #: the claim key for the weekly full re-read (one computer does it)
@@ -375,3 +378,101 @@ class PeerLedger:
             return None
         row = self.lookup(local.sha1)
         return (REASON.BY_OTHER, row[2], row[1]) if row else None
+
+
+# --------------------------------------------------------------------------- the user's Review decisions
+
+
+_DECISION_CODE = {"same": DECISION.SAME, "upload": DECISION.UPLOAD, "upload_again": DECISION.UPLOAD_AGAIN}
+_DECISION_NAME = {code: name for name, code in _DECISION_CODE.items()}
+
+
+class Decisions:
+    """The user's Review choices from every computer, keyed by file content (spec 4.3).
+
+    "Decide once, applied everywhere": a decision made on any computer applies to every
+    file with the same fingerprint, now or when it turns up later. The newest decision for
+    a fingerprint wins (ties go to the larger computer ID, so every computer agrees).
+    """
+
+    def __init__(self, database: Database, shared: Path, me: str):
+        self.db, self.shared, self.me = database, Path(shared), me
+        self._writer = exchange.DecisionWriter(shared, me)
+
+    def _state(self, key: str, default):
+        raw = self.db.get_state(key)
+        try:
+            return json.loads(raw) if raw else default
+        except ValueError:
+            return default
+
+    def poll(self, now: int, limit: int = 20_000) -> int:
+        """Read the other computers' new decision lines. Returns how many lines were read."""
+        positions = self._state(DECISION_POSITIONS_KEY, {})
+        reader = exchange.DecisionReader(self.shared, {k: v for k, v in positions.items() if isinstance(v, int)})
+        forgotten = set(self._state(FORGOTTEN_KEY, []))
+        n = 0
+        with self.db.transaction() as con:
+            for _key, d in reader.read(exchange.decision_paths(self.shared, exclude=[self.me]), limit):
+                n += 1
+                if d.e == "forget_computer":
+                    forgotten.add(d.forget)
+                else:
+                    self._upsert(con, d.sha1, _DECISION_CODE[d.e], d.id, d.t, d.computer)
+            self.db.set_state(DECISION_POSITIONS_KEY, json.dumps(reader.positions, sort_keys=True, separators=(",", ":")))
+            self._save_forgotten(forgotten)
+        return n
+
+    @staticmethod
+    def _upsert(con, sha1: bytes, code: int, flickr_id: Optional[int], t: int, computer: str) -> None:
+        con.execute("INSERT INTO decisions (sha1, e, flickr_id, t, computer) VALUES (?,?,?,?,?) "
+                    "ON CONFLICT (sha1) DO UPDATE SET e = excluded.e, flickr_id = excluded.flickr_id, "
+                    "t = excluded.t, computer = excluded.computer "
+                    "WHERE (excluded.t, excluded.computer) > (decisions.t, decisions.computer)",
+                    (sha1, code, flickr_id, t, computer))
+
+    def record(self, sha1: bytes, code: int, flickr_id: Optional[int], now: int) -> None:
+        """The user decided on this computer: tell the others (this computer's own decisions file)
+        and remember it here. ``code`` is a ``db.DECISION`` value."""
+        name = _DECISION_NAME[code]
+        if name != "upload" and flickr_id is None:
+            raise ValueError(f"a {name!r} decision needs the Flickr ID")
+        self._writer.append([exchange.Decision(now, name, self.me, sha1, None if name == "upload" else flickr_id)])
+        with self.db.transaction() as con:
+            self._upsert(con, sha1, code, flickr_id, now, self.me)
+
+    def lookup(self, sha1: bytes) -> Optional[Tuple[int, Optional[int]]]:
+        """``(DECISION code, Flickr ID)`` for a fingerprint the user decided on, from any computer."""
+        row = self.db.con.execute("SELECT e, flickr_id FROM decisions WHERE sha1 = ?", (sha1,)).fetchone()
+        return (row[0], row[1]) if row else None
+
+    def apply_to_files(self, matcher, now: int) -> int:
+        """Apply decisions to files already waiting for one (in Review, a possible match, or deleted
+        on Flickr) whose fingerprint is known. Returns how many files changed."""
+        rows = self.db.con.execute(
+            "SELECT f.id, d.e, d.flickr_id FROM decisions d JOIN files f ON f.sha1 = d.sha1 "
+            "WHERE f.status = ? OR (f.status = ? AND f.reason IN (?, ?))",
+            (STATUS.REVIEW, STATUS.SKIPPED, REASON.POSSIBLE_MATCH, REASON.DELETED)).fetchall()
+        changed = 0
+        for fid, code, flickr_id in rows:
+            if code == DECISION.SAME and flickr_id is not None:
+                changed += matcher.decide_same(fid, flickr_id, now)
+            elif code in (DECISION.UPLOAD, DECISION.UPLOAD_AGAIN):
+                changed += matcher.decide_upload(fid, now)
+        return changed
+
+    # ---- forgotten computers (v1.4)
+
+    def forgotten(self) -> set:
+        """Computers hidden from the dashboard, by any computer's choice."""
+        return set(self._state(FORGOTTEN_KEY, []))
+
+    def forget(self, computer: str, now: int) -> None:
+        if not valid_computer_id(computer) or computer == self.me:
+            raise ValueError("can't forget that computer")
+        self._writer.append([exchange.Decision(now, "forget_computer", self.me, forget=computer)])
+        with self.db.transaction():
+            self._save_forgotten(self.forgotten() | {computer})
+
+    def _save_forgotten(self, forgotten: set) -> None:
+        self.db.set_state(FORGOTTEN_KEY, json.dumps(sorted(forgotten)[:MAX_FORGOTTEN]))

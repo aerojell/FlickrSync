@@ -28,11 +28,14 @@ from cedarwoodcommon import metadata
 from flickrcommon import match
 from flickrcommon.match import Local
 from flickrsync.catalog import Catalog
-from flickrsync.db import FORMAT, HOW, KIND, REASON, STATUS, WHY, WORKING_MAX, Database, pack_ids, unpack_ids
+from flickrsync.db import DECISION, FORMAT, HOW, KIND, REASON, STATUS, WHY, WORKING_MAX, Database, pack_ids, unpack_ids
 
 #: A hook for other computers' ledgers (step 4): given the local file, return
 #: ``(reason, computer ID, Flickr ID or None)`` if another computer has uploaded or claimed it.
 PeerCheck = Callable[[Local], Optional[Tuple[int, str, Optional[int]]]]
+#: A hook for the user's earlier Review decisions (any computer): given a fingerprint, return
+#: ``(DECISION code, Flickr ID or None)`` if the user already decided about a file with this content.
+DecisionCheck = Callable[[bytes], Optional[Tuple[int, Optional[int]]]]
 #: Looks up an original's size on the image server; ``None`` if it's gone. May raise on network trouble.
 SizeLookup = Callable[[str], Optional[int]]
 
@@ -69,12 +72,14 @@ def original_url(server: Optional[str], secret: Optional[str], item_id: int, fmt
 
 class Matcher:
     def __init__(self, database: Database, catalog: Catalog, *, uncertain: Callable[[], str] = lambda: "review",
-                 head_size: Optional[SizeLookup] = None, peer_check: Optional[PeerCheck] = None):
+                 head_size: Optional[SizeLookup] = None, peer_check: Optional[PeerCheck] = None,
+                 decision_check: Optional[DecisionCheck] = None):
         self.db = database
         self.catalog = catalog
         self._uncertain = uncertain
         self._head_size = head_size
         self._peer_check = peer_check
+        self._decision_check = decision_check
 
     # ------------------------------------------------------------- the pass
 
@@ -147,6 +152,15 @@ class Matcher:
 
     def _decide(self, local: Local, fid: int, now: int, result: CheckResult,
                 sizes: Dict[int, Optional[int]]) -> Optional[Tuple[int, dict]]:
+        # The user's own earlier choice about this content comes first, whatever another computer did.
+        decided = self._decision_check(local.sha1) if self._decision_check is not None and local.sha1 else None
+        if decided is not None:
+            code, flickr_id = decided
+            if code == DECISION.SAME and flickr_id is not None:
+                return STATUS.SKIPPED, dict(reason=REASON.MARKED_SAME, how=_HOW_CODE["review"], flickr_id=flickr_id)
+            if code in (DECISION.UPLOAD, DECISION.UPLOAD_AGAIN):
+                result.queued += 1
+                return STATUS.QUEUED, {}
         peer = self._peer_check(local) if self._peer_check is not None and local.sha1 else None
         if peer is not None:
             reason, computer, flickr_id = peer
