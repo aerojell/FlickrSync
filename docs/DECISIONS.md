@@ -522,3 +522,8 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **The package's age is its file's modified time** (set to the creation time), so a package that is online-only needn't be downloaded to see its expiry. The 7-day expiry deletes it, as does **Delete package**.
 - **Settings:** `Importer.settings_preview` gives the "Use these settings?" summary without changing anything; settings are adopted only when the caller passes them and lists them in the Bring-over parts, and the caller saves.
 - **Tests with several computers** use `tests/simnet.py`: each simulated computer has its own copy of the Drive folder and its own databases; changes move through a "cloud" after random delays, and a `.jsonl` file may arrive cut short. Two seeds run in the everyday suite, twelve with `FLICKRSYNC_SLOW_TESTS=1`, because copying files is slow on Windows.
+
+**69. Step 5 is built in five parts, starting with `strip.py`** (23 Nov 2026).
+- **Decision:** 5a `strip.py`, 5b single-upload pipeline, 5c parallel uploads and statistics, 5d engine threads, 5e memory watch and soak test, with a review stop after each.
+- **Why:** `strip.py` was in *Files* but in no build step, and the uploader needs it because "Remove people tags" is on by default. The pipeline order and what each failure does are now written in *Uploading* before any code.
+- **Rejected:** building the pipeline first with a no-op stripping hook (risks uploading people data if the hook is left in).

@@ -705,6 +705,8 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 - **Fingerprint right before upload.** A file's SHA-1 is computed just before it's sent, so the upload's read comes from the operating system's cache instead of the disk.
 - **People tags removed in memory** when that setting is on (see *Your local photo app*): only the JPEG's small header segments are rewritten; the image data streams from disk unchanged.
 - **HEIC in memory.** HEIC files are converted to JPEG in memory and streamed from there; no temporary file is written. That uses about 50 MB of memory briefly, and conversions run one at a time.
+- **The pipeline for one file, in order:** (1) take the next queued file; (2) check it still exists with the same size and modified time; (3) write the claim; (4) wait for it to settle and resolve it (a lost claim becomes a skip, "Claimed by <computer>"); (5) check the pause conditions below; (6) take one call from the API allowance, or wait; (7) write the ledger line "upload started"; (8) fingerprint; (9) re-check the peer ledger and catalog now the fingerprint is known; (10) strip people tags or convert HEIC, in memory; (11) upload; (12) write "upload finished" with the Flickr ID; (13) mark the file done.
+  - **Network errors and HTTP 429** retry with back-off; the file stays queued and its "upload started" row is dropped. **A Flickr rejection** goes to Problems with Flickr's message. **A file that vanished** leaves the queue with no Problem. **A crash mid-upload** leaves the "upload started" row, so the next run asks Flickr for the fingerprint tag before uploading again.
 - Retries use exponential backoff.
 - If Flickr rejects the login, the account is full, the shared folder is unreachable, a cloned computer ID is detected, setup isn't finished or a recovery is in progress, uploads pause and a banner explains why.
 - When this computer's API allowance for the hour is used up, it waits rather than failing, and the dashboard shows when it resumes.
@@ -1080,7 +1082,12 @@ tests/            quick tests run by default (`python -m unittest discover -s te
 2. FlickrSync's Flickr client on `flickrcommon` (allowlist, HEAD pool) + safety test covering both shared packages
 3. HEIC converter, catalog, matcher (using `flickrcommon.match`), with tests for bursts, edited copies, missing dates, HEIC/JPG twins and Live Photo clips
 4. Shared folder and regular sharing, other-apps exchange (tombstones, aliases, FOR-OTHER-APPS.md), API budget, new-computer package, with the n-computer simulation tests
-5. Engine, recording upload statistics as it goes, with the memory rules, self-restart and soak test
+5. Engine, in five parts with a review stop after each:
+   - **5a:** `strip.py`, people-tag removal from the upload copy in memory
+   - **5b:** the single-upload pipeline (no threads yet)
+   - **5c:** parallel uploads (automatic 2 to 4) and recording upload statistics
+   - **5d:** the engine threads and their scheduling
+   - **5e:** the memory watch, self-restart and soak test
 6. Backups and start-up recovery (`backup.py`) with crash and corruption tests, plus the footprint report and footprint test
 7. Time estimate (`stats.py`) with its tests
 8. Setup checks and autostart for all three systems

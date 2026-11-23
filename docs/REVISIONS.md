@@ -632,3 +632,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R109 · Nov 23 · "go" (4e), after "please don't commit automatically"
 
 **Result:** Part 4e built, not committed: `flickrsync/transfer.py` (create, find, status, expire, delete, unpack safely, one `Importer` for the package and the shared folder, Bring-over, settings preview, verified import then delete and `package_imported`), `tests/simnet.py` (simulated computers with sync delays and half-arrived files), `tests/test_transfer.py` (21 tests) and `tests/test_simulation.py` (9 tests over 5 computers: upload history, decisions, settings, claims, budget, snapshot, joining by package or shared folder). 529 quick tests pass; the simulation also passes with 12 seeds. Plan clarified: drive indexes and known drives are not in the package. Decision #68.
+
+## R110 · Nov 23 · "go", "commit", "update status", "yes", "go" (before step 5)
+
+**Result:** 4e confirmed committed and STATUS.md corrected. Step 5 planned as five parts (5a `strip.py` first); PLAN.md build order and *Uploading* (the pipeline for one file, what each failure does) updated. No code yet. Decision #69.
