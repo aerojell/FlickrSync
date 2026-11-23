@@ -656,3 +656,5 @@ The same documents were also saved to the Flickr Uploader project.
 ## R115 · Nov 23 · "go" (5d), then "update documentation first"
 
 **Result:** 5d proposed (threads, scheduling, pause conditions, tests) and approved with the recommended defaults. Docs updated before any code: PLAN.md has a new *Engine scheduling* subsection under *Resource use*; decision #74; STATUS.md notes 5d as planned. No code yet.
+
+**Result (5d built):** `flickrsync/engine.py` (`Engine`, `Job`, `hash_review`), `Database.close_thread()`, event code `JOB_PROBLEM`, `tests/test_engine.py` (35 tests). 663 quick tests pass. Not committed. A `/code-review` found 7 small issues; all fixed, 669 tests pass. The real job list is left to start-up wiring (steps 8 and 9); recorded in decision #74 and STATUS.md.

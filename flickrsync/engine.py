@@ -1,0 +1,404 @@
+"""The engine's threads and their scheduling (PLAN.md -> *Resource use* -> *Engine scheduling*, decision #74).
+
+This module only decides *when* the other modules' methods run. It never calls Flickr and never
+touches photo files itself, apart from :func:`hash_review`, which reads files to fingerprint them.
+
+* Four groups of work, each run by one thread: ``watcher`` (drive scans), ``catalog`` (library
+  refresh, snapshots, other apps), ``shared`` (heartbeat, other computers' files) and ``uploader``
+  (matching, claiming, recovery). Up to four upload workers run beside them and call the upload
+  step; the real limit on how many upload at once is :class:`flickrsync.parallel.Parallelism`.
+* Each thread is one loop: run the jobs that are due, then sleep until the next one is due or until
+  it is woken (a drive change, a new setting, stop). There is no scheduler class beyond that.
+* A job that raises is logged and tried again after a back-off; it never ends its thread. Three
+  failures in a row make it a Problem.
+* One :meth:`Engine.pause_reason` says why uploads are stopped, for the workers and the dashboard.
+* The clock is injected and :meth:`Engine.tick` runs the due jobs once, so tests are deterministic.
+"""
+from __future__ import annotations
+
+import os
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional, Union
+
+from flickrsync.db import EVENT, LEVEL, STATUS, Database
+
+GROUPS = ("watcher", "catalog", "shared", "uploader")
+MAX_WORKERS = 4
+MAX_SLEEP_S = 60.0  #: a thread wakes at least this often
+NOT_READY_S = 30  #: how long to wait before asking a job's gate again
+BACKOFF_FIRST_S = 60
+BACKOFF_LAST_S = 3600
+PROBLEM_AFTER = 3  #: failures in a row that become a Problem
+PAUSED_WAIT_S = 15
+IDLE_WAIT_S = 30
+LIMITED_WAIT_S = 5
+RETRY_WAIT_S = 5
+WAITING_MAX_S = 60
+JOIN_S = 60.0
+EXAMINE_MAX = 1000  #: most files looked at in one hashing pass
+
+#: A job returns this when there is more to do right away (it still yields to the other jobs).
+AGAIN = object()
+
+#: What ``upload_next`` can answer, grouped by how the worker should go on.
+_BUSY = {"uploaded", "skipped", "vanished", "changed", "deferred", "problem"}
+
+
+@dataclass
+class Job:
+    """One piece of scheduled work. ``run(now)`` gets the time in whole seconds."""
+    name: str
+    run: Callable[[int], object]
+    every: Union[float, Callable[[], float]]  #: seconds between runs (a function if a setting decides)
+    ready: Optional[Callable[[], bool]] = None  #: skipped while this says no (the library isn't read yet)
+    pausable: bool = False  #: skipped while uploads are paused
+    first_in: float = 0.0  #: seconds after start before the first run
+    # kept by the engine
+    next_t: Optional[float] = field(default=None, repr=False)
+    failures: int = field(default=0, repr=False)
+    last_error: str = field(default="", repr=False)
+
+    def interval(self) -> float:
+        return float(self.every() if callable(self.every) else self.every)
+
+
+class _Bell:
+    """Wakes sleeping threads. A ring that comes before the wait isn't lost."""
+
+    def __init__(self) -> None:
+        self._cond = threading.Condition()
+        self._gen = 0
+
+    def generation(self) -> int:
+        with self._cond:
+            return self._gen
+
+    def ring(self) -> None:
+        with self._cond:
+            self._gen += 1
+            self._cond.notify_all()
+
+    def wait(self, seen: int, timeout: float) -> None:
+        with self._cond:
+            if self._gen == seen and timeout > 0:
+                self._cond.wait(timeout)
+
+
+Sink = Callable[[int, int, str], None]  # (time, level, text)
+
+
+def event_sink(database: Database) -> Sink:
+    """An event sink that writes to the Activity table (``events``)."""
+    def write(now: int, level: int, text: str) -> None:
+        with database.transaction() as con:
+            con.execute("INSERT INTO events (t, level, code, file_id, detail) VALUES (?,?,?,?,?)",
+                        (now, level, EVENT.JOB_PROBLEM, None, " ".join(text.split())[:200]))
+    return write
+
+
+class Engine:
+    def __init__(self, *, clock: Callable[[], float] = time.time, on_event: Optional[Sink] = None,
+                 on_thread_exit: Optional[Callable[[], None]] = None, workers: int = MAX_WORKERS,
+                 upload_step: Optional[Callable[[int], object]] = None):
+        if not 0 <= workers <= MAX_WORKERS:
+            raise ValueError("workers must be 0 to 4")
+        self._clock = clock
+        self._on_event = on_event
+        self._on_thread_exit = on_thread_exit
+        self._n_workers = workers
+        self._upload_step = upload_step
+        self._jobs: Dict[str, List[Job]] = {g: [] for g in GROUPS}
+        self._bells: Dict[str, _Bell] = {g: _Bell() for g in GROUPS}
+        self._bells["workers"] = _Bell()
+        self._pauses: Dict[str, str] = {}
+        self._worker_failures: Dict[int, int] = {}  # worker number -> failures in a row
+        self._problems: Dict[str, str] = {}
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._threads: List[threading.Thread] = []
+        self._started = 0.0
+
+    # ----------------------------------------------------------------- set-up
+
+    def add(self, group: str, job: Job) -> Job:
+        if group not in self._jobs:
+            raise ValueError(f"unknown group {group!r}")
+        if any(j.name == job.name for gs in self._jobs.values() for j in gs):
+            raise ValueError(f"duplicate job {job.name!r}")
+        self._jobs[group].append(job)
+        return job
+
+    def jobs(self, group: Optional[str] = None) -> List[Job]:
+        if group is not None:
+            return list(self._jobs[group])
+        return [j for g in GROUPS for j in self._jobs[g]]
+
+    # ----------------------------------------------------------------- pausing
+
+    def set_pause(self, key: str, reason: Optional[str]) -> None:
+        """Pause uploads for ``key`` with a reason shown to the user, or clear it with ``None``."""
+        with self._lock:
+            if reason:
+                self._pauses[key] = reason
+            else:
+                self._pauses.pop(key, None)
+        self.wake()  # the workers, and the jobs that were held back
+
+    def pause_reason(self) -> Optional[str]:
+        """Why uploads are paused, or ``None``. The first reason set wins; a running upload finishes."""
+        with self._lock:
+            return next(iter(self._pauses.values()), None)
+
+    def problems(self) -> Dict[str, str]:
+        """Jobs that failed three times in a row, with the last error (name -> text)."""
+        with self._lock:
+            return dict(self._problems)
+
+    @property
+    def stopping(self) -> bool:
+        return self._stop.is_set()
+
+    # ----------------------------------------------------------------- scheduling
+
+    def _now(self) -> int:
+        return int(self._clock())
+
+    def _blocked(self, job: Job) -> bool:
+        if job.pausable and self.pause_reason():
+            return True
+        return job.ready is not None and not job.ready()
+
+    def tick(self, group: str, now: Optional[int] = None) -> List[str]:
+        """Run each job of ``group`` that is due, once, in order. Returns the names that ran."""
+        ran: List[str] = []
+        for job in self._jobs[group]:
+            if self.stopping:
+                break
+            t = self._now() if now is None else now  # read again after each job: one may take minutes
+            if job.next_t is None:
+                job.next_t = t + job.first_in
+            if job.next_t > t:
+                continue
+            try:
+                blocked = self._blocked(job)
+            except Exception as exc:  # a broken gate is a failure, not a quiet "no"
+                self._failed(job, exc, t)
+                continue
+            if blocked:
+                job.next_t = t + min(NOT_READY_S, max(1.0, job.interval()))
+                continue
+            ran.append(job.name)
+            try:
+                result = job.run(t)
+            except Exception as exc:  # a job must never end its thread
+                self._failed(job, exc, self._now() if now is None else now)
+                continue
+            self._succeeded(job)
+            end = self._now() if now is None else now  # the interval counts from when the job finished
+            job.next_t = end if result is AGAIN else end + job.interval()
+        return ran
+
+    def next_due(self, group: str, now: Optional[int] = None) -> float:
+        """Seconds until a job of ``group`` is next due (0 if one is due now); ``MAX_SLEEP_S`` if none."""
+        t = self._now() if now is None else now
+        due = [(j.next_t if j.next_t is not None else t + j.first_in) - t for j in self._jobs[group]]
+        return max(0.0, min(due + [MAX_SLEEP_S]))
+
+    def _emit(self, now: int, level: int, text: str) -> None:
+        if self._on_event is None:
+            return
+        try:
+            self._on_event(now, level, text)
+        except Exception:
+            pass  # reporting must never break the thread that reports
+
+    def _failed(self, job: Job, exc: BaseException, now: int) -> None:
+        job.failures += 1
+        job.last_error = f"{type(exc).__name__}: {exc}"[:200]
+        job.next_t = now + min(BACKOFF_LAST_S, BACKOFF_FIRST_S * 2 ** (job.failures - 1))
+        if job.failures >= PROBLEM_AFTER:
+            with self._lock:
+                self._problems[job.name] = job.last_error
+            if job.failures == PROBLEM_AFTER:
+                self._emit(now, LEVEL.ERROR, f"{job.name} failed {job.failures} times: {job.last_error}")
+        else:
+            self._emit(now, LEVEL.WARNING, f"{job.name} failed: {job.last_error}")
+
+    def _succeeded(self, job: Job) -> None:
+        if job.failures:
+            job.failures = 0
+            job.last_error = ""
+            with self._lock:
+                self._problems.pop(job.name, None)
+
+    # ----------------------------------------------------------------- threads
+
+    def wake(self, group: Optional[str] = None) -> None:
+        """Wake a group's thread (or the upload workers, or all) so it looks at its jobs now."""
+        for name in ([group] if group else list(self._bells)):
+            self._bells[name].ring()
+
+    def make_due(self, name: str) -> bool:
+        """Run job ``name`` at the next chance, and wake its thread."""
+        for group, jobs in self._jobs.items():
+            for job in jobs:
+                if job.name == name:
+                    job.next_t = 0.0
+                    self._succeeded(job)  # forgets its failures and any Problem
+                    self.wake(group)
+                    return True
+        return False
+
+    def _loop(self, group: str) -> None:
+        bell = self._bells[group]
+        try:
+            while not self.stopping:
+                seen = bell.generation()
+                self.tick(group)
+                if self.stopping:
+                    break
+                bell.wait(seen, min(self.next_due(group), MAX_SLEEP_S))
+        finally:
+            self._thread_exit()
+
+    def _worker_failed(self, number: int, exc: BaseException, now: int) -> float:
+        """Count a failure of the upload step. The first is logged, three in a row on one worker become
+        a Problem (logged once); returns how long that worker waits."""
+        text = f"{type(exc).__name__}: {exc}"[:200]
+        with self._lock:
+            n = self._worker_failures[number] = self._worker_failures.get(number, 0) + 1
+            if n >= PROBLEM_AFTER:
+                self._problems["upload"] = text
+        if n == 1:
+            self._emit(now, LEVEL.WARNING, f"upload failed: {text}")
+        elif n == PROBLEM_AFTER:
+            self._emit(now, LEVEL.ERROR, f"upload failed {n} times: {text}")
+        return min(BACKOFF_LAST_S, BACKOFF_FIRST_S * 2 ** (n - 1))
+
+    def _worker_ok(self, number: int) -> None:
+        with self._lock:
+            if self._worker_failures.pop(number, None) is not None and not self._worker_failures:
+                self._problems.pop("upload", None)
+
+    def _worker(self, number: int = 1) -> None:
+        bell = self._bells["workers"]
+        step = self._upload_step
+        try:
+            while not self.stopping and step is not None:
+                seen = bell.generation()
+                wait = IDLE_WAIT_S
+                if self.pause_reason():
+                    wait = PAUSED_WAIT_S
+                else:
+                    now = self._now()
+                    try:
+                        result = step(now)
+                    except Exception as exc:
+                        wait = self._worker_failed(number, exc, now)
+                    else:
+                        self._worker_ok(number)
+                        wait = self._worker_wait(result)
+                if wait > 0 and not self.stopping:
+                    bell.wait(seen, wait)
+        finally:
+            self._thread_exit()
+
+    @staticmethod
+    def _worker_wait(result: object) -> float:
+        kind = getattr(result, "kind", "idle")
+        if kind in _BUSY:
+            return 0.0
+        if kind == "retry":
+            return RETRY_WAIT_S
+        if kind == "limited":
+            return LIMITED_WAIT_S
+        if kind == "waiting":
+            return min(WAITING_MAX_S, max(1, int(getattr(result, "wait_s", 0) or 1)))
+        if kind == "paused":
+            return PAUSED_WAIT_S
+        return IDLE_WAIT_S
+
+    def _thread_exit(self) -> None:
+        if self._on_thread_exit is not None:
+            try:
+                self._on_thread_exit()
+            except Exception:
+                pass
+
+    def start(self) -> None:
+        if self._threads:
+            raise RuntimeError("already started")
+        self._stop.clear()
+        self._started = self._clock()
+        for group in GROUPS:
+            self._spawn(f"flickrsync-{group}", self._loop, group)
+        if self._upload_step is not None:
+            for n in range(self._n_workers):
+                self._spawn(f"flickrsync-upload-{n + 1}", self._worker, n + 1)
+
+    def _spawn(self, name: str, target: Callable[..., None], *args: object) -> None:
+        thread = threading.Thread(target=target, args=args, name=name, daemon=True)
+        self._threads.append(thread)
+        thread.start()
+
+    @property
+    def running(self) -> bool:
+        return any(t.is_alive() for t in self._threads)
+
+    def stop(self, timeout: float = JOIN_S) -> bool:
+        """Stop the threads. A running upload finishes first. Returns True if every thread ended."""
+        self._stop.set()
+        self.wake()
+        end = time.monotonic() + timeout
+        for thread in self._threads:
+            thread.join(max(0.0, end - time.monotonic()))
+        alive = [t for t in self._threads if t.is_alive()]
+        self._threads = alive
+        return not alive
+
+
+# ----------------------------------------------------------------------------- hashing files in Review
+
+def hash_review(database: Database, now: int, *, limit: int = 20,
+                stop: Optional[Callable[[], bool]] = None,
+                allowed: Optional[Callable[[str], bool]] = None,
+                hasher: Optional[Callable[..., Optional[bytes]]] = None) -> int:
+    """Fingerprint files waiting in Review that have none, so a decision made on another computer can
+    find them. A file that changed or went away since it was indexed is left alone. Returns how many
+    were hashed; a full batch means there may be more. ``allowed(root)`` says whether a folder may be read
+    now; the caller holds back removable drives so they can sleep."""
+    if hasher is None:
+        from flickrsync.uploader import sha1_of as hasher
+    done = examined = last = 0
+    while done < limit and examined < EXAMINE_MAX:
+        rows = database.con.execute(
+            "SELECT f.id, f.name, f.size, f.mtime, d.path, o.path FROM files f "
+            "JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id "
+            "WHERE f.status = ? AND f.sha1 IS NULL AND f.id > ? ORDER BY f.id LIMIT ?",
+            (STATUS.REVIEW, last, limit)).fetchall()
+        if not rows:
+            break
+        for fid, name, size, mtime, rel, root in rows:
+            last = fid
+            examined += 1
+            if done >= limit or (stop is not None and stop()):
+                return done
+            if allowed is not None and not allowed(root):
+                continue
+            path = os.path.join(root, *rel.split("/"), name) if rel else os.path.join(root, name)
+            try:
+                st = os.stat(path)
+                if st.st_size != size or int(st.st_mtime) != mtime:
+                    continue
+                digest = hasher(path, stop)
+            except OSError:
+                continue
+            if digest is None:
+                return done
+            with database.transaction() as con:
+                changed = con.execute("UPDATE files SET sha1 = ? WHERE id = ? AND status = ? AND sha1 IS NULL",
+                                      (digest, fid, STATUS.REVIEW)).rowcount
+            done += 1 if changed else 0
+    return done

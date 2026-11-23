@@ -566,3 +566,5 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **One `pause_reason()`** for every reason uploads stop, so the dashboard banner and the workers can't disagree. A running upload always finishes.
 - **A failing job never ends its thread;** it is retried with back-off, and three failures in a row become a Problem.
 - **Rejected:** a fifth hashing thread; a general scheduler class.
+- **Built as:** the engine runs jobs it is given (`Job` plus a group), so it doesn't import the modules it schedules and is tested on its own. The real job list is start-up wiring, done once settings, the Flickr client and the shared folder exist (steps 8 and 9). Upload workers are four threads that call one upload step and sleep when it answers idle, limited, waiting or paused; `Parallelism` still decides how many may upload at once. Review hashing reads at most 1,000 rows and 20 files per pass, and skips folders the caller says aren't allowed now (removable drives).
+- **Review fixes:** a worker whose upload step keeps raising is logged once and, after 3 in a row, becomes one Problem (`upload`); a job's next run counts from when it finished.

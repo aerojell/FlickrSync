@@ -163,7 +163,8 @@ CREATE TABLE decisions (
 DECISION = Codes(SAME=(1, "Same, skip"), UPLOAD=(2, "Upload anyway"), UPLOAD_AGAIN=(3, "Upload again"))
 #: ``events.code``; the wording is built when shown.
 EVENT = Codes(REMOVED_BY_APP=(1, "Removed from disk by another app"), MOVED_BY_APP=(2, "Moved by another app"),
-              UPLOAD_PROBLEM=(3, "A file could not be uploaded"))
+              UPLOAD_PROBLEM=(3, "A file could not be uploaded"),
+              JOB_PROBLEM=(4, "A background job failed"))
 
 STATE_SCHEMA = f"""
 CREATE TABLE folders (
@@ -476,6 +477,18 @@ class Database:
             con.execute("ROLLBACK")
             raise
         con.execute("COMMIT")
+
+    def close_thread(self) -> None:
+        """Close this thread's connection (a thread that is ending calls this)."""
+        con = getattr(self._local, "con", None)
+        if con is None:
+            return
+        self._local.con = None
+        with self._lock:
+            if con in self._all:
+                self._all.remove(con)
+        with contextlib.suppress(sqlite3.Error):
+            con.close()
 
     def close(self) -> None:
         with self._lock:
