@@ -1,0 +1,377 @@
+"""Regular sharing between computers (PLAN.md -> *Multiple computers (n)*).
+
+Everything here follows the shared-folder rules: **each computer writes only
+its own files**, appends lines or replaces a whole file in one step, and
+readers ignore partial last lines, unknown fields and ``[Conflict]`` copies.
+
+This part covers the heartbeat (and what it tells the budget), clone and key
+checks, claims and their resolution, and shared settings. Ledger and decision
+lines come from ``flickrcommon.exchange``; other apps' files, drive lists,
+snapshots and the new-computer package are separate parts of step 4.
+"""
+
+import datetime
+import json
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+
+from cedarwoodcommon import files
+from flickrcommon import exchange
+from flickrcommon.exchange import COMPUTERS_DIR, SHARED, valid_computer_id
+from flickrsync import budget
+from flickrsync.config import Settings
+from flickrsync.db import PEER, REASON, Database
+
+CLAIMS_DIR = "claims"
+SETTINGS_DIR = "settings"
+HEARTBEAT_MIN_S = 60  #: a changed heartbeat is written at most this often
+HEARTBEAT_MAX_S = 240  #: an unchanged one is still rewritten this often
+CLAIM_KEEP_DAYS = 2  #: an owner deletes its own claim files older than this
+CLAIM_TTL_S = 6 * 3600  #: a claim only blocks another computer's claim made within this long after it
+PEER_STARTED_KEEP_S = 2 * 86400  #: "upload started" rows of other computers are dropped after this
+PEER_DONE_KEEP_S = 30 * 86400  #: ... "upload finished" rows after this (the library list has them by then)
+PEER_POSITIONS_KEY = "peer_ledger_positions"
+_CLAIM_KEY_RE = re.compile(r"^[0-9a-z-]{1,64}$")
+_CLAIM_FILE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.jsonl$")
+CATALOG_REREAD = "catalog-reread"  #: the claim key for the weekly full re-read (one computer does it)
+
+
+def shared_folder(drive_folder: Path) -> Path:
+    """``<chosen location>/FlickrSync/shared`` from the ``FlickrSync`` folder."""
+    return Path(drive_folder) / SHARED
+
+
+def _day(t: int) -> str:
+    return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%d")
+
+
+# --------------------------------------------------------------------------- heartbeats
+
+
+@dataclass(frozen=True)
+class PeerInfo:
+    """One computer's heartbeat: the contract part plus FlickrSync's own fields."""
+
+    hb: exchange.Heartbeat
+    machine: Optional[str] = None  #: fingerprint of the machine it runs on (clone protection)
+    key_fp: Optional[str] = None  #: short hash of its API key (never the key)
+    calls_hour: int = 0
+    busy: bool = False
+    allowance: int = 0
+    finish_t: Optional[int] = None  #: its estimated finish time
+
+    @property
+    def id(self) -> str:
+        return self.hb.id
+
+    def budget_peer(self) -> budget.Peer:
+        return budget.Peer(self.hb.id, self.hb.last_seen_t, self.calls_hour, self.busy)
+
+
+def _uint(v: object) -> Optional[int]:
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
+
+
+def parse_peer(rec: Mapping) -> Optional[PeerInfo]:
+    hb = exchange.parse_heartbeat(rec)
+    if hb is None:
+        return None
+    machine, key_fp = rec.get("machine"), rec.get("key_fp")
+    return PeerInfo(hb,
+                    machine if isinstance(machine, str) else None,
+                    key_fp if isinstance(key_fp, str) else None,
+                    _uint(rec.get("calls_hour")) or 0,
+                    rec.get("busy") is True,
+                    _uint(rec.get("allowance")) or 0,
+                    _uint(rec.get("finish_t")))
+
+
+@dataclass
+class Findings:
+    """Things the dashboard must tell the user about, from the heartbeats."""
+
+    clone: bool = False  #: another machine is writing this computer's own heartbeat
+    key_mismatch: List[str] = field(default_factory=list)  #: computers whose API key differs from ours
+    duplicate_names: List[str] = field(default_factory=list)  #: computer IDs sharing a display name
+    unreadable: List[Tuple[str, str]] = field(default_factory=list)  #: (file, status) of heartbeats we couldn't use
+    crowded: bool = False  #: more than 10 computers online
+
+
+class Heartbeats:
+    """Writes this computer's heartbeat and reads everyone's."""
+
+    def __init__(self, shared: Path, me: str, machine: str, version: str):
+        if not valid_computer_id(me):
+            raise ValueError("bad computer ID")
+        self.shared, self.me, self.machine, self.version = Path(shared), me, machine, version
+        self._last: Optional[dict] = None  #: what was last written, without the time
+        self._last_t = 0
+
+    # ---- writing
+
+    def write(self, now: int, name: str, status: str, key_fp: Optional[str], calls_hour: int, busy: bool,
+              allowance: int, account_nsid: Optional[str] = None, finish_t: Optional[int] = None,
+              force: bool = False) -> bool:
+        """Write the heartbeat if it changed (at most once a minute) or is 4 minutes old.
+
+        Returns True if a file was written. Raises ``OSError`` if the shared folder
+        can't be written: the caller then treats it as unreachable.
+        """
+        hb = exchange.Heartbeat(self.me, name, now, status, self.version, account_nsid)
+        rec = hb.contract_fields()
+        rec["machine"] = self.machine
+        if key_fp is not None:
+            rec["key_fp"] = key_fp
+        rec["calls_hour"] = -(-max(0, calls_hour) // 10) * 10  # rounded up to 10: it changes all the time while uploading
+        rec["busy"] = bool(busy)
+        rec["allowance"] = max(0, int(allowance)) // 10 * 10
+        if finish_t is not None:
+            rec["finish_t"] = finish_t // 600 * 600  # to 10 minutes, so the estimate doesn't rewrite the file each minute
+        body = {k: v for k, v in rec.items() if k != "last_seen_t"}
+        age = now - self._last_t
+        if not force and self._last is not None:
+            if body == self._last and age < HEARTBEAT_MAX_S:
+                return False
+            if body != self._last and age < HEARTBEAT_MIN_S:
+                return False
+        files.atomic_write_json(exchange.heartbeat_file(self.shared, self.me), rec)
+        self._last, self._last_t = body, now
+        return True
+
+    # ---- reading
+
+    def read(self, now: int, my_key_fp: Optional[str] = None, my_name: Optional[str] = None
+             ) -> Tuple[List[PeerInfo], Findings]:
+        """Every computer's heartbeat (this one's included, if its file exists), and what they tell us."""
+        peers: List[PeerInfo] = []
+        found = Findings()
+        for p in files.list_files(self.shared / COMPUTERS_DIR, (".json",)):
+            obj, status = files.read_json(p)
+            if obj is None:
+                found.unreadable.append((p.name, status))
+                continue
+            peer = parse_peer(obj)
+            if peer is None:
+                found.unreadable.append((p.name, files.JSON_INVALID))
+            elif peer.id != p.stem:
+                found.unreadable.append((p.name, "mismatch"))
+            else:
+                peers.append(peer)
+        mine = next((p for p in peers if p.id == self.me), None)
+        # Another machine with our ID writes our file with its own machine fingerprint.
+        found.clone = mine is not None and mine.machine is not None and mine.machine != self.machine
+        online = [p for p in peers if p.id != self.me and p.hb.online(now)]
+        if my_key_fp is not None:
+            found.key_mismatch = sorted(p.id for p in online if p.key_fp is not None and p.key_fp != my_key_fp)
+        names: Dict[str, List[str]] = {}
+        for p in peers:
+            names.setdefault(p.hb.name.casefold(), []).append(p.id)
+        if my_name is not None and not any(p.id == self.me for p in peers):
+            names.setdefault(my_name.casefold(), []).append(self.me)
+        found.duplicate_names = sorted(i for ids in names.values() if len(ids) > 1 for i in ids)
+        found.crowded = budget.crowded([p.budget_peer() for p in peers], self.me, now)
+        return peers, found
+
+
+# --------------------------------------------------------------------------- claims
+
+
+class Claims:
+    """"I intend to upload X" lines, one file per UTC day in ``claims/<computer>/``.
+
+    ``key`` is the file's SHA-1 as 40 hex characters, or a token such as
+    ``catalog-reread``. Resolution never keeps other computers' claims in memory:
+    it streams their files and looks only at the keys being asked about.
+    """
+
+    def __init__(self, shared: Path, me: str):
+        if not valid_computer_id(me):
+            raise ValueError("bad computer ID")
+        self.root = Path(shared) / CLAIMS_DIR
+        self.me = me
+
+    def folder(self, computer: str) -> Path:
+        return self.root / computer
+
+    def claim(self, keys: Iterable[str], now: int) -> None:
+        """Write a claim line for each key (made in batches, ahead of the upload queue)."""
+        recs = []
+        for key in keys:
+            if not _CLAIM_KEY_RE.match(key):
+                raise ValueError(f"bad claim key: {key!r}")
+            recs.append({"v": 1, "t": now, "computer": self.me, "key": key})
+        if recs:
+            files.append_jsonl(self.folder(self.me) / f"{_day(now)}.jsonl", recs)
+
+    def resolve(self, mine: Mapping[str, int], ignore: Sequence[str] = (),
+                ttl: int = CLAIM_TTL_S) -> Dict[str, Optional[str]]:
+        """After the claim wait: who won each key in ``mine`` (key -> the time we claimed it)?
+
+        The earliest claim wins; equal times go to the smaller computer ID, so every
+        computer reaches the same answer. Returns ``key -> winner`` for keys another
+        computer won, and ``key -> None`` for keys we won. ``ignore`` lists computer IDs
+        to leave out (none normally). A claim made more than ``ttl`` (6 hours) before ours is
+        ignored, so a computer that claimed files and then went away can't hold them for ever.
+        """
+        result: Dict[str, Optional[str]] = {k: None for k in mine}
+        if not mine:
+            return result
+        best: Dict[str, Tuple[int, str]] = {k: (t, self.me) for k, t in mine.items()}
+        try:
+            computers = sorted(e.name for e in os.scandir(self.root) if e.is_dir())
+        except (FileNotFoundError, NotADirectoryError):
+            return result
+        for c in computers:
+            if c == self.me or c in ignore or not valid_computer_id(c) or files.is_ignored_name(c):
+                continue
+            for path in files.list_files(self.root / c, (".jsonl",)):
+                if not _CLAIM_FILE_RE.match(path.name):
+                    continue  # an owner keeps only about 3 days of files, so all of them are read
+                for rec, _end in files.iter_jsonl(path):
+                    key, t = rec.get("key"), _uint(rec.get("t"))
+                    if key not in best or t is None or rec.get("computer") != c:
+                        continue  # not a key we asked about; or a line written under the wrong computer
+                    if t >= mine[key] - ttl and (t, c) < best[key]:
+                        best[key] = (t, c)
+        for key, (t, c) in best.items():
+            result[key] = None if c == self.me else c
+        return result
+
+    def clean(self, now: int) -> int:
+        """Delete this computer's own claim files older than 2 days. Returns how many."""
+        cutoff = _day(now - CLAIM_KEEP_DAYS * 86400)
+        removed = 0
+        try:
+            names = os.listdir(self.folder(self.me))
+        except (FileNotFoundError, NotADirectoryError):
+            return 0
+        for name in names:
+            m = _CLAIM_FILE_RE.match(name)
+            if m and m.group(1) < cutoff:
+                try:
+                    os.unlink(self.folder(self.me) / name)
+                    removed += 1
+                except OSError:
+                    pass
+        return removed
+
+
+# --------------------------------------------------------------------------- shared settings
+
+
+class SettingsSync:
+    """This computer's copy of the shared settings, and adopting the others' changes."""
+
+    def __init__(self, shared: Path, me: str):
+        if not valid_computer_id(me):
+            raise ValueError("bad computer ID")
+        self.dir = Path(shared) / SETTINGS_DIR
+        self.me = me
+
+    def publish(self, settings: Settings) -> bool:
+        """Write ``settings/<me>.json`` with each shared setting changed from its default and when.
+        Returns True if the file changed."""
+        shared = {k: {"value": v.value, "t": v.t, "by": v.by} for k, v in sorted(settings.shared_changes().items())}
+        return files.write_json_if_changed(self.dir / f"{self.me}.json", {"v": 1, "computer": self.me, "shared": shared})
+
+    def adopt(self, settings: Settings) -> List[Tuple[str, str]]:
+        """Take every newer shared setting from the other computers' files.
+
+        Returns ``(key, computer that changed it)`` for each one adopted, so Activity
+        can say "changed on LAPTOP". The caller saves the settings afterwards.
+        """
+        adopted: List[Tuple[str, str]] = []
+        for p in files.list_files(self.dir, (".json",)):
+            if p.stem == self.me or not valid_computer_id(p.stem):
+                continue
+            obj, _status = files.read_json(p)
+            shared = obj.get("shared") if obj else None
+            if not isinstance(shared, dict) or obj.get("computer") != p.stem:
+                continue
+            for key, rec in sorted(shared.items()):
+                if isinstance(rec, dict) and settings.adopt(key, rec.get("value"), rec.get("t"), rec.get("by")):
+                    adopted.append((key, rec["by"]))
+        return adopted
+
+
+# --------------------------------------------------------------------------- other computers' upload history
+
+
+class PeerLedger:
+    """Other computers' ledgers, folded into ``peer_ledger`` in ``state.db``.
+
+    One row per fingerprint, so "has another computer uploaded or matched this
+    file?" is one indexed lookup and nothing is held in memory. Only new lines are
+    read (one byte position per file, kept in ``state``). This computer's own lines
+    are never copied in. See PLAN.md -> *Storage*.
+    """
+
+    def __init__(self, database: Database, shared: Path, me: str):
+        self.db, self.shared, self.me = database, Path(shared), me
+
+    def _positions(self) -> Dict[str, int]:
+        raw = self.db.get_state(PEER_POSITIONS_KEY)
+        try:
+            pos = json.loads(raw) if raw else {}
+        except ValueError:
+            return {}
+        return {k: v for k, v in pos.items() if isinstance(k, str) and isinstance(v, int)} if isinstance(pos, dict) else {}
+
+    def poll(self, now: int, limit: int = 20_000) -> int:
+        """Read new lines from the other computers' ledgers. Returns how many lines were read.
+        Call again while it returns ``limit`` to catch up (a new computer reads everything once)."""
+        reader = exchange.LedgerReader(self.shared, self._positions())
+        paths = exchange.ledger_paths(self.shared, exclude=[self.me])
+        n = 0
+        with self.db.transaction() as con:
+            for _key, line in reader.read(paths, limit):
+                n += 1
+                self._apply(con, line, now)
+            self.db.set_state(PEER_POSITIONS_KEY, json.dumps(reader.positions, sort_keys=True, separators=(",", ":")))
+        return n
+
+    @staticmethod
+    def _apply(con, line: exchange.LedgerLine, now: int) -> None:
+        if line.e == "start":
+            if line.t >= now - PEER_STARTED_KEEP_S:
+                con.execute("INSERT INTO peer_ledger (sha1, e, flickr_id, computer, t) VALUES (?,?,NULL,?,?) "
+                            "ON CONFLICT (sha1) DO NOTHING", (line.sha1, PEER.STARTED, line.computer, line.t))
+        elif line.e == "done":
+            if line.t >= now - PEER_DONE_KEEP_S:
+                con.execute("INSERT INTO peer_ledger (sha1, e, flickr_id, computer, t) VALUES (?,?,?,?,?) "
+                            "ON CONFLICT (sha1) DO UPDATE SET e = excluded.e, flickr_id = excluded.flickr_id, "
+                            "computer = excluded.computer, t = excluded.t WHERE peer_ledger.e = ?",
+                            (line.sha1, PEER.DONE, line.id, line.computer, line.t, PEER.STARTED))
+        elif line.e == "match":
+            con.execute("INSERT INTO peer_ledger (sha1, e, flickr_id, computer, t) VALUES (?,?,?,?,?) "
+                        "ON CONFLICT (sha1) DO UPDATE SET e = excluded.e, flickr_id = excluded.flickr_id, "
+                        "computer = excluded.computer, t = excluded.t WHERE peer_ledger.e < ?",
+                        (line.sha1, PEER.MATCH, line.id, line.computer, line.t, PEER.MATCH))
+        elif line.e == "fail":  # the writer gave up on that upload
+            con.execute("DELETE FROM peer_ledger WHERE sha1 = ? AND e = ? AND computer = ?",
+                        (line.sha1, PEER.STARTED, line.computer))
+
+    def prune(self, now: int) -> int:
+        """Drop old "started" and "finished" rows. Returns how many."""
+        with self.db.transaction() as con:
+            a = con.execute("DELETE FROM peer_ledger WHERE e < 2 AND e = ? AND t < ?",
+                            (PEER.STARTED, now - PEER_STARTED_KEEP_S)).rowcount
+            b = con.execute("DELETE FROM peer_ledger WHERE e < 2 AND e = ? AND t < ?",
+                            (PEER.DONE, now - PEER_DONE_KEEP_S)).rowcount
+        return a + b
+
+    def lookup(self, sha1: bytes) -> Optional[Tuple[int, Optional[int], str]]:
+        """``(PEER code, Flickr ID or None, computer)`` for a fingerprint another computer has dealt with."""
+        row = self.db.con.execute("SELECT e, flickr_id, computer FROM peer_ledger WHERE sha1 = ?", (sha1,)).fetchone()
+        return tuple(row) if row else None
+
+    def check(self, local) -> Optional[Tuple[int, str, Optional[int]]]:
+        """The matcher's hook (``matcher.PeerCheck``): skip a file another computer has uploaded, is
+        uploading, or has matched. Returns ``(reason, computer ID, Flickr ID or None)``."""
+        if not local.sha1:
+            return None
+        row = self.lookup(local.sha1)
+        return (REASON.BY_OTHER, row[2], row[1]) if row else None

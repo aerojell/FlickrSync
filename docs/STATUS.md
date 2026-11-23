@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-23: build steps 0, 1, 2 and 3 are done and pushed (latest commit `0d3f5a1`: the matcher always keeps the HEIC of a HEIC/JPG twin). Step 3 is waiting for the user's review. Step 4 (shared folder and regular sharing) is next, and waits for "go".**
+**As of 2026-11-23: build steps 0, 1, 2 and 3 are done and pushed (latest commit `0d3f5a1`: the matcher always keeps the HEIC of a HEIC/JPG twin). Step 4 (shared folder and regular sharing) has started: part 4a (budget, heartbeats, claims, shared settings) is built and waiting for review.**
 
 ## Build progress
 
@@ -122,77 +122,8 @@ Step 3 (in parts, each followed by a review stop):
 - **3b: done (committed as "Build 3b: the HEIC converter").** `flickrsync/heic.py`: HEIC→JPEG in memory (quality 95, EXIF date and colour profile kept, orientation reset), Review thumbnails, imports Pillow only on first use, no temporary files, pictures over 150 megapixels refused. `HeicUnavailable` (not installed) is separate from `HeicError` (damaged file). **353 quick tests pass** (the whole suite, after 3c). pillow 13.0 and pillow-heif 1.8.1 are now installed on this machine, and all 8 HEIC tests pass here for real (none skipped). On a Python without them the 6 conversion tests skip. Decision #61.
 - **3c: done (committed as "Build 3c: the matcher", then "Matcher: always keep the HEIC...", both pushed), waiting for review.** `flickrsync/matcher.py`: checks waiting files once the catalog is ready. Reads headers (type, date, dimensions), finds candidates, applies `flickrcommon.match`, looks up sizes on the image server only when needed. Outcomes: skipped as already on Flickr or deleted on Flickr, skipped as a local HEIC/JPG twin (the HEIC is always kept, decision #62), Review (or *Possible match* with the skip setting), or queued. Files it can't check now (unplugged drive, network trouble) stay waiting. Also the user's Review decisions and moving files when the uncertain setting changes. Another computer's ledger is a hook until step 4. **353 quick tests pass.** Decision #62.
 
-**Running the tests on Windows:** `python -m unittest discover -s tests` from the repository folder. Python was installed with winget for the current user; open a new terminal so it's on PATH, or use `%LOCALAPPDATA%\Programs\Python\Python314\python.exe`. The code avoids anything newer than Python 3.10, but it has only been run on 3.14 so far.
+Step 4 (in parts, each followed by a review stop):
 
-## Spec changes during the build
-
-- **v1.4 (21 Nov 2026), approved by the user:** `forget_computer` decision lines name the hidden computer in a new `forget` field, because `computer` is always the writer. Pairing polls can also answer `denied` and `expired`. Decision #50.
-- **v1.5 (21 Nov 2026), from the user's request for a second uncertain-match choice:** a lookup can answer `skipped` with reason `possible_match` and the candidates in `flickr_ids`. Decision #56.
-- Noticed, not changed: the spec's example times (e.g. `1763740800`) are in November **2025**, not 2026. This is harmless, and the samples follow the spec's numbers, so the sample month files are named `2025-11`.
-
-## Found on the real machine
-
-- **Google Drive for desktop's `G:` reports its file system as FAT32** (volume ID `1983-1116`, label "Google Drive"). So a watched folder inside Google Drive would always get full rescans, never quick ones. Worth remembering if the user ever watches a folder there.
-- WSL Debian on this machine has no Python, so the Linux-only test hasn't run yet.
-
-## Done (planning)
-
-- Full specification: `docs/PLAN.md`
-- Decision log: `docs/DECISIONS.md`
-- Dashboard mockup, nine screens: `docs/mockup/` (see `MOCKUP.md`); live private canvas https://claude.ai/artifact/KaQJakKfK2kR4XeTwUF3z3
-- User manual (private doc): https://claude.ai/artifact/EbbmNzDArivLriVREy6Xij
-
-Some draft code was written early in the first session, before the plan existed. The user asked to start over with a plan first, so that draft was discarded and **isn't part of this kit**. Start the build from scratch, following `PLAN.md`.
-
-## Next steps (build order from PLAN.md)
-
-0. *(done)* Repository layout, `spec/v1/` schemas and samples, `cedarwoodcommon` (files, apps, volumes, metadata, local API base) and `flickrcommon` (exchange, client, match) with contract tests
-1. *(done)* Config, databases (`state.db` + `catalog.db`, compact schema, skip log as a view, housekeeping, running totals, size-budget tests), scanner (quick and full rescans)
-2. *(done)* Flickr client (persistent gzip connections, HEAD pool) + safety allowlist test
-3. *(done, pushed; waiting for review)* Metadata reader, HEIC converter, catalog, matcher, with tests for bursts, edited copies, missing dates, HEIC/JPG twins and Live Photo clips
-4. Shared folder and regular sharing, other-apps exchange (tombstones, aliases, FOR-OTHER-APPS.md) (incl. shared settings, known drives, drive file indexes), API budget, one-time new-computer package, with the n-computer simulation tests
-5. Engine, recording upload statistics, with the memory rules, self-restart and soak test
-6. Backups and start-up recovery, plus the footprint report and footprint test
-7. Time estimate
-8. Setup checks for both paths (first computer / adding another computer), start-up files, FlickrSync's own venv for HEIC support, and autostart for Windows, macOS and Linux
-9. Server + dashboard + local API (seven tabs), matching the mockup, checked visually
-10. README (install with git clone, update with git pull), version number and migrations
-
-Wait for the user's "go" before starting, and confirm the build step before moving to the next.
-
-## Defaults the user accepted without discussing further
-
-- Plain Python install (no .exe), Python 3.10 or newer
-- Uploads at the same time: Automatic (up to 4)
-- New uploads private
-- Oldest first
-- Claim wait 10 minutes
-- 2 GB backup cap
-
-## Assumptions to verify against the real services during the build
-
-Use read-only checks, and never modify anything on the account.
-- That HEAD sizes of `url_o` match the original upload's size.
-- The paging limit on `flickr.people.getPhotos` (the plan already pages in upload-date windows to be safe).
-- How quickly a new upload appears in getPhotos and in machine-tag searches.
-- How Google Drive for desktop marks online-only files (Windows file attributes, macOS file provider), and whether folder modification times update reliably on its virtual drive.
-- That folder modification times update on create/delete/rename on the user's external drives (NTFS/exFAT); FAT32 falls back to full rescans.
-- That Flickr API replies honour `Accept-Encoding: gzip`.
-- How much 2, 3 and 4 parallel uploads actually speed things up on the user's connection, and whether Flickr pushes back (HTTP 429) at 3–4.
-- Whether a deleted item disappears from `people.getPhotos` straight away (tombstones rely on it at the weekly re-read).
-- Which XMP fields common tools use for people and face regions (Lightroom, digiKam, Windows Photos, Picasa, Apple Photos exports), and that Flickr shows nothing of them after stripping.
-- That a file being uploaded can't be moved or deleted on Windows (sharing mode), and how macOS and Linux behave.
-- Which video originals Flickr keeps, and how it reports video date taken.
-- Reading a drive's volume ID and label on each system (Windows `GetVolumeInformationW`, macOS `diskutil info`, Linux `/dev/disk/by-uuid`), so external drives are recognised whatever their letter or mount point.
-- That the free and total space the operating system reports for the Google Drive volume match the Google account's storage, on Windows and macOS.
-- Whether Google Drive for desktop lets an app set a folder to available offline (the plan assumes not, so the user sets `FlickrSync/shared` by hand and Setup checks it).
-- That Flickr's "your apps" page (`https://www.flickr.com/services/apps/by/me`) shows the app's key and secret to its owner.
-
-## The user's setup
-
-- Two computers today, both native Windows.
-- Google Drive for desktop on both, signed in to the same Google account. One `FlickrSync` folder, created by the app in a location the user chooses, with `shared` (available offline) and `backups`, `export`, `drive-index` (online-only).
-- A Flickr library of more than 1 TB, originally uploaded through Flickr's web uploader and Uploadr.
-- External drives that get plugged in and out.
-- That `winget install Python.Python.3.14` is the current Windows command, and how Python's newer "install manager" changes the python.org route.
-- That `python -m venv` works with every Windows Python source (python.org, winget, Microsoft Store), and that `pillow-heif` wheels exist for the Python version installed.
+- **4a: built, waiting for review.** `flickrsync/budget.py`: rolling-hour call counter (60 one-minute buckets, fixed memory) and the shared allowance for n computers (fair share, idle reserve, spare split among busy computers, departed computers' calls still counted, start-up and unreachable cases, the >10 computers warning). `flickrsync/shared.py`: the heartbeat (written on change at most once a minute, otherwise every 4 minutes) with the clone, API-key and duplicate-name checks; claims (write, streaming resolution, own-file clean-up); shared settings (publish, adopt newest). **400 quick tests pass.** Decision #63.
+- **4a also gained (approved): claims expire after 6 hours, and `peer_ledger`** (other computers' upload history in `state.db`, format 2) with `shared.PeerLedger`, which is the matcher's `peer_check`. 412 quick tests pass. Decision #64.
+- **Next, 4b onward (not started):** other apps' files (`otherapps.py`), Review decision intake, known drives and drive indexes, snapshots, the new-computer package (`transfer.py`), and the n-computer simulation.

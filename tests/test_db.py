@@ -41,7 +41,7 @@ class CreateTest(TmpTest):
         main = {r[0] for r in con.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
         cat = {r[0] for r in con.execute("SELECT name FROM cat.sqlite_master WHERE type='table'")}
         self.assertEqual(main, {"folders", "dirs", "files", "review", "skip_archive", "events", "state",
-                                "upload_stats", "upload_days", "activity_hours", "api_apps", "totals"})
+                                "upload_stats", "upload_days", "activity_hours", "api_apps", "totals", "peer_ledger"})
         self.assertEqual(cat, {"meta", "photos", "tombstones", "aliases"})
 
     def test_catalog_has_the_snapshot_layout(self):
@@ -132,12 +132,12 @@ class VersionTest(TmpTest):
             calls.append(("migrate", schema))
             con.execute(f"ALTER TABLE {schema}.folders ADD COLUMN note TEXT")
 
-        migrations = {"state": {2: add_column}}
+        migrations = {"state": {D.STATE_VERSION + 1: add_column}}
         with self.assertRaises(D.DatabaseError):  # no backup hook: refused
-            D.Database(self.dir, migrations=migrations, state_version=2)
-        d = self.open(migrations=migrations, state_version=2,
+            D.Database(self.dir, migrations=migrations, state_version=D.STATE_VERSION + 1)
+        d = self.open(migrations=migrations, state_version=D.STATE_VERSION + 1,
                       before_migrate=lambda which, old, new: calls.append(("backup", which, old, new)))
-        self.assertEqual(calls, [("backup", D.STATE_FILE, 1, 2), ("migrate", "main")])
+        self.assertEqual(calls, [("backup", D.STATE_FILE, D.STATE_VERSION, D.STATE_VERSION + 1), ("migrate", "main")])
         self.assertEqual(d.opened["state"], "migrated")
         d.con.execute("INSERT INTO folders (path, mode, added_t, note) VALUES ('x', 0, 1, 'n')")
         d.close()
@@ -152,15 +152,30 @@ class VersionTest(TmpTest):
             raise ValueError("boom")
 
         with self.assertRaises(ValueError):
-            D.Database(self.dir, migrations={"state": {2: broken}}, state_version=2,
-                       before_migrate=lambda *a: None)
-        d = self.open()  # still version 1, and unchanged
+            D.Database(self.dir, migrations={"state": {D.STATE_VERSION + 1: broken}},
+                       state_version=D.STATE_VERSION + 1, before_migrate=lambda *a: None)
+        d = self.open()  # still the old version, and unchanged
         self.assertNotIn("note", [r[1] for r in d.con.execute("PRAGMA table_info(folders)")])
 
     def test_missing_migration(self):
         self.open().close()
         with self.assertRaises(D.DatabaseError):
-            D.Database(self.dir, state_version=3, before_migrate=lambda *a: None)
+            D.Database(self.dir, state_version=D.STATE_VERSION + 1, migrations={}, before_migrate=lambda *a: None)
+
+    def test_a_format_1_database_gains_the_peer_ledger(self):
+        """A state.db made before step 4 (no peer_ledger) is migrated forward, after a backup."""
+        self.open().close()
+        con = sqlite3.connect(self.dir / D.STATE_FILE)
+        con.execute("DROP TABLE peer_ledger")
+        con.execute("PRAGMA user_version = 1")
+        con.close()
+        calls = []
+        d = self.open(before_migrate=lambda which, old, new: calls.append((which, old, new)))
+        self.assertEqual(calls, [(D.STATE_FILE, 1, 2)])
+        self.assertEqual(d.opened["state"], "migrated")
+        d.con.execute("INSERT INTO peer_ledger VALUES (x'00', 1, 5, 'bbbbbb', 1)")
+        self.assertEqual(d.con.execute("PRAGMA main.user_version").fetchone()[0], 2)
+        self.assertIn("peer_ledger_open", [r[0] for r in d.con.execute("SELECT name FROM main.sqlite_master")])
 
 
 class CodesTest(unittest.TestCase):

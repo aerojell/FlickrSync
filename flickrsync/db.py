@@ -34,7 +34,7 @@ STATE_FILE = "state.db"
 CATALOG_FILE = "catalog.db"
 CATALOG = "cat"  #: schema name of the attached catalog
 APPLICATION_ID = 0x464C5359  #: "FLSY"
-STATE_VERSION = 1
+STATE_VERSION = 2
 CATALOG_VERSION = 1
 JOURNAL_LIMIT = 64 << 20
 
@@ -135,6 +135,20 @@ BEGIN
 END;
 """
 
+#: Other computers' upload history, one row per fingerprint (PLAN.md -> *Storage*). Added in format 2.
+PEER_LEDGER_SCHEMA = """
+CREATE TABLE peer_ledger (
+  sha1      BLOB PRIMARY KEY,
+  e         INTEGER NOT NULL,              -- PEER: 0 upload started, 1 upload finished, 2 confirmed match
+  flickr_id INTEGER,                       -- for finished uploads and matches
+  computer  TEXT NOT NULL,                 -- who wrote the line
+  t         INTEGER NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX peer_ledger_open ON peer_ledger (t) WHERE e < 2;
+"""
+#: ``peer_ledger.e``
+PEER = Codes(STARTED=(0, "Upload started"), DONE=(1, "Upload finished"), MATCH=(2, "Confirmed match"))
+
 STATE_SCHEMA = f"""
 CREATE TABLE folders (
   id          INTEGER PRIMARY KEY,
@@ -234,7 +248,7 @@ CREATE TABLE totals (                    -- running totals, kept by the triggers
   bytes     INTEGER NOT NULL,
   PRIMARY KEY (folder_id, status, reason)
 ) WITHOUT ROWID;
-""" + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
+""" + PEER_LEDGER_SCHEMA + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
 
 #: The snapshot's tables (spec 4.4) plus the indexes matching needs.
 CATALOG_SCHEMA = exchange.SNAPSHOT_SCHEMA + """
@@ -251,7 +265,16 @@ CREATE INDEX aliases_title ON aliases (title COLLATE NOCASE);
 
 Migration = Callable[[sqlite3.Connection, str], None]
 #: Forward-only migrations: {"state" | "catalog": {new_version: function(con, schema_name)}}.
-MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {}, "catalog": {}}
+
+
+def _state_2(con: sqlite3.Connection, schema: str) -> None:
+    """Format 2: other computers' upload history."""
+    for statement in PEER_LEDGER_SCHEMA.split(";"):
+        if statement.strip():
+            con.execute(statement)
+
+
+MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2}, "catalog": {}}
 
 
 # --------------------------------------------------------------------------- errors

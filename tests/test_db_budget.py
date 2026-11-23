@@ -41,6 +41,8 @@ QUERIES = [
     ("SELECT id FROM skip_archive WHERE reason = 1 ORDER BY t DESC LIMIT 50", "skip_archive_reason"),
     ("SELECT f.name, d.path FROM files f JOIN dirs d ON d.id = f.dir_id WHERE f.id = 1", None),
     ("SELECT * FROM review WHERE file_id = 1", None),
+    ("SELECT e, flickr_id, computer FROM peer_ledger WHERE sha1 = x'00'", None),
+    ("DELETE FROM peer_ledger WHERE e < 2 AND e = 0 AND t < 1", "peer_ledger_open"),
 ]
 
 _TABLE_SCAN = re.compile(r"\bSCAN (\w+\.)?\w+( AS \w+)?$")
@@ -76,7 +78,7 @@ class BudgetTest(unittest.TestCase):
     def test_row_counts(self):
         con = self.db.con
         for table, key in [("cat.photos", "catalog"), ("files", "files"), ("dirs", "dirs"),
-                           ("skip_archive", "skip_archive")]:
+                           ("skip_archive", "skip_archive"), ("peer_ledger", "peer_ledger")]:
             self.assertEqual(con.execute(f"SELECT count(*) FROM {table}").fetchone()[0], dbfill.SCALE[key], table)
         skipped = con.execute(f"SELECT count(*) FROM files WHERE status = {SK}").fetchone()[0] + dbfill.SCALE["skip_archive"]
         self.assertGreater(skipped, 180_000)  # about 190k skip entries in all

@@ -161,6 +161,7 @@ FlickrSync/drive-index/
 2. Write a claim. Claims are made in batches ahead of the upload queue.
 3. Wait for the claim to settle: 10 minutes by default, adjustable, enough for Google Drive to deliver it to every computer.
 4. Re-read all other computers' claims. If several computers claimed the same file, the earliest claim wins, with ties broken by computer ID. Every other claimant skips the file and logs "Claimed by <computer>". Any number of computers resolve to the same single winner.
+   - **A claim only blocks for 6 hours.** A claim made more than 6 hours before another computer's claim for the same file is ignored by that other computer. This way a computer that claimed files and then died (or stayed off) can't hold them forever; its files are claimed again by whoever reaches them next. A computer whose queue is long therefore claims only what it expects to start within about 5 hours, and renews a claim that is still unused after 5 hours. The ledger check in step 1 still stops any file a computer has actually started.
 5. If the Flickr catalog hasn't been refreshed in the last 5 minutes, refresh it for anything uploaded since the last check (usually one API call, shared by every upload in those 5 minutes).
 6. Append an "upload started" line to this computer's ledger, upload, then append "upload finished" with the Flickr ID.
 
@@ -353,6 +354,7 @@ Each computer keeps two SQLite files in its data folder:
 | `state.db` | What only this computer knows: folders, file index, Review decisions, stored skip entries, upload statistics, activity, events, state | ~32 MB | Every 4 hours (the backup schedule) |
 | `catalog.db` | The Flickr library list. It can always be rebuilt from a shared snapshot or from Flickr | ~25 MB | Once a day, and it doubles as the shared snapshot |
 
+- **`state.db` also holds `peer_ledger`** (added in format 2, by a forward migration): the other computers' upload history, searchable by fingerprint without holding it in memory (see *Storage*).
 - **Total about 57 MB.** The single compact database planned earlier was about 70 MB, and a naive schema about 170 MB. A compressed `state.db` backup is about 12 MB.
 - The app opens `state.db` and `ATTACH`es `catalog.db`, so queries can join across both.
 
@@ -756,6 +758,7 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | Running totals (`totals` in `state.db`) | < 50 KB | One row per folder × status × skip reason (a few hundred) | Kept by triggers; rebuilt from scratch nightly, which also drops rows that reached zero |
 | Subfolders (`dirs` in `state.db`) | ~1 MB (20k subfolders) | Part of the `state.db` budget | One row per subfolder of a watched or upload-once folder; deleted with its folder, or when a rescan finds the subfolder gone |
 | Settings and identity (`settings.json`, `identity.json`, `login.json`, `flickrsync.lock`) | < 20 KB | (fixed) | Replaced in one step, never appended; the lock file is empty |
+| Other computers' upload history (`peer_ledger` in `state.db`) | ~7 MB (150k fingerprints) | 300k rows (test); ~14 MB | One row per fingerprint: 20-byte SHA-1, line type, Flickr ID, computer, time (~45 bytes). Filled incrementally from the other computers' ledgers (only new lines; one byte position per file). A confirmed match is kept (it saves re-matching); "upload started" rows are dropped when the upload finishes or fails, or after 2 days; "upload finished" rows after 30 days, by when the library list holds the item with its fingerprint tag. This computer's own lines are never copied in. A new computer reading old ledgers skips lines already past those limits |
 | Local API: paired apps (`api_apps` in `state.db`) | < 1 KB | 20 apps | One row per paired app (name, version, SHA-256 of the token, permission bits, times); a revoked app's row is deleted. Pending pairing requests are held only in memory (at most 5, gone after 10 minutes or a restart) |
 | Write-ahead logs | ~0–10 MB | 64 MB each | `journal_size_limit`, truncated when idle |
 | Local backups | ~250 MB | 2 GB (setting) | Retention 8 recent / 7 daily / 4 weekly; library list only in the 2 newest daily; compressed; skipped when nothing changed |

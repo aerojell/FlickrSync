@@ -23,6 +23,7 @@ SCALE = {
     "activity_hours": 90 * 24,
     "events": 2_000,
     "review": 500,
+    "peer_ledger": 150_000,
 }
 
 _WORDS = ("Hawaii", "Christmas", "Birthday", "Beach", "Garden", "Wedding", "Trip", "Snow", "School", "Party",
@@ -105,6 +106,10 @@ def fill(database: "D.Database", scale: dict = SCALE) -> None:
             ((i % scale["folders"] + 1, f"{2004 + i % 20}/{r.choice(_WORDS)} {i % 500}/{r.choice(_PREFIX)}{i % 10000:04d}.JPG",
               r.randint(1 << 21, 1 << 23), D.REASON.ON_FLICKR, 2, 40_000_000_000 + r.randrange(n_cat) * 37, None,
               NOW - r.randint(0, 10 ** 8)) for i in range(scale["skip_archive"])))
+        con.executemany(
+            "INSERT INTO peer_ledger VALUES (?,?,?,?,?)",
+            ((_sha1(10 ** 9 + i), 2 if i % 20 else 1, 40_000_000_000 + r.randrange(n_cat) * 37, "bbbbbb",
+              NOW - r.randint(0, 10 ** 8)) for i in range(scale["peer_ledger"])))
         con.executemany(
             "INSERT INTO review VALUES (?,?,?,?)",
             ((n_files - i, NOW, D.WHY.SEVERAL, D.pack_ids([40_000_000_000 + r.randrange(n_cat) * 37 for _ in range(3)]))

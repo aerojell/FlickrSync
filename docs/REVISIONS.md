@@ -608,3 +608,11 @@ The same documents were also saved to the Flickr Uploader project.
 ## R103 · Nov 23 · "HEIC" (twin rule)
 
 **Result:** When a HEIC and its exported JPG are both waiting, the HEIC is now always the one uploaded; the JPG is skipped as a duplicate of a local file (unless it is already claimed or uploading). Decision #62 updated, 2 tests added, 353 quick tests pass.
+
+## R104 · Nov 23 · "go" (after Build 3c)
+
+**Result:** Part 4a built: `flickrsync/budget.py` (rolling-hour counter in 60 buckets, shared allowance for n computers) and `flickrsync/shared.py` (heartbeats with clone, API-key and duplicate-name checks; claims with resolution; shared settings, newest wins), with `tests/test_budget.py` and `tests/test_shared.py`. 400 quick tests pass. Decision #63. Still to do in step 4: other apps' files, the ledger/decision intake, drive lists and indexes, snapshots, the new-computer package, and the n-computer simulation.
+
+## R105 · Nov 23 · "agree with both suggestions"
+
+**Result:** PLAN.md updated first (claims expire after 6 hours; `peer_ledger` in the Storage table). Then built: claim expiry in `Claims.resolve`; `peer_ledger` (state.db format 2, migration, size-budget fill and query-plan checks); `shared.PeerLedger` (incremental intake, pruning, lookup, and the matcher's `peer_check` hook). 412 quick tests pass. Decision #64.
