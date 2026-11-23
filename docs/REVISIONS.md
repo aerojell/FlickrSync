@@ -628,3 +628,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R108 · Nov 23 · "go" (after Build 4c)
 
 **Result:** Part 4d built: `flickrsync/snapshots.py` (write rule, import of the newest, delete own once superseded), `Catalog.import_snapshot` / `snapshot_rows` / `changed_t`, `flickrsync/drives.py` (known drives shared between computers, drive file lists with one current copy per drive, prefilling a never-scanned folder from one). Fixed: tombstone source for other apps is now `app:<name>` as the spec says. 499 quick tests pass. Decision #67.
+
+## R109 · Nov 23 · "go" (4e), after "please don't commit automatically"
+
+**Result:** Part 4e built, not committed: `flickrsync/transfer.py` (create, find, status, expire, delete, unpack safely, one `Importer` for the package and the shared folder, Bring-over, settings preview, verified import then delete and `package_imported`), `tests/simnet.py` (simulated computers with sync delays and half-arrived files), `tests/test_transfer.py` (21 tests) and `tests/test_simulation.py` (9 tests over 5 computers: upload history, decisions, settings, claims, budget, snapshot, joining by package or shared folder). 529 quick tests pass; the simulation also passes with 12 seeds. Plan clarified: drive indexes and known drives are not in the package. Decision #68.

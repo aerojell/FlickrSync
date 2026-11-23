@@ -228,17 +228,18 @@ FlickrSync/drive-index/
   - Only one package per computer exists at a time; creating another replaces it.
   - It takes about a minute, and uploading continues meanwhile.
 - **Contents:** a compressed bundle of exactly what a new computer would otherwise read from the shared folder (the same files, frozen at one moment), so it starts in minutes from one download. Because it's the same data in the same format, **one importer handles both**: importing a package and building from the shared folder run the same code; only the source differs.
-  - the Flickr catalog and its upload-date watermark
-  - upload history and content fingerprints
+  - the Flickr catalog and its upload-date watermark (a fresh snapshot, written for the package)
+  - upload history and content fingerprints (every computer's ledger)
   - Review decisions
   - shared settings
-  - known external drives with upload-once results, and their file indexes
   - the Flickr account ID
+
+  Known external drives (`shared/drives`) and drive file indexes (`drive-index`) are **not** copied in: they are not stored in the new computer's databases, they stay in Google Drive, and they are read there when a known drive is plugged in (the index is then downloaded, as described above).
 
   About 18 MB compressed at today's scale (about 40 MB unpacked).
 - **Never contains:**
   - the Flickr login token, the API key or the secret
-  - anything on the computer's own internal disks
+  - anything on the computer's own internal disks (no file index, no drive indexes; the ledger lines are copied as they are, and they already sit in the shared folder)
   - the activity log, skip log or upload statistics
 - **Import:** in **Setup step 7** on the new computer (or `run.py --import <file>`).
   - It lists the packages found in the folder, plus **Build it from the shared folder instead** (snapshot, ledgers, decisions, settings, drives; slower, about 5 minutes) and **Read the whole library from Flickr instead**.
@@ -975,7 +976,8 @@ flickrsync/
   snapshots.py    the one shared library snapshot: write rule (none under 24 h old, library changed), import of the
                   newest, delete own once superseded
   drives.py       known drives (shared/drives), drive file lists (drive-index), prefilling a never-scanned folder from one
-  transfer.py     one-time new-computer package: create, import with Bring-over, delete after import,
+  transfer.py     one-time new-computer package (a tar inside gzip with a manifest, laid out like shared/): create,
+                  the one importer shared with "build from the shared folder", Bring-over, delete after import,
                   7-day expiry
   backup.py       scheduled backups, verification, retention, Drive copy, test restore,
                   start-up recovery and ledger replay, Google Drive space check and levels
