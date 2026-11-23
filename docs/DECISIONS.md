@@ -558,3 +558,11 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **One statistics row per final outcome;** the retry of a failed upload adds an error row each time. Files the matcher skips at first check get a row too, because the estimate's "share of new files that needed uploading" counts them.
 - **`upload_ms` is the time to send the bytes and `wait_ms` is Flickr's processing after the last byte,** found from the upload's progress; this matches the plan's "seconds waiting for Flickr to finish processing".
 - **The speed cap is a pacing of reads shared by all uploads,** so two uploads together stay at the cap.
+
+**74. Engine threads and scheduling, part 5d** (23 Nov 2026).
+- **Decision:** four threads (drive watcher, catalog sync, shared-folder sync, matcher and uploader), each a simple loop that runs due jobs and sleeps until the next one or an event. The upload workers (1 to 4, as `Parallelism` allows) belong to the matcher and uploader thread. Details in PLAN.md → *Resource use* → *Engine scheduling*.
+- **Review hashing on the matcher thread** (not a fifth thread): a fifth thread would cost memory and disk contention for little gain. Hashing runs at low priority so decisions can find files in Review.
+- **No general scheduler class:** a per-thread loop is smaller and easier to test. A fake clock and `tick()` make it deterministic.
+- **One `pause_reason()`** for every reason uploads stop, so the dashboard banner and the workers can't disagree. A running upload always finishes.
+- **A failing job never ends its thread;** it is retried with back-off, and three failures in a row become a Problem.
+- **Rejected:** a fifth hashing thread; a general scheduler class.

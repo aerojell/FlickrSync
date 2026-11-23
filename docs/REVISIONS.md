@@ -652,3 +652,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R114 · Nov 23 · "go" (5c), after "commit"
 
 **Result:** Part 5c built, not committed: `flickrsync/parallel.py`, `flickrsync/stats.py`, a thread-safe uploader with limits and statistics, statistics rows from the matcher, `tests/test_parallel.py` and threaded tests in `tests/test_uploader.py`. 628 quick tests pass. PLAN.md *Uploading* clarified (what counts as an upload error, which windows count, the speed cap, statistics) and *Files* lists the new modules. Decision #73.
+
+## R115 · Nov 23 · "go" (5d), then "update documentation first"
+
+**Result:** 5d proposed (threads, scheduling, pause conditions, tests) and approved with the recommended defaults. Docs updated before any code: PLAN.md has a new *Engine scheduling* subsection under *Resource use*; decision #74; STATUS.md notes 5d as planned. No code yet.
