@@ -279,16 +279,34 @@ class KindsTest(Base):
         self.check()
         self.assertEqual(self.row("MVI_0001.mov")[:4], (ST.SKIPPED, RE.ON_FLICKR, D.HOW.video, 9))
 
-    def test_heic_and_jpg_twins_upload_only_one(self):
+    def assert_heic_kept(self):
+        heic_row, jpg_row = self.row("IMG_0042.HEIC"), self.row("IMG_0042.JPG")
+        self.assertEqual(heic_row[0], ST.QUEUED)
+        self.assertEqual((jpg_row[0], jpg_row[1], jpg_row[9]), (ST.SKIPPED, RE.LOCAL_COPY, heic_row[10]))
+
+    def test_heic_and_jpg_twins_keep_the_heic(self):
+        self.make("IMG_0042.JPG", photo())  # the JPG has the lower file ID
         self.make("IMG_0042.HEIC", heic(exif=tiff(original=SHOT)))
-        self.make("IMG_0042.JPG", photo())
         r = self.check()
-        rows = [self.row("IMG_0042.HEIC"), self.row("IMG_0042.JPG")]
-        self.assertEqual(sorted(x[0] for x in rows), [ST.QUEUED, ST.SKIPPED])
-        skipped = next(x for x in rows if x[0] == ST.SKIPPED)
-        queued = next(x for x in rows if x[0] == ST.QUEUED)
-        self.assertEqual((skipped[1], skipped[9]), (RE.LOCAL_COPY, queued[10]))
+        self.assert_heic_kept()
         self.assertEqual(r.twins, 1)
+
+    def test_a_queued_jpg_gives_way_to_a_heic_found_later(self):
+        self.make("IMG_0042.JPG", photo())
+        self.check()
+        self.assertEqual(self.row("IMG_0042.JPG")[0], ST.QUEUED)
+        self.make("IMG_0042.HEIC", heic(exif=tiff(original=SHOT)))
+        self.check()
+        self.assert_heic_kept()
+
+    def test_a_jpg_already_uploading_stays_and_the_heic_is_skipped(self):
+        self.make("IMG_0042.JPG", photo())
+        self.check()
+        self.con.execute("UPDATE files SET status = ?", (ST.UPLOADING,))
+        self.make("IMG_0042.HEIC", heic(exif=tiff(original=SHOT)))
+        self.check()
+        jpg_row, heic_row = self.row("IMG_0042.JPG"), self.row("IMG_0042.HEIC")
+        self.assertEqual((jpg_row[0], heic_row[0], heic_row[1], heic_row[9]), (ST.UPLOADING, ST.SKIPPED, RE.LOCAL_COPY, jpg_row[10]))
 
     def test_different_shots_are_not_twins(self):
         self.make("A.HEIC", heic(exif=tiff(original=SHOT)))

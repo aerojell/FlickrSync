@@ -604,3 +604,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R102 · Nov 21 · "go" (after Build 3b)
 
 **Result:** Part 3c built: `flickrsync/matcher.py` (header reads, catalog candidates, `flickrcommon.match`, size lookups when needed, Review or "Possible match" for uncertain files, HEIC/JPG local twins, the user's Review decisions, switching the uncertain setting) with 30 tests in `tests/test_matcher.py`. 351 quick tests pass. Decision #62. Step 3 is complete, pending review.
+
+## R103 · Nov 23 · "HEIC" (twin rule)
+
+**Result:** When a HEIC and its exported JPG are both waiting, the HEIC is now always the one uploaded; the JPG is skipped as a duplicate of a local file (unless it is already claimed or uploading). Decision #62 updated, 2 tests added, 353 quick tests pass.

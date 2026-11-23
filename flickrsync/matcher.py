@@ -135,7 +135,7 @@ class Matcher:
         meta = dict(kind=_kind_code(info.kind), fmt=_FORMAT_CODE.get(info.format), taken=info.taken,
                     width=width, height=height)
 
-        outcome = self._decide(local, fid, result, sizes)
+        outcome = self._decide(local, fid, now, result, sizes)
         if outcome is None:  # a size lookup failed on the network: try again later, as it was
             result.deferred += 1
             return
@@ -145,7 +145,7 @@ class Matcher:
 
     # ------------------------------------------------------------- deciding
 
-    def _decide(self, local: Local, fid: int, result: CheckResult,
+    def _decide(self, local: Local, fid: int, now: int, result: CheckResult,
                 sizes: Dict[int, Optional[int]]) -> Optional[Tuple[int, dict]]:
         peer = self._peer_check(local) if self._peer_check is not None and local.sha1 else None
         if peer is not None:
@@ -174,8 +174,18 @@ class Matcher:
 
         twin = self._local_twin(local, fid)
         if twin is not None:
+            other, other_status, other_is_heic = twin
             result.twins += 1
-            return STATUS.SKIPPED, dict(reason=REASON.LOCAL_COPY, dup_id=twin)
+            # The HEIC is the camera original, so it is the one kept. A JPG twin that is only waiting
+            # to upload gives way to it; one already claimed or uploading stays, and the HEIC is skipped.
+            if match.norm_format(local.format) == "heic" and not other_is_heic and other_status == STATUS.QUEUED:
+                with self.db.transaction() as con:
+                    con.execute("UPDATE files SET status = ?, status_t = ?, reason = ?, dup_id = ? "
+                                "WHERE id = ? AND status = ?",
+                                (STATUS.SKIPPED, now, REASON.LOCAL_COPY, fid, other, STATUS.QUEUED))
+                result.queued += 1
+                return STATUS.QUEUED, {}
+            return STATUS.SKIPPED, dict(reason=REASON.LOCAL_COPY, dup_id=other)
         result.queued += 1
         return STATUS.QUEUED, {}
 
@@ -213,7 +223,7 @@ class Matcher:
                 return False
         return True
 
-    def _local_twin(self, local: Local, fid: int) -> Optional[int]:
+    def _local_twin(self, local: Local, fid: int) -> Optional[Tuple[int, int, bool]]:
         """An earlier file that is the same shot (HEIC and its exported JPG) and is already on its way to Flickr."""
         if local.kind != "photo" or local.taken is None or match.norm_format(local.format) not in ("heic", "jpg"):
             return None
@@ -225,7 +235,7 @@ class Matcher:
                 theirs = Local(kind="photo", name=name, format=_FORMAT_NAME.get(fmt), width=w, height=h,
                                taken=local.taken)
                 if match.local_twins(local, theirs):
-                    return other
+                    return other, status, match.norm_format(theirs.format) == "heic"
         return None
 
     # ------------------------------------------------------------- writing
