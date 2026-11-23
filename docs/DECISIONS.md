@@ -527,3 +527,10 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Decision:** 5a `strip.py`, 5b single-upload pipeline, 5c parallel uploads and statistics, 5d engine threads, 5e memory watch and soak test, with a review stop after each.
 - **Why:** `strip.py` was in *Files* but in no build step, and the uploader needs it because "Remove people tags" is on by default. The pipeline order and what each failure does are now written in *Uploading* before any code.
 - **Rejected:** building the pipeline first with a no-op stripping hook (risks uploading people data if the hook is left in).
+
+**70. Choices made for removing people tags, part 5a** (23 Nov 2026).
+- **A header that can't be read is an error, not a pass-through.** Without reading it we can't tell whether it holds people data, so the file isn't sent (it surfaces as a Problem in 5b). An unparseable XMP block alone is dropped, as the plan says.
+- **Extended XMP is always dropped** (it is split across segments and can't be cleaned piece by piece). **Unchanged XMP keeps its exact bytes,** so photos with no people data are sent byte for byte.
+- **Names are removed wherever they're copied:** a name found in a face region or a `People|` branch is also removed from plain keyword lists (`dc:subject`), because tools write both. The cost is that a real keyword equal to a person's name goes too.
+- **Out of scope, noted:** IPTC keywords in an APP13 segment and data stored after the image end. Both can be added later.
+- **A DOCTYPE or entity in XMP is refused outright** (no entity expansion), and the rewritten packet must fit one segment.

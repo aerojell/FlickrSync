@@ -636,3 +636,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R110 · Nov 23 · "go", "commit", "update status", "yes", "go" (before step 5)
 
 **Result:** 4e confirmed committed and STATUS.md corrected. Step 5 planned as five parts (5a `strip.py` first); PLAN.md build order and *Uploading* (the pipeline for one file, what each failure does) updated. No code yet. Decision #69.
+
+## R111 · Nov 23 · "go" (5a), after "commit"
+
+**Result:** Part 5a built, not committed: `flickrsync/strip.py` and `tests/test_strip.py` (21 tests). 550 quick tests pass. Decision #70.
