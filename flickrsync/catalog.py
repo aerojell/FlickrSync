@@ -31,7 +31,7 @@ import sqlite3
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from cedarwoodcommon import files
-from flickrcommon import match
+from flickrcommon import exchange, match
 from flickrcommon.match import Candidate, Local
 from flickrsync import flickr
 from flickrsync.db import Database
@@ -124,6 +124,32 @@ class ReadResult:
         return f"ReadResult({self.__dict__})"
 
 
+class ImportResult:
+    """What importing a snapshot did."""
+
+    def __init__(self) -> None:
+        self.photos = 0  #: items added or updated
+        self.tombstones = 0
+        self.aliases = 0
+        self.missing = 0  #: items the snapshot's newer full read doesn't list: now tombstones
+        self.newer_read = False  #: the snapshot's full read was newer than ours
+        self.suspicious = False  #: it would have tombstoned too much; nothing was removed
+
+    def __repr__(self) -> str:  # pragma: no cover - debugging aid
+        return f"ImportResult({self.__dict__})"
+
+
+def _pages(rows: Iterable[tuple], size: int = 2000) -> Iterable[List[tuple]]:
+    page: List[tuple] = []
+    for row in rows:
+        page.append(row)
+        if len(page) >= size:
+            yield page
+            page = []
+    if page:
+        yield page
+
+
 # --------------------------------------------------------------------------- the catalog
 
 
@@ -172,6 +198,14 @@ class Catalog:
     def refresh_due(self, now: int) -> bool:
         return now - self._meta_int("refresh_t") >= REFRESH_INTERVAL
 
+    def _changed(self, now: int) -> None:
+        self.set_meta("changed_t", now)
+
+    @property
+    def changed_t(self) -> int:
+        """When the library list last changed (a new or changed item, a tombstone, an alias)."""
+        return self._meta_int("changed_t")
+
     def counts(self) -> Dict[str, int]:
         con = self.db.con
         return {t: con.execute(f"SELECT COUNT(*) FROM cat.{t}").fetchone()[0]
@@ -194,6 +228,7 @@ class Catalog:
             return False
         con.execute("INSERT INTO cat.aliases (id, taken, title, seen_t) VALUES (?, ?, ?, ?)",
                     (item_id, taken, title, now))
+        self._changed(now)
         return True
 
     def upsert(self, item: Mapping[str, object], now: int) -> str:
@@ -227,6 +262,8 @@ class Catalog:
              _norm_format(item.get("format")), title or None, str(item.get("server") or "") or None,
              str(item.get("osecret") or "") or None, sha1, by))
         con.execute("DELETE FROM cat.tombstones WHERE id = ?", (fid,))
+        if outcome != "same":
+            self._changed(now)
         return outcome
 
     def upsert_many(self, items: Iterable[Mapping[str, object]], now: int, result: Optional[ReadResult] = None) -> None:
@@ -258,6 +295,7 @@ class Catalog:
             if cur.rowcount == 0:
                 return False
             con.execute("DELETE FROM cat.photos WHERE id = ?", (item_id,))
+            self._changed(now)
         return True
 
     def tombstone_record(self, item_id: int, deleted_t: int, source: str, *, media: Optional[str] = None,
@@ -274,6 +312,8 @@ class Catalog:
             "title, size, sha1) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (item_id, deleted_t, source, _media(media), taken, width, height, _norm_format(fmt), title or None,
              size, sha1))
+        if cur.rowcount > 0:
+            self._changed(deleted_t)
         return cur.rowcount > 0
 
     # ------------------------------------------------------------- reading from Flickr
@@ -358,6 +398,114 @@ class Catalog:
             self._seen_on = False
             con.execute("DELETE FROM temp.seen")
         return result
+
+    # ------------------------------------------------------------- the shared snapshot
+
+    def snapshot_meta(self, computer: str, account_nsid: str, now: int) -> Dict[str, object]:
+        """The ``meta`` of a snapshot of this catalog."""
+        return {"account_nsid": account_nsid, "written_by": computer, "written_t": now,
+                "watermark_t": self.watermark, "full_read_t": self.full_read_t}
+
+    def snapshot_rows(self) -> Tuple[Iterable[tuple], Iterable[tuple], Iterable[tuple]]:
+        """``(photos, tombstones, aliases)`` rows in the snapshot's column order, streamed in pages."""
+        def stream(table: str, columns: Sequence[str], order: str) -> Iterable[tuple]:
+            cur = self.db.con.execute(f"SELECT {','.join(columns)} FROM cat.{table} ORDER BY {order}")
+            try:
+                while True:
+                    rows = cur.fetchmany(1000)
+                    if not rows:
+                        return
+                    yield from (tuple(r) for r in rows)
+            finally:
+                cur.close()
+        x = exchange
+        return (stream("photos", x.PHOTO_COLUMNS, "id"), stream("tombstones", x.TOMBSTONE_COLUMNS, "id"),
+                stream("aliases", x.ALIAS_COLUMNS, "id, seen_t"))
+
+    def import_snapshot(self, snap: sqlite3.Connection, now: int) -> "ImportResult":
+        """Merge another computer's snapshot into this catalog (rows are read in pages).
+
+        * Items, tombstones and aliases we don't have are added.
+        * If the snapshot comes from a **newer full read** than ours, its listing is authoritative:
+          items we have that it doesn't list (and that were uploaded before that read, minus a grace
+          period) become tombstones (source ``reread``), unless that would be a suspiciously large
+          share, and our last-full-read time moves up to the snapshot's, so we needn't re-read.
+        * If it is older than our own read, it never revives an item we know is deleted.
+        """
+        meta = exchange.snapshot_meta(snap)
+        try:
+            snap_full = int(meta.get("full_read_t", 0))
+            snap_wm = int(meta.get("watermark_t", 0))
+        except ValueError:
+            raise CatalogError("the snapshot's meta is damaged")
+        con = self.db.con
+        result = ImportResult()
+        result.newer_read = snap_full > self.full_read_t
+        was_ready = self.ready
+        con.execute("CREATE TEMP TABLE IF NOT EXISTS seen (id INTEGER PRIMARY KEY)")
+        con.execute("DELETE FROM temp.seen")
+        try:
+            cols = ",".join(exchange.PHOTO_COLUMNS)
+            marks = ",".join("?" * len(exchange.PHOTO_COLUMNS))
+            for page in _pages(exchange.iter_rows(snap, "photos", exchange.PHOTO_COLUMNS)):
+                with self.db.transaction():
+                    for row in page:
+                        fid = row[0]
+                        con.execute("INSERT OR IGNORE INTO temp.seen (id) VALUES (?)", (fid,))
+                        if not result.newer_read and con.execute(
+                                "SELECT 1 FROM cat.tombstones WHERE id = ?", (fid,)).fetchone():
+                            continue
+                        result.photos += self._merge_photo(row, now, cols, marks)
+            for page in _pages(exchange.iter_rows(snap, "tombstones", exchange.TOMBSTONE_COLUMNS)):
+                with self.db.transaction():
+                    for row in page:
+                        tcols = ",".join(exchange.TOMBSTONE_COLUMNS)
+                        got = con.execute(
+                            f"INSERT OR IGNORE INTO cat.tombstones ({tcols}) VALUES ({','.join('?' * len(row))})", row)
+                        con.execute("DELETE FROM cat.photos WHERE id = ?", (row[0],))
+                        result.tombstones += got.rowcount
+            for page in _pages(exchange.iter_rows(snap, "aliases", exchange.ALIAS_COLUMNS)):
+                with self.db.transaction():
+                    for _id, taken, title, seen_t in page:
+                        result.aliases += self.add_alias(_id, seen_t, taken=taken, title=title)
+            if result.newer_read and was_ready:
+                cutoff = snap_full - GRACE
+                missing = [r[0] for r in con.execute(
+                    "SELECT id FROM cat.photos WHERE uploaded <= ? AND id NOT IN (SELECT id FROM temp.seen)",
+                    (cutoff,))]
+                total = con.execute("SELECT COUNT(*) FROM cat.photos").fetchone()[0]
+                if len(missing) > SUSPICIOUS_MIN and len(missing) > SUSPICIOUS_SHARE * total:
+                    result.suspicious = True
+                else:
+                    for fid in missing:
+                        result.missing += self.tombstone(fid, now, "reread")
+            if result.newer_read and not result.suspicious:
+                self.set_meta("full_read_t", snap_full)
+            if snap_wm > self.watermark:
+                self.set_meta("watermark_t", snap_wm)
+        finally:
+            con.execute("DELETE FROM temp.seen")
+        if result.photos or result.tombstones or result.aliases or result.missing:
+            self._changed(now)
+        return result
+
+    def _merge_photo(self, row: tuple, now: int, cols: str, marks: str) -> int:
+        """Add or update one photo row from a snapshot, keeping earlier values as aliases. 1 if it changed anything."""
+        con = self.db.con
+        fid, taken, title, sha1, by = row[0], row[2], row[8], row[11], row[12]
+        old = con.execute("SELECT taken, title, sha1, by FROM cat.photos WHERE id = ?", (fid,)).fetchone()
+        if old is not None:
+            otaken, otitle, osha1, oby = old
+            if (otaken, otitle, osha1, oby) == (taken, title, sha1, by):
+                return 0
+            if otaken is not None and taken is not None and otaken != taken:
+                self.add_alias(fid, now, taken=otaken)
+            if otitle and title != otitle:
+                self.add_alias(fid, now, title=otitle)
+            row = row[:11] + (sha1 if sha1 is not None else osha1, by if by is not None else oby)
+        con.execute(f"INSERT OR REPLACE INTO cat.photos ({cols}) VALUES ({marks})", row)
+        con.execute("DELETE FROM cat.tombstones WHERE id = ?", (fid,))
+        return 1
 
     # ------------------------------------------------------------- finding candidates for matching
 

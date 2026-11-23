@@ -624,3 +624,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R107 · Nov 23 · "go" (after Build 4b)
 
 **Result:** Part 4c built: `otherapps.LocalApps` (applies `moved` and `deleted-local`, `fingerprints.db` lookups with release, drive turns, per-app report, "files added since completion" count), `shared.Decisions` (Review decisions from every computer in a new `decisions` table, state.db format 3, with forgotten computers), and the matcher's `decision_check` hook. PLAN.md Storage updated first. 465 quick tests pass. Decision #66.
+
+## R108 · Nov 23 · "go" (after Build 4c)
+
+**Result:** Part 4d built: `flickrsync/snapshots.py` (write rule, import of the newest, delete own once superseded), `Catalog.import_snapshot` / `snapshot_rows` / `changed_t`, `flickrsync/drives.py` (known drives shared between computers, drive file lists with one current copy per drive, prefilling a never-scanned folder from one). Fixed: tombstone source for other apps is now `app:<name>` as the spec says. 499 quick tests pass. Decision #67.

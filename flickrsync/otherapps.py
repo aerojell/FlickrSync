@@ -139,10 +139,10 @@ class RemoteApps:
     # ---- applying (each can only make FlickrSync upload less)
 
     def _apply_deleted(self, item: exchange.DeletedItem, app: str, now: int) -> bool:
-        if self.catalog.tombstone(item.id, now, app, size=item.size, deleted_t=item.t):
+        if self.catalog.tombstone(item.id, now, f"app:{app}", size=item.size, deleted_t=item.t):
             return True
         return self.catalog.tombstone_record(
-            item.id, item.t, app, media=item.media, taken=item.taken, width=item.w, height=item.h,
+            item.id, item.t, f"app:{app}", media=item.media, taken=item.taken, width=item.w, height=item.h,
             fmt=item.format, title=item.title, size=item.size, sha1=item.sha1)
 
     def _apply_edited(self, item: exchange.EditedItem, app: str, now: int) -> bool:

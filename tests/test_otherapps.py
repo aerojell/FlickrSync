@@ -67,7 +67,7 @@ class DeletedTest(Base):
         self.assertEqual((report.name, report.deleted, report.problem), ("Organizer", 1, None))
         self.assertEqual(self.ids("photos"), [11])
         row = self.db.con.execute("SELECT id, source, size, deleted_t, title FROM cat.tombstones").fetchone()
-        self.assertEqual(tuple(row), (10, "Organizer", 500, NOW - 100, "IMG_10"))
+        self.assertEqual(tuple(row), (10, "app:Organizer", 500, NOW - 100, "IMG_10"))
 
     def test_an_item_the_catalog_never_saw_gets_a_tombstone_from_the_line(self):
         f = self.app()
@@ -78,7 +78,7 @@ class DeletedTest(Base):
                                   "FROM cat.tombstones WHERE id = 99").fetchone()
         self.assertEqual((row[0], row[1], row[2], row[3], row[5], row[6], row[7]),
                          (1, files.taken_to_seconds("2019-06-02 14:03:11"), 1920, 1080, "Trip", bytes.fromhex("ab" * 20),
-                          "Organizer"))
+                          "app:Organizer"))
 
     def test_a_bare_line_with_nothing_to_match_on_adds_nothing(self):
         f = self.app()
@@ -203,7 +203,7 @@ class AppFilterTest(Base):
         self.lines(self.app("Bbb"), "deleted.jsonl", deleted(11))
         self.assertEqual([(r.name, r.deleted) for r in self.apps.poll(NOW)], [("Aaa", 1), ("Bbb", 1)])
         self.assertEqual([r[0] for r in self.db.con.execute("SELECT source FROM cat.tombstones ORDER BY id")],
-                         ["Aaa", "Bbb"])
+                         ["app:Aaa", "app:Bbb"])
 
     def test_nothing_in_the_apps_folder_is_ever_changed(self):
         f = self.app()

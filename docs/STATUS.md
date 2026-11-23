@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-11-23: build steps 0 to 3 are done. Step 4 (shared folder and regular sharing) is in progress: parts 4a (budget, heartbeats, claims, shared settings, peer ledger), 4b (other apps' deleted/edited files) and 4c (local exchange, Review decisions) are built and committed, waiting for review. 4d (drives, indexes, snapshots) is next and waits for "go". 465 quick tests pass.**
+**As of 2026-11-23: build steps 0 to 3 are done. Step 4 (shared folder and regular sharing) is in progress: parts 4a (budget, heartbeats, claims, shared settings, peer ledger), 4b (other apps' deleted/edited files), 4c (local exchange, Review decisions) and 4d (snapshots, drives) are built, waiting for review. 4d (snapshots, drives, drive file lists) is built too. 4e (new-computer package, n-computer simulation) is next and waits for "go". 499 quick tests pass.**
 
 ## Build progress
 
@@ -128,8 +128,8 @@ Step 4 (in parts, each followed by a review stop):
 - **4a also gained (approved): claims expire after 6 hours, and `peer_ledger`** (other computers' upload history in `state.db`, format 2) with `shared.PeerLedger`, which is the matcher's `peer_check`. 412 quick tests pass. Decision #64.
 - **4b: built, waiting for review.** `flickrsync/otherapps.py`: reads the apps in `CedarwoodApps/` (`deleted` and `edited` lines, instance, month and gzipped files) every 15 minutes, once the library has been read; deletions become tombstones, edits become aliases; per-app report (version, counts, bad lines, problem, dashboard links); copies the spec to `shared/`; writes FlickrSync's own `app.json` and `status.json` in `CedarwoodApps-local/FlickrSync/`. **434 quick tests pass.** Decision #65.
 - **4c: built and committed, waiting for review.** `otherapps.LocalApps`: applies `moved` (record carried to the new path only when size and modified time agree, nothing re-read) and `deleted-local` (only if the file is really gone; Activity event), looks up fingerprints in other apps' `fingerprints.db` (released when hashing pauses), drive turns, per-app report, "files added since completion". `shared.Decisions`: Review decisions from every computer in a new `decisions` table (state.db **format 3**), newest wins, applied to waiting files and, through the matcher's new `decision_check` hook, to files checked later; forgotten computers. **465 quick tests pass.** Decision #66.
+- **4d: built, waiting for review.** `flickrsync/snapshots.py` and `Catalog.import_snapshot`: one shared snapshot (written only if none is under 24 h old and our library changed; the newest is merged into every computer; a newer full read tombstones what it no longer lists, with a suspicious-size guard; an older snapshot never revives a deleted item; our own is deleted once another's is newer). `flickrsync/drives.py`: known drives (`drives/<id>.jsonl`, compacted when over half outdated, suggestions for other computers), drive file lists (written only on change, at most daily plus at unplug, one current copy per drive), and prefilling a never-scanned folder from one. Fix: other apps' tombstones are now `app:<name>`. **499 quick tests pass.** Decision #67.
 - **Next (not started):**
-  - **4d:** known drives and drive indexes, and snapshots.
   - **4e:** the new-computer package (`transfer.py`) and the n-computer simulation.
   - **For the engine (step 5):** hash files that are in Review so decisions can find them; call `Decisions.poll`, `PeerLedger.poll`, `RemoteApps.poll` and `LocalApps.poll` on their intervals; `LocalApps.release()` when hashing pauses.
 
@@ -161,7 +161,7 @@ Some draft code was written early in the first session, before the plan existed.
 1. *(done)* Config, databases (`state.db` + `catalog.db`, compact schema, skip log as a view, housekeeping, running totals, size-budget tests), scanner (quick and full rescans)
 2. *(done)* Flickr client (persistent gzip connections, HEAD pool) + safety allowlist test
 3. *(done)* Metadata reader, HEIC converter, catalog, matcher, with tests for bursts, edited copies, missing dates, HEIC/JPG twins and Live Photo clips
-4. *(in progress: 4a, 4b and 4c done)* Shared folder and regular sharing, other-apps exchange (tombstones, aliases, FOR-OTHER-APPS.md) (incl. shared settings, known drives, drive file indexes), API budget, one-time new-computer package, with the n-computer simulation tests
+4. *(in progress: 4a to 4d done)* Shared folder and regular sharing, other-apps exchange (tombstones, aliases, FOR-OTHER-APPS.md) (incl. shared settings, known drives, drive file indexes), API budget, one-time new-computer package, with the n-computer simulation tests
 5. Engine, recording upload statistics, with the memory rules, self-restart and soak test
 6. Backups and start-up recovery, plus the footprint report and footprint test
 7. Time estimate

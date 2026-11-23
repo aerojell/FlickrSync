@@ -972,6 +972,9 @@ flickrsync/
   stats.py        upload statistics, per-kind speed fit, running-time ratio, finish estimate and range
   shared.py       regular sharing: heartbeats, ledgers, claims, decisions, shared settings (newest wins),
                   known drives, drive file indexes, snapshots, clone detection, test echo
+  snapshots.py    the one shared library snapshot: write rule (none under 24 h old, library changed), import of the
+                  newest, delete own once superseded
+  drives.py       known drives (shared/drives), drive file lists (drive-index), prefilling a never-scanned folder from one
   transfer.py     one-time new-computer package: create, import with Bring-over, delete after import,
                   7-day expiry
   backup.py       scheduled backups, verification, retention, Drive copy, test restore,
