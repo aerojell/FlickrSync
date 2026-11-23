@@ -21,12 +21,14 @@ Standard library only; Python 3.10+.
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Optional, Sequence, Set, Tuple
 
 from cedarwoodcommon import metadata
 from flickrcommon import match
 from flickrcommon.match import Local
+from flickrsync import stats
 from flickrsync.catalog import Catalog
 from flickrsync.db import DECISION, FORMAT, HOW, KIND, REASON, STATUS, WHY, WORKING_MAX, Database, pack_ids, unpack_ids
 
@@ -131,6 +133,7 @@ class Matcher:
             return
         if info is None:
             self._set(fid, now, STATUS.SKIPPED, reason=REASON.UNSUPPORTED)
+            stats.record(self.db, now, None, size, stats.OTHER_SKIP)
             result.checked += 1
             result.unsupported += 1
             return
@@ -140,6 +143,7 @@ class Matcher:
         meta = dict(kind=_kind_code(info.kind), fmt=_FORMAT_CODE.get(info.format), taken=info.taken,
                     width=width, height=height)
 
+        started = time.monotonic()
         outcome = self._decide(local, fid, now, result, sizes)
         if outcome is None:  # a size lookup failed on the network: try again later, as it was
             result.deferred += 1
@@ -147,6 +151,9 @@ class Matcher:
         status, extra = outcome
         self._set(fid, now, status, **meta, **extra)
         result.checked += 1
+        final = stats.outcome_for(status, extra.get("reason"))
+        if final is not None:  # skipped here: one statistics row (what's uploaded later gets its own)
+            stats.record(self.db, now, meta["kind"], size, final, check_ms=int((time.monotonic() - started) * 1000))
 
     def recheck(self, file_id: int, sha1: bytes, now: int) -> Optional[int]:
         """Check a queued or claimed file again once its fingerprint is known (just before it is uploaded).

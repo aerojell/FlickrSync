@@ -549,3 +549,12 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **The 30-minute wait is a conservative default** until how quickly a new upload appears in `getPhotos` has been measured on the real account.
 - **An item with our fingerprint tag uploaded by another computer** (the `flickrsync:by` name differs) skips the file as already on Flickr and writes no history line, since the interrupted upload most likely never arrived.
 - **"It's on Flickr" writes no history line** (there is no Flickr ID to record); other computers' "started" rows for it expire after 2 days, by which time the library list holds the item.
+
+**73. Choices made for parallel uploads and statistics, part 5c** (23 Nov 2026).
+- **The controller has no threads or database;** the uploader asks it before each start (`allow`) and tells it what finished. The engine just runs up to 4 worker threads that call `upload_next`; the controller holds the real limit.
+- **Only network or server errors count as "upload errors" for stepping down.** A file Flickr refuses (unsupported codec) is a Problem for that file and says nothing about the connection. The plan's "any upload error" was ambiguous on this.
+- **Unknown below-level means hold.** At the start the level is 2 and level 1 has never been measured, so the first windows change nothing. The first error sends it to 1, where the 30 minutes of cool-down measure level 1, and the climb back is then judged against real numbers.
+- **A window that says nothing is skipped:** fewer than 2 small photos, a file over 20 MB, a limit that held a file back (large file or removable drive), or an empty queue.
+- **One statistics row per final outcome;** the retry of a failed upload adds an error row each time. Files the matcher skips at first check get a row too, because the estimate's "share of new files that needed uploading" counts them.
+- **`upload_ms` is the time to send the bytes and `wait_ms` is Flickr's processing after the last byte,** found from the upload's progress; this matches the plan's "seconds waiting for Flickr to finish processing".
+- **The speed cap is a pacing of reads shared by all uploads,** so two uploads together stay at the cap.

@@ -1,6 +1,8 @@
 """flickrsync.uploader: fingerprint, check, claim, settle and upload one file at a time."""
 import hashlib
 import os
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -10,7 +12,7 @@ from flickrcommon import exchange
 from flickrcommon import flickrclient as fc
 from flickrsync import heic, strip
 from flickrsync import db as D
-from flickrsync import shared
+from flickrsync import parallel, shared, stats
 from flickrsync import uploader as U
 from test_heic import HAVE as HAVE_HEIC, make_heic
 from test_matcher import NOW, OLD, Base as MatcherBase, photo
@@ -627,6 +629,192 @@ class Recovery(UploaderBase):
         up.client = Spy()
         self.assertEqual(up.upload_next(NOW + WAIT).kind, "uploaded")
         self.assertEqual(seen, [[]])
+
+
+class SlowClient(FakeClient):
+    """Takes a moment per upload and notes how many ran at the same time."""
+
+    def __init__(self, delay=0.05):
+        super().__init__()
+        self.delay = delay
+        self.lock = threading.Lock()
+        self.running = 0
+        self.most = 0
+
+    def upload(self, fileobj, size, filename, params, **kw):
+        with self.lock:
+            self.running += 1
+            self.most = max(self.most, self.running)
+        try:
+            time.sleep(self.delay)
+            with self.lock:
+                return FakeClient.upload(self, fileobj, size, filename, params, **kw)
+        finally:
+            with self.lock:
+                self.running -= 1
+
+
+class Concurrency(UploaderBase):
+    def build(self, setting, *, removable=False, files_n=6, limiter=None, cap=0, delay=0.05):
+        self.client = SlowClient(delay)
+        self.setting_value = setting
+        self.par = parallel.Parallelism(lambda: self.setting_value, lambda: cap)
+        self.up = U.Uploader(self.db, self.m, self.client, self.claims, self.ledger, ME, "Desk",
+                             self.settings.__getitem__, parallel=self.par, limiter=limiter, cap_kbs=lambda: cap,
+                             is_removable=lambda root: removable)
+        for i in range(files_n):
+            self.add(f"f{i}.jpg")
+        self.run_to_ready()
+
+    def drain(self, threads=4):
+        results = []
+        lock = threading.Lock()
+
+        def worker():
+            misses = 0
+            while misses < 400:
+                r = self.up.upload_next(NOW + WAIT)
+                if r.kind in ("idle", "limited"):
+                    if r.kind == "idle" and self.up.ready_count() == 0 and self.up.active_count() == 0:
+                        return
+                    misses += 1
+                    time.sleep(0.005)
+                    continue
+                with lock:
+                    results.append(r)
+        ts = [threading.Thread(target=worker) for _ in range(threads)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join(30)
+        return results
+
+    def test_never_more_at_once_than_the_setting(self):
+        self.build(2, delay=0.2)
+        results = self.drain()
+        self.assertEqual([r.kind for r in results].count("uploaded"), 6)
+        self.assertEqual(self.client.most, 2)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM files WHERE status = ?", (ST.UPLOADED,)).fetchone()[0], 6)
+        self.assertEqual(len({c["filename"] for c in self.client.calls}), 6)  # each file once
+
+    def test_four_at_once(self):
+        self.build(4, files_n=4, delay=0.5)  # long enough for all four to be running together
+        self.drain()
+        self.assertEqual(self.client.most, 4)
+
+    def test_one_at_a_time(self):
+        self.build(1)
+        self.drain()
+        self.assertEqual(self.client.most, 1)
+
+    def test_large_files_run_alone(self):
+        old = parallel.LARGE_BYTES
+        parallel.LARGE_BYTES = 10
+        self.addCleanup(setattr, parallel, "LARGE_BYTES", old)
+        self.build(4)
+        self.drain()
+        self.assertEqual(self.client.most, 1)
+
+    def test_at_most_two_from_a_removable_drive(self):
+        self.build(4, removable=True, delay=0.2)
+        self.drain()
+        self.assertEqual(self.client.most, 2)
+
+    def test_files_are_reported_limited_when_the_number_at_once_is_reached(self):
+        self.build(1)
+        self.up._active[999999] = parallel.Job(size=1)  # one upload already running
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "limited")
+        del self.up._active[999999]
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded")
+
+    def test_a_failed_upload_sends_the_automatic_level_to_one(self):
+        self.build("auto", files_n=2)
+        self.assertEqual(self.par.limit(NOW), 2)
+        self.client.script = [fc.RateLimited(60)]
+        self.up.upload_next(NOW + WAIT)
+        self.assertEqual(self.par.limit(NOW + WAIT), 1)
+
+    def test_the_speed_cap_paces_the_bytes_and_is_recorded(self):
+        waits = []
+        t = [0.0]
+
+        def sleep(s):
+            waits.append(s)
+            t[0] += s
+        limiter = parallel.SpeedLimiter(lambda: 1, clock=lambda: t[0], sleep=sleep)  # 1 KB/s
+        self.build(1, files_n=1, limiter=limiter, cap=1)
+        size = (self.root / "f0.jpg").stat().st_size
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded")
+        self.assertGreater(sum(waits), size / 1024 - 1.5)
+        self.assertEqual(self.con.execute("SELECT cap_kbs FROM upload_stats WHERE outcome = 0").fetchone()[0], 1)
+
+
+class Statistics(UploaderBase):
+    def rows(self):
+        return self.con.execute(
+            "SELECT outcome, kind, size, hash_ms, check_ms, upload_ms, wait_ms, cap_kbs FROM upload_stats ORDER BY rowid"
+        ).fetchall()
+
+    def test_an_upload_gets_one_row_with_its_times(self):
+        p = self.add("a.jpg")
+        self.run_to_ready()
+        self.up.upload_next(NOW + WAIT)
+        (row,) = self.rows()
+        self.assertEqual((row[0], row[1], row[2]), (stats.UPLOADED, D.KIND.photo, p.stat().st_size))
+        self.assertIsNotNone(row[3])  # hashing
+        self.assertIsNotNone(row[4])  # checking
+        self.assertGreaterEqual(row[3], 0)
+
+    def test_a_file_found_on_flickr_when_checked_gets_a_row(self):
+        self.make("x.jpg", photo(taken="2018:03:01 10:00:00"))
+        self.flickr(5, taken="2018-03-01 10:00:00", title="x")
+        self.scan()
+        self.m.check_pending(NOW)
+        (row,) = self.rows()
+        self.assertEqual(row[0], stats.ON_FLICKR)
+        self.assertIsNotNone(row[4])
+
+    def test_found_on_flickr_at_claim_time_gets_a_row(self):
+        p = self.add("a.jpg")
+        sha = hashlib.sha1(p.read_bytes()).hexdigest()
+        self.flickr(9, taken="2001-01-01 00:00:00", machine_tags=f"flickrsync:sha1={sha}")
+        self.up.claim_next(NOW)
+        (row,) = self.rows()
+        self.assertEqual(row[0], stats.ON_FLICKR)
+        self.assertIsNotNone(row[3])
+
+    def test_a_local_copy_gets_an_other_skip_row(self):
+        data = photo(taken="2018:03:01 10:00:00", scan=b"same")
+        self.add("a.jpg", data=data)
+        self.add("b.jpg", data=photo(taken="2018:03:02 10:00:00", scan=b"other"))
+        (self.root / "b.jpg").write_bytes(data)
+        os.utime(self.root / "b.jpg", (OLD, OLD))
+        self.scan()
+        self.m.check_pending(NOW)
+        self.up.claim_next(NOW)
+        self.assertEqual([r[0] for r in self.rows()], [stats.OTHER_SKIP])
+
+    def test_errors_are_recorded(self):
+        self.add("a.jpg")
+        self.run_to_ready()
+        self.client.script = [fc.FlickrError(5, "bad file")]
+        self.up.upload_next(NOW + WAIT)
+        self.assertEqual([r[0] for r in self.rows()], [stats.ERROR])
+
+    def test_vanished_files_leave_no_row(self):
+        p = self.add("a.jpg")
+        self.run_to_ready()
+        p.unlink()
+        self.up.upload_next(NOW + WAIT)
+        self.assertEqual(self.rows(), [])
+
+    def test_outcome_codes(self):
+        self.assertEqual(stats.outcome_for(ST.UPLOADED, None), stats.UPLOADED)
+        self.assertEqual(stats.outcome_for(ST.SKIPPED, RE.BY_OTHER), stats.ON_FLICKR)
+        self.assertEqual(stats.outcome_for(ST.SKIPPED, RE.LOCAL_COPY), stats.OTHER_SKIP)
+        self.assertEqual(stats.outcome_for(ST.PROBLEM, None), stats.ERROR)
+        self.assertIsNone(stats.outcome_for(ST.REVIEW, None))
+        self.assertIsNone(stats.outcome_for(ST.QUEUED, None))
 
 
 if __name__ == "__main__":

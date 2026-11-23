@@ -696,11 +696,14 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 - **Several uploads at once, adjusted automatically.** Much of each photo's time is Flickr processing it after the bytes arrive, so the connection sits idle unless another upload is running.
   - **Setting:** "Uploads at the same time": **Automatic (up to 4)** (default), or a fixed 1, 2, 3 or 4. A This computer setting.
   - **Automatic** starts at 2 for photos under 20 MB. Every 10 minutes it compares photos per hour at the current level with the level below. It adds one more (up to 4) only if the last step up made uploads at least 15% faster **and** the connection isn't saturated (transfer speed per upload isn't falling) **and** this computer's API allowance has room for the extra uploads this hour.
-  - **It steps down** when throughput stops improving, on any HTTP 429 or upload error (straight to 1, then climbing again after 30 minutes), at the speed cap, and for files over 20 MB (large videos go one at a time).
+  - **It steps down** when throughput stops improving, on any HTTP 429 or upload error (straight to 1, then climbing again after 30 minutes), at the speed cap, and for files over 20 MB (large videos go one at a time). "Upload error" means a network or server problem, not Flickr refusing one particular file (that file becomes a Problem and the level stays).
+  - **Judging a window.** A 10-minute window counts only when at least 2 small photos finished, no file over 20 MB ran, no removable-drive limit held a file back and the queue never ran dry; otherwise the level is left alone. Stepping down needs the level below to have been measured, so the first window at 2 changes nothing.
+  - **The speed cap** is shared by all uploads together and paces the bytes read for each upload.
   - **External hard drives:** at most 2 at once for files on removable drives, so a spinning disk isn't made to jump between files. Internal drives and SSDs can use up to 4.
   - **HEIC:** conversions normally run one at a time. With at least 1 GB of free memory, two may run at once (about 50 MB more).
   - **Shown on Settings** ("Now: 3 at a time · 1,140 photos/hour") and on Overview's current-upload line.
   - **Expected gain:** roughly 2× the photos per hour of one at a time on a fast connection, about the same as two at a time on a slow one, never worse. The API budget limits the real gain, especially with several computers.
+- **Statistics.** Each file that reaches a final outcome gets one `upload_stats` row: uploaded, already on Flickr (including uploaded by another computer), other skip, or error (a Flickr rejection, or a failed try that will be retried). A file that vanished, changed or is still waiting gets none. For an upload, `upload_ms` is the time to send the bytes and `wait_ms` the time after the last byte until Flickr answered; `hash_ms` and `check_ms` are measured when the file is claimed.
 - Files are streamed from disk.
 - **Fingerprint right before upload.** A file's SHA-1 is computed just before it's sent, so the upload's read comes from the operating system's cache instead of the disk.
 - **People tags removed in memory** when that setting is on (see *Your local photo app*): only the JPEG's small header segments are rewritten; the image data streams from disk unchanged.
@@ -971,6 +974,9 @@ flickrsync/
   flickr.py       FlickrSync's allowlist (test.login, people.getPhotos, upload) on top of
                   flickrcommon.flickrclient; streaming upload, pooled HEAD size checks
   budget.py       rolling-hour call counter and dynamic allowance for n computers
+  parallel.py     uploads at the same time (automatic 2 to 4, limits for large files, removable drives and HEIC) and the shared speed cap
+  uploader.py     one file through every check: fingerprint, claim, settle, upload, crash recovery; safe to call from several threads
+  stats.py        one `upload_stats` row per processed file (the time estimate that reads them is step 7)
   catalog.py      library read in date windows, incremental refresh, tombstones and match aliases
   matcher.py      applies flickrcommon.match to the catalog, ledger and Review
   otherapps.py    reads CedarwoodApps/<app>/ and CedarwoodApps-local/<app>/ files through flickrcommon.exchange and cedarwoodcommon.apps

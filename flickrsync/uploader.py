@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
@@ -31,9 +32,10 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 from cedarwoodcommon import files as cfiles
 from flickrcommon import exchange
 from flickrcommon import flickrclient as fc
-from flickrsync import flickr, heic, scanner, strip
+from flickrsync import flickr, heic, scanner, stats, strip
 from flickrsync.db import EVENT, FORMAT, KIND, LEVEL, REASON, STATUS, Database
 from flickrsync.matcher import Matcher
+from flickrsync.parallel import Job, Parallelism, SpeedLimiter, Throttled
 from flickrsync.shared import Claims
 
 CLAIM_AHEAD = 100  #: files claimed ahead of the upload queue at most
@@ -81,7 +83,8 @@ class SettleResult:
 class UploadResult:
     """What ``upload_next`` did. ``kind`` is one of: ``idle`` (nothing ready), ``paused`` (``message`` says
     why), ``waiting`` (API allowance used up; try again in ``wait_s``), ``uploaded``, ``skipped``,
-    ``vanished``, ``changed``, ``deferred``, ``retry`` (will try again), ``problem``."""
+    ``vanished``, ``changed``, ``deferred``, ``limited`` (files are ready but none may start now: the
+    number at once, a large file, or a removable drive), ``retry`` (will try again), ``problem``."""
     kind: str
     file_id: Optional[int] = None
     flickr_id: Optional[int] = None
@@ -89,7 +92,10 @@ class UploadResult:
     wait_s: int = 0
     size: int = 0
     media: Optional[int] = None  #: KIND code
-    upload_ms: int = 0
+    upload_ms: int = 0  #: sending the bytes
+    wait_ms: int = 0  #: after the last byte, until Flickr answered
+    hash_ms: Optional[int] = None
+    check_ms: Optional[int] = None
     throttled: bool = False  #: Flickr said 429
 
 
@@ -154,6 +160,8 @@ class Uploader:
                  setting: Callable[[str], Any], *,
                  pause_reason: Callable[[], Optional[str]] = lambda: None,
                  budget_wait: Callable[[int], int] = lambda now: 0,
+                 parallel: Optional[Parallelism] = None, limiter: Optional[SpeedLimiter] = None,
+                 cap_kbs: Callable[[], int] = lambda: 0, is_removable: Callable[[str], bool] = lambda root: False,
                  clock: Callable[[], float] = time.monotonic):
         self.db = database
         self.matcher = matcher
@@ -166,6 +174,13 @@ class Uploader:
         self._pause_reason = pause_reason
         self._budget_wait = budget_wait
         self._clock = clock
+        self._parallel = parallel
+        self._limiter = limiter
+        self._cap_kbs = cap_kbs
+        self._is_removable = is_removable
+        self._lock = threading.RLock()  # uploads run on several threads; guards the lists below
+        self._active: Dict[int, Job] = {}
+        self._timing: Dict[int, Tuple[int, int]] = {}  # file id -> (hash ms, check ms), for files claimed ahead
         self._ready: List[int] = []
         self._retry: Dict[int, Tuple[int, int]] = {}  # file id -> (not before, tries)
         self._backlog: List[exchange.LedgerLine] = []
@@ -233,22 +248,24 @@ class Uploader:
 
     def _write_ledger(self, line: exchange.LedgerLine) -> None:
         """Append a line; one the shared folder won't take now waits (bounded) and is retried."""
-        try:
-            self.ledger.append([line])
-        except OSError:
-            if len(self._backlog) >= LEDGER_BACKLOG:
-                del self._backlog[0]
-            self._backlog.append(line)
+        with self._lock:
+            try:
+                self.ledger.append([line])
+            except OSError:
+                if len(self._backlog) >= LEDGER_BACKLOG:
+                    del self._backlog[0]
+                self._backlog.append(line)
 
     def flush_ledger(self) -> int:
         """Retry ledger lines that couldn't be written. Returns how many are still waiting."""
-        while self._backlog:
-            try:
-                self.ledger.append([self._backlog[0]])
-            except OSError:
-                break
-            del self._backlog[0]
-        return len(self._backlog)
+        with self._lock:
+            while self._backlog:
+                try:
+                    self.ledger.append([self._backlog[0]])
+                except OSError:
+                    break
+                del self._backlog[0]
+            return len(self._backlog)
 
     def clear_block(self) -> None:
         """After the user fixed the login or freed space on the account."""
@@ -277,9 +294,12 @@ class Uploader:
                     unavailable.add(row.folder_id)
                 continue
             sha1 = row.sha1
+            hash_ms = None
             if sha1 is None:
+                t0 = self._clock()
                 try:
                     sha1 = sha1_of(row.path, stop)
+                    hash_ms = int((self._clock() - t0) * 1000)
                 except OSError:
                     result.deferred += 1
                     unavailable.add(row.folder_id)
@@ -293,11 +313,25 @@ class Uploader:
                 (sha1, row.id, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED)).fetchone()
             if twin is not None:
                 self._set(row.id, now, STATUS.SKIPPED, reason=REASON.LOCAL_COPY, dup_id=twin[0])
+                stats.record(self.db, now, row.kind, row.size, stats.OTHER_SKIP, hash_ms=hash_ms,
+                             cap_kbs=int(self._cap_kbs()))
                 result.skipped += 1
                 continue
-            if self.matcher.recheck(row.id, sha1, now) is not None:
+            t0 = self._clock()
+            new_status = self.matcher.recheck(row.id, sha1, now)
+            check_ms = int((self._clock() - t0) * 1000)
+            if new_status is not None:
+                reason = self.db.con.execute("SELECT reason FROM files WHERE id = ?", (row.id,)).fetchone()[0]
+                outcome = stats.outcome_for(new_status, reason)
+                if outcome is not None:
+                    stats.record(self.db, now, row.kind, row.size, outcome, hash_ms=hash_ms, check_ms=check_ms,
+                                 cap_kbs=int(self._cap_kbs()))
                 result.skipped += 1
                 continue
+            with self._lock:
+                if len(self._timing) >= 2 * CLAIM_AHEAD:
+                    self._timing.pop(next(iter(self._timing)))
+                self._timing[row.id] = (hash_ms or 0, check_ms)
             self._set(row.id, now, STATUS.CLAIMED)
             ids.append(row.id)
             keys.append(cfiles.sha1_to_hex(sha1))
@@ -307,6 +341,9 @@ class Uploader:
                 self.claims.claim(keys, now)
             except OSError as exc:
                 result.error = _short(exc)
+                with self._lock:
+                    for i in ids:
+                        self._timing.pop(i, None)
                 with self.db.transaction() as con:  # nothing was claimed, so the files go back to waiting
                     con.executemany("UPDATE files SET status = ?, status_t = ? WHERE id = ? AND status = ?",
                                     [(STATUS.QUEUED, now, i, STATUS.CLAIMED) for i in ids])
@@ -327,12 +364,14 @@ class Uploader:
                     con.executemany("UPDATE files SET status_t = ? WHERE id = ? AND status = ?",
                                     [(now, r.id, STATUS.CLAIMED) for r in old])
                 gone = {r.id for r in old}
-                self._ready = [i for i in self._ready if i not in gone]
+                with self._lock:
+                    self._ready = [i for i in self._ready if i not in gone]
                 result.renewed = len(old)
-            room = min(limit, READY_MAX - len(self._ready))
+            with self._lock:
+                held = set(self._ready)
+            room = min(limit, READY_MAX - len(held))
             if room <= 0:
                 return result
-            held = set(self._ready)
             rows = [r for r in self._rows(f"f.status = {STATUS.CLAIMED} AND f.status_t <= ?", (now - wait,),
                                           room + len(held)) if r.id not in held and r.sha1][:room]
             if not rows:
@@ -345,7 +384,8 @@ class Uploader:
         for r in rows:
             winner = winners.get(cfiles.sha1_to_hex(r.sha1))
             if winner is None:
-                self._ready.append(r.id)
+                with self._lock:
+                    self._ready.append(r.id)
                 result.won += 1
             else:
                 self._set(r.id, now, STATUS.SKIPPED, reason=REASON.CLAIMED_BY_OTHER, peer=winner)
@@ -356,48 +396,97 @@ class Uploader:
         return self.db.con.execute("SELECT status_t FROM files WHERE id = ?", (file_id,)).fetchone()[0]
 
     def ready_count(self) -> int:
-        return len(self._ready)
+        with self._lock:
+            return len(self._ready)
+
+    def active_count(self) -> int:
+        with self._lock:
+            return len(self._active)
 
     # ------------------------------------------------------------- 3. upload
 
     def _retry_in(self, file_id: int, now: int, tries: Optional[int] = None, after: Optional[int] = None) -> None:
-        old = self._retry.get(file_id, (0, 0))[1]
-        n = (old + 1) if tries is None else tries
-        delay = after if after is not None else min(RETRY_LAST_S, RETRY_FIRST_S * 2 ** (n - 1))
-        if file_id not in self._retry and len(self._retry) >= RETRY_MAX:
-            self._retry.pop(next(iter(self._retry)))
-        self._retry[file_id] = (now + delay, n)
+        with self._lock:
+            old = self._retry.get(file_id, (0, 0))[1]
+            n = (old + 1) if tries is None else tries
+            delay = after if after is not None else min(RETRY_LAST_S, RETRY_FIRST_S * 2 ** (n - 1))
+            if file_id not in self._retry and len(self._retry) >= RETRY_MAX:
+                self._retry.pop(next(iter(self._retry)))
+            self._retry[file_id] = (now + delay, n)
 
-    def _take_ready(self, now: int) -> Optional[int]:
-        for i, fid in enumerate(self._ready):
-            if self._retry.get(fid, (0, 0))[0] <= now:
-                del self._ready[i]
-                return fid
-        return None
+    def _job(self, row: _Row) -> Job:
+        return Job(size=row.size, removable=bool(self._is_removable(row.root)), heic=row.fmt == FORMAT.heic)
+
+    def _take_ready(self, now: int) -> Tuple[Optional[_Row], bool]:
+        """The first ready file that may start now, marked as running; and whether some were held back
+        by the limits (the number at once, a large file, a removable drive)."""
+        limited = False
+        with self._lock:
+            for fid in list(self._ready):
+                if self._retry.get(fid, (0, 0))[0] > now:
+                    continue
+                row = self._row(fid)
+                if row is None or row.status != STATUS.CLAIMED or row.sha1 is None:
+                    self._ready.remove(fid)
+                    continue
+                job = self._job(row)
+                if self._parallel is not None and not self._parallel.allow(now, list(self._active.values()), job):
+                    limited = True
+                    continue
+                self._ready.remove(fid)
+                self._active[fid] = job
+                self._inflight.add(fid)
+                return row, limited
+        return None, limited
 
     def upload_next(self, now: int, *, on_progress: Optional[Callable[[int], None]] = None) -> UploadResult:
+        """Start the next ready file that the limits allow and finish it. Safe to call from several threads."""
         self.flush_ledger()
         if self.block is not None:
             return UploadResult("paused", message=self.block)
         why = self._pause_reason()
         if why:
             return UploadResult("paused", message=why)
-        fid = self._take_ready(now)
-        if fid is None:
+        row, limited = self._take_ready(now)
+        if row is None:
+            if limited:
+                return UploadResult("limited")
+            if self._parallel is not None:
+                self._parallel.starved()
             return UploadResult("idle")
-        row = self._row(fid)
-        if row is None or row.status != STATUS.CLAIMED or row.sha1 is None:
-            return UploadResult("skipped", file_id=fid, message="no longer waiting")
-        self._inflight.add(fid)
+        fid = row.id
+        job = self._active[fid]
         try:
             result = self._upload(row, now, on_progress)
         finally:
-            self._inflight.discard(fid)
+            with self._lock:
+                self._active.pop(fid, None)
+                self._inflight.discard(fid)
         result.file_id = fid
+        if self._parallel is not None and result.kind in ("uploaded", "retry"):
+            self._parallel.finished(now, job, result.kind == "uploaded", result.upload_ms / 1000.0)
+        self._record(row, now, result)
         return result
 
+    def _record(self, row: _Row, now: int, result: UploadResult) -> None:
+        """One statistics row for a file that reached a final outcome (or a failed try)."""
+        if result.kind == "uploaded":
+            outcome = stats.UPLOADED
+        elif result.kind in ("problem", "retry"):
+            outcome = stats.ERROR
+        elif result.kind == "skipped":
+            r = self.db.con.execute("SELECT status, reason FROM files WHERE id = ?", (row.id,)).fetchone()
+            outcome = stats.outcome_for(*r) if r else None
+        else:
+            return
+        if outcome is None:
+            return
+        stats.record(self.db, now, row.kind, row.size, outcome, hash_ms=result.hash_ms, check_ms=result.check_ms,
+                     upload_ms=result.upload_ms or None, wait_ms=result.wait_ms or None, cap_kbs=int(self._cap_kbs()))
+
     def _put_back(self, fid: int) -> None:
-        self._ready.insert(0, fid)
+        with self._lock:
+            self._ready.insert(0, fid)
 
     def _upload(self, row: _Row, now: int, on_progress: Optional[Callable[[int], None]]) -> UploadResult:
         fid = row.id
@@ -407,9 +496,14 @@ class Uploader:
                 self._retry_in(fid, now, 1, DEFERRED_S)
                 self._put_back(fid)
             return UploadResult(problem, size=row.size)
+        with self._lock:
+            hash_ms, check_ms = self._timing.pop(fid, (None, None))
+        t0 = self._clock()
         status = self.matcher.recheck(fid, row.sha1, now)
+        check_ms = int((self._clock() - t0) * 1000) + (check_ms or 0)
         if status is not None:
-            return UploadResult("skipped", size=row.size, message="found to be on Flickr or decided elsewhere")
+            return UploadResult("skipped", size=row.size, hash_ms=hash_ms, check_ms=check_ms,
+                                message="found to be on Flickr or decided elsewhere")
         wait = self._budget_wait(now)
         if wait > 0:
             self._put_back(fid)
@@ -426,6 +520,7 @@ class Uploader:
             return UploadResult("paused", message=f"The shared folder can't be written: {_short(exc)}")
 
         started = self._clock()
+        sent_at: List[Optional[float]] = [None]
         stream = None
         try:
             if is_heic:
@@ -438,8 +533,16 @@ class Uploader:
                 ctype = _CONTENT_TYPE.get(_FORMAT_NAME.get(row.fmt, ""), "application/octet-stream")
             params = flickr.upload_params(privacy=self.setting("privacy"), tags=self.setting("tags"),
                                           sha1_hex=sha1_hex, computer_name=self.name, title=title)
+            if self._limiter is not None:
+                fileobj = Throttled(fileobj, self._limiter)
+
+            def progress(sent: int) -> None:
+                if sent >= size and sent_at[0] is None:
+                    sent_at[0] = self._clock()
+                if on_progress is not None:
+                    on_progress(sent)
             flickr_id = flickr.upload(self.client, fileobj, size, filename, params, content_type=ctype,
-                                      on_progress=on_progress)
+                                      on_progress=progress)
         except heic.HeicUnavailable:
             return self._problem(row, now, "HEIC support isn't installed")
         except (heic.HeicError, strip.StripError) as exc:
@@ -473,12 +576,15 @@ class Uploader:
             if stream is not None:
                 stream.close()
 
-        done_t = int(now + (self._clock() - started))
+        ended = self._clock()
+        done_t = int(now + (ended - started))
         self._set(fid, done_t, STATUS.UPLOADED, flickr_id=flickr_id, reason=None, how=None, peer=None)
         self._write_ledger(self._line("done", row, done_t, id=flickr_id, conv="heic-jpeg" if is_heic else None))
         self._retry.pop(fid, None)
+        sent = sent_at[0] if sent_at[0] is not None else ended
         return UploadResult("uploaded", flickr_id=flickr_id, size=row.size, media=row.kind,
-                            upload_ms=int((self._clock() - started) * 1000))
+                            upload_ms=int((sent - started) * 1000), wait_ms=int((ended - sent) * 1000),
+                            hash_ms=hash_ms, check_ms=check_ms)
 
     # ------------------------------------------------------------- outcomes
 
@@ -495,11 +601,13 @@ class Uploader:
     def _retry_result(self, row: _Row, now: int, err: str, *, after: Optional[int] = None,
                       throttled: bool = False) -> UploadResult:
         self._requeue(row, now, err)
-        self._ready.remove(row.id)  # the retry timer decides when it is taken again
-        self._ready.append(row.id)
+        with self._lock:
+            self._ready.remove(row.id)  # the retry timer decides when it is taken again
+            self._ready.append(row.id)
         self._retry_in(row.id, now, after=after)
-        return UploadResult("retry", size=row.size, message=_short(err), throttled=throttled,
-                            wait_s=self._retry[row.id][0] - now)
+        with self._lock:
+            wait_s = self._retry[row.id][0] - now
+        return UploadResult("retry", size=row.size, message=_short(err), throttled=throttled, wait_s=wait_s)
 
     def _problem(self, row: _Row, now: int, message: str) -> UploadResult:
         self._set(row.id, now, STATUS.PROBLEM)

@@ -648,3 +648,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R113 · Nov 23 · "how could we do crash recovery better?", then "let's do it now as a 5b follow-up"
 
 **Result:** Crash recovery built into the uploader, not committed: `Uploader.recover_interrupted`, `interrupted`, `resolve_interrupted` (11 new tests, 595 quick tests pass). PLAN.md *Uploading* has a new *After a crash* item. Decision #72.
+
+## R114 · Nov 23 · "go" (5c), after "commit"
+
+**Result:** Part 5c built, not committed: `flickrsync/parallel.py`, `flickrsync/stats.py`, a thread-safe uploader with limits and statistics, statistics rows from the matcher, `tests/test_parallel.py` and threaded tests in `tests/test_uploader.py`. 628 quick tests pass. PLAN.md *Uploading* clarified (what counts as an upload error, which windows count, the speed cap, statistics) and *Files* lists the new modules. Decision #73.
