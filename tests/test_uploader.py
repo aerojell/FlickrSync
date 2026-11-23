@@ -498,5 +498,136 @@ class Failures(UploaderBase):
         self.assertEqual(len(self.up._backlog), 2)
 
 
+class Recovery(UploaderBase):
+    """A crash in the middle of an upload leaves the file *Uploading* and a "start" line with no "done"."""
+
+    def crash(self, name="a.jpg", **kw):
+        p = self.add(name, **kw)
+        self.run_to_ready()
+        row = self.up._row(self.row(name)[10])
+        t = NOW + WAIT
+        self.up._set(row.id, t, ST.UPLOADING)
+        self.ledger.append([self.up._line("start", row, t)])
+        self.sha = hashlib.sha1(p.read_bytes()).hexdigest()
+        self.restart()
+        return row
+
+    def restart(self):
+        self.up = U.Uploader(self.db, self.m, self.client, self.claims, self.ledger, ME, "Desk",
+                             self.settings.__getitem__, pause_reason=lambda: self.pause)
+        self.refreshed = []
+        self.refresh_ok = True
+
+    def recover(self, now, **kw):
+        def refresh():
+            self.refreshed.append(now)
+            return self.refresh_ok
+        return self.up.recover_interrupted(now, refresh, **kw)
+
+    def test_nothing_interrupted_means_no_refresh(self):
+        self.add("a.jpg")
+        self.restart()
+        r = self.recover(NOW + 5000)
+        self.assertEqual((r.refreshed, self.refreshed), (False, []))
+
+    def test_our_own_history_says_it_finished(self):
+        row = self.crash()
+        self.ledger.append([self.up._line("done", row, NOW + WAIT + 3, id=555)])
+        r = self.recover(NOW + WAIT + 60)
+        self.assertEqual((r.from_ledger, self.refreshed), (1, []))
+        self.assertEqual((self.row("a.jpg")[0], self.row("a.jpg")[3]), (ST.UPLOADED, 555))
+        self.assertEqual([x["e"] for x in self.ledger_lines()], ["start", "done"])  # nothing written twice
+
+    def test_it_arrived_on_flickr_and_the_missing_done_line_is_written(self):
+        self.crash()
+        self.flickr(77, taken="2001-01-01 00:00:00", machine_tags=f"flickrsync:sha1={self.sha} flickrsync:by=Desk")
+        r = self.recover(NOW + WAIT + 60)
+        self.assertEqual((r.found, len(self.refreshed)), (1, 1))
+        self.assertEqual((self.row("a.jpg")[0], self.row("a.jpg")[3]), (ST.UPLOADED, 77))
+        lines = self.ledger_lines()
+        self.assertEqual([x["e"] for x in lines], ["start", "done"])
+        self.assertEqual(lines[1]["id"], "77")
+        self.assertEqual(self.client.calls, [])
+
+    def test_the_item_is_another_computers_upload(self):
+        self.crash()
+        self.flickr(78, taken="2001-01-01 00:00:00", machine_tags=f"flickrsync:sha1={self.sha} flickrsync:by=Laptop")
+        self.recover(NOW + WAIT + 60)
+        row = self.row("a.jpg")
+        self.assertEqual((row[0], row[1], row[3]), (ST.SKIPPED, RE.ON_FLICKR, 78))
+        self.assertEqual([x["e"] for x in self.ledger_lines()], ["start"])
+
+    def test_too_soon_it_stays_uploading_and_is_never_uploaded_again(self):
+        self.crash()
+        r = self.recover(NOW + WAIT + 60)
+        self.assertEqual((r.waiting, r.requeued), (1, 0))
+        self.assertEqual(self.status("a.jpg"), ST.UPLOADING)
+        self.up.settle(NOW + 10 * WAIT)
+        self.assertEqual(self.up.upload_next(NOW + 10 * WAIT).kind, "idle")
+        self.assertEqual(self.client.calls, [])
+
+    def test_not_on_flickr_after_the_wait_it_goes_back_to_the_queue(self):
+        self.crash()
+        later = NOW + WAIT + U.RECOVER_WAIT_S
+        r = self.recover(later)
+        self.assertEqual(r.requeued, 1)
+        self.assertEqual(self.status("a.jpg"), ST.QUEUED)
+        self.assertEqual([x["e"] for x in self.ledger_lines()], ["start", "fail"])
+        self.assertEqual(self.ledger_lines()[1]["err"], "interrupted")
+        self.assertEqual(self.up.claim_next(later).claimed, 1)  # and it goes through the normal steps again
+        self.up.settle(later + WAIT)
+        self.assertEqual(self.up.upload_next(later + WAIT).kind, "uploaded")
+
+    def test_when_the_library_cant_be_read_it_never_guesses(self):
+        self.crash()
+        self.refresh_ok = False
+        r = self.recover(NOW + WAIT + U.RECOVER_WAIT_S + 1)
+        self.assertEqual((r.waiting, r.requeued, r.problems), (1, 0, 0))
+        self.assertEqual(self.status("a.jpg"), ST.UPLOADING)
+        r = self.recover(NOW + WAIT + U.RECOVER_GIVE_UP_S)
+        self.assertEqual(r.problems, 1)
+        self.assertEqual(self.status("a.jpg"), ST.PROBLEM)
+        ev = self.con.execute("SELECT detail FROM events").fetchone()[0]
+        self.assertIn("couldn't be confirmed", ev)
+
+    def test_a_refresh_that_raises_counts_as_not_read(self):
+        self.crash()
+
+        def boom():
+            raise RuntimeError("network")
+        r = self.up.recover_interrupted(NOW + WAIT + U.RECOVER_WAIT_S, boom)
+        self.assertEqual((r.refreshed, r.waiting, r.requeued), (False, 1, 0))
+
+    def test_the_user_settles_a_problem(self):
+        self.crash()
+        self.refresh_ok = False
+        self.recover(NOW + WAIT + U.RECOVER_GIVE_UP_S)
+        fid = self.row("a.jpg")[10]
+        self.assertTrue(self.up.resolve_interrupted(fid, True, NOW + 99999))
+        self.assertEqual((self.status("a.jpg"), self.row("a.jpg")[1]), (ST.SKIPPED, RE.ON_FLICKR))
+        self.assertFalse(self.up.resolve_interrupted(fid, False, NOW + 99999))  # no longer a problem
+
+    def test_upload_again_after_a_problem(self):
+        self.crash()
+        self.refresh_ok = False
+        self.recover(NOW + WAIT + U.RECOVER_GIVE_UP_S)
+        self.assertTrue(self.up.resolve_interrupted(self.row("a.jpg")[10], False, NOW + 99999))
+        self.assertEqual(self.status("a.jpg"), ST.QUEUED)
+
+    def test_an_upload_running_now_is_not_treated_as_interrupted(self):
+        self.add("a.jpg")
+        self.run_to_ready()
+        seen = []
+        up = self.up
+
+        class Spy(FakeClient):
+            def upload(s, *a, **kw):
+                seen.append(up.interrupted())
+                return FakeClient.upload(s, *a, **kw)
+        up.client = Spy()
+        self.assertEqual(up.upload_next(NOW + WAIT).kind, "uploaded")
+        self.assertEqual(seen, [[]])
+
+
 if __name__ == "__main__":
     unittest.main()

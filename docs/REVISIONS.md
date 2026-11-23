@@ -644,3 +644,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R112 · Nov 23 · "go" (5b), after "commit"
 
 **Result:** Part 5b built, not committed: `flickrsync/uploader.py` and `tests/test_uploader.py` (34 tests), `Matcher.recheck`, event code `UPLOAD_PROBLEM`. PLAN.md's pipeline order corrected (fingerprint before claim). 584 quick tests pass. Decision #71.
+
+## R113 · Nov 23 · "how could we do crash recovery better?", then "let's do it now as a 5b follow-up"
+
+**Result:** Crash recovery built into the uploader, not committed: `Uploader.recover_interrupted`, `interrupted`, `resolve_interrupted` (11 new tests, 595 quick tests pass). PLAN.md *Uploading* has a new *After a crash* item. Decision #72.

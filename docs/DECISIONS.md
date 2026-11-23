@@ -542,3 +542,10 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Retry timers and the ready list live in memory with fixed sizes** (500 timers, 50 ready files). After a restart, claimed files are resolved again, which is cheap and safe.
 - **The history line "started" must be written before uploading;** if the shared folder can't be written, nothing is sent. A "finished" line that can't be written is kept (at most 500) and retried, and the file is already marked uploaded locally.
 - **Flickr's upload error codes** (6 upload limit, 7 to 10 and 95 to 100 login or signature, 0, 3, 11, 105 temporary) are from Flickr's documentation as remembered and are on the list to check against the real service. Any other code is a Problem.
+
+**72. Crash recovery of interrupted uploads, a follow-up to 5b** (23 Nov 2026).
+- **Decision:** a file left *Uploading* by a crash is settled in four steps: our own ledger, the catalog's fingerprint tag after a refresh, a wait of 30 minutes since the upload began and then a safe re-queue, and a Problem with the user's choice if the library couldn't be read for 6 hours. Built in 5b instead of step 6 so 5c and 5d are written against it; step 6 reuses it after a restore from a backup.
+- **Why not retry straight away:** a wrong guess uploads a duplicate into a library of over 1 TB, and FlickrSync can't delete or edit anything to undo it (safety rule 1).
+- **The 30-minute wait is a conservative default** until how quickly a new upload appears in `getPhotos` has been measured on the real account.
+- **An item with our fingerprint tag uploaded by another computer** (the `flickrsync:by` name differs) skips the file as already on Flickr and writes no history line, since the interrupted upload most likely never arrived.
+- **"It's on Flickr" writes no history line** (there is no Flickr ID to record); other computers' "started" rows for it expire after 2 days, by which time the library list holds the item.

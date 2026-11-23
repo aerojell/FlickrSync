@@ -44,6 +44,8 @@ RETRY_FIRST_S = 60
 RETRY_LAST_S = 3600
 DEFERRED_S = 300  #: a file on a drive that doesn't answer is looked at again after this long
 LEDGER_BACKLOG = 500
+RECOVER_WAIT_S = 30 * 60  #: an interrupted upload not yet in the library list may still be on its way to appearing
+RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this long goes to Problems
 HASH_CHUNK = 1 << 20
 MESSAGE_MAX = 200
 
@@ -89,6 +91,16 @@ class UploadResult:
     media: Optional[int] = None  #: KIND code
     upload_ms: int = 0
     throttled: bool = False  #: Flickr said 429
+
+
+@dataclass
+class RecoverResult:
+    from_ledger: int = 0  #: our own history already says it finished
+    found: int = 0  #: the library list has it
+    requeued: int = 0  #: not on Flickr after the wait; waiting to upload again
+    waiting: int = 0  #: too soon to tell
+    problems: int = 0  #: couldn't be confirmed; the user decides
+    refreshed: bool = False
 
 
 @dataclass
@@ -157,6 +169,7 @@ class Uploader:
         self._ready: List[int] = []
         self._retry: Dict[int, Tuple[int, int]] = {}  # file id -> (not before, tries)
         self._backlog: List[exchange.LedgerLine] = []
+        self._inflight: Set[int] = set()
         self.block: Optional[str] = None  #: set when Flickr says the login failed or the account is full
 
     # ------------------------------------------------------------- helpers
@@ -375,7 +388,11 @@ class Uploader:
         row = self._row(fid)
         if row is None or row.status != STATUS.CLAIMED or row.sha1 is None:
             return UploadResult("skipped", file_id=fid, message="no longer waiting")
-        result = self._upload(row, now, on_progress)
+        self._inflight.add(fid)
+        try:
+            result = self._upload(row, now, on_progress)
+        finally:
+            self._inflight.discard(fid)
         result.file_id = fid
         return result
 
@@ -490,3 +507,106 @@ class Uploader:
         self._ledger_fail(row, now, message)
         self._retry.pop(row.id, None)
         return UploadResult("problem", size=row.size, message=_short(message))
+
+    # ------------------------------------------------------------- after a crash
+
+    def interrupted(self) -> List[int]:
+        """Files left *Uploading* by an earlier run (not the ones uploading now)."""
+        return [r[0] for r in self.db.con.execute("SELECT id FROM files WHERE status = ? ORDER BY status_t",
+                                                  (STATUS.UPLOADING,)) if r[0] not in self._inflight]
+
+    def _ledger_done(self, rows: List[_Row], now: int) -> Dict[bytes, int]:
+        """Flickr IDs from our own history for these files' fingerprints (its ``done`` lines)."""
+        wanted = {r.sha1 for r in rows if r.sha1}
+        found: Dict[bytes, int] = {}
+        t0 = min(self._status_t(r.id) for r in rows)
+        paths = {exchange.ledger_file(self.ledger.shared, self.me, t) for t in (t0, now)}
+        try:
+            for path in sorted(paths):
+                for rec, _end in cfiles.iter_jsonl(path):
+                    line = exchange.parse_ledger(rec)
+                    if line is not None and line.e == "done" and line.sha1 in wanted and line.id is not None:
+                        found[line.sha1] = line.id
+        except OSError:
+            pass
+        return found
+
+    def _status_t(self, file_id: int) -> int:
+        return self.db.con.execute("SELECT status_t FROM files WHERE id = ?", (file_id,)).fetchone()[0]
+
+    def recover_interrupted(self, now: int, refresh: Callable[[], bool], *,
+                            wait_s: int = RECOVER_WAIT_S, give_up_s: int = RECOVER_GIVE_UP_S) -> RecoverResult:
+        """Settle every file an earlier run left *Uploading*, without ever uploading it again unless
+        it can be shown not to be on Flickr.
+
+        1. Our own history: a ``done`` line for its fingerprint means it finished.
+        2. The library list: ``refresh()`` brings the catalog up to date (it returns False if it
+           couldn't); an item with the file's fingerprint tag means it arrived. If another
+           computer uploaded that item, the file is skipped as already on Flickr.
+        3. Not there: after ``wait_s`` since the upload began, it goes back to waiting to upload
+           (history gets a ``fail`` line, so other computers stop waiting for it). Sooner, it stays.
+        4. If the library couldn't be read for ``give_up_s``, it becomes a Problem and the user
+           decides (``resolve_interrupted``).
+        """
+        result = RecoverResult()
+        rows = [r for r in (self._row(i) for i in self.interrupted()) if r is not None]
+        if not rows:
+            return result
+        for r in rows:
+            if r.sha1 is None:  # hashed before every upload, so this shouldn't happen; treat as unknown
+                self._problem(r, now, "Upload was interrupted and its fingerprint is missing")
+                result.problems += 1
+        rows = [r for r in rows if r.sha1 is not None]
+
+        done = self._ledger_done(rows, now) if rows else {}
+        left = []
+        for r in rows:
+            if r.sha1 in done:
+                self._finish_recovered(r, now, done[r.sha1], write_line=False)
+                result.from_ledger += 1
+            else:
+                left.append(r)
+        if not left:
+            return result
+
+        try:
+            result.refreshed = bool(refresh())
+        except Exception:  # a refresh that fails must not stop recovery of the rest
+            result.refreshed = False
+        for r in left:
+            hit = self.db.con.execute("SELECT id, by FROM cat.photos WHERE sha1 = ? ORDER BY id LIMIT 1",
+                                      (r.sha1,)).fetchone()
+            age = now - self._status_t(r.id)
+            if hit is not None:
+                if hit[1] == self.name:
+                    self._finish_recovered(r, now, hit[0], write_line=True)
+                else:
+                    self._set(r.id, now, STATUS.SKIPPED, reason=REASON.ON_FLICKR, flickr_id=hit[0])
+                result.found += 1
+            elif result.refreshed and age >= wait_s:
+                self._set(r.id, now, STATUS.QUEUED)
+                self._write_ledger(self._line("fail", r, now, err="interrupted"))
+                result.requeued += 1
+            elif not result.refreshed and age >= give_up_s:
+                self._problem(r, now, "Upload was interrupted and couldn't be confirmed on Flickr")
+                result.problems += 1
+            else:
+                result.waiting += 1
+        return result
+
+    def _finish_recovered(self, row: _Row, now: int, flickr_id: int, *, write_line: bool) -> None:
+        self._set(row.id, now, STATUS.UPLOADED, flickr_id=flickr_id, reason=None, how=None, peer=None)
+        if write_line:
+            self._write_ledger(self._line("done", row, now, id=flickr_id,
+                                          conv="heic-jpeg" if row.fmt == FORMAT.heic else None))
+
+    def resolve_interrupted(self, file_id: int, on_flickr: bool, now: int) -> bool:
+        """The user's answer for an interrupted upload that is a Problem: "It's on Flickr" or "Upload again"."""
+        row = self._row(file_id)
+        if row is None or row.status != STATUS.PROBLEM:
+            return False
+        if on_flickr:
+            self._set(file_id, now, STATUS.SKIPPED, reason=REASON.ON_FLICKR)
+        else:
+            self._set(file_id, now, STATUS.QUEUED)
+        return True
