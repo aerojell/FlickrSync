@@ -34,7 +34,7 @@ A background app for native Windows (it also works on macOS and Linux). It watch
 | Setup | A Setup tab with two paths, **First computer** and **Adding another computer**, walks through every first-run step, checks each one itself, and blocks uploads until the required ones pass. The Flickr API key is entered and changed only there |
 | Start at login | Windows, macOS and Linux (desktop session), plus a systemd user service option for Linux computers with no desktop |
 | Time estimate | Upload speed from the last 7 days (recent days weighted more) and running time from the last 14 days (all days equal), or all history if shorter, from the local database; shown on Overview |
-| Backups | Database and settings backed up every 4 hours (adjustable) plus on shutdown, before updates and before imports; verified after each backup; a daily copy without the Flickr login goes to the shared Google Drive folder. A damaged database is restored automatically at start-up without re-uploading anything |
+| Backups | Database and settings backed up every 4 hours (adjustable) plus on shutdown, before updates and before imports; verified after each backup; a weekly copy without the Flickr login goes to the shared Google Drive folder. A damaged database is restored automatically at start-up without re-uploading anything |
 | Database footprint | Two compact SQLite files: `state.db` (what only this computer knows) and `catalog.db` (the rebuildable Flickr library list). Numeric IDs and codes, relative paths, binary fingerprints, partial indexes, a skip log derived from the file index, automatic space reclaim. About 57 MB per computer at today's scale, enforced by size-budget tests |
 | Efficiency | Quick rescans, sleeping external drives, catalog refresh every 5 minutes instead of per upload, reused and compressed connections, parallel size checks, adaptive parallel photo uploads (automatic, up to 4), change-driven heartbeats, one shared library snapshot, lean dashboard polling (see *Efficiency*) |
 | Dependencies | **Install yourself:** Python 3.10+, Google Drive for desktop, a web browser (Ubuntu/Debian also `python3-venv`), and Git if you install with `git clone` (a zip download needs no Git). **Installed by Setup:** `pillow` + `pillow-heif`, into FlickrSync's own Python environment in its data folder. Without them, HEIC files are listed under Problems. Nothing else is needed |
@@ -106,7 +106,7 @@ A background app for native Windows (it also works on macOS and Linux). It watch
 <chosen location>/FlickrSync/
   shared/        Available offline on every computer, so reads are instant: heartbeats, upload history,
                  claims, Review decisions, shared settings, known drives, library snapshot
-  backups/       Online-only: each computer's daily and weekly backup copies
+  backups/       Online-only: each computer's weekly backup copies
   export/        Online-only: one-time new-computer packages
   drive-index/   Online-only: file lists of external drives
 ```
@@ -130,14 +130,14 @@ FlickrSync/shared/
                                           upload-once results; one line per change, rewritten in one step
                                           (latest state only) once over half its lines are outdated
   snapshots/<computer-id>-latest.fsdb.gz  a compressed copy of catalog.db (~10 MB), written only when no computer has
-                                          written one in the last 24 hours and the library has changed (see *One shared snapshot*)
+                                          written one in the last 7 days and the library has changed (see *One shared snapshot*)
 ```
 
 **Online-only folders:**
 
 ```
 FlickrSync/backups/
-  <computer-id>/                          this computer's daily and weekly backup copies (no Flickr login)
+  <computer-id>/                          this computer's weekly backup copies (no Flickr login)
 FlickrSync/export/
   <computer-id>.fsdb.gz                   at most one one-time new-computer package per computer, compressed
                                           (~18 MB; deleted after import, or after 7 days)
@@ -161,7 +161,7 @@ FlickrSync/drive-index/
 2. Write a claim. Claims are made in batches ahead of the upload queue.
 3. Wait for the claim to settle: 10 minutes by default, adjustable, enough for Google Drive to deliver it to every computer.
 4. Re-read all other computers' claims. If several computers claimed the same file, the earliest claim wins, with ties broken by computer ID. Every other claimant skips the file and logs "Claimed by <computer>". Any number of computers resolve to the same single winner.
-   - **A claim only blocks for 6 hours.** A claim made more than 6 hours before another computer's claim for the same file is ignored by that other computer. This way a computer that claimed files and then died (or stayed off) can't hold them forever; its files are claimed again by whoever reaches them next. A computer whose queue is long therefore claims only what it expects to start within about 5 hours, and renews a claim that is still unused after 5 hours. The ledger check in step 1 still stops any file a computer has actually started.
+   - **A claim only blocks for 6 hours.** A claim made more than 6 hours before another computer's claim for the same file is ignored by that other computer. This way a computer that claimed files and then died (or stayed off) can't hold them forever; its files are claimed again by whoever reaches them next. A computer whose queue is long therefore claims only what it expects to start within about 5 hours, and renews a claim that is still unused after 5 hours. The ledger check in step 1 still stops any file a computer has actually started. **Reading the others' claims is incremental (decision #77):** new claim lines are folded into a small `peer_claims` table in `state.db` (key, time, computer), pruned after 6 hours, so a settle looks keys up instead of re-reading three days of every computer's claim files (measured about 0.9 s per settle with four computers at 1,000 uploads an hour).
 5. If the Flickr catalog hasn't been refreshed in the last 5 minutes, refresh it for anything uploaded since the last check (usually one API call, shared by every upload in those 5 minutes).
 6. Append an "upload started" line to this computer's ledger, upload, then append "upload finished" with the Flickr ID.
 
@@ -197,8 +197,8 @@ FlickrSync/drive-index/
 | Review decisions | `decisions/<id>.jsonl` | Each decision | Decide once, applied everywhere |
 | **Shared settings** | `settings/<id>.json` | When you change a shared setting | Keeping the rules the same on every computer |
 | **Known external drives** | `drives/<id>.jsonl` | When a folder on an external drive is added, changed, removed or completes (upload once); compacted once mostly outdated | Suggesting folders when that drive is plugged in elsewhere; keeping upload-once results |
-| **Drive file indexes** | `FlickrSync/drive-index/<volume>/<id>.fsdb.gz` (online-only) | Only when the drive's file list has changed: at most once a day, plus once when the drive is unplugged; one current copy per drive | Quick first scan when that drive moves to another computer; downloaded only then |
-| Library snapshot | `snapshots/<id>-latest.fsdb.gz` | At most daily, only if nobody else's is newer than 24 h and the library changed | Sharing the weekly Flickr re-read; starting a new computer without a package |
+| **Drive file indexes** | `FlickrSync/drive-index/<volume>/<id>.fsdb.gz` (online-only) | Only when the drive's file list has changed: at most once a week, plus on unplug if the last copy is over 7 days old; one current copy per drive | Quick first scan when that drive moves to another computer; downloaded only then |
+| Library snapshot | `snapshots/<id>-latest.fsdb.gz` | At most weekly, only if nobody else's is newer than 7 days and the library changed | Sharing the weekly Flickr re-read; starting a new computer without a package |
 
 - **Shared vs this-computer settings.**
   - **Shared** settings describe *what* gets uploaded and how it looks on Flickr, plus the rules computers must agree on:
@@ -218,7 +218,7 @@ FlickrSync/drive-index/
 - **Most recent change wins.** Each computer keeps the shared settings with the time each one was last changed. When it sees a newer change in another computer's `settings/<id>.json`, it adopts it and notes "changed on LAPTOP" in Activity. If two computers change the same setting within the same minute, the later timestamp wins, with ties broken by computer ID.
 - **Drives are recognised by volume ID,** not letter or mount point. When a known drive is plugged in, the Folders tab shows **Known drives from your other computers** with **Add as watched / upload once** and **Dismiss**. Nothing is added automatically. Adding one applies its upload-once results and, if available, downloads its file index first.
 - **Drive file indexes stay small and rare.**
-  - **Only when changed.** After a full scan, the index is written only if files on the drive were added, removed or changed since the copy in Google Drive, and at most once a day. It's also written once when the drive is unplugged, if anything changed. An unchanged drive causes no Drive traffic at all.
+  - **Only when changed.** After a full scan, the index is written only if files on the drive were added, removed or changed since the copy in Google Drive, and at most once a week. It's also written when the drive is unplugged, if anything changed and the last copy is over 7 days old. An unchanged drive causes no Drive traffic at all.
   - **One current copy per drive.** Like the library snapshot: a computer writes its index only if it's newer than every other computer's copy for that drive, and deletes its own older copy once another computer's is newer. Each computer still writes only its own file.
 - **Settings › Multiple computers** lists everything shared, why, and when this computer last updated each.
 
@@ -262,7 +262,7 @@ FlickrSync/drive-index/
 - The new computer still connects to Flickr itself in step 5.
 
 **One shared snapshot.** Only one fresh library snapshot is needed for all computers.
-- A computer writes `snapshots/<its-id>-latest.fsdb.gz` (compressed, ~10 MB instead of ~25 MB) only if no snapshot in the folder is newer than 24 hours **and** its library has changed since the newest one. A quiet library causes no daily rewrite.
+- A computer writes `snapshots/<its-id>-latest.fsdb.gz` (compressed, ~10 MB instead of ~25 MB) only if no snapshot in the folder is newer than 7 days **and** its library has changed since the newest one. A quiet library causes no rewrite. **Weekly, not daily (decision #77):** Google Drive keeps replaced versions and deleted files for up to 30 days, so a daily snapshot would leave about a month of 6 to 10 MB copies behind. A computer that joins later only needs the items newer than the snapshot's watermark, which it fetches itself (a few API calls).
 - Every computer keeps reading from the newest snapshot, whoever wrote it, and deletes its own snapshot once another computer's is newer.
 - **Weekly full re-read of Flickr:** only one computer does it. It claims a `catalog-reread` token through the normal claim protocol, so the earliest claim wins. After the re-read it writes a fresh snapshot; the others import it, and items no longer on Flickr become tombstones in their catalog (see *Your other photo apps*). This saves ~450 API calls a week for each extra computer.
 
@@ -279,7 +279,7 @@ You plan to build one or two more apps that organise your Flickr collection and 
 - **Library snapshot** (`snapshots/*-latest.fsdb.gz`): every item with Flickr ID, date taken, upload date, dimensions, format, title and FlickrSync's own tags (other tags aren't kept), plus tombstones and aliases. A new app starts with the whole library at no API cost, then fetches only what's newer than the snapshot's watermark.
 - **Upload history** (`ledger/`): which local file (fingerprint, folder, path) became which Flickr item, when, and from which computer.
 - **Review decisions** (`decisions/`), if useful.
-- **A written spec,** **v1.5 is in the kit as `docs/FOR-OTHER-APPS.md`** (and `spec/v1/` in the code) (exact fields for every shared file, examples, reading rules) and FlickrSync copies it to `FlickrSync/shared/FOR-OTHER-APPS.md`. It covers file formats, a **format version** (the snapshot's SQLite `user_version`, a `v` field in each JSON line), and the rules. Formats only change in ways old readers can ignore (new fields, new tables); anything else bumps the major version, and FlickrSync keeps writing the old format alongside for 3 months.
+- **A written spec,** **v1.6 is in the kit as `docs/FOR-OTHER-APPS.md`** (and `spec/v1/` in the code) (exact fields for every shared file, examples, reading rules) and FlickrSync copies it to `FlickrSync/shared/FOR-OTHER-APPS.md`. It covers file formats, a **format version** (the snapshot's SQLite `user_version`, a `v` field in each JSON line), and the rules. Formats only change in ways old readers can ignore (new fields, new tables); anything else bumps the major version, and FlickrSync keeps writing the old format alongside for 3 months.
 - **Please keep FlickrSync's hidden tags.** Organizer apps should leave the `flickrsync:sha1=` and `flickrsync:by=` machine tags on items they edit; they make duplicate checks exact. If they're removed, FlickrSync falls back to metadata matching.
 
 **What your apps tell FlickrSync.** A neutral folder next to FlickrSync, `<Drive location>/CedarwoodApps/<app-name>/`, where each app writes only its own files:
@@ -287,7 +287,7 @@ You plan to build one or two more apps that organise your Flickr collection and 
 - `edited.jsonl` (optional): Flickr ID plus the old and new date taken or title, when an app changes them.
 - `app.json`: the app's name, version and format version.
 
-FlickrSync reads these files **read-only**, incrementally (keeping only a position in each, like ledgers), every 15 minutes and at start-up.
+FlickrSync reads these files **read-only**, incrementally (keeping only a position in each, like ledgers), every 15 minutes and at start-up. **A file whose size and modified time haven't changed isn't opened**, and a position also keeps a checksum of the file's first 64 bytes: if the file was replaced by different content, it is read again from the start (harmless, because tombstones and aliases are only added once). Positions of files that no longer exist are dropped. The same rules apply to `CedarwoodApps-local/`, which is read every 15 minutes too (the code's 5 minutes was a mistake), and its volumes are looked up only when a line needs applying, so a sleeping external drive isn't woken for nothing.
 
 **What FlickrSync does with them.** Information from other apps can only ever make FlickrSync upload **less**: never more, and never change anything on Flickr.
 - **Deletions become tombstones.** A deleted item is moved from the catalog to a small `tombstones` table with the metadata it had (dates, dimensions, format, size if known, title, fingerprint tag). Local files that match a tombstone are skipped as **Deleted on Flickr** instead of being uploaded again. Uncertain matches go to Review.
@@ -301,7 +301,7 @@ FlickrSync reads these files **read-only**, incrementally (keeping only a positi
 
 **On the dashboard.** **Settings › Your other photo apps** lists each app found under `CedarwoodApps/` and, on this computer, `CedarwoodApps-local/`, with what FlickrSync used from it and when last checked. The Skipped tab has a **Deleted on Flickr** reason with **Upload again**.
 
-**Storage.** Tombstones and aliases are small: about 40 bytes per deleted or edited item (1 MB per 25,000), in `catalog.db`. Other apps' files are read in place, never copied.
+**Storage.** Tombstones and aliases are small: about 40 bytes per deleted or edited item (1 MB per 25,000), in `catalog.db`. Other apps' files are read in place, never copied. **Their size is the apps' job, with guidance in the spec (v1.6):** month files, gzip after 3 months, and `moved` and `deleted-local` month files older than 12 months may be deleted; `deleted` and `edited` history is kept for ever. **Settings › Your other photo apps** shows the size of each app's folder, and the Google Drive space card shows `CedarwoodApps/` on its own line, not counted as FlickrSync's use.
 
 ### Your local photo app
 
@@ -316,7 +316,7 @@ You also plan an app that displays, organises (possibly with face recognition) a
 
 **What FlickrSync does:**
 - **Removes people tags from uploads** (shared setting, on by default). Face regions and person names in XMP (`mwg-rs:Regions`, `MP:RegionInfo`, `Iptc4xmpExt:PersonInImage`, `People|…` keyword branches) are stripped from the JPEG copy sent to Flickr, in memory. If the XMP can't be parsed safely, the whole XMP block is dropped; EXIF is kept. Your files aren't changed, and the fingerprint tag still uses the original's SHA-1. PNG, GIF and videos are sent unchanged. Settings shows how many uploads were cleaned.
-- **Applies published moves** (`moved.jsonl`): if the file at the new path has the same size and modified time, its record (status, match, fingerprint, skip-log entry) moves with it. Nothing is re-read or re-hashed, so reorganising a library doesn't cause thousands of re-checks.
+- **Applies published moves** (`moved.jsonl`): if the file at the new path has the same size and modified time, its record (status, match, fingerprint, skip-log entry) moves with it. Nothing is re-read or re-hashed, so reorganising a library doesn't cause thousands of re-checks. Lines are applied in chunks of about 500 per transaction, grouped by destination folder so each folder is listed once, and lines for a drive that is asleep wait for its next scan.
 - **Handles local deletions quietly** (`deleted-local.jsonl`, or a queued file that simply disappears): the file leaves the queue without a Problem, and Activity notes "Removed from disk by <app name>". Nothing on Flickr changes.
 - **Reuses fingerprints** from the app's `fingerprints.db` when size and modified time match exactly, instead of reading the file again. It still hashes the file itself if anything differs.
 - **Takes turns on drives.** Before a full scan or hashing on a removable drive, FlickrSync checks the other apps' `status.json`. If one is busy with that drive, FlickrSync waits up to 30 minutes, then goes ahead. FlickrSync publishes its own status the same way.
@@ -334,12 +334,13 @@ So the local photo app (or any app you pair) can show which files are on Flickr 
 - **Permissions:** **check**: status, file lookups and the change feed. **upload**: request uploads, see and cancel the app's own requests.
 - **File lookup:** up to 1,000 files per call. The answer is one of on Flickr (with link), uploading, queued, in Review, skipped (why), deleted on Flickr, or not on Flickr.
   - Files FlickrSync knows are answered from its records.
-  - Files it has never seen (a random JPG in Downloads) are checked right then: headers only, hashing only if needed. Nothing is queued or kept. The checks are limited to about 50 files a second.
+  - Files it has never seen (a random JPG in Downloads) are checked right then: headers only, hashing only if needed. Nothing is queued. The checks are limited to about 50 files a second and to **200 per call** (the rest come back `not_checked` to ask again; 1,000 at 50 a second would hold a call for 20 seconds).
 - **Upload requests:** up to 5,000 files per call, at most 50,000 waiting per app.
   - Accepted files go through all the normal steps: duplicates, claims, Review, privacy and tags, the API budget.
   - They're uploaded once, without watching their folders, and listed on the Folders tab under **Requested by other apps**, where you can cancel them.
   - Files deleted on Flickr are refused unless the app says you confirmed (recorded like **Upload again**). Requests survive restarts.
-- **Change feed:** a long-polling "what changed since cursor" call, so badges update as uploads finish.
+- **Change feed:** a long-polling "what changed since cursor" call, so badges update as uploads finish. One waiting call per app (a new one ends the older), woken by an event, not by sleeping and polling.
+- **Never in the way of uploads (decision #77):** lookups run at low priority, at most 2 at a time, and answer 429 under load. Reads on a removable drive follow the drive-turns rule and don't wake a sleeping drive for unknown files. A **lookup cache** for files FlickrSync doesn't track holds at most 5,000 results for 30 seconds, is bypassed when size or modified time differ, and is never used by upload requests. These limits are in spec v1.6; the server itself is step 9.
 - **Security:** localhost only, Host check, the custom header and JSON content type (which keep web pages out), a bearer token on every call, rate limits (HTTP 429), and at most 5 pending pairings.
 - **When FlickrSync isn't running,** apps read the snapshot and upload history and use `flickrcommon.match` for badges. Upload buttons are disabled ("Start FlickrSync to upload").
 - **Storage:** paired apps (hash of token, permissions) and requests are small tables in `state.db`. Requested files join the file index like an upload-once folder. Pending pairing requests live only in memory, so after a restart an app's poll gets `expired` and it pairs again (spec 12.2).
@@ -355,7 +356,7 @@ Each computer keeps two SQLite files in its data folder:
 | `state.db` | What only this computer knows: folders, file index, Review decisions, stored skip entries, upload statistics, activity, events, state | ~32 MB | Every 4 hours (the backup schedule) |
 | `catalog.db` | The Flickr library list. It can always be rebuilt from a shared snapshot or from Flickr | ~25 MB | Once a day, and it doubles as the shared snapshot |
 
-- **`state.db` also holds `peer_ledger`** and **`decisions`** (added in formats 2 and 3, by forward migrations; format 4 adds the small `files_uploaded` index by date taken, for the HEIC/JPG twin check): the other computers' upload history, searchable by fingerprint without holding it in memory (see *Storage*).
+- **`state.db` also holds `peer_ledger`** and **`decisions`** (added in formats 2 and 3, by forward migrations; format 4 adds the small `files_uploaded` index by date taken, for the HEIC/JPG twin check; format 5, decision #77, adds `peer_claims` and `head_sizes`): the other computers' upload history, searchable by fingerprint without holding it in memory (see *Storage*).
 - **Total about 57 MB.** The single compact database planned earlier was about 70 MB, and a naive schema about 170 MB. A compressed `state.db` backup is about 12 MB.
 - The app opens `state.db` and `ATTACH`es `catalog.db`, so queries can join across both.
 
@@ -450,7 +451,7 @@ Each computer keeps two SQLite files in its data folder:
 
 | Item | Why it matters | In local backups | In the Google Drive copy |
 |---|---|---|---|
-| `state.db`: file index, Review decisions, skip entries, upload statistics, activity log | Everything only this computer knows | Yes, every 4 hours | Yes, daily |
+| `state.db`: file index, Review decisions, skip entries, upload statistics, activity log | Everything only this computer knows | Yes, every 4 hours | Yes, weekly |
 | `catalog.db`: the Flickr library list | Rebuildable from a shared snapshot or Flickr, but slow to re-read | Only in the 2 newest daily backups | No: the shared snapshot already covers it |
 | Settings: folders, privacy, tags, intervals, computer name | Your choices | Yes | Yes |
 | Computer ID and machine fingerprint | Keeps this computer's identity in the shared folder | Yes | Yes |
@@ -475,7 +476,7 @@ Not backed up because they already live elsewhere:
   - Before a FlickrSync update changes the database layout
   - Before an Import
   - Before any Restore
-- **Google Drive copy:** once a day at about 3 AM, or the next time the computer is on, into `<computer-id>/` in the online-only `FlickrSync/backups` folder. Other computers never download it.
+- **Google Drive copy:** once a week at about 3 AM on Sunday, or the next time the computer is on (decision #77: Google Drive keeps deleted and replaced files for up to 30 days, so a daily copy would leave about a month of hidden copies; the daily copies stay on this computer), into `<computer-id>/` in the online-only `FlickrSync/backups` folder. Other computers never download it.
 - **Skipped when nothing changed.** Before a scheduled backup, the app compares the database's change counter (SQLite's `total_changes` for its connection) and the settings file's timestamp with the values saved at the last backup. If neither moved, the backup is skipped and logged as "skipped, no changes". An idle computer therefore does no backup work at all. The daily Google Drive copy is skipped the same way when it would be identical to the previous one.
 - **Waits on battery.** If a laptop is running on battery, a scheduled backup waits until it's plugged in. The exception is when the last good backup is more than 6 hours old; then it runs anyway.
   - Power is detected with `GetSystemPowerStatus` on Windows, `pmset -g batt` on macOS and `/sys/class/power_supply` on Linux.
@@ -484,7 +485,7 @@ Not backed up because they already live elsewhere:
 
 **Retention**
 - **Local** (in the data folder's `backups/`): 8 most recent (about 32 hours at the default interval), 7 daily, 4 weekly. Only the 2 newest daily backups keep the library list; older ones are slimmed to `state.db` and settings. The total is capped at 2 GB (adjustable); the oldest go first. The two newest verified backups are never removed.
-- **Google Drive:** 7 daily and 4 weekly. Only this computer's own backups, so no two computers write the same file.
+- **Google Drive:** the 4 newest weekly copies. Only this computer's own backups, so no two computers write the same file.
 
 **Test restore.** Once a week the newest backup is restored into a temporary folder, checked, and thrown away. The result shows in Settings ("Last test restore passed Sunday").
 
@@ -528,7 +529,7 @@ Not backed up because they already live elsewhere:
   |---|---|---|
   | OK | At least 5 GB **and** 10% of storage free | Nothing |
   | Getting low | Under 5 GB **or** under 10% free | Amber badge and explanation on the card; a note on Overview linking to it |
-  | Almost full | Under 1 GB free, or not enough for the next Google Drive copy plus 500 MB | The daily Google Drive copy and creating a new-computer package pause; backups on this computer continue. A banner on every tab |
+  | Almost full | Under 1 GB free, or not enough for the next Google Drive copy plus 500 MB | The weekly Google Drive copy and creating a new-computer package pause; backups on this computer continue. A banner on every tab |
   | Full | Google Drive refuses FlickrSync's writes | Shared files can't be saved, so uploads pause, as when the shared folder is unreachable, until space is freed |
 
   The thresholds have fixed defaults; nothing to set.
@@ -706,10 +707,11 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
   - **Expected gain:** roughly 2× the photos per hour of one at a time on a fast connection, about the same as two at a time on a slow one, never worse. The API budget limits the real gain, especially with several computers.
 - **Statistics.** Each file that reaches a final outcome gets one `upload_stats` row: uploaded, already on Flickr (including uploaded by another computer), other skip, or error (a Flickr rejection, or a failed try that will be retried). A file that vanished, changed or is still waiting gets none. For an upload, `upload_ms` is the time to send the bytes and `wait_ms` the time after the last byte until Flickr answered; `hash_ms` and `check_ms` are measured when the file is claimed.
 - Files are streamed from disk.
-- **Fingerprint right before upload.** A file's SHA-1 is computed just before it's sent, so the upload's read comes from the operating system's cache instead of the disk.
+- **Two reads per uploaded file (measured, decision #77).** A file's SHA-1 is its claim key, so it is computed when the file is claimed, before the claim wait (at least 10 minutes, up to hours when the queue is long). The upload reads the file again later, from the disk and not the cache. A fingerprint already known from the same size and modified time is reused, so a file the local photo app hashed isn't read a third time. Skipping the claim wait when no other computer is online was considered and **rejected**: it reopens a duplicate race.
+- **Ledger writes.** `start` is written and flushed to disk immediately, because nothing is uploaded unless it is on record. `done`, `fail` and `match` lines are batched and written at most every 10 seconds, before the next `start`, and at shutdown, without a separate flush to disk for each. Every upload used to change a Google Drive file twice, and a ledger month file can reach about 100 MB. A `done` lost in a crash is settled by *After a crash* from the library list.
 - **People tags removed in memory** when that setting is on (see *Your local photo app*): only the JPEG's small header segments are rewritten; the image data streams from disk unchanged.
 - **HEIC in memory.** HEIC files are converted to JPEG in memory and streamed from there; no temporary file is written. That uses about 50 MB of memory briefly, and conversions run one at a time.
-- **The pipeline for one file, in order:** (1) take the next waiting file; (2) check it still exists with the same size and modified time; (3) fingerprint it (the claim's key is its SHA-1, so this comes before the claim; a fingerprint already known from the same size and time is reused); (4) check again with the fingerprint: the same content already on its way from this computer, the user's Review decisions, other computers' ledgers, the catalog's fingerprint tags; (5) write the claim; (6) wait for it to settle and resolve it (a lost claim becomes a skip, "Claimed by <computer>"); (7) just before uploading, check size and time again and repeat step 4 (the catalog may have changed); (8) check the pause conditions below; (9) wait for the API allowance if it's used up; (10) write the ledger line "upload started" (if it can't be written, nothing is uploaded); (11) strip people tags or convert HEIC, in memory, and upload; (12) write "upload finished" with the Flickr ID (a line the shared folder won't take is kept, at most 500, and retried); (13) mark the file done.
+- **The pipeline for one file, in order:** (1) take the next waiting file; (2) check it still exists with the same size and modified time; (3) fingerprint it (the claim's key is its SHA-1, so this comes before the claim; a fingerprint already known from the same size and time is reused); (4) check again with the fingerprint: the same content already on its way from this computer, the user's Review decisions, other computers' ledgers, the catalog's fingerprint tags; (5) write the claim; (6) wait for it to settle and resolve it (a lost claim becomes a skip, "Claimed by <computer>"); (7) just before uploading, check size and time again and repeat step 4 (the catalog may have changed); (8) check the pause conditions below; (9) wait for the API allowance if it's used up; (10) write the ledger line "upload started" (if it can't be written, nothing is uploaded); (11) strip people tags or convert HEIC, in memory, and upload; (12) queue "upload finished" with the Flickr ID for the next batch write (a line the shared folder won't take is kept, at most 500, and retried); (13) mark the file done.
   - **Network errors and HTTP 429** retry with back-off; the file stays queued and its "upload started" row is dropped. **A Flickr rejection** goes to Problems with Flickr's message. **A file that vanished** leaves the queue with no Problem. **A crash mid-upload** leaves the file *Uploading* and an "upload started" row; see *After a crash* below. **A network or server error after the last byte was sent** is treated the same way, not retried: Flickr may already have the file, so it stays *Uploading* and *After a crash* settles it from the library list (an answer from Flickr itself, such as a temporary error code, is a definite failure and does retry).
 - **After a crash.** A file left *Uploading* is never sent again until it is shown not to be on Flickr. At start-up, and every few minutes while any remain, FlickrSync settles each one in this order:
   1. **Our own history:** a `done` line for its fingerprint means it finished (no API call).
@@ -747,6 +749,9 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 - **Start and stop:** `start()` and `stop()`. Stopping lets running uploads finish, closes each thread's database connection and releases the lock. Each thread has its own connection (`db.py`).
 - **Bounded hand-over:** threads pass work through bounded queues, never lists of callbacks.
 - **Testable time:** the clock is injected and `tick()` runs the due jobs once, so tests are deterministic and the simulation can drive several engines.
+- **Heavy jobs wait for power (decision #77).** One gate, `heavy_ok()`, holds the full rescan, the weekly re-read, snapshot building, `hash_review` and HEIC conversion while the computer is on battery. It's the same rule backups already follow, including the exception: a job that is badly overdue (backups: the last good one over 6 hours old) runs anyway. Uploads themselves aren't held. Power state: Windows `GetSystemPowerStatus`, macOS `pmset -g batt`, Linux `/sys/class/power_supply`; a computer with no battery, or whose state can't be read, counts as on power.
+- **After sleep or a long gap.** If more than 2 minutes pass between ticks (sleep, hibernation, a clock change), due times are recomputed and the jobs that became due run one at a time, a few seconds apart, not all at once. Claims expire by wall-clock time, and the call counter and upload-speed windows already cope with a gap.
+- **Logging.** The standard `logging` module, INFO by default, in the 5 × 5 MB rotating file; `--debug` or `FLICKRSYNC_DEBUG=1` adds detail. There is no Settings option for it.
 - **Not in the engine:** the memory watch and self-restart (5e), the server (step 9), backups (step 6), the Setup flow (step 8).
 
 ## Memory
@@ -792,9 +797,11 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | Other computers' upload history (`peer_ledger` in `state.db`) | ~7 MB (150k fingerprints) | 300k rows (test); ~14 MB | One row per fingerprint: 20-byte SHA-1, line type, Flickr ID, computer, time (~45 bytes). Filled incrementally from the other computers' ledgers (only new lines; one byte position per file). A confirmed match is kept (it saves re-matching); "upload started" rows are dropped when the upload finishes or fails, or after 2 days; "upload finished" rows after 30 days, by when the library list holds the item with its fingerprint tag. This computer's own lines are never copied in. A new computer reading old ledgers skips lines already past those limits |
 | Review decisions from every computer (`decisions` in `state.db`) | < 1 MB | ~10,000 rows (a few hundred typical) | One row per file fingerprint the user decided on, from any computer (including this one): the choice (same / upload / upload again), the Flickr ID, time and writer; the newest decision wins, ties to the larger computer ID. Filled incrementally from the decisions files; never pruned (it is the user's own record). Also holds which computers were forgotten |
 | Local API: paired apps (`api_apps` in `state.db`) | < 1 KB | 20 apps | One row per paired app (name, version, SHA-256 of the token, permission bits, times); a revoked app's row is deleted. Pending pairing requests are held only in memory (at most 5, gone after 10 minutes or a restart) |
+| Other computers' claims (`peer_claims` in `state.db`) | ~1 MB | 100,000 rows (test) | One row per claimed key from the other computers: 20-byte SHA-1, time, computer (~40 bytes). Filled incrementally from their claim files (one byte position per file) and pruned after 6 hours, the claim lifetime |
+| HEAD size results (`head_sizes` in `state.db`) | ~0.3 MB | 20,000 rows | One row per Flickr item whose original size was looked up (ID, size). The oldest rows go first. An original never changes, because FlickrSync never edits and nothing else may replace it, so a row stays right |
 | Write-ahead logs | ~0–10 MB | 64 MB each | `journal_size_limit`, truncated when idle |
 | Local backups | ~250 MB | 2 GB (setting) | Retention 8 recent / 7 daily / 4 weekly; library list only in the 2 newest daily; compressed; skipped when nothing changed |
-| Log files | ~10 MB | 25 MB | Rotated: 5 files of 5 MB |
+| Log files | ~10 MB | 25 MB | Rotated: 5 files of 5 MB. INFO by default, so a quiet day writes little; `--debug` or `FLICKRSYNC_DEBUG=1` turns on more (not a setting) |
 | HEIC support (`venv`) | ~45 MB | (fixed) | Only `pillow` and `pillow-heif`; installed with `--no-cache-dir`, so pip keeps no download cache |
 | `damaged/` | usually 0 | (see below) | Damaged files set aside during recovery are removed after 30 days; the newest set is always kept |
 | Downloads | 0 when idle | (none kept) | Snapshots, drive file indexes and new-computer packages are read and then deleted; nothing is kept after it's imported |
@@ -807,10 +814,12 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | Folder | Typical | Limit | How it's kept in check |
 |---|---|---|---|
 | `shared/` | ~85 MB for 2 computers | grows ~20 MB a week | One compressed snapshot for everyone, rewritten only when the library changed; claims files deleted after 2 days; ledger months compressed after 3 months; heartbeats and settings replaced; drive lists compacted |
-| `backups/` | ~130 MB per computer | 7 daily + 4 weekly per computer | Retention; no library list (the shared snapshot covers it); no copy when nothing changed |
+| `backups/` | ~50 MB per computer | 4 weekly per computer | Retention; no library list (the shared snapshot covers it); no copy when nothing changed |
 | `export/` | 0 (~18 MB while a package waits) | 1 package per computer, compressed | Deleted after import or after 7 days |
 | `drive-index/` | ~15 MB per external drive | 1 current copy per drive | Compressed; written only when the drive's files changed, at most daily; older copies deleted by their owners; removed when a drive's folders are removed on every computer |
-| **Total, 2 computers** | **~400 MB** | | Shown on the **Google Drive space** card |
+| **Total, 2 computers** | **~230 MB** of files (see *Hidden space* below) | | Shown on the **Google Drive space** card |
+
+**Hidden space (decision #77).** Google Drive for desktop keeps replaced versions and deleted files for up to 30 days (to be checked on the real Drive: see *Assumptions to verify*), and they may count toward the account's storage. The tables above count file sizes only. Worst case with the old daily rules was about 1.5 GB hidden for two computers and two drives (30 days of 6 to 10 MB snapshots, 12 MB deleted backups per computer and 15 MB drive indexes); the weekly rules cut that by about 7 times. The **Google Drive space** card reports the account's real free space (from the volume), so it stays right, and says its "FlickrSync's use" line counts files only. The footprint test includes a 30-day versions-and-Trash model.
 
 **Rules for the code**
 - **Everything that grows has a limit.** Any new table, file or folder needs a typical size, a limit and a way to stay under it (cap, retention, rollup or replacement), added to the tables above before it's built.
@@ -832,16 +841,21 @@ Summary of the savings built into the design. Each item is described in full in 
 |---|---|---|
 | Database | Split into `state.db` + `catalog.db`; skip log read from the file index (*Database design and footprint*) | ~57 MB instead of ~70 MB; backups ~12 MB |
 | Drive space | Backups in a separate online-only folder; one shared snapshot; daily claims files cleaned up; change-driven heartbeats (*Multiple computers*) | ~275 MB of local disk per extra computer; most Drive sync churn |
-| Disk reads | Quick rescans of changed folders, full rescans every 6 h; external drives left to sleep; upload-once folders never rescanned in the background; fingerprint just before upload (*Folders and drives*, *Uploading*) | ~95% of rescan reads; half the reads per upload |
+| Disk reads | Quick rescans of changed folders, full rescans every 6 h; external drives left to sleep; upload-once folders never rescanned in the background; a fingerprint from the local photo app is reused (*Folders and drives*, *Uploading*) | ~95% of rescan reads. (Each upload reads its file twice, once to fingerprint and once to send; the earlier "half the reads" claim was wrong, decision #77) |
 | Disk writes | HEIC converted in memory (*Uploading*) | One temporary file per HEIC |
 | API calls | Catalog refresh every 5 minutes instead of per upload; one computer does the weekly full re-read (*Multiple computers*) | About half of all API calls, so roughly twice the uploads within the budget |
 | Network | Reused connections (HTTP keep-alive) for API calls and size checks; gzip-compressed API responses; up to 4 size checks at once during matching | ~100–300 ms per request; catalog reads ~100 MB → ~16 MB; a first run several times faster |
 | Throughput | Up to 4 photo uploads at once, adjusted automatically (*Uploading*) | Up to ~2× photo throughput on fast connections |
 | Dashboard | Running totals instead of recounting; tiered polling (*Dashboard*) | Nearly all dashboard CPU |
-| Google Drive sync | Drive file indexes written only when changed (at most daily) and one copy per drive; snapshot and package compressed, snapshot skipped when the library is unchanged; drive lists compacted (*Regular sharing between computers*) | ~200 MB a day of Drive sync with a few external drives; Drive use ~600 → ~400 MB for 2 computers |
+| Google Drive sync | Drive file indexes written only when changed (at most weekly) and one copy per drive; snapshot and package compressed, snapshot skipped when the library is unchanged; drive lists compacted (*Regular sharing between computers*) | ~200 MB a day of Drive sync with a few external drives; Drive use ~600 → ~400 MB for 2 computers |
 | Local backups | Library list only in the 2 newest daily backups (*Backups and recovery*) | ~80 MB per computer |
 | Code | One importer for the new-computer package and the shared folder; slow tests separated from quick ones | One import path to build and test; fast everyday test runs |
 | Folders and Setup | Quick "Rescan for new files" on upload-once folders; per-folder counters; one reachability check per drive; Setup checks only on demand plus a daily health check; echo tokens expire; HEIC support loaded on first use; start-up file uses the venv Python directly | Minutes of drive reading per archive rescan; ~25–30 MB of memory without HEIC work; idle background work |
+| Efficiency pass 4 (decision #77) | Ledger `done` lines batched; weekly snapshot, drive index and Drive backup; `peer_claims`; `head_sizes`; unchanged other-app files skipped; heavy jobs wait for power; wake staggering; local API limits | About half the Drive file changes per upload; about 7× less hidden Drive space; ~0.9 s CPU per settle saved; ~20 ms per other-apps poll saved |
+
+**Efficiency pass 4: what it measured** (23 Nov 2026, local temp disk, fake client, nothing real called). 100 uploads: 2 ledger appends and 2.05 flushes to disk per file (about 29 ms each), 1.0 upload call per file, 2 reads per file. One settle against four computers' 72,000 claim lines each: 0.94 s. An idle other-apps poll: 2 ms for 1 app, 21 ms for 10 apps and 55 files. `state.db` 27.9 MB and `catalog.db` 20.9 MB at full scale; a 200,000-item snapshot 6.4 MB compressed (synthetic titles). 690 quick tests in 62 to 76 s; 204 s with `FLICKRSYNC_SLOW_TESTS=1`.
+
+**Tests it adds** (each batch lists its own in STATUS.md): a Drive-traffic simulator counting file changes × size for a simulated 8-hour day and the 150k-file first upload; a second other-apps poll opens 0 files and writes nothing, and one with no new lines looks up no volumes; settles read only the last 6 hours of claims; no job behind `heavy_ok()` starts on battery unless overdue; a clock jump of 8 hours runs each job once, staggered; a second matcher pass makes 0 HEAD requests; a replaced stream file loses no lines; 20,000 deletions apply in under 1 s; the footprint test's 30-day Drive model; the 12-seed simulation in under 60 s.
 
 **Network details**
 - One persistent HTTPS connection (`http.client`) is kept per host (`api.flickr.com`, `up.flickr.com`, the image servers). It reconnects automatically after errors or idle timeouts.
@@ -915,7 +929,7 @@ The one folder holds every app and the shared packages (`cedarwoodcommon`, `flic
 - **The start-up-at-login entry** points at the start-up file in the cloned folder, so it keeps working after `git pull`. Moving the folder means turning start at login off and on again; Settings detects a stale entry and offers to fix it.
 
 **Versions across computers.**
-- **Version number:** a single version for the whole repository (e.g. `1.3.0`), plus the git commit when available. Shown in Settings ("Version 1.3.0 (a1b2c3d)") and for each computer on the Computers card. Each heartbeat already carries it.
+- **Version number:** a single version for the whole repository (e.g. `1.3.0`), plus the git commit when available. Shown in Settings ("Version 1.3.0 (a1b2c3d)") and for each computer on the Computers card. Each heartbeat already carries it. The number is read from the `VERSION` file (and the commit from the repository, if there is one); **FlickrSync never checks for updates over the network.**
 - **Different versions:** a banner says which computer is behind ("LAPTOP runs 1.2.0; this computer runs 1.3.0. Update LAPTOP"). Computers on different versions keep working together as long as they share the same major format version.
 - **Format guard:** if a computer sees shared files with a newer **major** format version than it understands (spec *Versions*), it pauses its uploads and says to update, instead of misreading them. Newer minor versions are fine; unknown fields are ignored.
 - **The local API** reports its version in `/api/v1/status`, so your other apps can tell you to update FlickrSync too.
@@ -988,7 +1002,7 @@ flickrsync/
   db.py           state.db + attached catalog.db; compact schema (folders, files, review, skip_archive,
                   events, state, upload_stats, daily rollups, activity_hours; catalog), codes and labels,
                   partial indexes, running totals, idle housekeeping
-  scanner.py      quick (changed folders) and full folder walks, filesystem detection, add/remove folder (fingerprints are taken just before upload)
+  scanner.py      quick (changed folders) and full folder walks, filesystem detection, add/remove folder (fingerprints are taken when a file is claimed)
   heic.py         HEIC→JPEG conversion in memory
   strip.py        removes people tags (XMP face regions and person fields) from the JPEG stream in memory
   flickr.py       FlickrSync's allowlist (test.login, people.getPhotos, upload) on top of
@@ -1006,7 +1020,7 @@ flickrsync/
   stats.py        upload statistics, per-kind speed fit, running-time ratio, finish estimate and range
   shared.py       regular sharing: heartbeats, ledgers, claims, decisions, shared settings (newest wins),
                   known drives, drive file indexes, snapshots, clone detection, test echo
-  snapshots.py    the one shared library snapshot: write rule (none under 24 h old, library changed), import of the
+  snapshots.py    the one shared library snapshot: write rule (none under 7 days old, library changed), import of the
                   newest, delete own once superseded
   drives.py       known drives (shared/drives), drive file lists (drive-index), prefilling a never-scanned folder from one
   transfer.py     one-time new-computer package (a tar inside gzip with a manifest, laid out like shared/): create,
@@ -1078,7 +1092,7 @@ tests/            quick tests run by default (`python -m unittest discover -s te
                   new-computer package (round trip; one per computer; deleted after a verified import and
                   kept after a failed one; expires after 7 days; never contains the API key, secret or
                   internal-disk paths; refuses another Flickr account; settings applied only after confirming),
-                  regular sharing (drive index written only when changed and at most daily, one current
+                  regular sharing (drive index written only when changed and at most weekly, one current
                   copy per drive, snapshot skipped when the library is unchanged, drive lists compacted,
                   package import and shared-folder build give identical results;
                   shared settings converge with newest-wins and tie-break; this-computer
@@ -1118,6 +1132,7 @@ tests/            quick tests run by default (`python -m unittest discover -s te
    - **5b:** the single-upload pipeline (no threads yet)
    - **5c:** parallel uploads (automatic 2 to 4) and recording upload statistics
    - **5d:** the engine threads and their scheduling
+   - **Efficiency batches A to D (decision #77), before 5e,** each with a review stop: **A** (other-apps gates, chunking, HEAD sizes, logging, wake staggering), **B** (`peer_claims` and batched ledger writes, `state.db` format 5, Drive-traffic simulator), **C** (weekly Drive cadences, `heavy_ok()`, faster simulation tests), **D** (spec v1.6 follow-through and the local API's pure limiters; the server is step 9)
    - **5e:** the memory watch, self-restart and soak test
 6. Backups and start-up recovery (`backup.py`) with crash and corruption tests, plus the footprint report and footprint test
 7. Time estimate (`stats.py`) with its tests

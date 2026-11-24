@@ -1,6 +1,6 @@
-# FlickrSync data exchange: specification v1.5
+# FlickrSync data exchange: specification v1.6
 
-**Status:** v1.5 draft, 21 Nov 2026, written before either app is built. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
+**Status:** v1.6 draft, 23 Nov 2026, written before either app is built. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
 
 **Who it's for:** your other photo apps:
 - **FlickrOrganizer**, which organises (and may delete) items on Flickr
@@ -120,6 +120,7 @@ One line per event, oldest first. Lines are never rewritten.
 - `start`: an upload began. `done`: it finished and Flickr returned `id`. `fail`: it gave up for now.
 - `match`: the local file was found to be already on Flickr, so it was **not** uploaded.
 - A `start` with no later `done` or `fail` means a crash mid-upload. FlickrSync resolves it itself, writing a `done` or `fail` later.
+- **Timing (v1.6):** `start` is written the moment an upload begins. `done`, `fail` and `match` lines may be written up to about 10 seconds after the event, in small batches, so a `done` can reach the folder a few seconds after Flickr answered. `t` is still when it happened.
 - **Is this local file on Flickr?** Look for a `done` or `match` with its `sha1`. The newest line wins.
 
 Examples:
@@ -143,7 +144,7 @@ Other `e` values are FlickrSync-internal; ignore them. Every line also has `v`, 
 
 ### 4.4 Library snapshot: `shared/snapshots/<computer-id>-latest.fsdb.gz`
 
-A gzip-compressed SQLite 3 database, written at most once a day, and only when the library changed. Several may exist briefly; **use the one with the newest `meta.written_t`**.
+A gzip-compressed SQLite 3 database, written at most once a week (v1.6; it was once a day), and only when the library changed. A computer that has just joined needs only the items newer than the snapshot's `watermark_t`, which it fetches itself. Several may exist briefly; **use the one with the newest `meta.written_t`**.
 
 **To read it:** copy the `.gz` to a local temporary folder, decompress it, open it read-only (`file:…?mode=ro`), read what you need, then delete your copy. Never open it inside Google Drive.
 
@@ -245,7 +246,7 @@ Write one line after Flickr confirms a change to an item's **date taken** or **t
 
 ## 6. What FlickrSync does with your files
 
-- It reads `CedarwoodApps/*/app.json`, `deleted*.jsonl[.gz]` and `edited*.jsonl[.gz]` at start-up and every 15 minutes, incrementally. On first run it reads everything, so deletions made before FlickrSync existed still count.
+- It reads `CedarwoodApps/*/app.json`, `deleted*.jsonl[.gz]` and `edited*.jsonl[.gz]` at start-up and every 15 minutes, incrementally, and skips a file whose size and modified time haven't changed since it last read it (v1.6). On first run it reads everything, so deletions made before FlickrSync existed still count.
 - **Deleted:** the item becomes a tombstone. Local files matching it, by fingerprint or by the usual metadata rules, are skipped as **Deleted on Flickr (by \<app\>)**. Uncertain matches go to Review. A user can override with **Upload again**, which is recorded in `decisions/` as `upload_again`.
 - **Edited:** the old value becomes an alias, so local files still match the item.
 - **Deleted without a notice** (on Flickr's website, or by an app that doesn't publish): the weekly full re-read finds it missing and makes a tombstone with `source = 'reread'`. Until then the item is still in the catalog, so local copies keep matching it.
@@ -331,6 +332,8 @@ One line after each move or rename completes (one line per file; for a whole fol
 
 `sha1` is optional. A move may cross volumes (`to_vol`, optional; defaults to `vol`).
 
+**Keeping the file small (v1.6):** write month files (`moved-<YYYY-MM>.jsonl`) and gzip those older than 3 months, as for the other streams. Because FlickrSync reads this stream every 15 minutes and only once per line, an app may **delete** `moved` month files older than 12 months. (Never delete or shorten `deleted` files: a new computer reads their whole history.)
+
 **What FlickrSync does:** if a file at `to` has the same `size` and `mtime`, it moves its record from `from` to `to`, keeping its status, match, fingerprint and skip-log entry. It doesn't re-read or re-hash the file. If size or mtime differ, it treats the file normally.
 
 ### 11.4 `deleted-local.jsonl`
@@ -340,6 +343,8 @@ One line after each local file is deleted, e.g. a duplicate removed.
 ```json
 {"v":1,"t":1763741200,"vol":"5A1B-3C2D","path":"Photos Archive/2023/Hawaii copy/DSC_7702 (1).JPG","size":6100422,"sha1":"9a0c…77e1","reason":"duplicate","kept_vol":"5A1B-3C2D","kept_path":"Library/2023/2023-06 Hawaii/DSC_7702.JPG"}
 ```
+
+**Keeping the file small (v1.6):** the same rule as `moved` (11.3): month files, gzip after 3 months, and month files older than 12 months may be deleted.
 
 **What FlickrSync does:** it removes the file from its queue without reporting a Problem, and records "Removed from disk by <app name>" in Activity. Skip-log entries move to the archive as usual. Nothing on Flickr changes. Deleting a local file never deletes anything on Flickr.
 
@@ -377,7 +382,7 @@ This applies to JPEG uploads, including HEIC converted to JPEG. It doesn't apply
 
 ### 11.7 Reading FlickrSync's drive file lists
 
-Other apps may read FlickrSync's lists of files on external drives, read-only, to avoid rescanning a drive: `FlickrSync/drive-index/<vol>/<computer-id>.fsdb.gz` in Google Drive (online-only; it's downloaded when opened). Each is a gzip-compressed SQLite file; use the newest for a `vol`.
+Other apps may read FlickrSync's lists of files on external drives, read-only, to avoid rescanning a drive (v1.6: each list is rewritten at most once a week, so it can be up to a week old): `FlickrSync/drive-index/<vol>/<computer-id>.fsdb.gz` in Google Drive (online-only; it's downloaded when opened). Each is a gzip-compressed SQLite file; use the newest for a `vol`.
 
 ```sql
 PRAGMA user_version = 1;
@@ -497,7 +502,10 @@ Response, in the same order:
 | `unknown` | Not in FlickrSync's records and `check_unknown` was false, or the file can't be read | `reason`: `not_checked`, `not_found`, `unreadable` |
 
 - For files FlickrSync already knows (in a watched or upload-once folder, or requested before), the answer comes from its records straight away.
-- With `check_unknown: true`, FlickrSync checks other files right then. It reads only their headers, matches them against the library, and hashes a file only if needed to decide. Nothing is queued, and the result isn't kept. These checks are limited to about 50 files a second so they don't slow uploads.
+- With `check_unknown: true`, FlickrSync checks other files right then. It reads only their headers, matches them against the library, and hashes a file only if needed to decide. Nothing is queued. These checks are limited to about 50 files a second so they don't slow uploads.
+- **At most 200 unknown files are checked per call (v1.6).** The rest of the call is still answered, as `unknown` with reason `not_checked`; ask for those again in a later call. Files FlickrSync already knows are always answered in full, up to the 1,000 per call.
+- **Short-lived answers (v1.6).** For files it doesn't track, FlickrSync may answer from a cache of at most 5,000 recent results, each kept at most 30 seconds. A change in a file's `size` or `mtime` bypasses it, and **upload requests (12.5) never use it**. Apps that need a fresh answer use the change feed (12.7).
+- **Lookups never slow uploads (v1.6).** FlickrSync runs them at low priority with at most 2 at a time, and reads from a removable drive follow the drive-turns rule (11.8). Under load it answers 429 `slow_down`.
 - If `size` or `mtime` differ from FlickrSync's record, it treats the file as changed and checks it again.
 
 ### 12.5 `POST /api/v1/uploads` (`upload`)
@@ -531,7 +539,7 @@ Response:
 Lets an app keep its "on Flickr" badges current without polling every file.
 
 - Response: `{"cursor":"c_88120","changes":[{"vol":"…","path":"…","state":"on_flickr","flickr_id":"…"}]}`. Start with `since=0` to get only a fresh cursor (no history).
-- It waits up to 30 seconds for something to change before answering (long poll). Changes cover files FlickrSync knows and files this app requested.
+- It waits up to 30 seconds for something to change before answering (long poll). Changes cover files FlickrSync knows and files this app requested. **Each app has at most one waiting call (v1.6):** a new one ends the older one with an empty answer.
 - If a cursor is too old (over 7 days or 100,000 changes), the response is `{"reset":true,"cursor":"…"}`: look the files up again.
 
 ### 12.8 When FlickrSync isn't running
@@ -563,3 +571,4 @@ If your app is built first, there's no snapshot or ledger yet. Read the library 
 - **v1.3 (21 Nov 2026, later):** shared code split into `cedarwoodcommon` (general) and `flickrcommon` (Flickr-specific) (section 10). No file formats changed.
 - **v1.4 (21 Nov 2026):** two gaps found while building, fixed before any app wrote these files. `forget_computer` decision lines name the hidden computer in a new `forget` field, because `computer` is always the writer (4.3). Pairing polls can also answer `denied` and `expired` (12.2). `v` stays 1.
 - **v1.5 (21 Nov 2026):** a lookup can answer `skipped` with the reason `possible_match` and the candidates in `flickr_ids`, for users who chose to skip uncertain matches instead of reviewing them (12.4). Additive, so `v` stays 1.
+- **v1.6 (23 Nov 2026):** efficiency changes found in a whole-project review (decision #77). Guidance and limits only; no file format changes, so `v` and `meta.format_minor` stay as they are. The ledger's `done`, `fail` and `match` lines may be written up to about 10 seconds late (4.2). The library snapshot (4.4) and each drive file list (11.7) are written at most once a week instead of once a day. FlickrSync skips unchanged app files (6). Retention guidance for `moved` and `deleted-local` (11.3, 11.4). Local API: at most 200 unknown files checked per call, a 30-second cache that uploads never use, lookups at low priority, one waiting change-feed call per app (12.4, 12.7).

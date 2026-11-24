@@ -670,3 +670,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R118 · Nov 23 · "could you give me the pros and cons for #7?", then "do it"
 
 **Result:** Finding 7 fixed: tombstones are also found by their earlier (alias) dates and titles (catalog and end-to-end matcher tests). 690 quick tests pass. PLAN.md *Match aliases* updated; decision #76. Finding 9 (Flickr error codes) is the only one left. Not committed.
+
+## R119 · Nov 23 · "a full efficiency pass over the whole project", then "provide a plan", then "let's start with Phase 0"
+
+**Result:** A report-only review of every revision, with a coverage map (no earlier pass had looked at R62–R118), a measured baseline (690 quick tests in 62 to 76 s, 204 s slow; `state.db` 27.9 MB, `catalog.db` 20.9 MB) and 20 findings. Then a four-batch plan. **Phase 0 (docs only):** PLAN.md (weekly Drive cadences and a *Hidden space* note, two reads per upload, batched ledger writes, `peer_claims` and `head_sizes`, other-apps read gates, power gate, wake staggering, logging, local API limits, build order, the measured numbers and the new tests); spec **v1.6** (text only) in `docs/` and `spec/v1/`; decision #77; STATUS.md. No code changed. Waiting for approval before batch A.
