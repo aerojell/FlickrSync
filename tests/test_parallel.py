@@ -56,11 +56,29 @@ class Controller(unittest.TestCase):
         lim, t = self.window(p, t, n=15)  # 90 an hour: less than 15% over 84 -> back down
         self.assertEqual(lim, 2)
 
-    def test_it_holds_at_two_when_nothing_is_known_about_one(self):
+    def test_it_probes_up_from_two_when_nothing_is_known_about_one(self):
+        p = self.make()
+        lim, t = self.window(p, 0, n=30)  # 180 an hour at level 2: try 3
+        self.assertEqual(lim, 3)
+        lim, t = self.window(p, t, n=45)  # 270 an hour: 50% faster, so on to 4
+        self.assertEqual(lim, 4)
+
+    def test_a_failed_probe_goes_back_to_two_and_waits_an_hour(self):
         p = self.make()
         lim, t = self.window(p, 0, n=30)
+        self.assertEqual(lim, 3)
+        lim, t = self.window(p, t, n=31)  # 186 an hour: under 15% faster
         self.assertEqual(lim, 2)
+        back = t
+        while t < back + P.PROBE_BACKOFF_S - P.WINDOW_S:  # windows at 2 for the next hour change nothing
+            lim, t = self.window(p, t, n=30)
+            self.assertEqual(lim, 2)
         lim, t = self.window(p, t, n=30)
+        self.assertEqual(lim, 3)  # the hour is over: probe again
+
+    def test_a_probe_still_needs_api_room(self):
+        p = self.make(room=False)
+        lim, t = self.window(p, 0, n=30)
         self.assertEqual(lim, 2)
 
     def test_a_saturated_connection_doesnt_climb(self):

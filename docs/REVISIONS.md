@@ -742,3 +742,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R136 · Nov 24 · "fix all nine" (code review findings)
 
 **Result:** Eight of the nine findings fixed (decision #84), with 19 new tests; 958 quick tests pass. `strip.py` now covers PNG and TIFF; `recovery.py` (unreadable vs damaged, offline folders don't hold recovery up, `pin` during the safety backup), `uploader.py` (ledger written outside the lock, drops `fail` first and logs), `engine.py` (`make_due` and the battery hold), `backup.py` (unique names, `pin`). The ninth (automatic parallelism never above 2 at the start) is the documented rule of decision #73, so it is left as it is and the choice is the user's.
+
+## R137 · Nov 24 · "first settle the automatic parallelism"
+
+**Result:** The user chose "probe up from 2". `parallel.py` now tries one step up at the start, keeps it only if at least 15% faster, otherwise goes back and waits an hour (decision #85, which replaces the hold rule of #73). PLAN.md updated; 2 new tests and 1 rewritten in `test_parallel.py`.

@@ -29,6 +29,7 @@ WINDOW_S = 600  #: how often the automatic level is judged
 GAIN = 1.15  #: a step up must make uploads at least this much faster
 SATURATED = 0.75  #: ... and each upload may not slow below this share of its earlier speed
 COOLDOWN_S = 1800  #: after an error or a 429, back at 1 for this long
+PROBE_BACKOFF_S = 3600  #: after a step down, don't try the next level again for this long unless level 1 is known
 LARGE_BYTES = 20 << 20
 REMOVABLE_MAX = 2
 MAX_LEVEL = 4
@@ -56,6 +57,7 @@ class Parallelism:
         self._lock = threading.RLock()
         self.level = START_LEVEL
         self._cooldown_until = 0
+        self._probe_after = 0  # no probe up from an unmeasured level before this time
         self._rates: Dict[int, float] = {}  # photos an hour measured at each level
         self._speeds: Dict[int, float] = {}  # bytes a second of one upload at each level
         self._reset_window(None)
@@ -101,8 +103,12 @@ class Parallelism:
         below_rate, below_speed = self._rates.get(level - 1), self._speeds.get(level - 1)
         if level > 1 and below_rate is not None and rate < below_rate * GAIN:
             self._set_level(level - 1)
+            self._probe_after = now + PROBE_BACKOFF_S
         elif level < MAX_LEVEL and now >= self._cooldown_until:
-            improved = level == 1 or (below_rate is not None and rate >= below_rate * GAIN)
+            # At the start, level 1 was never measured (the level begins at 2): one probe up is judged against
+            # level 2's own rate, and after a step down it isn't repeated for an hour (decision #85).
+            probe = level > 1 and below_rate is None and now >= self._probe_after
+            improved = level == 1 or probe or (below_rate is not None and rate >= below_rate * GAIN)
             saturated = below_speed is not None and speed is not None and speed < below_speed * SATURATED
             if improved and not saturated and self._api_room(level + 1):
                 self._set_level(level + 1)

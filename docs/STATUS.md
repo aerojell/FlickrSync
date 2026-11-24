@@ -2,7 +2,7 @@
 
 **Where we stopped (2026-11-24).** Build steps 0 to 4 and 5a to 5d are committed, and so are the documentation of *efficiency pass 4* (decision #77, spec v1.6), **batch A** (`7411c77`) and **batch B** (`e244e4d`) and **batch C** (`646ba45`). **Efficiency batch C (committed) holds:** snapshots and drive file lists are written at most weekly; `cedarwoodcommon/power.py` and `Engine.heavy_ok()` / `Job(heavy=True)` hold heavy jobs on battery until they are 6 hours overdue; `tests/footprint.py` models the 30-day hidden Google Drive space (daily rules 1.86 GB, weekly 0.31 GB); the simulation seeds run in threads (12 seeds 133 s → 52 s). **753 quick tests pass** (19 new, in `tests/test_efficiency_c.py`).
 
-**Code review fixes (decision #84), built, not committed:** 8 of 9 findings fixed (PNG/TIFF people-tag removal, start-up recovery, ledger lock, backups, engine hold); **958 quick tests pass.** The ninth (parallelism holds at 2 until the first error) is the documented rule; the user decides whether to change it.
+**Code review fixes (decision #84), built, not committed:** 8 of 9 findings fixed (PNG/TIFF people-tag removal, start-up recovery, ledger lock, backups, engine hold); **958 quick tests pass.** The ninth (parallelism never left 2 without an error) is settled by decision #85: it probes up from 2 and backs off for an hour after a failed probe.
 
 **Step 8 (decision #83) is planned and approved, no code yet:** 8a `setupcheck.py`, 8b `autostart.py`, 8c start-up files and `__main__`, 8d `services.py` wiring, 8e end-to-end test; a review stop after each.
 
