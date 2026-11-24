@@ -698,3 +698,15 @@ The same documents were also saved to the Flickr Uploader project.
 ## R125 · Nov 24 · "what do you recommend for the drive file list?", then "go"
 
 **Result:** Docs only. Recommended keeping the code's behaviour (a drive file list is written once more on unplug whenever anything changed); PLAN.md (two places), decision #77 and STATUS.md now say so. No code change.
+
+## R126 · Nov 24 · "go start batch D"
+
+**Result:** Efficiency batch D built, not committed. The local API's pure limiters are in `cedarwoodcommon/localapi.py`: `split_unknown` (200 unknown files per call), `LookupCache` (5,000 entries, 30 s), `ConcurrencyGate` (2 at once, then 429), `OneWaiter` (one waiting change-feed call per app) and the 50-per-second constant. Spec v1.6 text, schemas and samples already matched, so no spec change. 6 new tests; 759 quick tests pass. The server (step 9) must wire them.
+
+## R127 · Nov 24 · "how do i review batch d?", then the four questions, then "please apply the recommendations"
+
+**Result:** Docs only. The four review answers are recorded as requirements for step 9 (PLAN.md step 9, decision #77, STATUS.md): only the lookup handler holds the cache, cache hits and known files cost no rate-limit budget, a per-call limiter sits in front of every endpoint, and an ended change-feed call answers 200 with its own cursor and no changes. No code change.
+
+## R128 · Nov 24 · "please commit batch C on its own", then "commit"
+
+**Result:** Batch C was already committed (`646ba45`), so only batch D was committed; the "not committed" wording about C in `STATUS.md` was corrected.

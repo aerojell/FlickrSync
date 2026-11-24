@@ -1,6 +1,8 @@
 # Status
 
-**Where we stopped (2026-11-24).** Build steps 0 to 4 and 5a to 5d are committed, and so are the documentation of *efficiency pass 4* (decision #77, spec v1.6), **batch A** (`7411c77`) and **batch B** (`e244e4d`). **Efficiency batch C is built and not committed, waiting for review:** snapshots and drive file lists are written at most weekly; `cedarwoodcommon/power.py` and `Engine.heavy_ok()` / `Job(heavy=True)` hold heavy jobs on battery until they are 6 hours overdue; `tests/footprint.py` models the 30-day hidden Google Drive space (daily rules 1.86 GB, weekly 0.31 GB); the simulation seeds run in threads (12 seeds 133 s → 52 s). **753 quick tests pass** (19 new, in `tests/test_efficiency_c.py`).
+**Where we stopped (2026-11-24).** Build steps 0 to 4 and 5a to 5d are committed, and so are the documentation of *efficiency pass 4* (decision #77, spec v1.6), **batch A** (`7411c77`) and **batch B** (`e244e4d`) and **batch C** (`646ba45`). **Efficiency batch C (committed) holds:** snapshots and drive file lists are written at most weekly; `cedarwoodcommon/power.py` and `Engine.heavy_ok()` / `Job(heavy=True)` hold heavy jobs on battery until they are 6 hours overdue; `tests/footprint.py` models the 30-day hidden Google Drive space (daily rules 1.86 GB, weekly 0.31 GB); the simulation seeds run in threads (12 seeds 133 s → 52 s). **753 quick tests pass** (19 new, in `tests/test_efficiency_c.py`).
+
+**Efficiency batch D is built and committed, waiting for review:** the local API's pure limiters (`split_unknown`, `LookupCache`, `ConcurrencyGate`, `OneWaiter`, the 50-per-second rate constant) in `cedarwoodcommon/localapi.py`; spec v1.6 needed no change. **759 quick tests pass** (6 new, in `tests/test_localapi.py`). The server (step 9) must wire them, following the review answers recorded in PLAN.md step 9 and decision #77.
 
 **Batch C: for the user's review.** (1) **Settled:** a drive file list is written once more on unplug whenever anything changed (plan wording fixed to match the code). (2) The jobs don't set `heavy=True` yet; that happens when steps 8 and 9 add them. (3) The Google Drive backup cadence is only in the plan until `backup.py` (step 6).
 
@@ -12,8 +14,8 @@
 5. **Is the 24-hour prune right?** **Fixed 24 Nov:** every claim line is now stored when read (no floor), so no line a waiting claim could need is skipped for good; `Claims.prune(now, oldest_own)` keeps what the oldest waiting claim still needs, and the uploader now calls it hourly from `settle`, so the table can't grow without a prune job.
 
 **Next, in order:**
-1. The user reviews batch C (and confirms the weekly, not daily, Google Drive backup copy from decision #77). Commit when the user says so.
-2. **D** (spec v1.6 follow-through, local API pure limiters), with a review stop.
+1. The user confirms the weekly, not daily, Google Drive backup copy from decision #77 (batch C is committed).
+2. The user reviews batch D (built and committed).
 3. Then **5e** (memory watch, self-restart, soak test): propose its plan first.
 4. Still open: review finding 9 (real Flickr error codes), and the read-only Google Drive check under *Assumptions to verify*. Not yet wired (steps 8 and 9): the `allowed` hook for `LocalApps`, `heavy_ok()`, `log.setup`, the engine's 10-second `flush_ledger(force=False)` job and shutdown `flush_ledger()`,  and building `Claims` with the database.
 

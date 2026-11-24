@@ -211,5 +211,65 @@ class RateLimitTest(unittest.TestCase):
         self.assertLessEqual(len(rl._buckets), 10)
 
 
+class LookupLimitsTest(unittest.TestCase):
+    def test_split_unknown(self):
+        self.assertEqual(L.split_unknown(range(5), 3), ([0, 1, 2], [3, 4]))
+        check, rest = L.split_unknown(range(1000))
+        self.assertEqual((len(check), len(rest)), (200, 800))
+
+    def test_cache_expiry_and_size(self):
+        c = L.LookupCache(max_entries=3, ttl=30)
+        c.put(("v", "a", 1, 2), "x", 0)
+        self.assertEqual(c.get(("v", "a", 1, 2), 29.9), "x")
+        self.assertIsNone(c.get(("v", "a", 1, 3), 1))  # changed mtime: a different key
+        self.assertIsNone(c.get(("v", "a", 1, 2), 30))
+        self.assertEqual(len(c), 0)
+        for i in range(10):
+            c.put(i, i, i)
+        self.assertEqual(len(c), 3)
+        self.assertIsNone(c.get(0, 10))
+        self.assertEqual(c.get(9, 10), 9)
+
+    def test_cache_ignores_a_clock_set_back(self):
+        c = L.LookupCache()
+        c.put("k", 1, 100)
+        self.assertIsNone(c.get("k", 50))
+
+    def test_gate_allows_two_then_429(self):
+        g = L.ConcurrencyGate()
+        with g:
+            with g:
+                with self.assertRaises(L.ApiError) as cm:
+                    with g:
+                        pass
+                self.assertEqual(cm.exception.status, 429)
+        with g:  # slots are released, also after an error
+            pass
+        with self.assertRaises(ValueError):
+            with g:
+                raise ValueError
+        with g, g:
+            pass
+
+    def test_one_waiting_call_per_app(self):
+        w = L.OneWaiter()
+        first = w.begin("A")
+        other = w.begin("B")
+        second = w.begin("A")
+        self.assertTrue(first.superseded.is_set())
+        self.assertFalse(second.superseded.is_set())
+        self.assertFalse(other.superseded.is_set())
+        w.end("A", first)  # an ended old call doesn't remove the newer one
+        third = w.begin("A")
+        self.assertTrue(second.superseded.is_set())
+        w.end("A", third)
+        self.assertEqual(w._current.keys(), {"B"})
+
+    def test_lookup_rate_is_cost_based(self):
+        rl = L.RateLimiter(L.UNKNOWN_CHECKS_PER_S, burst=200)
+        self.assertEqual(rl.allow("A", 0, cost=200), 0)
+        self.assertEqual(rl.allow("A", 0, cost=100), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

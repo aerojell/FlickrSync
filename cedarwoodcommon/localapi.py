@@ -360,3 +360,96 @@ class RateLimiter:
         wait = self.allow(key, now, cost)
         if wait:
             raise slow_down(wait)
+
+
+# --------------------------------------------------------------------------- lookup limits (spec 12.4, 12.7)
+
+MAX_UNKNOWN_CHECKS = 200  # files not in the app's records that one call may check
+LOOKUP_CACHE_MAX = 5000
+LOOKUP_CACHE_TTL = 30.0  # seconds
+MAX_CONCURRENT_LOOKUPS = 2
+UNKNOWN_CHECKS_PER_S = 50  # for ``RateLimiter(UNKNOWN_CHECKS_PER_S, burst)``; cost = files checked
+
+
+def split_unknown(indexes: Iterable[int], limit: int = MAX_UNKNOWN_CHECKS) -> Tuple[List[int], List[int]]:
+    """Split the positions of unknown files into (to check now, to answer ``not_checked``)."""
+    items = list(indexes)
+    return items[:limit], items[limit:]
+
+
+class LookupCache:
+    """Short-lived answers for files the app doesn't track, with a fixed size.
+
+    The key should include the file's ``size`` and ``mtime`` so a changed file
+    never hits. Upload requests must not use it (spec 12.5). Time is passed in.
+    """
+
+    def __init__(self, max_entries: int = LOOKUP_CACHE_MAX, ttl: float = LOOKUP_CACHE_TTL):
+        self.max_entries, self.ttl = max_entries, ttl
+        self._items: Dict[object, Tuple[float, object]] = {}
+        self._lock = threading.Lock()
+
+    def get(self, key: object, now: float):
+        with self._lock:
+            hit = self._items.get(key)
+            if hit is None:
+                return None
+            if now - hit[0] >= self.ttl or now < hit[0]:
+                del self._items[key]
+                return None
+            return hit[1]
+
+    def put(self, key: object, value: object, now: float) -> None:
+        with self._lock:
+            self._items.pop(key, None)
+            self._items[key] = (now, value)
+            while len(self._items) > self.max_entries:
+                del self._items[next(iter(self._items))]  # oldest first
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+
+class ConcurrencyGate:
+    """At most ``limit`` lookups at once; a further one is refused with 429 ``slow_down``."""
+
+    def __init__(self, limit: int = MAX_CONCURRENT_LOOKUPS, retry_after: int = 1):
+        self._sem = threading.BoundedSemaphore(limit)
+        self.retry_after = retry_after
+
+    def __enter__(self):
+        if not self._sem.acquire(blocking=False):
+            raise slow_down(self.retry_after, "Too many lookups at once")
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._sem.release()
+
+
+class WaitTicket:
+    """One waiting long-poll call. ``superseded`` is set when a newer call replaces it."""
+
+    def __init__(self) -> None:
+        self.superseded = threading.Event()
+
+
+class OneWaiter:
+    """At most one waiting call per app (spec 12.7): a new one ends the older with an empty answer."""
+
+    def __init__(self) -> None:
+        self._current: Dict[str, WaitTicket] = {}
+        self._lock = threading.Lock()
+
+    def begin(self, app: str) -> WaitTicket:
+        ticket = WaitTicket()
+        with self._lock:
+            old = self._current.get(app)
+            self._current[app] = ticket
+        if old is not None:
+            old.superseded.set()
+        return ticket
+
+    def end(self, app: str, ticket: WaitTicket) -> None:
+        with self._lock:
+            if self._current.get(app) is ticket:
+                del self._current[app]
