@@ -42,7 +42,7 @@ class CreateTest(TmpTest):
         cat = {r[0] for r in con.execute("SELECT name FROM cat.sqlite_master WHERE type='table'")}
         self.assertEqual(main, {"folders", "dirs", "files", "review", "skip_archive", "events", "state",
                                 "upload_stats", "upload_days", "activity_hours", "api_apps", "totals", "peer_ledger", "decisions",
-                                "head_sizes"})
+                                "head_sizes", "peer_claims"})
         self.assertEqual(cat, {"meta", "photos", "tombstones", "aliases"})
 
     def test_catalog_has_the_snapshot_layout(self):
@@ -170,6 +170,7 @@ class VersionTest(TmpTest):
         con.execute("DROP TABLE peer_ledger")
         con.execute("DROP TABLE decisions")
         con.execute("DROP TABLE head_sizes")
+        con.execute("DROP TABLE peer_claims")
         con.execute("DROP INDEX files_uploaded")
         con.execute("PRAGMA user_version = 1")
         con.close()
@@ -183,6 +184,7 @@ class VersionTest(TmpTest):
         self.assertIn("peer_ledger_open", [r[0] for r in d.con.execute("SELECT name FROM main.sqlite_master")])
         self.assertIn("files_uploaded", [r[0] for r in d.con.execute("SELECT name FROM main.sqlite_master")])
         d.con.execute("INSERT INTO head_sizes VALUES (7, 1234, 5)")
+        d.con.execute("INSERT INTO peer_claims VALUES (x'00', 'aaaaaa', 5)")
 
     def test_nested_transactions_join_the_outer_one(self):
         d = self.open()

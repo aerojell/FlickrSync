@@ -65,7 +65,7 @@ class UploaderBase(MatcherBase):
         self.shared = self.tmp / "shared"
         self.shared.mkdir()
         self.client = FakeClient()
-        self.claims = shared.Claims(self.shared, ME)
+        self.claims = shared.Claims(self.shared, ME, self.db)
         self.ledger = FailingLedger(self.shared, ME)
         self.settings = {"privacy": "private", "tags": ["holiday"], "strip_people": True,
                          "claim_wait_min": WAIT // 60, "upload_order": "oldest"}
@@ -89,7 +89,9 @@ class UploaderBase(MatcherBase):
     def status(self, name):
         return self.row(name)[0]
 
-    def ledger_lines(self, computer=ME):
+    def ledger_lines(self, computer=ME, flush=True):
+        if flush and computer == ME:
+            self.up.flush_ledger()  # done and fail lines are batched; look at them as they'll be once written
         out = []
         for path in files.list_files(exchange.ledger_folder(self.shared, computer), (".jsonl",)):
             out += [rec for rec, _ in files.iter_jsonl(path)]

@@ -161,6 +161,14 @@ CREATE TABLE decisions (
 ) WITHOUT ROWID;
 """
 #: Sizes of Flickr originals found with HEAD requests, by Flickr ID. Added in format 5 (decision #77).
+PEER_CLAIMS_SCHEMA = """
+CREATE TABLE peer_claims (       -- other computers' claim lines, folded in from their claim files
+  key      BLOB NOT NULL,        -- the file's SHA-1 (20 bytes), or a token such as catalog-reread as text
+  computer TEXT NOT NULL,
+  t        INTEGER NOT NULL,     -- when that computer wrote the claim
+  PRIMARY KEY (key, computer, t)
+) WITHOUT ROWID;
+"""
 HEAD_SIZES_MAX = 20_000  #: rows kept; the oldest go first
 HEAD_SIZES_SCHEMA = """
 CREATE TABLE head_sizes (
@@ -276,7 +284,7 @@ CREATE TABLE totals (                    -- running totals, kept by the triggers
   bytes     INTEGER NOT NULL,
   PRIMARY KEY (folder_id, status, reason)
 ) WITHOUT ROWID;
-""" + PEER_LEDGER_SCHEMA + DECISIONS_SCHEMA + HEAD_SIZES_SCHEMA + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
+""" + PEER_LEDGER_SCHEMA + DECISIONS_SCHEMA + HEAD_SIZES_SCHEMA + PEER_CLAIMS_SCHEMA + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
 
 #: The snapshot's tables (spec 4.4) plus the indexes matching needs.
 CATALOG_SCHEMA = exchange.SNAPSHOT_SCHEMA + """
@@ -316,8 +324,8 @@ def _state_4(con: sqlite3.Connection, schema: str) -> None:
 
 
 def _state_5(con: sqlite3.Connection, schema: str) -> None:
-    """Format 5: remembered HEAD sizes (decision #77)."""
-    for statement in HEAD_SIZES_SCHEMA.split(";"):
+    """Format 5: remembered HEAD sizes and other computers' claims (decision #77)."""
+    for statement in (HEAD_SIZES_SCHEMA + PEER_CLAIMS_SCHEMA).split(";"):
         if statement.strip():
             con.execute(statement)
 

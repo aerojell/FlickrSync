@@ -25,6 +25,7 @@ SCALE = {
     "review": 500,
     "peer_ledger": 150_000,
     "head_sizes": 20_000,
+    "peer_claims": 100_000,
 }
 
 _WORDS = ("Hawaii", "Christmas", "Birthday", "Beach", "Garden", "Wedding", "Trip", "Snow", "School", "Party",
@@ -121,6 +122,10 @@ def fill(database: "D.Database", scale: dict = SCALE) -> None:
             ((NOW - scale["stats_days"] * 86400 + i * (86400 // per_day), int(r.random() < 0.08),
               r.randint(1 << 21, 1 << 23), r.choice((0, 0, 1, 1, 1, 2, 3)), r.randint(5, 400), r.randint(1, 50),
               r.randint(500, 20000), r.randint(200, 5000), 0) for i in range(scale["stats_days"] * per_day)))
+        con.executemany(
+            "INSERT INTO peer_claims VALUES (?,?,?)",
+            ((r.randbytes(20), r.choice(("aaaaaa", "bbbbbb", "cccccc")), NOW - r.randint(0, 43_200))
+             for _ in range(scale["peer_claims"])))
         con.executemany(
             "INSERT INTO head_sizes VALUES (?,?,?)",
             ((40_000_000_000 + i * 37, r.randint(1 << 18, 1 << 24), NOW - i) for i in range(scale["head_sizes"])))

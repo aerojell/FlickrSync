@@ -68,7 +68,7 @@ class Computer:
         self.peers = SH.PeerLedger(self.db, self.shared, cid)
         self.decisions = SH.Decisions(self.db, self.shared, cid)
         self.settings_sync = SH.SettingsSync(self.shared, cid)
-        self.claims = SH.Claims(self.shared, cid)
+        self.claims = SH.Claims(self.shared, cid, self.db)
         self.beats = SH.Heartbeats(self.shared, cid, f"machine-{cid}", "1.0")
         self.snaps = SN.SharedSnapshots(self.shared, cid, self.work, self.cat)
         self.packages = TR.Packages(self.drive, self.shared, cid, self.work)

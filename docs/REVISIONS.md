@@ -678,3 +678,15 @@ The same documents were also saved to the Flickr Uploader project.
 ## R120 · Nov 23 · "go start batch A"
 
 **Result:** Efficiency batch A built, not committed: `state.db` format 5 (`head_sizes`), other-apps read gates and chunked applies, the checksum check for replaced files, volume lookups only when needed, the drive-may-not-be-woken hook, wake-up staggering in the engine, and `flickrsync/log.py`. 27 new tests in `tests/test_efficiency_a.py` (and updates to `test_db.py`, `dbfill.py`, `test_db_budget.py`); 717 quick tests pass. Decision #77 notes the measurements.
+
+## R121 · Nov 23 · "go start batch B"
+
+**Result:** Efficiency batch B built, not committed: `peer_claims` (format 5) and incremental claim resolution (276 → 0.9 ms per settle), batched ledger writes (one append per upload instead of two), and the `tests/drivetraffic.py` helper. 14 new tests in `tests/test_efficiency_b.py`; 731 quick tests pass. Pruning is after 24 hours (longer while an older claim of ours waits), after a review found a gap in the first 12-hour version (decision #77, batch B notes).
+
+## R122 · Nov 23 · "how could i review batch b?", then questions on section 3, then "document these questions"
+
+**Result:** Docs only. The user asked how to review batch B, then for more on its five review questions. The answers found the prune window gap (fixed and tested, see the batch B review fix in decision #77) and two open suggestions (ingest down to the oldest waiting claim minus 6 hours; log a failed ledger flush). The five questions and findings are recorded in STATUS.md under *Batch B review notes*. Batch B is still not committed.
+
+## R123 · Nov 24 · "please fix the ingest-floor and ledger-failure logging"
+
+**Result:** Both fixed, not committed. Claim lines are stored with no age floor and pruned hourly from `Uploader.settle` (guarded by the oldest waiting claim); a ledger outage and its recovery are logged once each. 3 new tests (734 quick tests pass).

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from cedarwoodcommon import files
+from cedarwoodcommon.files import StreamPos, StreamRead
 from flickrcommon import exchange
 from flickrcommon.exchange import COMPUTERS_DIR, SHARED, valid_computer_id
 from flickrsync import budget
@@ -34,11 +35,14 @@ CLAIM_TTL_S = 6 * 3600  #: a claim only blocks another computer's claim made wit
 PEER_STARTED_KEEP_S = 2 * 86400  #: "upload started" rows of other computers are dropped after this
 PEER_DONE_KEEP_S = 30 * 86400  #: ... "upload finished" rows after this (the library list has them by then)
 PEER_POSITIONS_KEY = "peer_ledger_positions"
+PEER_CLAIM_POSITIONS_KEY = "peer_claim_positions"
+PEER_CLAIM_KEEP_S = 24 * 3600  #: other computers' claim rows are dropped after this, or later if one of our own claims is older (see Claims.prune)
 DECISION_POSITIONS_KEY = "decision_positions"
 FORGOTTEN_KEY = "forgotten_computers"
 MAX_FORGOTTEN = 200
 _CLAIM_KEY_RE = re.compile(r"^[0-9a-z-]{1,64}$")
 _CLAIM_FILE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.jsonl$")
+_SHA1_HEX_RE = re.compile(r"^[0-9a-f]{40}$")
 CATALOG_REREAD = "catalog-reread"  #: the claim key for the weekly full re-read (one computer does it)
 
 
@@ -186,15 +190,21 @@ class Claims:
     """"I intend to upload X" lines, one file per UTC day in ``claims/<computer>/``.
 
     ``key`` is the file's SHA-1 as 40 hex characters, or a token such as
-    ``catalog-reread``. Resolution never keeps other computers' claims in memory:
-    it streams their files and looks only at the keys being asked about.
+    ``catalog-reread``. Resolution never keeps other computers' claims in memory.
+    Without a ``database`` it streams their files each time and looks only at the keys being asked
+    about. With one (what the app uses), new claim lines are folded into ``peer_claims`` once (one
+    position per file, unchanged files not opened) and a resolution is a few indexed lookups; rows
+    are dropped after 24 hours, or later while one of our own claims is older than 18 hours (a claim
+    counts peer lines up to 6 hours before it, and ours are normally renewed at 5 hours; a paused
+    or sleeping computer can hold older ones). Both give the same answers (decision #77).
     """
 
-    def __init__(self, shared: Path, me: str):
+    def __init__(self, shared: Path, me: str, database: Optional[Database] = None):
         if not valid_computer_id(me):
             raise ValueError("bad computer ID")
         self.root = Path(shared) / CLAIMS_DIR
         self.me = me
+        self.db = database
 
     def folder(self, computer: str) -> Path:
         return self.root / computer
@@ -222,6 +232,8 @@ class Claims:
         result: Dict[str, Optional[str]] = {k: None for k in mine}
         if not mine:
             return result
+        if self.db is not None:
+            return self._resolve_table(mine, ignore, ttl, result)
         best: Dict[str, Tuple[int, str]] = {k: (t, self.me) for k, t in mine.items()}
         try:
             computers = sorted(e.name for e in os.scandir(self.root) if e.is_dir())
@@ -242,6 +254,90 @@ class Claims:
         for key, (t, c) in best.items():
             result[key] = None if c == self.me else c
         return result
+
+    # ---- the incremental table (peer_claims)
+
+    @staticmethod
+    def _key_bytes(key: str) -> bytes:
+        return bytes.fromhex(key) if _SHA1_HEX_RE.match(key) else key.encode("ascii")
+
+    def fold_in(self, floor: int = 0) -> bool:
+        """Read other computers' new claim lines into ``peer_claims``. Every line is stored (``floor`` is
+        for tests): a position moves past a line for good, and a claim of ours that is still waiting can
+        need a peer line of any age the files still hold (owners keep about 3 days). :meth:`prune` is what
+        drops rows. Returns False if the claims folder can't be listed."""
+        assert self.db is not None
+        try:
+            computers = sorted(e.name for e in os.scandir(self.root) if e.is_dir())
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        with self.db.transaction() as con:
+            try:
+                raw = json.loads(self.db.get_state(PEER_CLAIM_POSITIONS_KEY) or "{}")
+            except ValueError:
+                raw = {}
+            positions = {}
+            for k, v in (raw.items() if isinstance(raw, dict) else ()):
+                pos = StreamPos.from_json(v)
+                if pos is not None:
+                    positions[k] = pos
+            before = {k: v.as_json() for k, v in positions.items()}
+            seen = set()
+            for c in computers:
+                if c == self.me or not valid_computer_id(c) or files.is_ignored_name(c):
+                    continue
+                for path in files.list_files(self.root / c, (".jsonl",)):
+                    if not _CLAIM_FILE_RE.match(path.name):
+                        continue
+                    key = f"{c}/{path.name}"
+                    seen.add(key)
+                    rd = StreamRead(path, positions.get(key))
+                    if rd.unchanged:
+                        continue
+                    stats = files.ReadStats()
+                    end = rd.offset
+                    for rec, end in rd.lines(stats):
+                        k, t = rec.get("key"), _uint(rec.get("t"))
+                        if (not isinstance(k, str) or not _CLAIM_KEY_RE.match(k) or t is None or t < floor
+                                or rec.get("computer") != c):
+                            continue  # a line written under the wrong computer is ignored
+                        con.execute("INSERT OR IGNORE INTO peer_claims (key, computer, t) VALUES (?,?,?)",
+                                    (self._key_bytes(k), c, t))
+                    positions[key] = rd.position(end, complete=not (stats.unreadable or stats.damaged))
+            for key in list(positions):
+                if key not in seen:
+                    del positions[key]
+            after = {k: v.as_json() for k, v in positions.items()}
+            if after != before:
+                self.db.set_state(PEER_CLAIM_POSITIONS_KEY, json.dumps(after, sort_keys=True, separators=(",", ":")))
+        return True
+
+    def _resolve_table(self, mine: Mapping[str, int], ignore: Sequence[str], ttl: int,
+                       result: Dict[str, Optional[str]]) -> Dict[str, Optional[str]]:
+        assert self.db is not None
+        if not self.fold_in():
+            return result
+        skip = sorted(set(ignore))
+        extra = f" AND computer NOT IN ({','.join('?' * len(skip))})" if skip else ""
+        con = self.db.con
+        for key, claimed in mine.items():
+            row = con.execute("SELECT t, computer FROM peer_claims WHERE key = ? AND t >= ?" + extra +
+                              " ORDER BY t, computer LIMIT 1", (self._key_bytes(key), claimed - ttl, *skip)).fetchone()
+            if row is not None and (row[0], row[1]) < (claimed, self.me):
+                result[key] = row[1]
+        return result
+
+    def prune(self, now: int, oldest_own: Optional[int] = None, ttl: int = CLAIM_TTL_S) -> int:
+        """Drop other computers' claim rows older than 24 hours. ``oldest_own`` is the time of this computer's
+        oldest claim still waiting (see ``Uploader.oldest_claim_t``): rows that could still decide it are kept.
+        Returns how many were dropped."""
+        if self.db is None:
+            return 0
+        cutoff = now - PEER_CLAIM_KEEP_S
+        if oldest_own is not None:
+            cutoff = min(cutoff, oldest_own - ttl)
+        with self.db.transaction() as con:
+            return con.execute("DELETE FROM peer_claims WHERE t < ?", (cutoff,)).rowcount
 
     def clean(self, now: int) -> int:
         """Delete this computer's own claim files older than 2 days. Returns how many."""

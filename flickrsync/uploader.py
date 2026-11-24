@@ -33,6 +33,7 @@ from cedarwoodcommon import files as cfiles
 from flickrcommon import exchange
 from flickrcommon import flickrclient as fc
 from flickrsync import flickr, heic, scanner, stats, strip
+from flickrsync import log as _log
 from flickrsync.db import EVENT, FORMAT, KIND, LEVEL, REASON, STATUS, Database
 from flickrsync.matcher import Matcher
 from flickrsync.parallel import Job, Parallelism, SpeedLimiter, Throttled
@@ -46,6 +47,8 @@ RETRY_FIRST_S = 60
 RETRY_LAST_S = 3600
 DEFERRED_S = 300  #: a file on a drive that doesn't answer is looked at again after this long
 LEDGER_BACKLOG = 500
+PRUNE_CLAIMS_S = 3600  #: other computers' old claim rows are dropped this often
+LEDGER_BATCH_S = 10  #: "upload finished" and "failed" lines are written at most this often (decision #77)
 RECOVER_WAIT_S = 30 * 60  #: an interrupted upload not yet in the library list may still be on its way to appearing
 RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this long goes to Problems
 HASH_CHUNK = 1 << 20
@@ -155,6 +158,9 @@ def _short(text: object) -> str:
     return " ".join(str(text).split())[:MESSAGE_MAX]
 
 
+log = _log.get("uploader")
+
+
 class Uploader:
     def __init__(self, database: Database, matcher: Matcher, client: Any, claims: Claims,
                  ledger: exchange.LedgerWriter, computer_id: str, computer_name: str,
@@ -184,7 +190,10 @@ class Uploader:
         self._timing: Dict[int, Tuple[int, int]] = {}  # file id -> (hash ms, check ms), for files claimed ahead
         self._ready: List[int] = []
         self._retry: Dict[int, Tuple[int, int]] = {}  # file id -> (not before, tries)
-        self._backlog: List[exchange.LedgerLine] = []
+        self._backlog: List[exchange.LedgerLine] = []  # lines waiting to be written (batched, or the folder was busy)
+        self._ledger_t = clock()  # when the ledger was last written
+        self._ledger_down = False  # the last write failed (so one line is logged per outage)
+        self._pruned_t: Optional[int] = None
         self._inflight: Set[int] = set()
         self.block: Optional[str] = None  #: set when Flickr says the login failed or the account is full
 
@@ -248,25 +257,51 @@ class Uploader:
             vol=row.vol or "unknown", path=row.rel_path, **kw)
 
     def _write_ledger(self, line: exchange.LedgerLine) -> None:
-        """Append a line; one the shared folder won't take now waits (bounded) and is retried."""
+        """Queue a ``done`` or ``fail`` line. Lines are written together at most every ``LEDGER_BATCH_S``
+        seconds, with the next ``start`` line, and by :meth:`flush_ledger` (the engine calls it every few
+        seconds and at shutdown). One the shared folder won't take waits (bounded) and is retried."""
+        with self._lock:
+            if len(self._backlog) >= LEDGER_BACKLOG:
+                del self._backlog[0]
+            self._backlog.append(line)
+            self.flush_ledger(force=False)
+
+    def flush_ledger(self, force: bool = True) -> int:
+        """Write the queued ledger lines in one append. With ``force=False`` only if ``LEDGER_BATCH_S``
+        seconds have passed since the last write. Returns how many are still waiting."""
+        with self._lock:
+            if self._backlog and (force or self._clock() - self._ledger_t >= LEDGER_BATCH_S):
+                try:
+                    self.ledger.append(list(self._backlog))
+                except OSError as exc:  # kept; tried again next time
+                    if not self._ledger_down:
+                        log.info("the ledger can't be written (%s); %d lines wait", _short(exc), len(self._backlog))
+                    self._ledger_down = True
+                else:
+                    self._backlog.clear()
+                    self._ledger_t = self._clock()
+                    self._ledger_written()
+            return len(self._backlog)
+
+    def _write_start(self, line: exchange.LedgerLine) -> None:
+        """Write the ``start`` line (raises ``OSError`` if it can't be, and then nothing is uploaded), together
+        with the queued lines, which come first so the history stays in order."""
         with self._lock:
             try:
-                self.ledger.append([line])
-            except OSError:
-                if len(self._backlog) >= LEDGER_BACKLOG:
-                    del self._backlog[0]
-                self._backlog.append(line)
+                self.ledger.append([*self._backlog, line])
+            except OSError as exc:
+                if not self._ledger_down:
+                    log.info("the ledger can't be written (%s); no upload starts until it can", _short(exc))
+                self._ledger_down = True
+                raise
+            self._backlog.clear()
+            self._ledger_t = self._clock()
+            self._ledger_written()
 
-    def flush_ledger(self) -> int:
-        """Retry ledger lines that couldn't be written. Returns how many are still waiting."""
-        with self._lock:
-            while self._backlog:
-                try:
-                    self.ledger.append([self._backlog[0]])
-                except OSError:
-                    break
-                del self._backlog[0]
-            return len(self._backlog)
+    def _ledger_written(self) -> None:
+        if self._ledger_down:
+            self._ledger_down = False
+            log.info("the ledger can be written again; %d lines are waiting", len(self._backlog))
 
     def clear_block(self) -> None:
         """After the user fixed the login or freed space on the account."""
@@ -357,6 +392,7 @@ class Uploader:
     def settle(self, now: int, *, limit: int = READY_MAX) -> SettleResult:
         result = SettleResult()
         wait = int(self.setting("claim_wait_min")) * 60
+        self._prune_claims(now)
         try:
             old = self._rows(f"f.status = {STATUS.CLAIMED} AND f.status_t <= ?", (now - RENEW_S,), 100)
             if old:
@@ -396,6 +432,21 @@ class Uploader:
 
     def _claim_t(self, file_id: int) -> int:
         return self.db.con.execute("SELECT status_t FROM files WHERE id = ?", (file_id,)).fetchone()[0]
+
+    def _prune_claims(self, now: int) -> None:
+        """Hourly: drop other computers' old claim rows, keeping what our oldest waiting claim still needs."""
+        if self._pruned_t is not None and now - self._pruned_t < PRUNE_CLAIMS_S:
+            return
+        self._pruned_t = now
+        try:
+            self.claims.prune(now, self.oldest_claim_t())
+        except Exception as exc:  # housekeeping must never stop uploads
+            log.warning("pruning the claim table failed: %s", _short(exc))
+
+    def oldest_claim_t(self) -> Optional[int]:
+        """When our oldest claim still waiting to settle was made (``Claims.prune`` keeps the rows it needs)."""
+        row = self.db.con.execute("SELECT min(status_t) FROM files WHERE status = ?", (STATUS.CLAIMED,)).fetchone()
+        return row[0]
 
     def ready_count(self) -> int:
         with self._lock:
@@ -443,7 +494,7 @@ class Uploader:
 
     def upload_next(self, now: int, *, on_progress: Optional[Callable[[int], None]] = None) -> UploadResult:
         """Start the next ready file that the limits allow and finish it. Safe to call from several threads."""
-        self.flush_ledger()
+        self.flush_ledger(force=False)
         if self.block is not None:
             return UploadResult("paused", message=self.block)
         why = self._pause_reason()
@@ -515,7 +566,7 @@ class Uploader:
         is_heic = row.fmt == FORMAT.heic
         self._set(fid, now, STATUS.UPLOADING)
         try:
-            self.ledger.append([self._line("start", row, now, conv="heic-jpeg" if is_heic else None)])
+            self._write_start(self._line("start", row, now, conv="heic-jpeg" if is_heic else None))
         except OSError as exc:  # no history entry, no upload
             self._set(fid, now, STATUS.CLAIMED)
             self._put_back(fid)
