@@ -16,7 +16,7 @@ Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: d
 
 ### Waiting on you
 - **Push** `f91d1a4`.
-- **`FOR-OTHER-APPS.md` line 381 is now wrong.** It says people-tag removal "doesn't apply to PNG", but since decision #84 it covers JPEG, PNG and TIFF. That file is the shared spec (change only by its *Versions* rules, and `spec/v1/FOR-OTHER-APPS.md` must stay identical), so it needs your go. `PLAN.md` line 318 had the same wording and is fixed.
+- *(Done 24 Nov, not committed.)* `FOR-OTHER-APPS.md` 11.6 now says people-tag removal covers JPEG, PNG and TIFF and that IPTC keywords are not changed (a v1.6 clarification; no format change). `spec/v1/FOR-OTHER-APPS.md` is the same file.
 - **People data not covered by the removal:** IPTC keywords in a JPEG's Photoshop (APP13) segment or a TIFF's IPTC/Photoshop tags, and data after the end of the image. Documented in `strip.py` and decision #70. Say if you want these covered (safety rule 13).
 - **Review finding 9:** `flickrsync/uploader.py` `_LOGIN` error codes (7 to 10, 95, 99) are unverified, and code 0 from an unparseable reply is treated as transient and retried forever. A wrong code pauses all uploads for one file's rejection. Needs the real Flickr codes.
 

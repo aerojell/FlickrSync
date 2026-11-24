@@ -754,3 +754,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R139 · Nov 24 · "clean up status.md and find any outstanding issues"
 
 **Result:** `STATUS.md` rewritten from 260 lines to a short current page: where we are, next steps, outstanding issues (waiting on the user, built but not wired by owner step, to verify on the real services, environment gaps, known limits), a one-table build history with commits and decisions, spec changes, and the setup. The step-by-step build prose it replaced is in git history and in `DECISIONS.md`. Found: `FOR-OTHER-APPS.md` line 381 still says PNG isn't cleaned (needs the user's go; `PLAN.md` line 318 fixed), `README.md` is still the handoff-kit text, the slow tests hadn't run since the code review fixes, and nothing has run on a real Python 3.10.
+
+## R140 · Nov 24 · "spec wording next"
+
+**Result:** `FOR-OTHER-APPS.md` 11.6 and its change list updated (decision #87); `spec/v1/FOR-OTHER-APPS.md` copied; the 25 contract tests pass. Not committed.

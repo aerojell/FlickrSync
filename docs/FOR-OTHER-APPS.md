@@ -376,9 +376,9 @@ FlickrSync publishes nothing like this, because it hashes only files it's about 
 With **Remove people tags from uploads** on (the default; a shared setting), FlickrSync removes these from the copy it sends to Flickr, in memory, without touching your file:
 - XMP face regions: `mwg-rs:Regions` (Lightroom, digiKam, Picasa and others) and `MP:RegionInfo` (Windows Photo Gallery)
 - XMP person fields: `Iptc4xmpExt:PersonInImage`, and keyword branches under `People|` / `People/` in `lr:hierarchicalSubject` and `digiKam:TagsList`
-- If the XMP can't be parsed safely, the whole XMP block is dropped. EXIF (date, camera, GPS) is kept.
+- If the XMP can't be parsed safely, the whole XMP block is dropped (in a PNG or TIFF it is replaced by an empty packet). EXIF (date, camera, GPS) is kept.
 
-This applies to JPEG uploads, including HEIC converted to JPEG. It doesn't apply to PNG, GIF or videos, which rarely carry face data. The `flickrsync:sha1=` tag still uses the fingerprint of your **original** file.
+This applies to JPEG, PNG and TIFF uploads, including HEIC converted to JPEG. In a PNG or TIFF the XMP is replaced in place by the cleaned packet, padded to the same size, so the file keeps its size. It doesn't apply to GIF or videos, which rarely carry face data. IPTC keywords and other metadata outside the XMP are not changed. The `flickrsync:sha1=` tag still uses the fingerprint of your **original** file.
 
 ### 11.7 Reading FlickrSync's drive file lists
 
@@ -572,3 +572,4 @@ If your app is built first, there's no snapshot or ledger yet. Read the library 
 - **v1.4 (21 Nov 2026):** two gaps found while building, fixed before any app wrote these files. `forget_computer` decision lines name the hidden computer in a new `forget` field, because `computer` is always the writer (4.3). Pairing polls can also answer `denied` and `expired` (12.2). `v` stays 1.
 - **v1.5 (21 Nov 2026):** a lookup can answer `skipped` with the reason `possible_match` and the candidates in `flickr_ids`, for users who chose to skip uncertain matches instead of reviewing them (12.4). Additive, so `v` stays 1.
 - **v1.6 (23 Nov 2026):** efficiency changes found in a whole-project review (decision #77). Guidance and limits only; no file format changes, so `v` and `meta.format_minor` stay as they are. The ledger's `done`, `fail` and `match` lines may be written up to about 10 seconds late (4.2). The library snapshot (4.4) and each drive file list (11.7) are written at most once a week instead of once a day. FlickrSync skips unchanged app files (6). Retention guidance for `moved` and `deleted-local` (11.3, 11.4). Local API: at most 200 unknown files checked per call, a 30-second cache that uploads never use, lookups at low priority, one waiting change-feed call per app (12.4, 12.7).
+- **v1.6 (24 Nov 2026, clarification):** 11.6 now says people-tag removal also applies to PNG and TIFF uploads (the XMP is replaced in place at the same size), which FlickrSync does since decision #84, and that IPTC keywords are not changed. No file format or API changed, so `v`, `user_version` and `meta.format_minor` stay as they are.
