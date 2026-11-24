@@ -144,6 +144,15 @@ class HeavyGateTest(unittest.TestCase):
         self.assertEqual(self.engine.tick("catalog"), ["heavy"])
         self.assertIsNone(job.held_since)  # forgotten once it has run
 
+    def test_make_due_doesnt_skip_the_battery_hold(self):
+        job = self.job("heavy", heavy=True, overdue_s=3600)
+        self.engine.make_due("heavy")  # before it was ever held: next_t is 0, which must not count as "due since 1970"
+        self.assertEqual(self.engine.tick("catalog"), [])
+        self.assertEqual(job.held_since, self.clock.t)
+        self.clock.t += 31
+        self.plugged = True
+        self.assertEqual(self.engine.tick("catalog"), ["heavy"])
+
     def test_the_wait_counts_from_when_the_job_was_due_not_from_each_look(self):
         job = self.job("heavy", heavy=True, overdue_s=300)
         self.assertEqual(self.engine.tick("catalog"), [])

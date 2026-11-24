@@ -193,6 +193,8 @@ class Uploader:
         self._backlog: List[exchange.LedgerLine] = []  # lines waiting to be written (batched, or the folder was busy)
         self._ledger_t = clock()  # when the ledger was last written
         self._ledger_down = False  # the last write failed (so one line is logged per outage)
+        self._ledger_dropped = 0  # lines lost to a full queue since the last write
+        self._ledger_io = threading.Lock()  # one ledger write at a time; never taken while holding ``_lock`` first
         self._pruned_t: Optional[int] = None
         self._inflight: Set[int] = set()
         self.block: Optional[str] = None  #: set when Flickr says the login failed or the account is full
@@ -262,43 +264,64 @@ class Uploader:
         seconds and at shutdown). One the shared folder won't take waits (bounded) and is retried."""
         with self._lock:
             if len(self._backlog) >= LEDGER_BACKLOG:
-                del self._backlog[0]
+                # A full queue loses a ``fail`` line first (the least useful); only if there is none, the oldest.
+                drop = next((i for i, queued in enumerate(self._backlog) if queued.e == "fail"), 0)
+                lost = self._backlog.pop(drop)
+                self._ledger_dropped += 1
+                if self._ledger_dropped == 1:
+                    log.warning("the ledger queue is full; dropping a '%s' line (more drops are not logged "
+                                "until the ledger is written again)", lost.e)
             self._backlog.append(line)
-            self.flush_ledger(force=False)
+        self.flush_ledger(force=False)
 
     def flush_ledger(self, force: bool = True) -> int:
         """Write the queued ledger lines in one append. With ``force=False`` only if ``LEDGER_BATCH_S``
-        seconds have passed since the last write. Returns how many are still waiting."""
-        with self._lock:
-            if self._backlog and (force or self._clock() - self._ledger_t >= LEDGER_BATCH_S):
-                try:
-                    self.ledger.append(list(self._backlog))
-                except OSError as exc:  # kept; tried again next time
+        seconds have passed since the last write. Returns how many are still waiting.
+
+        The write to the shared folder happens outside ``self._lock``, so a stalled Google Drive folder
+        can't hold up the upload workers; ``_ledger_io`` keeps two writers from sending the same lines."""
+        with self._ledger_io:
+            with self._lock:
+                if not self._backlog or not (force or self._clock() - self._ledger_t >= LEDGER_BATCH_S):
+                    return len(self._backlog)
+                lines = list(self._backlog)
+            try:
+                self.ledger.append(lines)
+            except OSError as exc:  # kept; tried again next time
+                with self._lock:
                     if not self._ledger_down:
                         log.info("the ledger can't be written (%s); %d lines wait", _short(exc), len(self._backlog))
                     self._ledger_down = True
-                else:
-                    self._backlog.clear()
-                    self._ledger_t = self._clock()
-                    self._ledger_written()
+                    return len(self._backlog)
+            return self._written(lines)
+
+    def _written(self, lines: List[exchange.LedgerLine]) -> int:
+        """These lines are in the ledger: forget them (by identity, since the queue may have changed)."""
+        with self._lock:
+            done = {id(x) for x in lines}
+            self._backlog = [x for x in self._backlog if id(x) not in done]
+            self._ledger_t = self._clock()
+            self._ledger_written()
             return len(self._backlog)
 
     def _write_start(self, line: exchange.LedgerLine) -> None:
         """Write the ``start`` line (raises ``OSError`` if it can't be, and then nothing is uploaded), together
         with the queued lines, which come first so the history stays in order."""
-        with self._lock:
+        with self._ledger_io:
+            with self._lock:
+                queued = list(self._backlog)
             try:
-                self.ledger.append([*self._backlog, line])
+                self.ledger.append([*queued, line])
             except OSError as exc:
-                if not self._ledger_down:
-                    log.info("the ledger can't be written (%s); no upload starts until it can", _short(exc))
-                self._ledger_down = True
+                with self._lock:
+                    if not self._ledger_down:
+                        log.info("the ledger can't be written (%s); no upload starts until it can", _short(exc))
+                    self._ledger_down = True
                 raise
-            self._backlog.clear()
-            self._ledger_t = self._clock()
-            self._ledger_written()
+            self._written(queued)
 
     def _ledger_written(self) -> None:
+        self._ledger_dropped = 0
         if self._ledger_down:
             self._ledger_down = False
             log.info("the ledger can be written again; %d lines are waiting", len(self._backlog))
@@ -581,7 +604,7 @@ class Uploader:
                 fileobj, size, filename, ctype = conv.data, conv.size, conv.filename, "image/jpeg"
                 title = os.path.splitext(row.name)[0]
             else:
-                stream = strip.open_for_upload(row.path, bool(self.setting("strip_people")) and row.fmt == FORMAT.jpg)
+                stream = strip.open_for_upload(row.path, bool(self.setting("strip_people")))
                 fileobj, size, filename, title = stream, stream.size, row.name, None
                 ctype = _CONTENT_TYPE.get(_FORMAT_NAME.get(row.fmt, ""), "application/octet-stream")
             params = flickr.upload_params(privacy=self.setting("privacy"), tags=self.setting("tags"),

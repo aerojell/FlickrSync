@@ -138,6 +138,17 @@ class Making(Base):
             B.verify_zip(path, self.data / "backups")
 
 
+class SameMinute(Base):
+    def test_two_backups_in_one_minute_keep_both(self):
+        first = self.b.backup(T0, "manual")
+        self.write(1)
+        second = self.b.backup(T0 + 5, "update")
+        self.assertEqual((first.status, second.status), ("backed_up", "backed_up"))
+        self.assertNotEqual(first.name, second.name)
+        self.assertEqual(len(self.zips()), 2)
+        self.assertEqual(len(self.b.backups()), 2)
+
+
 class Failing(Base):
     def test_a_backup_that_fails_its_check_is_deleted_and_tried_again(self):
         real = B.copy_database
@@ -290,6 +301,16 @@ class Thinning(Base):
                 m["backups"][name] = dict(entry, t=t)
         (folder / "template.bin").unlink()
         self.b._save_manifest(m)
+
+    def test_a_pinned_backup_survives_retention(self):
+        self.make(days=40, per_day=3)
+        oldest = min(self.b.backups(), key=lambda i: i.t)
+        self.b.pin([oldest.name])
+        removed = self.b.apply_retention(T0 + 40 * DAY)
+        self.assertNotIn(oldest.name, removed)
+        self.assertTrue(oldest.path.exists())
+        self.b.pin(())
+        self.assertIn(oldest.name, self.b.apply_retention(T0 + 40 * DAY))
 
     def test_eight_recent_seven_daily_four_weekly(self):
         self.make(days=40, per_day=3)

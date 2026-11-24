@@ -249,7 +249,8 @@ class Engine:
             if self.heavy_ok(job.held_since, job.overdue_s, t):
                 return False
             if job.held_since is None:
-                job.held_since = job.next_t if job.next_t is not None else t
+                # Held since it was due; a job made due by ``make_due`` (next_t 0) is held since now.
+                job.held_since = job.next_t if job.next_t else (t if t is not None else self._now())
             return True
         return False
 

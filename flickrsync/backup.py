@@ -25,7 +25,7 @@ import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set
 
 from cedarwoodcommon import files
 from flickrsync import log as _log
@@ -237,6 +237,7 @@ class Backups:
         self._on_event = on_event
         self.folder = self.data / BACKUP_DIR
         self._lock = threading.Lock()
+        self._pinned: Set[str] = set()  # see :meth:`pin`
         self._watch: Optional[sqlite3.Connection] = None  #: long-lived, read-only: sees other connections' commits
         self._sig: Optional[tuple] = None  #: what changed-ness was measured against at the last good backup
 
@@ -414,7 +415,11 @@ class Backups:
         self.folder.mkdir(parents=True, exist_ok=True)
         work = self.folder / f"~work-{secrets.token_hex(4)}"
         work.mkdir()
-        name = f"flickrsync-backup-{self.computer}-{_stamp(now)}.zip"
+        stamp_t = int(now)
+        name = f"flickrsync-backup-{self.computer}-{_stamp(stamp_t)}.zip"
+        while (self.folder / name).exists():  # names have minute resolution; never replace a backup
+            stamp_t += 60
+            name = f"flickrsync-backup-{self.computer}-{_stamp(stamp_t)}.zip"
         tmp_zip = self.folder / f"~{name}.{secrets.token_hex(4)}.tmp"
         try:
             members: Dict[str, Path] = {}
@@ -473,11 +478,15 @@ class Backups:
         except Exception as exc:  # thinning must never undo a good backup
             log.warning("retention failed: %s", exc)
 
+    def pin(self, names: Iterable[str]) -> None:
+        """Backups that retention must leave alone for now (a restore is about to use them). ``pin(())`` clears."""
+        self._pinned = set(names)
+
     def apply_retention(self, now: int) -> List[str]:
         """8 recent, 7 daily, 4 weekly; the two newest are never removed; then the size cap. Returns the names
         removed. Only our own files named like backups are touched."""
         infos = self.backups()
-        keep = {i.name for i in infos[:max(KEEP_RECENT, PROTECT_NEWEST)]}
+        keep = {i.name for i in infos[:max(KEEP_RECENT, PROTECT_NEWEST)]} | self._pinned
         seen_days, seen_weeks = [], []
         for i in infos:
             d = self._day(i.t)
@@ -494,7 +503,7 @@ class Backups:
         cap = int(self._get("backup_cap_mb")) * 1024 * 1024
         left = [i for i in infos if i.name in keep]
         total = sum(i.size for i in left)
-        protected = {i.name for i in infos[:PROTECT_NEWEST]}
+        protected = {i.name for i in infos[:PROTECT_NEWEST]} | self._pinned
         for i in reversed(left):  # oldest first
             if total <= cap:
                 break

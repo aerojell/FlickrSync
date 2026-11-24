@@ -4,6 +4,7 @@ import os
 import struct
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 import support  # noqa: F401  (makes the repository importable)
@@ -183,7 +184,8 @@ class OpenForUpload(Base):
             self.assertEqual(read_all(up), path.read_bytes())
 
     def test_other_file_types_are_sent_as_they_are(self):
-        for name, data in (("a.png", b"\x89PNG\r\n\x1a\n" + b"Regions" * 50), ("a.mp4", b"\x00\x00\x00\x18ftypmp42" + b"x" * 40),
+        make_png(self.dir / "a.png")  # a PNG with no XMP at all
+        for name, data in (("a.png", (self.dir / "a.png").read_bytes()), ("a.mp4", b"\x00\x00\x00\x18ftypmp42" + b"x" * 40),
                            ("a.txt", b"")):
             p = self.dir / name
             p.write_bytes(data)
@@ -261,6 +263,167 @@ class OpenForUpload(Base):
         _, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
         self.assertLess(peak, 1_000_000)
+
+
+# ------------------------------------------------------------------ PNG and TIFF
+
+def png_chunk(ctype: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", zlib.crc32(ctype + data) & 0xFFFFFFFF)
+
+
+def itxt(text: bytes, compressed=False) -> bytes:
+    body = zlib.compress(text) if compressed else text
+    return b"XML:com.adobe.xmp\x00" + bytes([1 if compressed else 0, 0]) + b"\x00\x00" + body
+
+
+def make_png(path, xmp_chunk=None, after_idat=False):
+    ihdr = png_chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 0, 0, 0, 0))
+    idat = png_chunk(b"IDAT", zlib.compress(b"\x00" * 20))
+    text = png_chunk(b"tEXt", b"Software\x00TestCam")
+    parts = ([strip.PNG_SIG, ihdr, text] + ([] if after_idat else [xmp_chunk or b""]) + [idat] +
+             ([xmp_chunk or b""] if after_idat else []) + [png_chunk(b"IEND", b"")])
+    Path(path).write_bytes(b"".join(parts))
+    return path
+
+
+def png_chunks(data: bytes):
+    pos, out = len(strip.PNG_SIG), []
+    while pos < len(data):
+        n = struct.unpack(">I", data[pos:pos + 4])[0]
+        ctype, body = data[pos + 4:pos + 8], data[pos + 8:pos + 8 + n]
+        crc = struct.unpack(">I", data[pos + 8 + n:pos + 12 + n])[0]
+        out.append((ctype, body, crc == zlib.crc32(ctype + body) & 0xFFFFFFFF))
+        pos += 12 + n
+    return out
+
+
+def make_tiff(path, packet: bytes, endian="<", big=False, pad=40):
+    """One IFD with an image width and the XMP tag (700), the packet stored after the IFD."""
+    e = endian
+    if big:
+        head = (b"II" if e == "<" else b"MM") + struct.pack(e + "HHHQ", 43, 8, 0, 16)
+        ifd_len = 8 + 2 * 20 + 8
+        data_off = 16 + ifd_len + pad
+        entries = [struct.pack(e + "HHQQ", 256, 4, 1, 4), struct.pack(e + "HHQQ", 700, 7, len(packet), data_off)]
+        ifd = struct.pack(e + "Q", len(entries)) + b"".join(entries) + struct.pack(e + "Q", 0)
+    else:
+        head = (b"II" if e == "<" else b"MM") + struct.pack(e + "HI", 42, 8)
+        ifd_len = 2 + 2 * 12 + 4
+        data_off = 8 + ifd_len + pad
+        entries = [struct.pack(e + "HHII", 256, 4, 1, 4), struct.pack(e + "HHII", 700, 7, len(packet), data_off)]
+        ifd = struct.pack(e + "H", len(entries)) + b"".join(entries) + struct.pack(e + "I", 0)
+    Path(path).write_bytes(head + ifd + b"\xaa" * pad + packet + b"\xbb" * 50)
+    return Path(path), data_off
+
+
+class PngTiff(Base):
+    PEOPLE = xmp(KEEP + REGIONS)
+
+    def upload(self, path, chunk=7000, **kw):
+        out = b""
+        with strip.open_for_upload(path, **kw) as up:
+            while True:
+                piece = up.read(chunk)
+                if not piece:
+                    break
+                out += piece
+            return out, up.size, up.changed
+
+    def test_png_itxt_people_removed_in_place_with_the_same_size_and_valid_checksums(self):
+        path = make_png(self.dir / "a.png", png_chunk(b"iTXt", itxt(self.PEOPLE)))
+        original = path.read_bytes()
+        out, size, changed = self.upload(path)
+        self.assertTrue(changed)
+        self.assertEqual((len(out), size), (len(original), len(original)))
+        self.assertNotIn(b"Alice", out)
+        self.assertIn(b"TestCam", out)
+        before, after = png_chunks(original), png_chunks(out)
+        self.assertTrue(all(ok for _, _, ok in after))
+        self.assertEqual([(t, len(b)) for t, b, _ in before], [(t, len(b)) for t, b, _ in after])
+        self.assertEqual([x for x in before if x[0] != b"iTXt"], [x for x in after if x[0] != b"iTXt"])
+        self.assertEqual(path.read_bytes(), original)  # the file itself is never touched
+        cleaned = [b for t, b, _ in after if t == b"iTXt"][0]
+        self.assertIn(b"<xmp:Rating>4</xmp:Rating>", cleaned)
+        self.assertEqual(self.upload(path, chunk=5)[0], out)  # tiny reads cross the patch borders
+
+    def test_png_xmp_after_the_image_data_is_cleaned_too(self):
+        path = make_png(self.dir / "b.png", png_chunk(b"iTXt", itxt(self.PEOPLE)), after_idat=True)
+        out, _, changed = self.upload(path)
+        self.assertTrue(changed)
+        self.assertNotIn(b"Alice", out)
+
+    def test_png_without_people_is_sent_as_it_is(self):
+        path = make_png(self.dir / "c.png", png_chunk(b"iTXt", itxt(xmp(KEEP))))
+        out, _, changed = self.upload(path)
+        self.assertFalse(changed)
+        self.assertEqual(out, path.read_bytes())
+
+    def test_png_with_a_compressed_xmp_chunk_gets_an_empty_uncompressed_one(self):
+        path = make_png(self.dir / "d.png", png_chunk(b"iTXt", itxt(self.PEOPLE, compressed=True)))
+        out, size, changed = self.upload(path)
+        self.assertTrue(changed)
+        self.assertEqual(size, len(path.read_bytes()))
+        chunk = [b for t, b, ok in png_chunks(out) if t == b"iTXt"][0]
+        self.assertEqual(chunk[len(b"XML:com.adobe.xmp\x00"):][:2], b"\x00\x00")  # no longer compressed
+        self.assertNotIn(b"Alice", chunk)
+        self.assertTrue(all(ok for _, _, ok in png_chunks(out)))
+
+    def test_png_ztxt_xmp_becomes_a_harmless_private_chunk(self):
+        data = b"XML:com.adobe.xmp\x00\x00" + zlib.compress(self.PEOPLE)
+        path = make_png(self.dir / "e.png", png_chunk(b"zTXt", data))
+        out, size, changed = self.upload(path)
+        self.assertTrue(changed)
+        self.assertEqual(size, len(path.read_bytes()))
+        kinds = {t: b for t, b, ok in png_chunks(out)}
+        self.assertNotIn(b"zTXt", kinds)
+        self.assertEqual(set(kinds[b"prVt"]), {0})
+        self.assertTrue(all(ok for _, _, ok in png_chunks(out)))
+
+    def test_png_that_is_cut_short_raises(self):
+        path = make_png(self.dir / "f.png", png_chunk(b"iTXt", itxt(self.PEOPLE)))
+        path.write_bytes(path.read_bytes()[:60])
+        with self.assertRaises(strip.StripError):
+            strip.open_for_upload(path)
+
+    def test_png_is_untouched_when_people_removal_is_off(self):
+        path = make_png(self.dir / "g.png", png_chunk(b"iTXt", itxt(self.PEOPLE)))
+        out, _, changed = self.upload(path, remove_people=False)
+        self.assertFalse(changed)
+        self.assertEqual(out, path.read_bytes())
+
+    def test_tiff_xmp_cleaned_in_place_in_every_flavour(self):
+        for endian in ("<", ">"):
+            for big in (False, True):
+                with self.subTest(endian=endian, big=big):
+                    path, off = make_tiff(self.dir / f"t{endian == '<'}{big}.tif", self.PEOPLE, endian, big)
+                    original = path.read_bytes()
+                    out, size, changed = self.upload(path, chunk=9)
+                    self.assertTrue(changed)
+                    self.assertEqual((len(out), size), (len(original), len(original)))
+                    self.assertNotIn(b"Alice", out)
+                    self.assertIn(b"TestCam", out)
+                    self.assertEqual(out[:off], original[:off])  # nothing before the XMP changed
+                    self.assertEqual(out[off + len(self.PEOPLE):], original[off + len(self.PEOPLE):])
+                    self.assertEqual(path.read_bytes(), original)
+
+    def test_tiff_with_unparseable_xmp_gets_an_empty_packet_of_the_same_size(self):
+        path, _ = make_tiff(self.dir / "u.tif", b"<not xml " + b"Alice" * 20)
+        out, size, changed = self.upload(path)
+        self.assertTrue(changed)
+        self.assertEqual(size, len(path.read_bytes()))
+        self.assertNotIn(b"Alice", out)
+
+    def test_tiff_without_people_is_sent_as_it_is(self):
+        path, _ = make_tiff(self.dir / "v.tif", xmp(KEEP))
+        out, _, changed = self.upload(path)
+        self.assertFalse(changed)
+        self.assertEqual(out, path.read_bytes())
+
+    def test_a_damaged_tiff_raises(self):
+        path, _ = make_tiff(self.dir / "w.tif", self.PEOPLE)
+        path.write_bytes(path.read_bytes()[:20])
+        with self.assertRaises(strip.StripError):
+            strip.open_for_upload(path)
 
 
 if __name__ == "__main__":

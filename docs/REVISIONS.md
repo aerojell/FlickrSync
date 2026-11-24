@@ -734,3 +734,11 @@ The same documents were also saved to the Flickr Uploader project.
 ## R134 · Nov 24 · "prepare plan for 7", then "go"
 
 **Result:** Step 7 built, not committed. `flickrsync/stats.py` gains `ActivityClock` (writes `activity_hours`), `Estimator` and `Estimate` (the time to finish, range, drives not plugged in, uploaded per day). 51 new tests in `tests/test_stats.py` (one slow full-scale timing test); 939 quick tests pass. PLAN.md (*Upload statistics and time estimate*, build order) and decision #82 are updated.
+
+## R135 · Nov 24 · "create plan for step 8", then "go"
+
+**Result:** Step 8 planned in five parts (8a setupcheck, 8b autostart, 8c start-up files and `__main__`, 8d `services.py` wiring, 8e end-to-end test), with all non-HTTP wiring from steps 5 to 7 moved into it. PLAN.md (build order, Files, Storage: `setup.json`) and decision #83 are updated. No code yet.
+
+## R136 · Nov 24 · "fix all nine" (code review findings)
+
+**Result:** Eight of the nine findings fixed (decision #84), with 19 new tests; 958 quick tests pass. `strip.py` now covers PNG and TIFF; `recovery.py` (unreadable vs damaged, offline folders don't hold recovery up, `pin` during the safety backup), `uploader.py` (ledger written outside the lock, drops `fail` first and logs), `engine.py` (`make_due` and the battery hold), `backup.py` (unique names, `pin`). The ninth (automatic parallelism never above 2 at the start) is the documented rule of decision #73, so it is left as it is and the choice is the user's.

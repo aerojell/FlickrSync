@@ -29,7 +29,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Collection, Dict, List, Optional, Set, Tuple
 
 from cedarwoodcommon import files
 from flickrcommon import exchange
@@ -100,10 +100,8 @@ def _check_db(path: Path, known_version: int) -> Tuple[str, str]:
         finally:
             con.close()
     except sqlite3.OperationalError as exc:
-        text = str(exc).lower()
-        if "locked" in text or "busy" in text:
-            return UNREADABLE, "in use by another program"
-        return DAMAGED, str(exc)[:120]
+        # "disk I/O error", "unable to open", "readonly" and "locked" say nothing about the file's contents.
+        return UNREADABLE, str(exc)[:120] or "in use by another program"
     except sqlite3.DatabaseError as exc:
         return DAMAGED, str(exc)[:120]
 
@@ -611,8 +609,11 @@ def request_full_rescan(db: Database) -> int:
         return con.execute("UPDATE folders SET scan_t = NULL").rowcount
 
 
-def rescan_pending(db: Database) -> bool:
-    return db.con.execute("SELECT 1 FROM folders WHERE scan_t IS NULL LIMIT 1").fetchone() is not None
+def rescan_pending(db: Database, online_folders: Optional[Collection[int]] = None) -> bool:
+    """Is a folder still waiting for its full scan? A folder that can't be scanned now (``online_folders`` is the
+    ids that can; ``None`` means all) doesn't count: it is scanned in full whenever its drive comes back."""
+    rows = db.con.execute("SELECT id FROM folders WHERE scan_t IS NULL").fetchall()
+    return any(online_folders is None or row[0] in online_folders for row in rows)
 
 
 class Recovery:
@@ -710,14 +711,15 @@ class Recovery:
             log.warning("the snapshot couldn't be imported (%s); the library list is read from Flickr", exc)
             r.catalog = "rebuild"
 
-    def finish(self, db: Database, *, shared: Optional[Path], me: str, now: int) -> bool:
+    def finish(self, db: Database, *, shared: Optional[Path], me: str, now: int,
+               online_folders: Optional[Collection[int]] = None) -> bool:
         """Call now and then (the engine's tick). When every folder has been scanned again, the ledger is replayed
         once more, for files the backup had never seen, and recovery is complete. Returns True when nothing is
-        pending."""
+        pending. Folders not in ``online_folders`` (an unplugged drive) don't hold recovery up; ``None`` means all."""
         r = self.report
         if r is None or not r.pending:
             return True
-        if "catalog" in r.pending or ("rescan" in r.pending and (not r.rescan_requested or rescan_pending(db))):
+        if "catalog" in r.pending or ("rescan" in r.pending and (not r.rescan_requested or rescan_pending(db, online_folders))):
             return False
         if "replay" in r.pending and shared is not None and r.replay_since is not None:
             try:
@@ -760,12 +762,15 @@ def restore_backup(data_dir: Path, which: str, now: int, *, shared: Optional[Pat
 
     health = check(data)
     if health.status(STATE_FILE) == OK and health.status(CATALOG_FILE) == OK:  # worth keeping what is there
+        own.pin(c.name for c in candidates[:3])  # the safety backup's retention must not delete what we restore
         try:
             res = own.backup(now, "restore", with_catalog=True)
             if res.status == "failed":
                 log.warning("no backup of the current files could be made first: %s", res.why)
         except (OSError, sqlite3.Error, B.BackupError) as exc:
             log.warning("no backup of the current files could be made first: %s", exc)
+        finally:
+            own.pin(())
     own.close()  # its watching connection would hold state.db open
 
     scratch = data / f"~restore-{secrets.token_hex(4)}"

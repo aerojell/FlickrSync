@@ -324,6 +324,22 @@ class StartupTest(Base):
         self.assertEqual([p.name for p in self.data.iterdir() if p.name.startswith("~")], [])
 
 
+class TransientErrorTest(Base):
+    def test_a_disk_error_means_unreadable_not_damaged(self):
+        from unittest import mock
+        path = self.data / "some.db"
+        path.write_bytes(b"x")
+        for text in ("disk I/O error", "unable to open database file", "attempt to write a readonly database"):
+            with mock.patch.object(R.sqlite3, "connect", side_effect=sqlite3.OperationalError(text)):
+                status, _ = R._check_db(path, 5)
+            self.assertEqual(status, R.UNREADABLE, text)
+
+    def test_a_file_that_isnt_a_database_is_still_damaged(self):
+        path = self.data / "some.db"
+        path.write_bytes(b"this is not a database" * 100)
+        self.assertEqual(R._check_db(path, 5)[0], R.DAMAGED)
+
+
 class CatalogTest(Base):
     def snapshot(self):
         cat = K.Catalog(self.db)
@@ -386,6 +402,20 @@ class CatalogTest(Base):
 
 
 class ReplayTest(Base):
+    def test_an_unplugged_drive_doesnt_hold_recovery_up(self):
+        self.add_file("a.jpg", status=STATUS.QUEUED)
+        self.backup(T0)
+        self.close()
+        self.damage("state.db")
+        rec = self.start()
+        db = self.reopen()
+        rec.catch_up(db, shared=self.shared, me=ME, now=T0 + DAY)
+        self.assertFalse(rec.finish(db, shared=self.shared, me=ME, now=T0 + DAY))  # its folder is still to scan
+        self.assertTrue(R.rescan_pending(db))
+        self.assertFalse(R.rescan_pending(db, online_folders=set()))  # but its drive isn't plugged in
+        self.assertTrue(rec.finish(db, shared=self.shared, me=ME, now=T0 + DAY, online_folders=set()))
+        self.assertEqual(rec.pending, [])
+
     def test_uploads_after_the_backup_are_not_done_again(self):
         a = self.add_file("2020/a.jpg", status=STATUS.QUEUED)
         b = self.add_file("2020/b.jpg", status=STATUS.CLAIMED)

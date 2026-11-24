@@ -2,7 +2,11 @@
 
 **Where we stopped (2026-11-24).** Build steps 0 to 4 and 5a to 5d are committed, and so are the documentation of *efficiency pass 4* (decision #77, spec v1.6), **batch A** (`7411c77`) and **batch B** (`e244e4d`) and **batch C** (`646ba45`). **Efficiency batch C (committed) holds:** snapshots and drive file lists are written at most weekly; `cedarwoodcommon/power.py` and `Engine.heavy_ok()` / `Job(heavy=True)` hold heavy jobs on battery until they are 6 hours overdue; `tests/footprint.py` models the 30-day hidden Google Drive space (daily rules 1.86 GB, weekly 0.31 GB); the simulation seeds run in threads (12 seeds 133 s → 52 s). **753 quick tests pass** (19 new, in `tests/test_efficiency_c.py`).
 
-**Step 7 (decision #82) is built, not committed, waiting for review:** `flickrsync/stats.py` now holds `ActivityClock` (books the engine's ticks into `activity_hours`, gaps as off time, written every 5 minutes) and `Estimator.estimate(now, online_folders, cap_kbs=, allowance_per_hour=)`, which returns an `Estimate`: state (ready / estimating / nothing left), wall-clock time, finish time, range, left to check, expected uploads, speed, running time, drives not plugged in, Review count and the last 5 upload days. `tests/test_stats.py` has 51 tests; **939 quick tests pass**; a full-scale database answers well under a second. **Not wired (steps 8 and 9):** the engine's 5-minute job and `ActivityClock` ticks, `finish_t` in the heartbeat, the endpoint and the Overview card.
+**Code review fixes (decision #84), built, not committed:** 8 of 9 findings fixed (PNG/TIFF people-tag removal, start-up recovery, ledger lock, backups, engine hold); **958 quick tests pass.** The ninth (parallelism holds at 2 until the first error) is the documented rule; the user decides whether to change it.
+
+**Step 8 (decision #83) is planned and approved, no code yet:** 8a `setupcheck.py`, 8b `autostart.py`, 8c start-up files and `__main__`, 8d `services.py` wiring, 8e end-to-end test; a review stop after each.
+
+**Step 7 (decision #82) is built and committed (`d6fdb47`):** `flickrsync/stats.py` now holds `ActivityClock` (books the engine's ticks into `activity_hours`, gaps as off time, written every 5 minutes) and `Estimator.estimate(now, online_folders, cap_kbs=, allowance_per_hour=)`, which returns an `Estimate`: state (ready / estimating / nothing left), wall-clock time, finish time, range, left to check, expected uploads, speed, running time, drives not plugged in, Review count and the last 5 upload days. `tests/test_stats.py` has 51 tests; **939 quick tests pass**; a full-scale database answers well under a second. **Not wired (steps 8 and 9):** the engine's 5-minute job and `ActivityClock` ticks, `finish_t` in the heartbeat, the endpoint and the Overview card.
 
 **Step 6c (decision #81) is committed (`6fd64ae`):** `flickrsync/drivebackup.py` (weekly Google Drive copy of the newest local backup without `catalog.db` or `login.json`, 4 kept, skipped when unchanged, waits on battery and when Drive is almost full), `flickrsync/drivespace.py` (account and FlickrSync use from the volume and listings, levels OK / Getting low / Almost full / Full, `drive-space.json`), `flickrsync/footprint.py` (report against the Storage table), and `recovery.startup(drive_folder=...)` falling back to the Drive copy (banner: connect Flickr again). `tests/test_drivebackup.py` (33) and `tests/test_footprint.py` (2; 70 days at full scale with `FLICKRSYNC_SLOW_TESTS=1`); **888 quick tests pass**. **Not wired (steps 8 and 9):** the engine jobs, `drive_folder` into `startup`, `blocks_package` and `blocks_uploads`, the Backups tab's Drive card, "Restore this computer from a backup", `run.py --footprint`. **Step 6 is then complete;** next is step 7 (`stats.py`).
 
@@ -24,7 +28,7 @@
 **Next, in order:**
 1. *(Done 24 Nov: the user confirmed the weekly Google Drive backup copy, decision #77.)*
 2. The user reviews batch D (built and committed).
-3. *(5e committed as `47d07e0`.)* **Step 6 is committed (6a `219f3f5`, 6b `e45f2e3`, 6c `6fd64ae`). Step 7 (time estimate) is built, not committed, waiting for review.** Then step 8.
+3. *(5e committed as `47d07e0`.)* **Step 6 is committed (6a `219f3f5`, 6b `e45f2e3`, 6c `6fd64ae`). Step 7 (time estimate) is committed (`d6fdb47`).** Step 8 is planned (decision #83); 8a is next.
 4. Still open: review finding 9 (real Flickr error codes), and the read-only Google Drive check under *Assumptions to verify*. Not yet wired (steps 8 and 9): the `allowed` hook for `LocalApps`, `heavy_ok()`, `log.setup`, the engine's 10-second `flush_ledger(force=False)` job and shutdown `flush_ledger()`,  and building `Claims` with the database.
 
 *Earlier headline:* **As of 2026-11-23: build steps 0 to 4 are done and committed. Step 5 (the engine) is in progress: 5a (people-tag removal), 5b (the single-upload pipeline, with crash recovery), 5c (parallel uploads, speed cap, statistics) and 5d (engine threads and scheduling) are built and committed. 5e is next. 690 quick tests pass.**
@@ -207,8 +211,8 @@ Some draft code was written early in the first session, before the plan existed.
 4. *(done)* Shared folder and regular sharing, other-apps exchange (tombstones, aliases, FOR-OTHER-APPS.md) (incl. shared settings, known drives, drive file indexes), API budget, one-time new-computer package, with the n-computer simulation tests
 5. *(5a to 5e built; 5e awaits review)* Engine: people-tag removal, single-upload pipeline with crash recovery, parallel uploads and statistics, then the threads, and the memory rules, self-restart and soak test
 6. Backups and start-up recovery, plus the footprint report and footprint test
-7. Time estimate
-8. Setup checks for both paths (first computer / adding another computer), start-up files, FlickrSync's own venv for HEIC support, and autostart for Windows, macOS and Linux
+7. *(done)* Time estimate
+8. *(planned, 8a to 8e)* Setup checks for both paths (first computer / adding another computer), start-up files, FlickrSync's own venv for HEIC support, and autostart for Windows, macOS and Linux
 9. Server + dashboard + local API (seven tabs), matching the mockup, checked visually
 10. README (install with git clone, update with git pull), version number and migrations
 

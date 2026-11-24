@@ -555,6 +555,49 @@ class Failures(UploaderBase):
             self.up._write_ledger(self.up._line("fail", row, NOW, err="x"))
         self.assertEqual(len(self.up._backlog), 2)
 
+    def test_a_full_ledger_queue_loses_a_fail_line_before_a_done_line(self):
+        old = U.LEDGER_BACKLOG
+        U.LEDGER_BACKLOG = 3
+        self.addCleanup(setattr, U, "LEDGER_BACKLOG", old)
+        self.ledger.fail = True
+        self.add("a.jpg")
+        row = self.up._row(self.row("a.jpg")[10])
+        self.up._write_ledger(self.up._line("done", row, NOW, id=1))
+        self.up._write_ledger(self.up._line("fail", row, NOW + 1, err="x"))
+        self.up._write_ledger(self.up._line("done", row, NOW + 2, id=2))
+        self.up._write_ledger(self.up._line("done", row, NOW + 3, id=3))  # full: the fail line goes
+        self.assertEqual([x.e for x in self.up._backlog], ["done", "done", "done"])
+        self.up._write_ledger(self.up._line("done", row, NOW + 4, id=4))  # no fail left: the oldest goes
+        self.assertEqual([x.id for x in self.up._backlog], [2, 3, 4])
+
+    def test_a_slow_ledger_write_doesnt_hold_the_uploader_lock(self):
+        import threading
+        self.add("a.jpg")
+        row = self.up._row(self.row("a.jpg")[10])
+        inside, release = threading.Event(), threading.Event()
+        real = self.ledger.append
+
+        def slow(lines):
+            inside.set()
+            release.wait(5)
+            return real(lines)
+        self.ledger.append = slow
+        import dataclasses
+        line = dataclasses.replace(self.up._line("done", row, NOW, id=7), sha1=b"\x01" * 20)
+        self.up._backlog.append(line)
+        t = threading.Thread(target=self.up.flush_ledger)
+        t.start()
+        self.assertTrue(inside.wait(5))
+        got = []
+        probe = threading.Thread(target=lambda: got.append(self.up.ready_count()))
+        probe.start()
+        probe.join(2)
+        self.assertFalse(probe.is_alive(), "ready_count waited for the shared-folder write")
+        release.set()
+        t.join(5)
+        self.assertEqual(self.up._backlog, [])
+        self.assertEqual(len([x for x in self.ledger_lines() if x["e"] == "done"]), 1)
+
 
 class Recovery(UploaderBase):
     """A crash in the middle of an upload leaves the file *Uploading* and a "start" line with no "done"."""

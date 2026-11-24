@@ -1,4 +1,4 @@
-"""Removes people tags from the copy of a JPEG that is uploaded.
+"""Removes people tags from the copy of a JPEG, PNG or TIFF that is uploaded.
 
 Face regions and person names live in the XMP block of a JPEG header
 (``mwg-rs:Regions``, ``MP:RegionInfo``, ``Iptc4xmpExt:PersonInImage``,
@@ -8,8 +8,14 @@ in memory and gives back a file-like object that sends the cleaned header and
 then streams the rest of the file unchanged from disk. The original file is
 opened read-only and never changed.
 
+PNG and TIFF files keep their exact size: the XMP packet (a PNG ``XML:com.adobe.xmp``
+text chunk, or TIFF tag 700) is replaced in place by the cleaned packet padded with
+spaces to the same length, and the PNG chunk's checksum is recomputed. An XMP packet that
+can't be cleaned safely is replaced by an empty one; a compressed PNG XMP chunk is
+turned into a harmless private chunk with its data zeroed.
+
 Rules:
-- Only JPEG files (by their first bytes) are touched; anything else is sent as it is.
+- Only JPEG, PNG and TIFF files (by their first bytes) are touched; anything else is sent as it is.
 - If the XMP can't be parsed safely (bad XML, a DOCTYPE or entity, an unusual
   encoding, too big once rewritten), the whole XMP block is dropped. EXIF and
   every other segment are kept.
@@ -18,8 +24,10 @@ Rules:
 - If the header itself can't be read (cut short or not a segment), it raises
   ``StripError``: with no way to tell whether people data is in it, the file
   isn't sent.
-- Not covered: IPTC keywords in a Photoshop (APP13) segment, and data stored
-  after the end of the image.
+- A PNG or TIFF whose structure can't be read, or whose XMP is over 8 MB, raises
+  ``StripError`` for the same reason.
+- Not covered: IPTC keywords in a Photoshop (APP13) segment or a TIFF's
+  IPTC/Photoshop tags, and data stored after the end of the image.
 """
 
 from __future__ import annotations
@@ -27,7 +35,8 @@ from __future__ import annotations
 import os
 import struct
 import xml.etree.ElementTree as ET
-from typing import IO, Optional, Set, Tuple
+import zlib
+from typing import IO, List, Optional, Set, Tuple
 
 XMP_ID = b"http://ns.adobe.com/xap/1.0/\x00"
 XMP_EXT_ID = b"http://ns.adobe.com/xmp/extension/\x00"
@@ -238,6 +247,145 @@ def _plan(f: IO[bytes]) -> Optional[Tuple[bytes, int]]:
     return b"".join(out), pos
 
 
+# ---------------------------------------------------------------- PNG and TIFF (same-size patches)
+
+PNG_SIG = b"\x89PNG\r\n\x1a\n"
+_PNG_XMP_KEYWORD = b"XML:com.adobe.xmp"
+_PNG_NEUTRAL = b"prVt"  # a private, ancillary, safe-to-copy chunk type that every decoder ignores
+_TIFF_MAGIC = (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")
+_XMP_END = b'<?xpacket end="w"?>'
+_BLANK_XMP = (b'<?xpacket begin="\xef\xbb\xbf" id="W5M0MpCehiHzreSzNTczkc9d"?>\n'
+              b'<x:xmpmeta xmlns:x="adobe:ns:meta/"/>\n' + _XMP_END)
+MAX_IFD_BYTES = 16 * 1024 * 1024
+MAX_IFDS = 256
+
+Patch = Tuple[int, bytes]  # (offset in the file, the bytes that replace the same number of bytes)
+
+
+def _fit(packet: bytes, length: int) -> bytes:
+    """``packet`` padded with spaces (before its end marker) to exactly ``length`` bytes."""
+    if len(packet) > length:
+        packet = _BLANK_XMP
+    if len(packet) > length:
+        return b" " * length
+    pad = b" " * (length - len(packet))
+    if packet.endswith(_XMP_END):
+        return packet[:-len(_XMP_END)] + pad + _XMP_END
+    return packet + pad
+
+
+def _clean_fixed(packet: bytes) -> Optional[bytes]:
+    """None if the packet has no people data, else a replacement of exactly the same length."""
+    try:
+        cleaned = clean_xmp(packet)
+    except XmpUnsafe:
+        cleaned = _BLANK_XMP
+    if cleaned is packet:
+        return None
+    return _fit(cleaned, len(packet))
+
+
+def _png_chunk_patch(f: IO[bytes], pos: int, length: int, ctype: bytes) -> Optional[Patch]:
+    if length > MAX_HEADER:
+        raise StripError("the PNG's XMP is too large")
+    f.seek(pos + 8)
+    data = f.read(length)
+    if len(data) < length:
+        raise StripError("the PNG is cut short")
+    k = data.find(b"\x00")
+    new_type, new_data = ctype, None
+    if ctype == b"tEXt" and k >= 0:
+        fixed = _clean_fixed(data[k + 1:])
+        new_data = None if fixed is None else data[:k + 1] + fixed
+    elif ctype == b"iTXt" and k >= 0 and k + 2 < len(data):
+        i1 = data.find(b"\x00", k + 3)  # end of the language tag
+        i2 = data.find(b"\x00", i1 + 1) if i1 >= 0 else -1  # end of the translated keyword
+        if i2 < 0:
+            new_type, new_data = _PNG_NEUTRAL, b"\x00" * length
+        elif data[k + 1] == 0:
+            fixed = _clean_fixed(data[i2 + 1:])
+            new_data = None if fixed is None else data[:i2 + 1] + fixed
+        else:  # compressed: can't be cleaned in place, so it becomes an empty uncompressed packet
+            new_data = data[:k + 1] + b"\x00" + data[k + 2:i2 + 1] + _fit(_BLANK_XMP, length - i2 - 1)
+    else:  # zTXt (always compressed) or a chunk that doesn't parse
+        new_type, new_data = _PNG_NEUTRAL, b"\x00" * length
+    if new_data is None:
+        return None
+    body = new_type + new_data
+    return pos + 4, body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+
+
+def _plan_png(f: IO[bytes], total: int) -> List[Patch]:
+    patches: List[Patch] = []
+    pos = len(PNG_SIG)
+    while pos < total:
+        f.seek(pos)
+        head = f.read(8)
+        if len(head) < 8:
+            raise StripError("the PNG is cut short or damaged")
+        length, ctype = struct.unpack(">I4s", head)
+        end = pos + 12 + length
+        if end > total:
+            raise StripError("the PNG is cut short or damaged")
+        if ctype in (b"iTXt", b"tEXt", b"zTXt"):
+            first = f.read(min(length, 64))
+            if first.split(b"\x00", 1)[0] == _PNG_XMP_KEYWORD and b"\x00" in first:
+                patch = _png_chunk_patch(f, pos, length, ctype)
+                if patch is not None:
+                    patches.append(patch)
+        if ctype == b"IEND":
+            break
+        pos = end
+    return patches
+
+
+def _plan_tiff(f: IO[bytes], total: int) -> List[Patch]:
+    f.seek(0)
+    head = f.read(16)
+    e = "<" if head[:2] == b"II" else ">"
+    big = head[2:4] in (b"+\x00", b"\x00+")
+    if len(head) < (16 if big else 8):
+        raise StripError("the TIFF header is cut short")
+    off_fmt = e + ("Q" if big else "I")
+    off = struct.unpack(off_fmt, head[8:16] if big else head[4:8])[0]
+    count_size, entry_size = (8, 20) if big else (2, 12)
+    inline = 8 if big else 4
+    patches: List[Patch] = []
+    seen: Set[int] = set()
+    held = 0
+    while off and off not in seen and len(seen) < MAX_IFDS:
+        seen.add(off)
+        if off + count_size > total:
+            raise StripError("the TIFF is cut short or damaged")
+        f.seek(off)
+        n = struct.unpack(e + ("Q" if big else "H"), f.read(count_size))[0]
+        size = n * entry_size
+        if size > MAX_IFD_BYTES or off + count_size + size + inline > total:
+            raise StripError("the TIFF is cut short or damaged")
+        table = f.read(size)
+        nxt = struct.unpack(off_fmt, f.read(inline))[0]
+        for i in range(n):
+            entry = table[i * entry_size:(i + 1) * entry_size]
+            tag, typ = struct.unpack(e + "HH", entry[:4])
+            if tag != 700 or typ not in (1, 2, 6, 7):  # XMP is stored as bytes
+                continue
+            count = struct.unpack(off_fmt, entry[4:4 + inline])[0]
+            if count <= inline:
+                continue  # stored inside the entry: too small to hold anything
+            voff = struct.unpack(off_fmt, entry[4 + inline:4 + 2 * inline])[0]
+            if voff + count > total:
+                raise StripError("the TIFF is cut short or damaged")
+            held += count
+            if count > MAX_HEADER or held > MAX_HEADER:
+                raise StripError("the TIFF's XMP is too large")
+            f.seek(voff)
+            fixed = _clean_fixed(f.read(count))
+            if fixed is not None:
+                patches.append((voff, fixed))
+        off = nxt
+    return sorted(set(patches))
+
+
 class UploadFile:
     """What gets uploaded: a cleaned header followed by the file from ``offset``, or the plain file.
 
@@ -245,12 +393,23 @@ class UploadFile:
     whether people data was removed. Use it as a context manager or call ``close``.
     """
 
-    def __init__(self, f: IO[bytes], size: int, head: bytes = b"", changed: bool = False):
+    def __init__(self, f: IO[bytes], size: int, head: bytes = b"", changed: bool = False,
+                 patches: Optional[List[Patch]] = None):
         self._f = f
         self.size = size
         self.changed = changed
         self._head = head
         self._at = 0
+        self._patches = patches or []
+
+    def _patched(self, start: int, data: bytes) -> bytes:
+        """``data`` read from file offset ``start`` with the same-size patches laid over it."""
+        out = bytearray(data)
+        for off, new in self._patches:
+            lo, hi = max(off, start), min(off + len(new), start + len(data))
+            if lo < hi:
+                out[lo - start:hi - start] = new[lo - off:hi - off]
+        return bytes(out)
 
     def read(self, n: int = -1) -> bytes:
         if n is None or n < 0:
@@ -261,7 +420,9 @@ class UploadFile:
             self._at += len(out)
             n -= len(out)
         if n > 0:
-            out += self._f.read(n)
+            start = self._f.tell()
+            chunk = self._f.read(n)
+            out += self._patched(start, chunk) if self._patches and chunk else chunk
         return out
 
     def close(self) -> None:
@@ -275,13 +436,18 @@ class UploadFile:
 
 
 def open_for_upload(path: "os.PathLike[str] | str", remove_people: bool = True) -> UploadFile:
-    """Open a file for uploading, with people tags removed from a JPEG when asked.
+    """Open a file for uploading, with people tags removed from a JPEG, PNG or TIFF when asked.
 
-    The file is only read. Raises ``StripError`` for a JPEG whose header can't be read.
+    The file is only read. Raises ``StripError`` for a file of those types whose structure can't be read.
     """
     f = open(os.fspath(path), "rb")
     try:
         total = os.fstat(f.fileno()).st_size
+        magic = f.read(8) if remove_people else b""
+        if magic[:4] in _TIFF_MAGIC or magic == PNG_SIG:
+            patches = _plan_png(f, total) if magic == PNG_SIG else _plan_tiff(f, total)
+            f.seek(0)
+            return UploadFile(f, total, changed=bool(patches), patches=patches)
         plan = _plan(f) if remove_people else None
         if plan is None:
             f.seek(0)
