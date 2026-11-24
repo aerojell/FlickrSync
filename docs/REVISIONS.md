@@ -722,3 +722,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R131 · Nov 24 · "propose the plan for step 6", then "go"
 
 **Result:** Part 6a built, not committed. New `flickrsync/backup.py` (local backups, verification, retention, skipping, power gate, weekly test restore, `before_migrate`) and `tests/test_backup.py` (28 tests). The plan's "nothing changed" check was corrected to use `PRAGMA data_version`; the `backup_to_drive` label now says "Weekly". PLAN.md (*Backups and recovery*, *Storage*, build order) and decision #79 are updated. 6b and 6c are next.
+
+## R132 · Nov 24 · "go 6b"
+
+**Result:** Part 6b built, not committed. New `flickrsync/recovery.py`: start-up checks and repair (damaged files set aside in `damaged/`, restore from the settings' last-good copy or the newest verified backup, the catalog from a snapshot, a backup or Flickr), own-ledger replay before and after the rescan, the banner and `recovery.json`, and manual restore (`restore_backup`, `restore_cli`). `Settings` now keeps and uses `settings.last-good.json`. 43 new tests in `tests/test_recovery.py` (one existing config test updated for the last-good copy); the full suite passes. PLAN.md (*Backups and recovery*, *Storage*, *Files*, build order), decision #80 and STATUS.md are updated. 6c is next. **Not wired:** steps 8 and 9 (`startup` before `Database`, the engine's use of `catch_up` / `finish` / `pause_reason`, the banner, the Restore button, `run.py --restore`).

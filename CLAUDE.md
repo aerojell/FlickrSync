@@ -100,7 +100,7 @@ flickrcommon/   exchange.py  flickrclient.py  match.py                       (Fl
 run.py, README.md
 flickrsync/
   __main__.py  config.py  db.py  scanner.py  heic.py  flickr.py
-  budget.py  catalog.py  matcher.py  stats.py  shared.py  transfer.py  backup.py
+  budget.py  catalog.py  matcher.py  stats.py  shared.py  transfer.py  backup.py  recovery.py
   setupcheck.py  otherapps.py  engine.py  server.py  localapi.py  dashboard.html  autostart.py
 tests/  (incl. tests/contract/)
 ```

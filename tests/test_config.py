@@ -112,8 +112,15 @@ class SettingsTest(TmpTest):
         self.assertEqual(saved["local"]["future_local"], "z")
 
         (self.dir / C.SETTINGS_FILE).write_text("{broken", "utf-8")
-        self.assertEqual(len(C.Settings(self.dir, "c7f3a1").problems), 1)
+        again = C.Settings(self.dir, "c7f3a1")  # the last good copy (kept at the save above) takes over
+        self.assertEqual(len(again.problems), 1)
+        self.assertIn("last good copy", again.problems[0])
+        self.assertEqual((again.get("scan_min"), again.get("tags")), (20, ["a"]))
         self.assertEqual((self.dir / (C.SETTINGS_FILE + ".damaged")).read_text("utf-8"), "{broken")  # kept
+        self.assertEqual(json.loads((self.dir / C.SETTINGS_FILE).read_text("utf-8")), saved)  # put back
+        (self.dir / C.LAST_GOOD_FILE).unlink()
+        (self.dir / C.SETTINGS_FILE).write_text("{broken", "utf-8")
+        self.assertIn("defaults are in use", C.Settings(self.dir, "c7f3a1").problems[0])  # no copy: as before
         self.assertFalse((self.dir / C.SETTINGS_FILE).exists())
         F.atomic_write_json(self.dir / C.SETTINGS_FILE, {"v": 2})
         with self.assertRaises(C.ConfigError):

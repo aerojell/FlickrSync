@@ -489,14 +489,15 @@ Not backed up because they already live elsewhere:
 
 **Test restore.** Once a week the newest backup is restored into a temporary folder, checked, and thrown away. The result shows in Settings ("Last test restore passed Sunday").
 
-**Automatic recovery at start-up**
-1. The app runs `PRAGMA quick_check` on the database and checks that the settings file parses.
-2. If either is damaged or missing, the bad file is **moved** to `damaged/<time>/` (kept 30 days; the newest set is always kept), and the newest backup that passes verification is restored.
-3. **Catching up after the backup:**
-   - If `catalog.db` is damaged or missing, it's taken from the newest shared snapshot, or else from the daily backup, and refreshed from Flickr.
-   - This computer's ledger in the shared folder is replayed. Every upload or match recorded after the backup time goes back into the database, so nothing is uploaded again.
-   - The Flickr catalog is refreshed from the backup's watermark.
-   - All folders are rescanned. The file index rebuilds from file headers, so this is fast.
+**Automatic recovery at start-up** (`recovery.py`, decision #80)
+1. Before the databases are opened, the app runs `PRAGMA quick_check` on `state.db` and `catalog.db` and parses `settings.json`, `identity.json` and `login.json`. A file from a *newer* FlickrSync, or held open by another program, is not damage and is never touched. A first run (none of the files exist) does nothing. A missing `settings.json` with no copy anywhere is just the defaults; a missing `login.json` means the user is not connected, so it is never brought back.
+2. If a file is damaged or missing, it is **moved** (with a database's `-wal` and `-shm`) to `damaged/<time>/` (kept 30 days; the newest set is always kept). All or nothing: if one can't be moved (it is in use), the ones already moved go back and nothing changes. Then `settings.json` is put back from its last-good copy; every other file comes from the newest backup that passes verification (checksum, `integrity_check`, row counts) and isn't from a newer FlickrSync.
+3. **Catching up after the backup** (once the database is open; what is left survives a restart in `recovery.json`, and uploads wait until it is empty):
+   - If `catalog.db` is damaged or missing, it's taken from the newest shared snapshot (this computer's own counts: after losing the catalog it is the best source), or else from the newest backup that holds a catalog, or else it is read from Flickr again.
+   - Every folder is marked for a full rescan. The file index rebuilds from file headers, so this is fast.
+   - This computer's ledger in the shared folder is replayed from the backup's time (from the beginning if no backup was usable). A `done` line marks its file uploaded and a `match` line marks it as already on Flickr, so nothing is uploaded again; a file whose size has changed since is left to be checked again. A `start` line with no `done`, `fail` or `match` leaves the file *Uploading* with its fingerprint, for step 4. Reading the ledger is streamed, so memory stays flat however long the history is.
+   - The ledger is replayed a second time once every folder has been scanned, for files the backup had never seen. Replaying is idempotent.
+   - The Flickr catalog is refreshed from its own watermark, which came back with `catalog.db`.
 4. **Uploads that were in progress during a crash** (an "upload started" line in the ledger with no "finished") are held for 10 minutes. The app then checks Flickr for the file's `flickrsync:sha1` tag. If Flickr has it, it's recorded as uploaded; if not, it's uploaded again. This closes the one gap where an upload could finish on Flickr just before a crash.
 5. A banner reports what happened, e.g. "Recovered from the backup taken 2:00 PM; 23 uploads replayed from the ledger; 1 interrupted upload confirmed on Flickr". Uploads resume only after recovery completes.
 6. If no good local backup exists, the newest Google Drive copy is used, and Setup asks you to reconnect Flickr.
@@ -535,7 +536,9 @@ Not backed up because they already live elsewhere:
   The thresholds have fixed defaults; nothing to set.
 - **Never frees space itself.** FlickrSync doesn't delete anything to make room, apart from its own old backups under the normal retention rules.
 
-**Settings file safety.** Settings are already written to a temporary file and renamed in one step. A copy of the last good settings is also kept next to them, so a damaged settings file is replaced at start-up even between backups.
+**Settings file safety.** Settings are already written to a temporary file and renamed in one step. A copy of the last good settings (`settings.last-good.json`) is also written at every save, so a damaged settings file is replaced even between backups: by `Settings` when it loads, and by start-up recovery (which also sets the damaged file aside in `damaged/`).
+
+**Manual restore** (`recovery.restore_backup`, `restore_cli`). The caller stops the engine and closes the database first; the CLI refuses while FlickrSync is running. A backup of the current files is made first (reason `restore`) when they are healthy. The chosen backup must pass its checks and not be from a newer FlickrSync. It restores `state.db`, `catalog.db` if the backup holds one, and `settings.json`; `identity.json` and `login.json` stay as they are unless damaged. The files that were there are kept in `damaged/`. Then the same catch-up steps run.
 
 ## Setup tab
 
@@ -804,6 +807,8 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | Other computers' claims (`peer_claims` in `state.db`) | ~3.6 MB (measured at 100,000 rows) | 100,000 rows (test) | One row per claim line from the other computers: 20-byte SHA-1, computer, time. Filled incrementally from their claim files (one position per file; an unchanged file isn't opened) and pruned after 24 hours, or later while one of our own claims is older than 18 hours: a claim only counts if it is within 6 hours before ours, ours are renewed at 5 hours, and a paused or sleeping computer can hold older ones |
 | HEAD size results (`head_sizes` in `state.db`) | ~0.4 MB (measured at 20,000 rows) | 20,000 rows | One row per Flickr item whose original size was looked up (ID, size). The oldest rows go first. An original never changes, because FlickrSync never edits and nothing else may replace it, so a row stays right |
 | Memory restarts (`memory-restarts.json`) | < 1 KB | 3 entries | The last three restart times with the MB at each; replaced in one step, never appended; entries older than 24 hours are ignored |
+| Last good settings (`settings.last-good.json`) | < 20 KB | (fixed) | A copy of `settings.json` written at every save, replaced in one step, never appended. Not in backups (it is derived) |
+| Recovery state (`recovery.json`) | < 2 KB | 1 file | Written only after a restore: what was done, and which catch-up steps are still to do. Deleted when the user closes the banner and nothing is left to do |
 | Write-ahead logs | ~0–10 MB | 64 MB each | `journal_size_limit`, truncated when idle |
 | Local backups | ~250 MB | 2 GB (setting) | Retention 8 recent / 7 daily / 4 weekly; library list only in the 2 newest daily; compressed; skipped when nothing changed |
 | Log files | ~10 MB | 25 MB | Rotated: 5 files of 5 MB. INFO by default, so a quiet day writes little; `--debug` or `FLICKRSYNC_DEBUG=1` turns on more (not a setting) |
@@ -1033,8 +1038,11 @@ flickrsync/
   transfer.py     one-time new-computer package (a tar inside gzip with a manifest, laid out like shared/): create,
                   the one importer shared with "build from the shared folder", Bring-over, delete after import,
                   7-day expiry
-  backup.py       scheduled backups, verification, retention, Drive copy, test restore,
-                  start-up recovery and ledger replay, Google Drive space check and levels
+  backup.py       scheduled backups, verification, retention, test restore, the before-migration hook
+                  (the Drive copy and the Google Drive space check and levels follow in 6c)
+  recovery.py     start-up recovery (files set aside in `damaged/`, restore, catalog from a snapshot or a
+                  backup), own-ledger replay, the banner and what is left to do (`recovery.json`),
+                  manual restore (CLI and Backups tab)
   setupcheck.py   Setup tab checks for both paths: Python, packages, fixed venv + pip install,
                   Google Drive test and folder creation, path detection, final check
   engine.py       background threads, bounded work queues, the `memory` job and the idle restart request; after a gap it starts due jobs a few seconds apart
@@ -1145,7 +1153,7 @@ tests/            quick tests run by default (`python -m unittest discover -s te
    - **5e:** the memory watch, self-restart and soak test
 6. Backups and start-up recovery, with crash and corruption tests, plus the footprint report and footprint test (decision #79), in three parts with a review stop after each:
    - **6a:** `backup.py`: local backups, verification, retention, skipping, power, the weekly test restore, the before-migration hook
-   - **6b:** start-up recovery (damaged files set aside, restore, own-ledger replay, the banner), manual restore, the settings last-good copy
+   - **6b:** `recovery.py`: start-up recovery (damaged files set aside, restore, own-ledger replay, the banner), manual restore, the settings last-good copy (decision #80)
    - **6c:** the weekly Google Drive copy, the Drive-space levels, the footprint report and the footprint test
 7. Time estimate (`stats.py`) with its tests
 8. Setup checks and autostart for all three systems

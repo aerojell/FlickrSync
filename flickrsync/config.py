@@ -6,6 +6,8 @@ Files in the data folder (each replaced in one step, never appended):
 * ``settings.json``: every setting, marked *shared* (the same on every
   computer; each records when and where it last changed, so the newest change
   wins) or *this computer*.
+* ``settings.last-good.json``: a copy of the settings as last saved, so a damaged ``settings.json`` is
+  replaced even between backups (PLAN.md -> *Backups and recovery*).
 * ``identity.json``: the computer ID and a fingerprint of this machine. If the
   data folder is copied to another machine, the fingerprint no longer matches.
 * ``login.json``: the Flickr API key and secret and the login token. Never
@@ -16,6 +18,7 @@ Standard library only; Python 3.10+.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import re
@@ -31,6 +34,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 from cedarwoodcommon import files
 
 SETTINGS_FILE = "settings.json"
+LAST_GOOD_FILE = "settings.last-good.json"
 IDENTITY_FILE = "identity.json"
 LOGIN_FILE = "login.json"
 LOCK_FILE = "flickrsync.lock"
@@ -176,6 +180,7 @@ class Settings:
 
     def __init__(self, folder: Path, computer_id: str):
         self.path = Path(folder) / SETTINGS_FILE
+        self.good_path = Path(folder) / LAST_GOOD_FILE
         self.computer_id = computer_id
         self._shared: Dict[str, SharedValue] = {}
         self._local: Dict[str, Any] = {}
@@ -198,7 +203,15 @@ class Settings:
                 os.replace(self.path, kept)
             except OSError as exc:
                 raise ConfigError(f"settings.json is damaged and couldn't be set aside: {exc}") from exc
-            self.problems.append(f"settings.json was damaged; it was kept as {kept.name} and defaults are in use")
+            good, good_status = files.read_json(self.good_path)
+            if good is not None:  # the copy kept at the last save: put it back as the settings
+                obj = good
+                with contextlib.suppress(OSError):
+                    files.atomic_write_json(self.path, good)
+                self.problems.append(f"settings.json was damaged; it was kept as {kept.name} and the last good "
+                                     "copy is in use")
+            else:
+                self.problems.append(f"settings.json was damaged; it was kept as {kept.name} and defaults are in use")
         obj = obj or {}
         shared = obj.get(SHARED) if isinstance(obj.get(SHARED), dict) else {}
         local = obj.get(LOCAL) if isinstance(obj.get(LOCAL), dict) else {}
@@ -282,8 +295,13 @@ class Settings:
         return {"v": 1, SHARED: shared, LOCAL: local}
 
     def save(self) -> bool:
-        """Write the file if anything changed. Returns True if it wrote."""
-        return files.write_json_if_changed(self.path, self.to_json())
+        """Write the file if anything changed. Returns True if it wrote. The last-good copy is kept in step; a
+        failure to write it never fails the save."""
+        obj = self.to_json()
+        wrote = files.write_json_if_changed(self.path, obj)
+        with contextlib.suppress(OSError):
+            files.write_json_if_changed(self.good_path, obj)
+        return wrote
 
 
 # --------------------------------------------------------------------------- identity
