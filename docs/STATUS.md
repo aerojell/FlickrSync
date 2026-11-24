@@ -4,7 +4,9 @@
 
 **Code review fixes (decision #84), built, not committed:** 8 of 9 findings fixed (PNG/TIFF people-tag removal, start-up recovery, ledger lock, backups, engine hold); **958 quick tests pass.** The ninth (parallelism never left 2 without an error) is settled by decision #85: it probes up from 2 and backs off for an hour after a failed probe.
 
-**Step 8 (decision #83) is planned and approved, no code yet:** 8a `setupcheck.py`, 8b `autostart.py`, 8c start-up files and `__main__`, 8d `services.py` wiring, 8e end-to-end test; a review stop after each.
+**Step 8a (decision #86) is built, not committed:** `flickrsync/setupcheck.py`, `shared.SetupEcho`, `Matcher.dry_run`; **1,031 quick tests pass.** Next: 8b `autostart.py`.
+
+**Step 8 (decision #83) is planned and approved:** 8a `setupcheck.py`, 8b `autostart.py`, 8c start-up files and `__main__`, 8d `services.py` wiring, 8e end-to-end test; a review stop after each.
 
 **Step 7 (decision #82) is built and committed (`d6fdb47`):** `flickrsync/stats.py` now holds `ActivityClock` (books the engine's ticks into `activity_hours`, gaps as off time, written every 5 minutes) and `Estimator.estimate(now, online_folders, cap_kbs=, allowance_per_hour=)`, which returns an `Estimate`: state (ready / estimating / nothing left), wall-clock time, finish time, range, left to check, expected uploads, speed, running time, drives not plugged in, Review count and the last 5 upload days. `tests/test_stats.py` has 51 tests; **939 quick tests pass**; a full-scale database answers well under a second. **Not wired (steps 8 and 9):** the engine's 5-minute job and `ActivityClock` ticks, `finish_t` in the heartbeat, the endpoint and the Overview card.
 

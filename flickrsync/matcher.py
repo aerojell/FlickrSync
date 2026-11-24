@@ -20,10 +20,11 @@ Standard library only; Python 3.10+.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import time
 from dataclasses import dataclass, field
-from typing import Callable, Dict, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from cedarwoodcommon import metadata
 from flickrcommon import match
@@ -49,6 +50,18 @@ _HOW_CODE = {name: code for name, code in HOW}
 _STATUS_TWINS = (STATUS.QUEUED, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED)
 
 IMAGE_URL = "https://live.staticflickr.com/{server}/{id}_{secret}_o.{fmt}"
+
+
+@dataclass(frozen=True)
+class DryRunItem:
+    """What the full check would do with one local file (Setup step 10); nothing was written."""
+
+    path: str
+    what: str  #: a short sentence, e.g. "Would be skipped: Already on Flickr"
+    would_upload: bool = False
+
+
+DRY_RUN_HASH_MAX = 20 << 20  #: files up to this size are fingerprinted for the dry run (the rest skip that part)
 
 
 @dataclass
@@ -180,6 +193,57 @@ class Matcher:
         status, extra = outcome
         self._set(file_id, now, status, kind=kind, fmt=fmt, taken=taken, width=width, height=height, **extra)
         return status
+
+    def dry_run(self, now: int, limit: int = 5) -> List[DryRunItem]:
+        """Run the full check on a few of the local files and say what would happen, without changing anything:
+        no status, claim or ledger line is written and nothing is uploaded (Setup step 10). Files still waiting
+        are preferred, spread across the list; a file that can't be read now is reported as such. Sizes already
+        looked up are reused; a new lookup is a HEAD request to the image server, as in a real check."""
+        if not self.ready():
+            return []
+        rows = self.db.con.execute(
+            "SELECT f.id, f.name, f.size, f.sha1, d.path, o.path FROM files f JOIN dirs d ON d.id = f.dir_id "
+            "JOIN folders o ON o.id = d.folder_id WHERE f.status <= ? ORDER BY f.id LIMIT 2000",
+            (WORKING_MAX,)).fetchall()
+        if not rows:  # everything is done: any ordinary file will show the rules
+            rows = self.db.con.execute(
+                "SELECT f.id, f.name, f.size, f.sha1, d.path, o.path FROM files f JOIN dirs d ON d.id = f.dir_id "
+                "JOIN folders o ON o.id = d.folder_id WHERE f.status NOT IN (?, ?) ORDER BY f.id LIMIT 2000",
+                (STATUS.SKIPPED, STATUS.PROBLEM)).fetchall()
+        step = max(1, len(rows) // max(1, limit))
+        out: List[DryRunItem] = []
+        sizes: Dict[int, Optional[int]] = {}
+        for fid, name, size, sha1, rel, root in rows[::step][:limit]:
+            path = os.path.join(root, *rel.split("/"), name) if rel else os.path.join(root, name)
+            try:
+                info = metadata.read_media(path)
+                if sha1 is None and size is not None and size <= DRY_RUN_HASH_MAX:
+                    h = hashlib.sha1()
+                    with open(path, "rb") as f:
+                        for block in iter(lambda: f.read(1 << 20), b""):
+                            h.update(block)
+                    sha1 = h.digest()
+            except OSError:
+                out.append(DryRunItem(path, "Can't be read now (drive not connected?)"))
+                continue
+            if info is None:
+                out.append(DryRunItem(path, "Would be skipped: Unsupported format"))
+                continue
+            width, height = info.display_size
+            local = Local(kind=info.kind, name=name, format=info.format, width=width, height=height,
+                          taken=info.taken, size=size, sha1=sha1)
+            outcome = self._decide(local, fid, now, CheckResult(), sizes, twins=False)
+            if outcome is None:
+                out.append(DryRunItem(path, "Couldn't be checked now (no answer from Flickr's image server)"))
+                continue
+            status, extra = outcome
+            if status == STATUS.QUEUED:
+                out.append(DryRunItem(path, "Would be claimed, then uploaded", True))
+            elif status == STATUS.REVIEW:
+                out.append(DryRunItem(path, "Would go to Review"))
+            else:
+                out.append(DryRunItem(path, "Would be skipped: " + REASON.label(extra.get("reason"))))
+        return out
 
     # ------------------------------------------------------------- deciding
 

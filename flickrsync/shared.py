@@ -14,6 +14,7 @@ import datetime
 import json
 import os
 import re
+import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
@@ -69,6 +70,9 @@ class PeerInfo:
     busy: bool = False
     allowance: int = 0
     finish_t: Optional[int] = None  #: its estimated finish time
+    setup_token: Optional[str] = None  #: a test token it published while in Setup (see :class:`SetupEcho`)
+    setup_token_t: Optional[int] = None  #: when it published it
+    seen_tokens: Tuple[str, ...] = ()  #: other computers' live test tokens it has seen
 
     @property
     def id(self) -> str:
@@ -76,6 +80,14 @@ class PeerInfo:
 
     def budget_peer(self) -> budget.Peer:
         return budget.Peer(self.hb.id, self.hb.last_seen_t, self.calls_hour, self.busy)
+
+
+_TOKEN_RE = re.compile(r"^[0-9a-f]{16}$")
+MAX_SEEN_TOKENS = 5
+
+
+def _token(v: object) -> Optional[str]:
+    return v if isinstance(v, str) and _TOKEN_RE.match(v) else None
 
 
 def _uint(v: object) -> Optional[int]:
@@ -93,7 +105,11 @@ def parse_peer(rec: Mapping) -> Optional[PeerInfo]:
                     _uint(rec.get("calls_hour")) or 0,
                     rec.get("busy") is True,
                     _uint(rec.get("allowance")) or 0,
-                    _uint(rec.get("finish_t")))
+                    _uint(rec.get("finish_t")),
+                    _token(rec.get("setup_token")),
+                    _uint(rec.get("setup_token_t")),
+                    tuple(t for t in (_token(x) for x in (rec.get("seen_tokens") or [])[:MAX_SEEN_TOKENS]
+                                      if isinstance(rec.get("seen_tokens"), list)) if t))
 
 
 @dataclass
@@ -105,6 +121,60 @@ class Findings:
     duplicate_names: List[str] = field(default_factory=list)  #: computer IDs sharing a display name
     unreadable: List[Tuple[str, str]] = field(default_factory=list)  #: (file, status) of heartbeats we couldn't use
     crowded: bool = False  #: more than 10 computers online
+
+
+_ECHO_KEYS = frozenset({"setup_token", "setup_token_t", "seen_tokens"})
+ECHO_TTL_S = 3600  #: a test token is published, and echoed, for this long at most
+
+
+class SetupEcho:
+    """The Setup "seen by another computer" check (PLAN.md -> *Setup tab*, Google Drive test, item 6).
+
+    While this computer is in Setup it publishes a random token in its heartbeat. Every other running FlickrSync
+    lists the live tokens it has seen in its own heartbeat, and when ours comes back the check passes. Nothing is
+    kept: a token is only written for an hour, and the ``seen_tokens`` list is rebuilt from the heartbeats every
+    time, so a token that has expired or been withdrawn disappears from every file within a minute or two.
+    """
+
+    WAITING, SEEN, EXPIRED, IDLE = "waiting", "seen", "expired", "idle"
+
+    def __init__(self, me: str):
+        self.me = me
+        self.token: Optional[str] = None
+        self.started = 0
+        self.confirmed_t: Optional[int] = None
+        self._seen: List[str] = []
+
+    def start(self, now: int) -> str:
+        self.token, self.started, self.confirmed_t = secrets.token_hex(8), int(now), None
+        return self.token
+
+    def stop(self) -> None:
+        """Leave Setup: our token is withdrawn from the next heartbeat."""
+        self.token, self.confirmed_t = None, None
+
+    def observe(self, peers: Sequence[PeerInfo], now: int) -> str:
+        """Look at the heartbeats just read. Returns waiting / seen / expired, or idle if no check is running."""
+        others = [p for p in peers if p.id != self.me]
+        self._seen = [p.setup_token for p in others
+                      if p.setup_token and p.setup_token_t is not None and 0 <= now - p.setup_token_t < ECHO_TTL_S
+                      ][:MAX_SEEN_TOKENS]
+        if self.token is None:
+            return self.IDLE
+        if self.confirmed_t is None and any(self.token in p.seen_tokens for p in others):
+            self.confirmed_t = int(now)
+        if self.confirmed_t is not None:
+            return self.SEEN
+        return self.EXPIRED if now - self.started >= ECHO_TTL_S else self.WAITING
+
+    def heartbeat_fields(self, now: int) -> Dict[str, object]:
+        """What to add to this computer's heartbeat (``Heartbeats.write(extra=...)``); empty when nothing is going on."""
+        out: Dict[str, object] = {}
+        if self.token is not None and now - self.started < ECHO_TTL_S:
+            out["setup_token"], out["setup_token_t"] = self.token, self.started
+        if self._seen:
+            out["seen_tokens"] = list(self._seen)
+        return out
 
 
 class Heartbeats:
@@ -121,9 +191,10 @@ class Heartbeats:
 
     def write(self, now: int, name: str, status: str, key_fp: Optional[str], calls_hour: int, busy: bool,
               allowance: int, account_nsid: Optional[str] = None, finish_t: Optional[int] = None,
-              force: bool = False) -> bool:
+              force: bool = False, extra: Optional[Mapping[str, object]] = None) -> bool:
         """Write the heartbeat if it changed (at most once a minute) or is 4 minutes old.
 
+        ``extra`` is :meth:`SetupEcho.heartbeat_fields` (only those three keys are accepted).
         Returns True if a file was written. Raises ``OSError`` if the shared folder
         can't be written: the caller then treats it as unreachable.
         """
@@ -137,6 +208,10 @@ class Heartbeats:
         rec["allowance"] = max(0, int(allowance)) // 10 * 10
         if finish_t is not None:
             rec["finish_t"] = finish_t // 600 * 600  # to 10 minutes, so the estimate doesn't rewrite the file each minute
+        for key, value in (extra or {}).items():
+            if key not in _ECHO_KEYS:
+                raise ValueError(f"not an echo field: {key!r}")
+            rec[key] = value
         body = {k: v for k, v in rec.items() if k != "last_seen_t"}
         age = now - self._last_t
         if not force and self._last is not None:

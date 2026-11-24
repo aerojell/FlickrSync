@@ -746,3 +746,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R137 · Nov 24 · "first settle the automatic parallelism"
 
 **Result:** The user chose "probe up from 2". `parallel.py` now tries one step up at the start, keeps it only if at least 15% faster, otherwise goes back and waits an hour (decision #85, which replaces the hold rule of #73). PLAN.md updated; 2 new tests and 1 rewritten in `test_parallel.py`.
+
+## R138 · Nov 24 · "start 8a"
+
+**Result:** Part 8a built, not committed. New `flickrsync/setupcheck.py` (ten steps and the gate, path choice, HEIC status and the fixed "Install for me", Drive roots, folder creation, the seven-check Drive test, daily health check, allowlist self-test, final check), `shared.SetupEcho` and heartbeat extras for the echo, and `Matcher.dry_run`. 72 new tests (`test_setupcheck.py` 61, plus shared and matcher); 1,031 quick tests pass. PLAN.md (Storage, Files) and decision #86 updated.

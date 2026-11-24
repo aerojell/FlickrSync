@@ -810,7 +810,7 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | Other computers' claims (`peer_claims` in `state.db`) | ~3.6 MB (measured at 100,000 rows) | 100,000 rows (test) | One row per claim line from the other computers: 20-byte SHA-1, computer, time. Filled incrementally from their claim files (one position per file; an unchanged file isn't opened) and pruned after 24 hours, or later while one of our own claims is older than 18 hours: a claim only counts if it is within 6 hours before ours, ours are renewed at 5 hours, and a paused or sleeping computer can hold older ones |
 | HEAD size results (`head_sizes` in `state.db`) | ~0.4 MB (measured at 20,000 rows) | 20,000 rows | One row per Flickr item whose original size was looked up (ID, size). The oldest rows go first. An original never changes, because FlickrSync never edits and nothing else may replace it, so a row stays right |
 | Memory restarts (`memory-restarts.json`) | < 1 KB | 3 entries | The last three restart times with the MB at each; replaced in one step, never appended; entries older than 24 hours are ignored |
-| Setup state (`setup.json`) | < 5 KB | (fixed) | Which path was chosen, each step's state, the Google Drive test results with their time, the chosen Drive location. Replaced in one step, never appended; echo tokens are never stored here |
+| Setup state (`setup.json`) | < 5 KB | (fixed) | Which path was chosen, the last Google Drive test (each check with its time), the last final check and the last health check. (The chosen Drive location is the `drive_location` setting; each step's state is worked out when asked, not stored.) Replaced in one step, never appended; echo tokens are never stored here |
 | Drive space notes (`drive-space.json`) | < 2 KB | 1 file | The last Google Drive space check, when a write was last refused, and one total per day for 30 days; replaced in one step, never appended. Not in backups |
 | Last good settings (`settings.last-good.json`) | < 20 KB | (fixed) | A copy of `settings.json` written at every save, replaced in one step, never appended. Not in backups (it is derived) |
 | Recovery state (`recovery.json`) | < 2 KB | 1 file | Written only after a restore: what was done, and which catch-up steps are still to do. Deleted when the user closes the banner and nothing is left to do |
@@ -1052,8 +1052,9 @@ flickrsync/
   recovery.py     start-up recovery (files set aside in `damaged/`, restore, catalog from a snapshot or a
                   backup), own-ledger replay, the banner and what is left to do (`recovery.json`),
                   manual restore (CLI and Backups tab)
-  setupcheck.py   Setup tab checks for both paths: Python, packages, fixed venv + pip install,
-                  Google Drive test and folder creation, path detection, final check
+  setupcheck.py   Setup tab checks for both paths: the ten steps and their states, Python, packages, fixed venv + pip install,
+                  Google Drive test and folder creation, path detection, daily health check, final check (the echo token
+                  lives in `shared.SetupEcho`; the dry run is `Matcher.dry_run`)
   engine.py       background threads, bounded work queues, the `memory` job and the idle restart request; after a gap it starts due jobs a few seconds apart
   services.py     builds the engine's real jobs and hooks from the modules above, owns start-up and shutdown order, and gives the server plain methods to call (no HTTP)
   memwatch.py     the memory watch's decisions (400 MB for 10 minutes, 1-hour cool-down, three in a day is a Problem)

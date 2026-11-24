@@ -414,5 +414,55 @@ class DriveTest(Base):
         self.assertNotIn("SCAN files", plan)
 
 
+class DryRunTest(Base):
+    def snapshot(self):
+        return (self.con.execute("SELECT id, status, status_t, reason, sha1 FROM files ORDER BY id").fetchall(),
+                self.con.execute("SELECT count(*) FROM upload_stats").fetchone()[0])
+
+    def test_says_what_would_happen_and_changes_nothing(self):
+        self.flickr(77)
+        self.make("IMG_0001.jpg", photo())
+        self.make("new.jpg", photo(taken="2019:01:02 03:04:05", scan=b"other" * 30))
+        self.scan()
+        before = self.snapshot()
+        items = {os.path.basename(i.path): i for i in self.m.dry_run(NOW)}
+        self.assertEqual(self.snapshot(), before)  # no status, fingerprint or statistic written
+        self.assertEqual(items["IMG_0001.jpg"].what, "Would be skipped: Already on Flickr")
+        self.assertFalse(items["IMG_0001.jpg"].would_upload)
+        self.assertEqual(items["new.jpg"].what, "Would be claimed, then uploaded")
+        self.assertTrue(items["new.jpg"].would_upload)
+
+    def test_uncertain_files_would_go_to_review(self):
+        self.flickr(77, title="other", width=3000, height=2000)
+        self.make("IMG_0001.jpg", photo(width=4032, height=3024))
+        self.scan()
+        self.sizes = {}
+        got = self.m.dry_run(NOW)
+        self.assertEqual(len(got), 1)
+        self.assertFalse(got[0].would_upload)
+
+    def test_waits_for_the_catalog_and_reports_an_unreadable_file(self):
+        self.make("IMG_0001.jpg", photo())
+        self.scan()
+        (self.root / "IMG_0001.jpg").unlink()
+        self.assertEqual(self.m.dry_run(NOW)[0].what, "Can't be read now (drive not connected?)")
+        self.cat.set_meta("full_read_t", 0)
+        self.assertEqual(self.m.dry_run(NOW), [])
+
+    def test_at_most_the_limit_spread_over_the_files(self):
+        for i in range(12):
+            self.make(f"p{i:02}.jpg", photo(taken=f"2019:01:{i + 1:02} 03:04:05", scan=bytes([i]) * 50))
+        self.scan()
+        got = self.m.dry_run(NOW, limit=4)
+        self.assertEqual(len(got), 4)
+        self.assertEqual(len({i.path for i in got}), 4)
+
+    def test_finished_files_still_show_the_rules(self):
+        self.make("IMG_0001.jpg", photo())
+        self.check()
+        self.con.execute("UPDATE files SET status = ?", (ST.UPLOADED,))
+        self.assertEqual(len(self.m.dry_run(NOW)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

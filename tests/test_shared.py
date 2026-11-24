@@ -511,5 +511,54 @@ class DecisionsTest(TmpTest):
         self.assertEqual(self.b.apply_to_files(matcher, NOW), 0)  # nothing left to do
 
 
+class SetupEchoTest(TmpTest):
+    def peer(self, cid, **kw):
+        rec = {"v": 1, "id": cid, "name": cid, "last_seen_t": NOW, "status": "running", "app_version": "0.1.0"}
+        rec.update(kw)
+        return S.parse_peer(rec)
+
+    def test_a_token_lives_for_an_hour_and_is_withdrawn_on_stop(self):
+        e = S.SetupEcho("aaaaaa")
+        self.assertEqual(e.heartbeat_fields(NOW), {})
+        tok = e.start(NOW)
+        self.assertEqual(e.heartbeat_fields(NOW + 10), {"setup_token": tok, "setup_token_t": NOW})
+        self.assertEqual(e.heartbeat_fields(NOW + S.ECHO_TTL_S), {})
+        self.assertEqual(e.observe([], NOW + S.ECHO_TTL_S), "expired")
+        e.start(NOW)
+        e.stop()
+        self.assertEqual(e.heartbeat_fields(NOW), {})
+        self.assertEqual(e.observe([], NOW), "idle")
+
+    def test_it_echoes_only_live_tokens_of_other_computers_and_at_most_five(self):
+        e = S.SetupEcho("aaaaaa")
+        peers = [self.peer(f"b{i:05}", setup_token=f"{i:016x}", setup_token_t=NOW - 10) for i in range(7)]
+        peers += [self.peer("cccccc", setup_token="f" * 16, setup_token_t=NOW - S.ECHO_TTL_S),  # expired
+                  self.peer("aaaaaa", setup_token="e" * 16, setup_token_t=NOW)]  # our own
+        e.observe(peers, NOW)
+        got = e.heartbeat_fields(NOW)["seen_tokens"]
+        self.assertEqual(len(got), 5)
+        self.assertNotIn("f" * 16, got)
+        self.assertNotIn("e" * 16, got)
+        e.observe([], NOW + 60)  # the tokens are gone: so is the echo
+        self.assertNotIn("seen_tokens", e.heartbeat_fields(NOW + 60))
+
+    def test_seen_once_stays_seen(self):
+        e = S.SetupEcho("aaaaaa")
+        tok = e.start(NOW)
+        self.assertEqual(e.observe([self.peer("bbbbbb")], NOW + 5), "waiting")
+        self.assertEqual(e.observe([self.peer("bbbbbb", seen_tokens=[tok])], NOW + 10), "seen")
+        self.assertEqual(e.observe([self.peer("bbbbbb")], NOW + 70), "seen")
+
+    def test_bad_token_fields_are_ignored_when_reading(self):
+        p = self.peer("bbbbbb", setup_token="not-hex", setup_token_t=NOW, seen_tokens=["zz", 5, "a" * 16])
+        self.assertEqual((p.setup_token, p.seen_tokens), (None, ("a" * 16,)))
+        self.assertEqual(self.peer("bbbbbb", seen_tokens="nope").seen_tokens, ())
+
+    def test_only_echo_fields_may_be_added_to_a_heartbeat(self):
+        h = self.hb("aaaaaa")
+        with self.assertRaises(ValueError):
+            h.write(NOW, "PC", "running", None, 0, False, 0, extra={"machine": "x"})
+
+
 if __name__ == "__main__":
     unittest.main()
