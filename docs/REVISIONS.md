@@ -714,3 +714,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R129 · Nov 24 · "I want to confirm the weekly Google Drive backup copy"
 
 **Result:** Docs only. The user's sign-off is recorded in decision #77 and STATUS.md. `backup.py` (step 6) will write the Google Drive copy at most weekly; the daily backups stay on the computer. No code change.
+
+## R130 · Nov 24 · "propose the plan for 5e", then "go"
+
+**Result:** Part 5e built, not committed. New `cedarwoodcommon/memory.py` (process memory and free memory for Windows, macOS and Linux), `flickrsync/memwatch.py` (400 MB for 10 minutes, 1-hour cool-down, three in 24 hours is a Problem, history in `memory-restarts.json`), engine `memory` job with `restart_ready` / `on_restart` and a count of busy upload workers, and `tests/test_soak.py`. 23 new tests; 782 quick tests pass. The slow soak (3,000 uploads) passed in 261 s. Docs: PLAN.md *Memory*, *Storage*, *Files*, engine scheduling; decision #78. **Not wired:** the process re-launch and the HEIC free-memory rule (step 8/9).

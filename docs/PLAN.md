@@ -752,7 +752,8 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 - **Heavy jobs wait for power (decision #77).** One gate, `heavy_ok()`, holds the full rescan, the weekly re-read, snapshot building, `hash_review` and HEIC conversion while the computer is on battery. It's the same rule backups already follow, including the exception: a job that is badly overdue (backups: the last good one over 6 hours old) runs anyway. Uploads themselves aren't held. Power state: Windows `GetSystemPowerStatus`, macOS `pmset -g batt`, Linux `/sys/class/power_supply`; a computer with no battery, or whose state can't be read, counts as on power.
 - **After sleep or a long gap.** If more than 2 minutes pass between ticks (sleep, hibernation, a clock change), due times are recomputed and the jobs that became due run one at a time, a few seconds apart, not all at once. Claims expire by wall-clock time, and the call counter and upload-speed windows already cope with a gap.
 - **Logging.** The standard `logging` module, INFO by default, in the 5 × 5 MB rotating file; `--debug` or `FLICKRSYNC_DEBUG=1` adds detail. There is no Settings option for it.
-- **Not in the engine:** the memory watch and self-restart (5e), the server (step 9), backups (step 6), the Setup flow (step 8).
+- **Memory watch (5e, decision #78).** With a `MemoryWatch` the `memory` job (shared-folder thread, every minute) asks for a restart as described in *Memory*. Upload workers are counted while inside the upload step, so "idle" means none is.
+- **Not in the engine:** the process re-launch after `restart_ready` (step 8/9), the server (step 9), backups (step 6), the Setup flow (step 8).
 
 ## Memory
 
@@ -771,14 +772,17 @@ FlickrSync runs for weeks without restarting, so memory use must stay flat.
 - **Other computers' files.** Reading ledgers and claims keeps only a position per file, never the lines already read.
 - **No reference cycles from callbacks.** Threads hand work over through bounded queues, not lists of callbacks or closures that keep old objects alive.
 
-**Self-restart safety net.** Python doesn't always return freed memory to the operating system, even without a leak.
-- If memory stays above **400 MB for 10 minutes**, FlickrSync finishes the current upload, saves its state and restarts itself when idle.
-- Everything resumes from the database, so nothing is lost or uploaded twice.
-- The restart is noted in Activity. Three restarts in a day show a Problem with the memory figures, pointing to a real leak.
+**Self-restart safety net (5e, decision #78).** Python doesn't always return freed memory to the operating system, even without a leak.
+- **What is measured:** this process's resident memory (Windows working set, `/proc/self/statm`, `ps -o rss=`), read once a minute by the engine's `memory` job (`cedarwoodcommon/memory.py`; unreadable counts as "don't know" and never restarts). `tracemalloc` is for the soak test only.
+- If memory stays above **400 MB for 10 minutes** (dropping below it starts the count again), the engine pauses new uploads ("Restarting to free memory"), lets running uploads finish, and when none is running (or after at most 30 minutes) sets `Engine.restart_ready` and calls `on_restart`. The process owner (`__main__`, step 8/9) then calls `stop()` and starts a new process; the engine never does that itself.
+- Everything resumes from the database, so nothing is lost or uploaded twice (an upload cut after the 30-minute wait is settled by crash recovery).
+- No second restart within **1 hour** of the last.
+- The restart is noted in Activity. Three restarts in 24 hours show a Problem with the memory figures, pointing to a real leak. The restart times (at most 3, with the MB at each) are kept in `memory-restarts.json` in the data folder, replaced atomically.
 - It's not a setting; the thresholds are fixed defaults.
+- **Free memory:** `memory.free_bytes()` (Windows `GlobalMemoryStatusEx`, `MemAvailable`, `vm_stat`) is there for the HEIC rule "two conversions only with 1 GB free"; step 8/9 wires it.
 
 **Checking it**
-- **Soak test** (marked *slow*, see *Files*): the engine runs against the fake Flickr for thousands of simulated uploads, HEIC conversions, scans of a large fake drive, ledger reads and dashboard polls. With `tracemalloc` it fails if memory keeps growing after the first few minutes, and it reports the lines that allocate the most.
+- **Soak test** (`tests/test_soak.py`; a short run in the everyday tests, thousands of uploads with `FLICKRSYNC_SLOW_TESTS=1`): the real matcher and uploader against a fake client that discards the data, with new files, scans, claims, settles, uploads, ledger flushes, HEIC conversions and dashboard-style reads each round. After a warm-up, `tracemalloc` is read each round; it fails if the last quarter holds more than 64 KB (128 KB in the slow run, where it measured about 10 KB of drift over 3,000 uploads) above the first, and prints the ten lines that grew most. It also checks the retry and ready limits.
 - **Real use:** during the build, memory is watched on the real computers over several days, with large drives and many HEIC files.
 
 ## Storage
@@ -799,6 +803,7 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | Local API: paired apps (`api_apps` in `state.db`) | < 1 KB | 20 apps | One row per paired app (name, version, SHA-256 of the token, permission bits, times); a revoked app's row is deleted. Pending pairing requests are held only in memory (at most 5, gone after 10 minutes or a restart) |
 | Other computers' claims (`peer_claims` in `state.db`) | ~3.6 MB (measured at 100,000 rows) | 100,000 rows (test) | One row per claim line from the other computers: 20-byte SHA-1, computer, time. Filled incrementally from their claim files (one position per file; an unchanged file isn't opened) and pruned after 24 hours, or later while one of our own claims is older than 18 hours: a claim only counts if it is within 6 hours before ours, ours are renewed at 5 hours, and a paused or sleeping computer can hold older ones |
 | HEAD size results (`head_sizes` in `state.db`) | ~0.4 MB (measured at 20,000 rows) | 20,000 rows | One row per Flickr item whose original size was looked up (ID, size). The oldest rows go first. An original never changes, because FlickrSync never edits and nothing else may replace it, so a row stays right |
+| Memory restarts (`memory-restarts.json`) | < 1 KB | 3 entries | The last three restart times with the MB at each; replaced in one step, never appended; entries older than 24 hours are ignored |
 | Write-ahead logs | ~0–10 MB | 64 MB each | `journal_size_limit`, truncated when idle |
 | Local backups | ~250 MB | 2 GB (setting) | Retention 8 recent / 7 daily / 4 weekly; library list only in the 2 newest daily; compressed; skipped when nothing changed |
 | Log files | ~10 MB | 25 MB | Rotated: 5 files of 5 MB. INFO by default, so a quiet day writes little; `--debug` or `FLICKRSYNC_DEBUG=1` turns on more (not a setting) |
@@ -965,6 +970,7 @@ cedarwoodcommon/            general code for all of your apps; nothing about Fli
                             fingerprints.db), taking turns on drives
   volumes.py                volume ID and label on Windows, macOS and Linux; removable-drive detection
   power.py                  on battery or plugged in (Windows, macOS, Linux); unknown counts as plugged in
+  memory.py                 this process's memory and the system's free memory (Windows, macOS, Linux); unreadable gives None
   metadata.py               EXIF / HEIC / MP4 / MOV header reading
   localapi.py               the pairing, token and rate-limit parts of a local API, for any app that offers one
 flickrcommon/               shared by your Flickr apps; uses cedarwoodcommon; no Flickr method names
@@ -1031,7 +1037,8 @@ flickrsync/
                   start-up recovery and ledger replay, Google Drive space check and levels
   setupcheck.py   Setup tab checks for both paths: Python, packages, fixed venv + pip install,
                   Google Drive test and folder creation, path detection, final check
-  engine.py       background threads, bounded work queues, memory watch and idle self-restart; after a gap it starts due jobs a few seconds apart
+  engine.py       background threads, bounded work queues, the `memory` job and the idle restart request; after a gap it starts due jobs a few seconds apart
+  memwatch.py     the memory watch's decisions (400 MB for 10 minutes, 1-hour cool-down, three in a day is a Problem)
   log.py          the rotating log file (INFO by default, `--debug` or `FLICKRSYNC_DEBUG=1` for more)
   server.py       dashboard API (incl. skip-log CSV export, setup endpoints, estimate)
   localapi.py     FlickrSync's local API (/api/v1/): lookup, upload requests, cancel, change feed, on top of

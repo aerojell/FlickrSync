@@ -2,6 +2,8 @@
 
 **Where we stopped (2026-11-24).** Build steps 0 to 4 and 5a to 5d are committed, and so are the documentation of *efficiency pass 4* (decision #77, spec v1.6), **batch A** (`7411c77`) and **batch B** (`e244e4d`) and **batch C** (`646ba45`). **Efficiency batch C (committed) holds:** snapshots and drive file lists are written at most weekly; `cedarwoodcommon/power.py` and `Engine.heavy_ok()` / `Job(heavy=True)` hold heavy jobs on battery until they are 6 hours overdue; `tests/footprint.py` models the 30-day hidden Google Drive space (daily rules 1.86 GB, weekly 0.31 GB); the simulation seeds run in threads (12 seeds 133 s → 52 s). **753 quick tests pass** (19 new, in `tests/test_efficiency_c.py`).
 
+**5e (memory watch, self-restart request, soak test) is built, not committed, waiting for review (decision #78):** `cedarwoodcommon/memory.py` (process and free memory), `flickrsync/memwatch.py` (400 MB for 10 minutes, 1-hour cool-down, three restarts in 24 hours is a Problem; history in `memory-restarts.json`), the engine's `memory` job with `restart_ready` / `on_restart`, and `tests/test_soak.py`. **782 quick tests pass** (23 new); the slow soak (3,000 uploads) passed in 261 s with about 10 KB of drift. **Not wired (steps 8 and 9):** re-launching the process after `restart_ready`, and the HEIC "1 GB free" rule using `free_bytes()`.
+
 **Efficiency batch D is built and committed, waiting for review:** the local API's pure limiters (`split_unknown`, `LookupCache`, `ConcurrencyGate`, `OneWaiter`, the 50-per-second rate constant) in `cedarwoodcommon/localapi.py`; spec v1.6 needed no change. **759 quick tests pass** (6 new, in `tests/test_localapi.py`). The server (step 9) must wire them, following the review answers recorded in PLAN.md step 9 and decision #77.
 
 **Batch C: for the user's review.** (1) **Settled:** a drive file list is written once more on unplug whenever anything changed (plan wording fixed to match the code). (2) The jobs don't set `heavy=True` yet; that happens when steps 8 and 9 add them. (3) The Google Drive backup cadence is only in the plan until `backup.py` (step 6).
@@ -16,7 +18,7 @@
 **Next, in order:**
 1. *(Done 24 Nov: the user confirmed the weekly Google Drive backup copy, decision #77.)*
 2. The user reviews batch D (built and committed).
-3. Then **5e** (memory watch, self-restart, soak test): propose its plan first.
+3. **5e is built (not committed), waiting for review** (see the paragraph above). Then step 6 (backups).
 4. Still open: review finding 9 (real Flickr error codes), and the read-only Google Drive check under *Assumptions to verify*. Not yet wired (steps 8 and 9): the `allowed` hook for `LocalApps`, `heavy_ok()`, `log.setup`, the engine's 10-second `flush_ledger(force=False)` job and shutdown `flush_ledger()`,  and building `Claims` with the database.
 
 *Earlier headline:* **As of 2026-11-23: build steps 0 to 4 are done and committed. Step 5 (the engine) is in progress: 5a (people-tag removal), 5b (the single-upload pipeline, with crash recovery), 5c (parallel uploads, speed cap, statistics) and 5d (engine threads and scheduling) are built and committed. 5e is next. 690 quick tests pass.**
@@ -197,7 +199,7 @@ Some draft code was written early in the first session, before the plan existed.
 2. *(done)* Flickr client (persistent gzip connections, HEAD pool) + safety allowlist test
 3. *(done)* Metadata reader, HEIC converter, catalog, matcher, with tests for bursts, edited copies, missing dates, HEIC/JPG twins and Live Photo clips
 4. *(done)* Shared folder and regular sharing, other-apps exchange (tombstones, aliases, FOR-OTHER-APPS.md) (incl. shared settings, known drives, drive file indexes), API budget, one-time new-computer package, with the n-computer simulation tests
-5. *(5a to 5d built; 5e memory watch, self-restart and soak test next)* Engine: people-tag removal, single-upload pipeline with crash recovery, parallel uploads and statistics, then the threads, and the memory rules, self-restart and soak test
+5. *(5a to 5e built; 5e awaits review)* Engine: people-tag removal, single-upload pipeline with crash recovery, parallel uploads and statistics, then the threads, and the memory rules, self-restart and soak test
 6. Backups and start-up recovery, plus the footprint report and footprint test
 7. Time estimate
 8. Setup checks for both paths (first computer / adding another computer), start-up files, FlickrSync's own venv for HEIC support, and autostart for Windows, macOS and Linux

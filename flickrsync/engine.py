@@ -15,6 +15,10 @@ touches photo files itself, apart from :func:`hash_review`, which reads files to
 * The clock is injected and :meth:`Engine.tick` runs the due jobs once, so tests are deterministic.
 * A **heavy** job (full rescan, weekly re-read, snapshot building, hashing, HEIC conversion) is held while the
   computer is on battery, unless it has been waiting longer than its ``overdue_s`` (decision #77).
+* **Memory watch (decision #78).** With a :class:`MemoryWatch` the engine runs a ``memory`` job every minute. When
+  memory has stayed too high for too long it pauses new uploads, waits for the running ones to finish (at most
+  ``RESTART_WAIT_S``), then sets :attr:`Engine.restart_ready` and calls ``on_restart``. It never stops or
+  re-launches the process itself; whoever owns the process does that (``__main__``, step 8/9).
 * After sleep or a long gap the jobs that became due start a few seconds apart, not all at once; if the
   clock goes back, no job waits longer than its own interval (decision #77).
 """
@@ -29,6 +33,7 @@ from typing import Callable, Dict, List, Optional, Union
 from cedarwoodcommon import power as _power
 from flickrsync import log as _log
 from flickrsync.db import EVENT, LEVEL, STATUS, Database
+from flickrsync.memwatch import MemoryWatch
 
 log = _log.get("engine")
 
@@ -50,6 +55,8 @@ WAKE_GAP_S = 120  #: a longer gap between two ticks of a group means sleep or a 
 STAGGER_S = 5  #: jobs that became due during a gap start this far apart
 GROUP_OFFSET_S = 2  #: and each group starts a little after the one before
 HEAVY_OVERDUE_S = 6 * 3600  #: a heavy job held for this long on battery runs anyway
+MEMORY_EVERY_S = 60  #: how often memory use is read
+RESTART_WAIT_S = 30 * 60  #: a restart waits this long for running uploads to finish, then goes ahead
 
 #: A job returns this when there is more to do right away (it still yields to the other jobs).
 AGAIN = object()
@@ -117,7 +124,8 @@ class Engine:
     def __init__(self, *, clock: Callable[[], float] = time.time, on_event: Optional[Sink] = None,
                  on_thread_exit: Optional[Callable[[], None]] = None, workers: int = MAX_WORKERS,
                  upload_step: Optional[Callable[[int], object]] = None,
-                 on_power: Callable[[], bool] = _power.on_power):
+                 on_power: Callable[[], bool] = _power.on_power, memory: Optional[MemoryWatch] = None,
+                 on_restart: Optional[Callable[[], None]] = None):
         if not 0 <= workers <= MAX_WORKERS:
             raise ValueError("workers must be 0 to 4")
         self._clock = clock
@@ -137,6 +145,14 @@ class Engine:
         self._threads: List[threading.Thread] = []
         self._started = 0.0
         self._last_tick: Dict[str, float] = {}  #: when each group's last tick ended
+        self._memory = memory
+        self._on_restart = on_restart
+        self._busy = 0  #: upload workers inside the upload step right now
+        self._restart_asked: Optional[int] = None  #: when a memory restart was asked for
+        #: Set when it is safe to stop and re-launch: memory stayed too high and no upload is running.
+        self.restart_ready = threading.Event()
+        if memory is not None:
+            self.add("shared", Job("memory", self._memory_step, MEMORY_EVERY_S))
 
     # ----------------------------------------------------------------- set-up
 
@@ -177,6 +193,37 @@ class Engine:
     @property
     def stopping(self) -> bool:
         return self._stop.is_set()
+
+    # ----------------------------------------------------------------- memory watch
+
+    def busy_workers(self) -> int:
+        with self._lock:
+            return self._busy
+
+    def _memory_step(self, now: int) -> None:
+        watch = self._memory
+        assert watch is not None
+        if self._restart_asked is None:
+            if watch.sample(now):
+                self._restart_asked = now
+                self.set_pause("restart", "Restarting to free memory")
+                used = (watch.last_bytes or 0) // (1024 * 1024)
+                log.warning("memory stayed above %d MB (now %d MB); restarting when uploads are idle",
+                            watch.limit // (1024 * 1024), used)
+                self._emit(now, LEVEL.WARNING, f"memory is {used} MB; restarting when idle")
+        if self._restart_asked is not None and not self.restart_ready.is_set():
+            if self.busy_workers() == 0 or now - self._restart_asked >= RESTART_WAIT_S:
+                watch.record_restart(now)
+                self._emit(now, LEVEL.INFO, "restarting to free memory")
+                self.restart_ready.set()
+                if self._on_restart is not None:
+                    self._on_restart()
+        text = watch.problem(now)
+        with self._lock:
+            if text:
+                self._problems["memory"] = text
+            else:
+                self._problems.pop("memory", None)
 
     # ----------------------------------------------------------------- scheduling
 
@@ -359,6 +406,8 @@ class Engine:
                     wait = PAUSED_WAIT_S
                 else:
                     now = self._now()
+                    with self._lock:
+                        self._busy += 1
                     try:
                         result = step(now)
                     except Exception as exc:
@@ -366,6 +415,9 @@ class Engine:
                     else:
                         self._worker_ok(number)
                         wait = self._worker_wait(result)
+                    finally:
+                        with self._lock:
+                            self._busy -= 1
                 if wait > 0 and not self.stopping:
                     bell.wait(seen, wait)
         finally:
