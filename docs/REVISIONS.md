@@ -666,3 +666,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R117 · Nov 23 · "go" (fix the review findings)
 
 **Result:** Eight of the ten code review findings fixed with tests (1 to 6, 8 and 10); 7 and 9 left for the user. State.db is now format 4 (`files_uploaded` index); new skip reason *Photos or videos turned off in Settings*; new upload result `uncertain`. 687 quick tests pass. PLAN.md updated (skip log, database formats, uploading); decision #75. Not committed.
+
+## R118 · Nov 23 · "could you give me the pros and cons for #7?", then "do it"
+
+**Result:** Finding 7 fixed: tombstones are also found by their earlier (alias) dates and titles (catalog and end-to-end matcher tests). 690 quick tests pass. PLAN.md *Match aliases* updated; decision #76. Finding 9 (Flickr error codes) is the only one left. Not committed.

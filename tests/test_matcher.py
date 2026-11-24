@@ -162,6 +162,14 @@ class OutcomeTest(Base):
         self.assertTrue(self.m.decide_upload(row[10], NOW))
         self.assertEqual(self.row("IMG_0001.jpg")[:2], (ST.QUEUED, None))
 
+    def test_a_photo_edited_and_then_deleted_is_still_not_uploaded_again(self):
+        self.flickr(77, taken="2020-01-01 00:00:00")
+        self.cat.add_alias(77, NOW, taken=files.taken_to_seconds(SHOT_FLICKR))  # its date was edited
+        self.cat.tombstone(77, NOW, "app:organizer")  # and then it was deleted
+        self.make("IMG_0001.jpg", photo())  # the local original still has the old date
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[:2], (ST.SKIPPED, RE.DELETED))
+
     def test_unsupported_content_is_skipped(self):
         self.make("notes.jpg", b"this is not a picture at all" * 3)
         r = self.check()

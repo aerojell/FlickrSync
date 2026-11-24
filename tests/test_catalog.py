@@ -290,6 +290,25 @@ class CandidateTest(Base):
         self.assertEqual(got[0].alias_titles, ("other",))
         self.assertEqual(got[0].alias_taken, (old,))
 
+    def test_a_deleted_item_is_still_found_by_its_earlier_date_and_title(self):
+        self.put(3, taken="2022-02-02 02:02:02", title="Renamed")  # edited: the old values become aliases
+        self.cat.tombstone(3, self.now, "app:x")  # then deleted
+        old = taken("2019-01-01 00:00:00")
+        by_date = self.cat.find_candidates(Local("photo", "zzz.jpg", "jpg", taken=old))
+        self.assertEqual([(c.id, c.deleted) for c in by_date], [(3, True)])
+        self.assertEqual((by_date[0].alias_taken, by_date[0].alias_titles), ((old,), ("other",)))
+        by_name = self.cat.find_candidates(Local("photo", "other.jpg", "jpg"))
+        self.assertEqual([(c.id, c.deleted) for c in by_name], [(3, True)])
+
+    def test_an_alias_is_reported_only_under_the_table_its_item_is_in(self):
+        self.put(3, taken="2022-02-02 02:02:02", title="Renamed")
+        old = taken("2019-01-01 00:00:00")
+        live = self.cat.find_candidates(Local("photo", "zzz.jpg", "jpg", taken=old))
+        self.assertEqual([(c.id, c.deleted) for c in live], [(3, False)])
+        self.cat.tombstone(3, self.now, "app:x")
+        gone = self.cat.find_candidates(Local("photo", "zzz.jpg", "jpg", taken=old))
+        self.assertEqual([(c.id, c.deleted) for c in gone], [(3, True)])  # once, not in both
+
     def test_works_with_the_matcher(self):
         loc = Local("photo", "IMG_0001.JPG", "jpg", 3000, 4000, taken=self.t)
         self.assertEqual(match.match(loc, self.cat.find_candidates(loc)).how, match.STRONG)

@@ -579,3 +579,8 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **The photo and video switches now work.** New skip reason **Photos or videos turned off in Settings**; waiting files move to Skipped when a type is turned off and come back when it is turned on again (still over a size limit: *Too large*). Files already uploading carry on.
 - **A corrupt gzip is a damaged file, not a crash** (`zlib.error` is caught for snapshots and drive lists).
 - **Left open:** whether a deleted item should match on its earlier alias dates and titles (7); the real Flickr error codes for "login rejected" (9).
+
+**76. Tombstones match on earlier dates and titles too** (23 Nov 2026, the user's answer to review finding 7).
+- **Decision:** the aliases kept for an edited item survive its deletion, and `find_candidates` now searches them for tombstones as well as live items, attaching them to the tombstone's candidate. A photo edited (date or title changed) and then deleted is still "Deleted on Flickr" when the local original has the old date.
+- **Why:** tombstones exist so a deliberate deletion is never undone by a re-upload, which FlickrSync can't reverse (safety rule 1). The cost is two indexed lookups and a few more Review entries; an uncertain tombstone match goes to Review (or is skipped as a possible match), never uploaded.
+- **Rejected:** leaving tombstones on current values only (simpler, but it silently re-uploads this case).

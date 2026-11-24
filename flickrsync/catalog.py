@@ -546,26 +546,26 @@ class Catalog:
             if local.taken is not None:
                 add(by_date, f"SELECT id FROM cat.{table} WHERE taken BETWEEN ? AND ? AND media = ? LIMIT ?",
                     (local.taken - window, local.taken + window, media))
-                if table == "photos":
-                    add(by_date, "SELECT id FROM cat.aliases WHERE taken BETWEEN ? AND ? LIMIT ?",
-                        (local.taken - window, local.taken + window))
+                add(by_date, "SELECT id FROM cat.aliases WHERE taken BETWEEN ? AND ? LIMIT ?",
+                    (local.taken - window, local.taken + window))  # an item's earlier dates, deleted or not
             for n in names:
                 add(by_name, f"SELECT id FROM cat.{table} WHERE title = ? COLLATE NOCASE LIMIT ?", (n,))
-                if table == "photos":
-                    add(by_name, "SELECT id FROM cat.aliases WHERE title = ? COLLATE NOCASE LIMIT ?", (n,))
+                add(by_name, "SELECT id FROM cat.aliases WHERE title = ? COLLATE NOCASE LIMIT ?", (n,))
             ordered = list(dict.fromkeys(by_sha1 + by_name + by_date))
+            # an alias names an item by ID, whichever table it is in now: keep this table's own
+            marks = ",".join("?" * len(ordered))
+            if ordered:
+                mine = {r[0] for r in con.execute(f"SELECT id FROM cat.{table} WHERE id IN ({marks})", ordered)}
+                ordered = [i for i in ordered if i in mine]
             return ordered[:limit]
 
         out: List[Candidate] = []
         for table, deleted in (("photos", False), ("tombstones", True)):
             ids = ids_in(table)
-            if table == "photos":
-                # an alias lookup can name an item that has since become a tombstone
-                ids = [i for i in ids if con.execute("SELECT 1 FROM cat.photos WHERE id = ?", (i,)).fetchone()]
             rows = self._rows(table, ids)
             alias_t: Dict[int, List[int]] = {}
             alias_n: Dict[int, List[str]] = {}
-            if table == "photos" and ids:
+            if ids:
                 marks = ",".join("?" * len(ids))
                 for aid, at, an in con.execute(f"SELECT id, taken, title FROM cat.aliases WHERE id IN ({marks})", ids):
                     if at is not None:
