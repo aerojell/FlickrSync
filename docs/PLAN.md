@@ -485,7 +485,7 @@ Not backed up because they already live elsewhere:
 
 **Retention**
 - **Local** (in the data folder's `backups/`): 8 most recent (about 32 hours at the default interval), 7 daily, 4 weekly. Only the 2 newest daily backups keep the library list; older ones are slimmed to `state.db` and settings. The total is capped at 2 GB (adjustable); the oldest go first. The two newest verified backups are never removed.
-- **Google Drive:** the 4 newest weekly copies. Only this computer's own backups, so no two computers write the same file.
+- **Google Drive:** the 4 newest weekly copies. Only this computer's own backups, so no two computers write the same file. A copy is the newest local backup (made current first if something changed) rewritten **without `catalog.db` and without `login.json`**, checked, written under a temporary name and renamed, and compared by SHA-256 with what was written. Name: `flickrsync-drive-<computer>-<YYYYMMDD-HHMM>.zip` in `FlickrSync/backups/<computer-id>/`. A failed write is retried an hour later, and a write refused for lack of room marks Google Drive *Full* (see *Google Drive space*).
 
 **Test restore.** Once a week the newest backup is restored into a temporary folder, checked, and thrown away. The result shows in Settings ("Last test restore passed Sunday").
 
@@ -500,7 +500,7 @@ Not backed up because they already live elsewhere:
    - The Flickr catalog is refreshed from its own watermark, which came back with `catalog.db`.
 4. **Uploads that were in progress during a crash** (an "upload started" line in the ledger with no "finished") are held for 10 minutes. The app then checks Flickr for the file's `flickrsync:sha1` tag. If Flickr has it, it's recorded as uploaded; if not, it's uploaded again. This closes the one gap where an upload could finish on Flickr just before a crash.
 5. A banner reports what happened, e.g. "Recovered from the backup taken 2:00 PM; 23 uploads replayed from the ledger; 1 interrupted upload confirmed on Flickr". Uploads resume only after recovery completes.
-6. If no good local backup exists, the newest Google Drive copy is used, and Setup asks you to reconnect Flickr.
+6. If no good local backup exists, this computer's newest Google Drive copy that passes verification is used instead (a damaged newest copy is skipped for the next one). The copy holds no Flickr login, so the banner says to connect Flickr again in Setup. Everything after that (catalog, rescan, ledger replay from the copy's time) is the same.
 
 **Recovering on a new or rebuilt computer**
 - Setup offers **"Restore this computer from a backup"** and lists the computers whose backups are in the `FlickrSync/backups` folder. Only the chosen backup is downloaded.
@@ -533,7 +533,7 @@ Not backed up because they already live elsewhere:
   | Almost full | Under 1 GB free, or not enough for the next Google Drive copy plus 500 MB | The weekly Google Drive copy and creating a new-computer package pause; backups on this computer continue. A banner on every tab |
   | Full | Google Drive refuses FlickrSync's writes | Shared files can't be saved, so uploads pause, as when the shared folder is unreachable, until space is freed |
 
-  The thresholds have fixed defaults; nothing to set.
+  The thresholds have fixed defaults; nothing to set. *Full* is cleared when a later check sees at least 1 GB free, or after a write succeeds. `drive-space.json` in the data folder keeps the last check, when a write was refused and one total per day for 30 days (for the weekly growth).
 - **Never frees space itself.** FlickrSync doesn't delete anything to make room, apart from its own old backups under the normal retention rules.
 
 **Settings file safety.** Settings are already written to a temporary file and renamed in one step. A copy of the last good settings (`settings.last-good.json`) is also written at every save, so a damaged settings file is replaced even between backups: by `Settings` when it loads, and by start-up recovery (which also sets the damaged file aside in `damaged/`).
@@ -807,6 +807,7 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | Other computers' claims (`peer_claims` in `state.db`) | ~3.6 MB (measured at 100,000 rows) | 100,000 rows (test) | One row per claim line from the other computers: 20-byte SHA-1, computer, time. Filled incrementally from their claim files (one position per file; an unchanged file isn't opened) and pruned after 24 hours, or later while one of our own claims is older than 18 hours: a claim only counts if it is within 6 hours before ours, ours are renewed at 5 hours, and a paused or sleeping computer can hold older ones |
 | HEAD size results (`head_sizes` in `state.db`) | ~0.4 MB (measured at 20,000 rows) | 20,000 rows | One row per Flickr item whose original size was looked up (ID, size). The oldest rows go first. An original never changes, because FlickrSync never edits and nothing else may replace it, so a row stays right |
 | Memory restarts (`memory-restarts.json`) | < 1 KB | 3 entries | The last three restart times with the MB at each; replaced in one step, never appended; entries older than 24 hours are ignored |
+| Drive space notes (`drive-space.json`) | < 2 KB | 1 file | The last Google Drive space check, when a write was last refused, and one total per day for 30 days; replaced in one step, never appended. Not in backups |
 | Last good settings (`settings.last-good.json`) | < 20 KB | (fixed) | A copy of `settings.json` written at every save, replaced in one step, never appended. Not in backups (it is derived) |
 | Recovery state (`recovery.json`) | < 2 KB | 1 file | Written only after a restore: what was done, and which catch-up steps are still to do. Deleted when the user closes the banner and nothing is left to do |
 | Write-ahead logs | ~0–10 MB | 64 MB each | `journal_size_limit`, truncated when idle |
@@ -1039,7 +1040,10 @@ flickrsync/
                   the one importer shared with "build from the shared folder", Bring-over, delete after import,
                   7-day expiry
   backup.py       scheduled backups, verification, retention, test restore, the before-migration hook
-                  (the Drive copy and the Google Drive space check and levels follow in 6c)
+  drivebackup.py  the weekly Google Drive copy (no catalog, no login), its retention, listing the computers' copies,
+                  the 24-hour silence rule for taking over an identity
+  drivespace.py   Google Drive space: account and FlickrSync use, the four levels, what each pauses, `drive-space.json`
+  footprint.py    the footprint report (`run.py --footprint`, the Backups tab's line) and its table of known names
   recovery.py     start-up recovery (files set aside in `damaged/`, restore, catalog from a snapshot or a
                   backup), own-ledger replay, the banner and what is left to do (`recovery.json`),
                   manual restore (CLI and Backups tab)
@@ -1154,7 +1158,7 @@ tests/            quick tests run by default (`python -m unittest discover -s te
 6. Backups and start-up recovery, with crash and corruption tests, plus the footprint report and footprint test (decision #79), in three parts with a review stop after each:
    - **6a:** `backup.py`: local backups, verification, retention, skipping, power, the weekly test restore, the before-migration hook
    - **6b:** `recovery.py`: start-up recovery (damaged files set aside, restore, own-ledger replay, the banner), manual restore, the settings last-good copy (decision #80)
-   - **6c:** the weekly Google Drive copy, the Drive-space levels, the footprint report and the footprint test
+   - **6c:** the weekly Google Drive copy, the Drive-space levels, the footprint report and the footprint test (decision #81)
 7. Time estimate (`stats.py`) with its tests
 8. Setup checks and autostart for all three systems
 9. Server + dashboard + local API (`localapi.py`) (all seven tabs: Overview, Folders, Review, Skipped, Backups, Settings, Setup; Computers card and estimate card), checked visually. Step 9 must follow the batch D review answers: only the lookup handler holds the `LookupCache` (with a test that an upload request right after a lookup sees fresh data); cache hits and already-known files cost no rate-limit budget, and `split_unknown` gets only the cache misses; a per-app, per-call `RateLimiter` sits in front of every endpoint; an ended change-feed call answers 200 with `{"cursor": <the cursor it sent>, "changes": []}`.

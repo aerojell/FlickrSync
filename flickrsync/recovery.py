@@ -35,6 +35,7 @@ from cedarwoodcommon import files
 from flickrcommon import exchange
 from flickrsync import backup as B
 from flickrsync import config
+from flickrsync import drivebackup
 from flickrsync import log as _log
 from flickrsync.db import (APPLICATION_ID, CATALOG_FILE, CATALOG_VERSION, HOW, STATE_FILE, STATE_VERSION, STATUS,
                            REASON, Database)
@@ -160,6 +161,8 @@ class Report:
     restored_from: str = ""  #: the backup's file name
     restored_t: int = 0  #: when that backup was made
     restored: List[str] = field(default_factory=list)  #: files put back from the backup
+    from_drive: bool = False  #: the backup was the Google Drive copy (no local backup could be used)
+    reconnect: bool = False  #: the Flickr login isn't there: Setup asks the user to connect again
     from_last_good: bool = False  #: settings.json came from its last-good copy
     set_aside: str = ""  #: ``damaged/<time>``, relative to the data folder
     reasons: Dict[str, str] = field(default_factory=dict)
@@ -199,7 +202,10 @@ def banner_text(r: Report) -> Optional[str]:
     if r.action == "restored":
         what = "Restored" if r.manual else "Recovered"
         day = datetime.fromtimestamp(r.restored_t).strftime("%d %b")
-        parts = [f"{what} from the backup taken {_clock_text(r.restored_t)} on {day}"]
+        source = "the Google Drive copy" if r.from_drive else "the backup"
+        parts = [f"{what} from {source} taken {_clock_text(r.restored_t)} on {day}"]
+        if r.reconnect:
+            parts.append("connect Flickr again in Setup")
     elif r.action == "files":
         parts = ["Damaged files were set aside and replaced"]
     else:
@@ -328,7 +334,7 @@ def _backups(data: Path, computer_id: Optional[str]) -> Optional[B.Backups]:
 def _usable(info: B.BackupInfo, scratch: Path, extract: Path, need: Set[str]) -> Optional[B.Verified]:
     """Verify one backup and extract it. ``None`` if it can't be used (and why is logged)."""
     try:
-        v = B.verify_zip(info.path, scratch, expect_sha256=info.sha256, extract_to=extract)
+        v = B.verify_zip(info.path, scratch, expect_sha256=info.sha256 or None, extract_to=extract)
     except B.BackupError as exc:
         log.warning("backup %s can't be used: %s", info.name, exc)
         shutil.rmtree(extract, ignore_errors=True)
@@ -363,10 +369,13 @@ def _nsid(data: Path) -> Optional[str]:
 
 # ----------------------------------------------------------------------------------------------- phase 1: files
 
-def startup(data_dir: Path, now: int, *, shared: Optional[Path] = None, computer_id: Optional[str] = None) -> "Recovery":
+def startup(data_dir: Path, now: int, *, shared: Optional[Path] = None, computer_id: Optional[str] = None,
+            drive_folder: Optional[Path] = None) -> "Recovery":
     """Check the data folder and repair what is damaged. Call before the :class:`Database` is opened. Returns the
     :class:`Recovery` that carries what is left to do (it is empty when nothing was wrong). Raises
-    :class:`RecoveryError` only if a damaged file couldn't be moved; nothing is changed then."""
+    :class:`RecoveryError` only if a damaged file couldn't be moved; nothing is changed then. ``drive_folder`` is
+    the ``FlickrSync`` folder in Google Drive: when no local backup can be used, this computer's newest Drive copy
+    is (it holds no Flickr login, so the user connects again)."""
     data = Path(data_dir)
     rec = Recovery(data)
     prune_damaged(data, now)
@@ -417,6 +426,25 @@ def startup(data_dir: Path, now: int, *, shared: Optional[Path] = None, computer
                 report.restored_from, report.restored_t = info.name, info.t
                 todo -= set(got)
                 break
+            left = {n for n in todo if n != CATALOG_FILE}
+            cid = backups.computer if backups is not None else computer_id
+            if left and drive_folder is not None and cid:  # no usable local backup: the Google Drive copy
+                for copy in drivebackup.copies(drive_folder, cid):
+                    extract = scratch / f"d-{copy.name}"
+                    v = _usable(drivebackup.as_backup(copy), scratch, extract, left)
+                    if v is None:
+                        continue
+                    got = [n for n in sorted(left) if n in v.members]
+                    if not got:
+                        shutil.rmtree(extract, ignore_errors=True)
+                        continue
+                    _place(data, extract, got)
+                    report.restored = got
+                    report.restored_from, report.restored_t = copy.name, copy.t
+                    report.from_drive = True
+                    todo -= set(got)
+                    break
+                report.reconnect = report.from_drive and not (data / config.LOGIN_FILE).exists()
             # the catalog: the shared snapshot, else a backup that holds one, else Flickr
             if CATALOG_FILE in wanted:
                 report.catalog = "rebuild"

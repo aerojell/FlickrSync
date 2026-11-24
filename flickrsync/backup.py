@@ -8,7 +8,7 @@ the check is deleted and tried once more. ``manifest.json`` next to the backups 
 the status the Backups tab shows.
 
 This module only decides *what* to back up and *when*; it never touches the shared folder or Google Drive (the
-Drive copy is added in part 6c). It writes only inside ``backups/``. Standard library only.
+Drive copy is :mod:`flickrsync.drivebackup`). It writes only inside ``backups/``. Standard library only.
 """
 from __future__ import annotations
 
@@ -197,6 +197,26 @@ def verify_zip(path: Path, work: Path, *, expect_sha256: Optional[str] = None, e
             shutil.rmtree(target, ignore_errors=True)
 
 
+def rewrite_without(src: Path, dst: Path, drop: tuple, extra_inner: Optional[dict] = None) -> None:
+    """Write a copy of the backup zip ``src`` to the new file ``dst`` without the members in ``drop`` (and without
+    their entries in ``backup.json``). ``extra_inner`` is merged into ``backup.json``. Not checked here: the caller
+    runs :func:`verify_zip` on the result."""
+    with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "x", zipfile.ZIP_DEFLATED, compresslevel=6) as zout:
+        for item in zin.infolist():
+            if item.filename in drop:
+                continue
+            data = zin.read(item.filename)
+            if item.filename == INNER:
+                inner = json.loads(data.decode("utf-8"))
+                for name in drop:
+                    inner.get("tables", {}).pop(name, None)
+                    inner.get("formats", {}).pop(name, None)
+                if extra_inner:
+                    inner.update(extra_inner)
+                data = json.dumps(inner, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            zout.writestr(item.filename, data)
+
+
 # ------------------------------------------------------------------------------------------------ the service
 
 class Backups:
@@ -269,6 +289,18 @@ class Backups:
                                   p.stat().st_size, e["sha256"], bool(e.get("catalog")), str(e.get("reason", ""))))
         out.sort(key=lambda i: (i.t, i.name), reverse=True)
         return out
+
+    # ---- notes kept for other services (the Google Drive copy keeps its own state here)
+
+    def extra(self, key: str) -> Any:
+        with self._lock:
+            return self._manifest().get(key)
+
+    def set_extra(self, key: str, value: Any) -> None:
+        with self._lock:
+            m = self._manifest()
+            m[key] = value
+            self._save_manifest(m)
 
     # ---- changed since the last backup?
 
@@ -490,17 +522,7 @@ class Backups:
     def _slim_one(self, info: BackupInfo) -> None:
         tmp = self.folder / f"~{info.name}.{secrets.token_hex(4)}.tmp"
         try:
-            with zipfile.ZipFile(info.path) as src, zipfile.ZipFile(tmp, "x", zipfile.ZIP_DEFLATED) as dst:
-                for item in src.infolist():
-                    if item.filename == CATALOG_DB:
-                        continue
-                    data = src.read(item.filename)
-                    if item.filename == INNER:
-                        inner = json.loads(data.decode("utf-8"))
-                        inner.get("tables", {}).pop(CATALOG_DB, None)
-                        inner.get("formats", {}).pop(CATALOG_DB, None)
-                        data = json.dumps(inner, sort_keys=True, separators=(",", ":")).encode("utf-8")
-                    dst.writestr(item.filename, data)
+            rewrite_without(info.path, tmp, (CATALOG_DB,))
             verify_zip(tmp, self.folder)
             sha = _sha256(tmp)
             files._replace(tmp, info.path)
