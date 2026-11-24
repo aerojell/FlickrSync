@@ -34,7 +34,7 @@ STATE_FILE = "state.db"
 CATALOG_FILE = "catalog.db"
 CATALOG = "cat"  #: schema name of the attached catalog
 APPLICATION_ID = 0x464C5359  #: "FLSY"
-STATE_VERSION = 4
+STATE_VERSION = 5
 CATALOG_VERSION = 1
 JOURNAL_LIMIT = 64 << 20
 
@@ -160,6 +160,15 @@ CREATE TABLE decisions (
   computer  TEXT NOT NULL                  -- who decided
 ) WITHOUT ROWID;
 """
+#: Sizes of Flickr originals found with HEAD requests, by Flickr ID. Added in format 5 (decision #77).
+HEAD_SIZES_MAX = 20_000  #: rows kept; the oldest go first
+HEAD_SIZES_SCHEMA = """
+CREATE TABLE head_sizes (
+  id   INTEGER PRIMARY KEY,               -- Flickr item ID
+  size INTEGER NOT NULL,                  -- original size in bytes (an original never changes)
+  t    INTEGER NOT NULL                   -- when it was looked up, for dropping the oldest
+);
+"""
 #: ``decisions.e``
 DECISION = Codes(SAME=(1, "Same, skip"), UPLOAD=(2, "Upload anyway"), UPLOAD_AGAIN=(3, "Upload again"))
 #: ``events.code``; the wording is built when shown.
@@ -267,7 +276,7 @@ CREATE TABLE totals (                    -- running totals, kept by the triggers
   bytes     INTEGER NOT NULL,
   PRIMARY KEY (folder_id, status, reason)
 ) WITHOUT ROWID;
-""" + PEER_LEDGER_SCHEMA + DECISIONS_SCHEMA + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
+""" + PEER_LEDGER_SCHEMA + DECISIONS_SCHEMA + HEAD_SIZES_SCHEMA + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
 
 #: The snapshot's tables (spec 4.4) plus the indexes matching needs.
 CATALOG_SCHEMA = exchange.SNAPSHOT_SCHEMA + """
@@ -306,7 +315,15 @@ def _state_4(con: sqlite3.Connection, schema: str) -> None:
     con.execute(f"CREATE INDEX files_uploaded ON files (taken) WHERE status = {STATUS.UPLOADED}")
 
 
-MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2, 3: _state_3, 4: _state_4}, "catalog": {}}
+def _state_5(con: sqlite3.Connection, schema: str) -> None:
+    """Format 5: remembered HEAD sizes (decision #77)."""
+    for statement in HEAD_SIZES_SCHEMA.split(";"):
+        if statement.strip():
+            con.execute(statement)
+
+
+MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2, 3: _state_3, 4: _state_4, 5: _state_5},
+                                               "catalog": {}}
 
 
 # --------------------------------------------------------------------------- errors
@@ -477,13 +494,26 @@ class Database:
 
     @contextlib.contextmanager
     def transaction(self, immediate: bool = True) -> Iterator[sqlite3.Connection]:
+        """Group writes. A transaction opened inside another one on the same thread joins it (so a caller
+        can commit many small changes in one chunk); an error anywhere rolls the whole thing back."""
         con = self.connect()
+        depth = getattr(self._local, "depth", 0)
+        if depth:
+            self._local.depth = depth + 1
+            try:
+                yield con
+            finally:
+                self._local.depth -= 1
+            return
         con.execute("BEGIN IMMEDIATE" if immediate else "BEGIN")
+        self._local.depth = 1
         try:
             yield con
         except BaseException:
+            self._local.depth = 0
             con.execute("ROLLBACK")
             raise
+        self._local.depth = 0
         con.execute("COMMIT")
 
     def close_thread(self) -> None:

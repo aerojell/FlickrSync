@@ -41,7 +41,8 @@ class CreateTest(TmpTest):
         main = {r[0] for r in con.execute("SELECT name FROM main.sqlite_master WHERE type='table'")}
         cat = {r[0] for r in con.execute("SELECT name FROM cat.sqlite_master WHERE type='table'")}
         self.assertEqual(main, {"folders", "dirs", "files", "review", "skip_archive", "events", "state",
-                                "upload_stats", "upload_days", "activity_hours", "api_apps", "totals", "peer_ledger", "decisions"})
+                                "upload_stats", "upload_days", "activity_hours", "api_apps", "totals", "peer_ledger", "decisions",
+                                "head_sizes"})
         self.assertEqual(cat, {"meta", "photos", "tombstones", "aliases"})
 
     def test_catalog_has_the_snapshot_layout(self):
@@ -168,6 +169,7 @@ class VersionTest(TmpTest):
         con = sqlite3.connect(self.dir / D.STATE_FILE)
         con.execute("DROP TABLE peer_ledger")
         con.execute("DROP TABLE decisions")
+        con.execute("DROP TABLE head_sizes")
         con.execute("DROP INDEX files_uploaded")
         con.execute("PRAGMA user_version = 1")
         con.close()
@@ -180,6 +182,25 @@ class VersionTest(TmpTest):
         self.assertEqual(d.con.execute("PRAGMA main.user_version").fetchone()[0], D.STATE_VERSION)
         self.assertIn("peer_ledger_open", [r[0] for r in d.con.execute("SELECT name FROM main.sqlite_master")])
         self.assertIn("files_uploaded", [r[0] for r in d.con.execute("SELECT name FROM main.sqlite_master")])
+        d.con.execute("INSERT INTO head_sizes VALUES (7, 1234, 5)")
+
+    def test_nested_transactions_join_the_outer_one(self):
+        d = self.open()
+        with self.assertRaises(RuntimeError):
+            with d.transaction() as con:
+                con.execute("INSERT INTO state VALUES ('a', '1')")
+                with d.transaction():
+                    con.execute("INSERT INTO state VALUES ('b', '2')")
+                raise RuntimeError("after the inner one finished")
+        self.assertEqual(d.con.execute("SELECT count(*) FROM state WHERE key IN ('a', 'b')").fetchone()[0], 0)
+        with d.transaction():
+            with d.transaction() as con:
+                con.execute("INSERT INTO state VALUES ('a', '1')")
+            with d.transaction() as con:
+                con.execute("INSERT INTO state VALUES ('b', '2')")
+        self.assertEqual(d.con.execute("SELECT count(*) FROM state WHERE key IN ('a', 'b')").fetchone()[0], 2)
+        d.con.execute("BEGIN IMMEDIATE")  # the depth was reset: a plain transaction still works
+        d.con.execute("ROLLBACK")
 
 
 class CodesTest(unittest.TestCase):

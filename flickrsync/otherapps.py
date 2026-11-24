@@ -10,14 +10,20 @@ Two parts: the apps in Google Drive's ``CedarwoodApps/`` (:class:`RemoteApps`: `
 and ``edited`` lines) and the apps on this computer in ``CedarwoodApps-local/``
 (:class:`LocalApps`: ``moved``, ``deleted-local``, ``fingerprints.db``, drive turns),
 plus FlickrSync's own presence.
+
+Efficiency (decision #77): a file whose size and modified time haven't changed isn't opened; a saved
+position also keeps a checksum of the file's first bytes, so a replaced file is read again; positions of
+files that are gone are dropped; lines are applied in chunks of about 500 per transaction; state is
+written only when something changed; and the local exchange looks up drives only when a line needs one.
 """
 import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, Iterable, Iterator, List, Optional, Set, Tuple
 
 from cedarwoodcommon import apps, files, volumes
+from cedarwoodcommon.files import StreamPos, StreamRead
 from flickrcommon import exchange
 from flickrsync import scanner
 from flickrsync.catalog import Catalog
@@ -28,6 +34,47 @@ POLL_INTERVAL = 15 * 60  #: other apps' files are read at start-up and this ofte
 POSITIONS_KEY = "otherapps_positions"
 INFO_KEY = "otherapps_info"
 SPEC_NAME = "FOR-OTHER-APPS.md"
+CHUNK = 500  #: lines applied in one transaction
+DIR_LIST_MIN = 20  #: moves into one folder before it is listed instead of each file being checked
+
+
+def _load_json(db: Database, key: str) -> dict:
+    raw = db.get_state(key)
+    try:
+        obj = json.loads(raw) if raw else {}
+    except ValueError:
+        return {}
+    return obj if isinstance(obj, dict) else {}
+
+
+def _dump(obj: dict) -> str:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"))
+
+
+def _load_positions(db: Database, key: str) -> Dict[str, StreamPos]:
+    out = {}
+    for k, v in _load_json(db, key).items():
+        pos = StreamPos.from_json(v)
+        if pos is not None:
+            out[k] = pos
+    return out
+
+
+def _prune(positions: Dict[str, StreamPos], seen: Set[str], listed_apps: Set[str]) -> None:
+    """Drop positions of files that are gone. An app that wasn't listed this time (no usable ``app.json``,
+    another account) or isn't there at all keeps its positions: it may only be away for now."""
+    for key in list(positions):
+        app = key.split("/", 1)[0]
+        if app in listed_apps and key not in seen:
+            del positions[key]
+
+
+def _info_without_times(info: dict) -> str:
+    def clean(v):
+        if isinstance(v, dict):
+            return {k: clean(x) for k, x in v.items() if k not in ("checked_t", "_checked_t")}
+        return v
+    return _dump(clean(info))
 
 
 @dataclass
@@ -50,22 +97,18 @@ class RemoteApps:
 
     def __init__(self, database: Database, catalog: Catalog, root: Path, account_nsid: Optional[str]):
         self.db, self.catalog, self.root, self.nsid = database, catalog, Path(root), account_nsid
+        self._last_t: Optional[int] = None  #: when this run last looked (every start-up looks once)
 
     # ---- stored state (small JSON in the state table)
 
     def _load(self, key: str) -> dict:
-        raw = self.db.get_state(key)
-        try:
-            obj = json.loads(raw) if raw else {}
-        except ValueError:
-            return {}
-        return obj if isinstance(obj, dict) else {}
+        return _load_json(self.db, key)
 
     def _save(self, key: str, obj: dict) -> None:
-        self.db.set_state(key, json.dumps(obj, sort_keys=True, separators=(",", ":")))
+        self.db.set_state(key, _dump(obj))
 
     def due(self, now: int) -> bool:
-        return now - int(self._load(INFO_KEY).get("_checked_t", 0)) >= POLL_INTERVAL
+        return self._last_t is None or now - self._last_t >= POLL_INTERVAL
 
     def reports(self) -> List[AppReport]:
         """The apps found at the last check, for the Settings tab."""
@@ -75,7 +118,8 @@ class RemoteApps:
             if name.startswith("_") or not isinstance(rec, dict):
                 continue
             out.append(AppReport(name, rec.get("version"), rec.get("problem"), int(rec.get("deleted", 0)),
-                                 int(rec.get("edited", 0)), int(rec.get("bad", 0)), rec.get("checked_t"),
+                                 int(rec.get("edited", 0)), int(rec.get("bad", 0)),
+                                 self._last_t if self._last_t is not None else rec.get("checked_t"),
                                  rec.get("dashboard_url"), rec.get("dashboard_item_url")))
         return out
 
@@ -90,20 +134,30 @@ class RemoteApps:
         """
         if not self.catalog.ready or not (force or self.due(now)):
             return self.reports()
-        positions = {k: v for k, v in self._load(POSITIONS_KEY).items() if isinstance(v, int)}
+        positions = _load_positions(self.db, POSITIONS_KEY)
+        old_positions = {k: v.as_json() for k, v in positions.items()}
         old_info = self._load(INFO_KEY)
-        info: Dict[str, object] = {"_checked_t": now}
-        for app in apps.discover_apps(self.root, exclude=(OWN_APP,)):
-            rec = self._poll_app(app, positions, now, old_info.get(app.name) or {})
-            info[app.name] = rec
-        with self.db.transaction():
-            self._save(POSITIONS_KEY, positions)
-            self._save(INFO_KEY, info)
+        info: Dict[str, object] = {}
+        seen: Set[str] = set()
+        listed: Set[str] = set()
+        found = apps.discover_apps(self.root, exclude=(OWN_APP,))
+        for app in found:
+            info[app.name] = self._poll_app(app, positions, now, old_info.get(app.name) or {}, seen, listed)
+        _prune(positions, seen, listed)
+        self._last_t = now
+        new_positions = {k: v.as_json() for k, v in positions.items()}
+        if new_positions != old_positions or _info_without_times(info) != _info_without_times(old_info):
+            for rec in info.values():
+                rec["checked_t"] = now  # type: ignore[index]
+            with self.db.transaction():
+                self._save(POSITIONS_KEY, new_positions)
+                self._save(INFO_KEY, info)
         return self.reports()
 
-    def _poll_app(self, app: apps.AppInfo, positions: Dict[str, int], now: int, before: dict) -> dict:
+    def _poll_app(self, app: apps.AppInfo, positions: Dict[str, StreamPos], now: int, before: dict,
+                  seen: Set[str], listed: Set[str]) -> dict:
         rec = {"deleted": int(before.get("deleted", 0)), "edited": int(before.get("edited", 0)),
-               "bad": int(before.get("bad", 0)), "checked_t": now}
+               "bad": int(before.get("bad", 0)), "checked_t": before.get("checked_t", now)}
         obj = app.app_json
         if obj is None:
             rec["problem"] = {"mismatch": "app.json names a different app"}.get(app.status, "no usable app.json")
@@ -119,21 +173,40 @@ class RemoteApps:
         if self.nsid is None:
             rec["problem"] = "this computer isn't connected to Flickr yet"
             return rec
+        listed.add(app.name)
         for base, parse, apply in (("deleted", exchange.parse_deleted, self._apply_deleted),
                                    ("edited", exchange.parse_edited, self._apply_edited)):
             for path in apps.stream_files(app.folder, base, instances=True):
                 key = f"{app.name}/{files.logical_name(path.name)}"
+                seen.add(key)
+                rd = StreamRead(path, positions.get(key))
+                if rd.unchanged:
+                    continue
                 stats = files.ReadStats()
-                done = 0
-                for line, end in files.iter_jsonl(path, positions.get(key, 0), stats=stats):
-                    positions[key] = end
-                    item = parse(line)
-                    if item is None:
-                        rec["bad"] += 1
-                    elif apply(item, app.name, now):
-                        done += 1
-                rec["bad"] += stats.invalid + stats.newer
+                end, done, bad = rd.offset, 0, 0
+                chunk: List[Tuple[dict, int]] = []
+
+                def flush() -> None:
+                    nonlocal end, done, bad
+                    with self.db.transaction():
+                        for line, line_end in chunk:
+                            item = parse(line)
+                            if item is None:
+                                bad += 1
+                            elif apply(item, app.name, now):
+                                done += 1
+                            end = line_end
+                    chunk.clear()
+
+                for line, line_end in rd.lines(stats):
+                    chunk.append((line, line_end))
+                    if len(chunk) >= CHUNK:
+                        flush()
+                if chunk:
+                    flush()
+                rec["bad"] += bad + stats.invalid + stats.newer
                 rec["deleted" if base == "deleted" else "edited"] += done
+                positions[key] = rd.position(end, complete=not (stats.unreadable or stats.damaged))
         return rec
 
     # ---- applying (each can only make FlickrSync upload less)
@@ -153,11 +226,34 @@ class RemoteApps:
 
 # --------------------------------------------------------------------------- apps on this computer
 
-LOCAL_POLL_INTERVAL = 300  #: local exchange files are read at start-up and this often
+LOCAL_POLL_INTERVAL = 15 * 60  #: local exchange files are read at start-up and this often (as for the others)
 LOCAL_POSITIONS_KEY = "localapps_positions"
 LOCAL_INFO_KEY = "localapps_info"
 ADDED_KEY = "moved_into_completed"
 VolumeResolver = Callable[[str], Optional[volumes.VolumeInfo]]
+Allowed = Callable[[str], bool]
+
+
+class _Defer(Exception):
+    """A line that has to wait: its drive may not be woken now."""
+
+
+class _LazyPlaces:
+    """The watched folders and their volumes, looked up the first time a line needs them (looking up a
+    volume touches its drive, so a poll with nothing new must not do it)."""
+
+    def __init__(self, load: Callable[[], list]):
+        self._load = load
+        self._value: Optional[list] = None
+
+    @property
+    def loaded(self) -> bool:
+        return self._value is not None
+
+    def __iter__(self) -> Iterator:
+        if self._value is None:
+            self._value = self._load()
+        return iter(self._value)
 
 
 @dataclass
@@ -181,26 +277,27 @@ class LocalApps:
     nothing is re-read or re-hashed), a local deletion takes a file out of the queue quietly,
     and ``fingerprints.db`` supplies a SHA-1 when size and modified time match exactly. It never
     uploads anything and never writes in another app's folder.
+
+    ``allowed(folder path)`` says whether a folder's drive may be touched now (a removable drive that
+    is asleep may not): a line that needs such a folder waits, and so do the lines after it in that file.
     """
 
-    def __init__(self, database: Database, local_root: Path, resolver: VolumeResolver = volumes.volume_for_path):
+    def __init__(self, database: Database, local_root: Path, resolver: VolumeResolver = volumes.volume_for_path,
+                 allowed: Optional[Allowed] = None):
         self.db, self.root, self._resolve = database, Path(local_root), resolver
+        self._allowed: Allowed = allowed or (lambda path: True)
         self.turns = apps.DriveTurns(self.root, OWN_APP)
         self._fp: Dict[str, apps.FingerprintLookup] = {}
+        self._last_t: Optional[int] = None
 
     def _load(self, key: str) -> dict:
-        raw = self.db.get_state(key)
-        try:
-            obj = json.loads(raw) if raw else {}
-        except ValueError:
-            return {}
-        return obj if isinstance(obj, dict) else {}
+        return _load_json(self.db, key)
 
     def _save(self, key: str, obj: dict) -> None:
-        self.db.set_state(key, json.dumps(obj, sort_keys=True, separators=(",", ":")))
+        self.db.set_state(key, _dump(obj))
 
     def due(self, now: int) -> bool:
-        return now - int(self._load(LOCAL_INFO_KEY).get("_checked_t", 0)) >= LOCAL_POLL_INTERVAL
+        return self._last_t is None or now - self._last_t >= LOCAL_POLL_INTERVAL
 
     def reports(self) -> List[LocalReport]:
         out = []
@@ -208,7 +305,8 @@ class LocalApps:
             if name.startswith("_") or not isinstance(rec, dict):
                 continue
             out.append(LocalReport(name, rec.get("version"), rec.get("problem"), int(rec.get("moved", 0)),
-                                   int(rec.get("removed", 0)), int(rec.get("bad", 0)), rec.get("checked_t")))
+                                   int(rec.get("removed", 0)), int(rec.get("bad", 0)),
+                                   self._last_t if self._last_t is not None else rec.get("checked_t")))
         return out
 
     def added_since_completion(self) -> Dict[int, int]:
@@ -247,23 +345,33 @@ class LocalApps:
     def poll(self, now: int, *, force: bool = False) -> List[LocalReport]:
         if not (force or self.due(now)):
             return self.reports()
-        positions = {k: v for k, v in self._load(LOCAL_POSITIONS_KEY).items() if isinstance(v, int)}
+        positions = _load_positions(self.db, LOCAL_POSITIONS_KEY)
+        old_positions = {k: v.as_json() for k, v in positions.items()}
         old = self._load(LOCAL_INFO_KEY)
-        info: Dict[str, object] = {"_checked_t": now}
-        places = self._places()
+        info: Dict[str, object] = {}
+        places = _LazyPlaces(self._places)
         found = apps.discover_apps(self.root, exclude=(OWN_APP,))
         for stale in set(self._fp) - {a.name for a in found}:
             self._fp.pop(stale).close()
+        seen: Set[str] = set()
+        listed: Set[str] = set()
         for app in found:
-            info[app.name] = self._poll_app(app, positions, places, now, old.get(app.name) or {})
-        with self.db.transaction():
-            self._save(LOCAL_POSITIONS_KEY, positions)
-            self._save(LOCAL_INFO_KEY, info)
+            info[app.name] = self._poll_app(app, positions, places, now, old.get(app.name) or {}, seen, listed)
+        _prune(positions, seen, listed)
+        self._last_t = now
+        new_positions = {k: v.as_json() for k, v in positions.items()}
+        if new_positions != old_positions or _info_without_times(info) != _info_without_times(old):
+            for rec in info.values():
+                rec["checked_t"] = now  # type: ignore[index]
+            with self.db.transaction():
+                self._save(LOCAL_POSITIONS_KEY, new_positions)
+                self._save(LOCAL_INFO_KEY, info)
         return self.reports()
 
-    def _poll_app(self, app: apps.AppInfo, positions: Dict[str, int], places: list, now: int, before: dict) -> dict:
+    def _poll_app(self, app: apps.AppInfo, positions: Dict[str, StreamPos], places: "_LazyPlaces", now: int,
+                  before: dict, seen: Set[str], listed: Set[str]) -> dict:
         rec = {"moved": int(before.get("moved", 0)), "removed": int(before.get("removed", 0)),
-               "bad": int(before.get("bad", 0)), "checked_t": now}
+               "bad": int(before.get("bad", 0)), "checked_t": before.get("checked_t", now)}
         obj = app.app_json
         if obj is None:
             rec["problem"] = {"mismatch": "app.json names a different app"}.get(app.status, "no usable app.json")
@@ -271,20 +379,80 @@ class LocalApps:
         rec["version"] = obj.get("version") if isinstance(obj.get("version"), str) else None
         if app.name not in self._fp:
             self._fp[app.name] = apps.FingerprintLookup(app.folder / "fingerprints.db")
-        for base, parse, apply, count in (("moved", apps.parse_moved, self._apply_moved, "moved"),
-                                          ("deleted-local", apps.parse_deleted_local, self._apply_deleted, "removed")):
+        listed.add(app.name)
+        for base, parse, kind, count in (("moved", apps.parse_moved, "moved", "moved"),
+                                         ("deleted-local", apps.parse_deleted_local, "deleted", "removed")):
             for path in apps.stream_files(app.folder, base):
                 key = f"{app.name}/{files.logical_name(path.name)}"
+                seen.add(key)
+                rd = StreamRead(path, positions.get(key))
+                if rd.unchanged:
+                    continue
                 stats = files.ReadStats()
-                for line, end in files.iter_jsonl(path, positions.get(key, 0), stats=stats):
-                    positions[key] = end
-                    item = parse(line)
-                    if item is None:
-                        rec["bad"] += 1
-                    elif apply(item, app.name, places, now):
-                        rec[count] += 1
+                end, stopped = rd.offset, False
+                chunk: List[Tuple[object, int]] = []
+                for line, line_end in rd.lines(stats):
+                    chunk.append((parse(line), line_end))
+                    if len(chunk) >= CHUNK:
+                        end, stopped = self._apply_chunk(kind, chunk, app.name, places, now, rec, count, end)
+                        chunk = []
+                        if stopped:
+                            break
+                if chunk and not stopped:
+                    end, stopped = self._apply_chunk(kind, chunk, app.name, places, now, rec, count, end)
                 rec["bad"] += stats.invalid + stats.newer
+                positions[key] = rd.position(end, complete=not (stopped or stats.unreadable or stats.damaged))
         return rec
+
+    def _apply_chunk(self, kind: str, chunk: List[Tuple[object, int]], app: str, places: "_LazyPlaces", now: int,
+                     rec: dict, count: str, end: int) -> Tuple[int, bool]:
+        """Apply up to :data:`CHUNK` parsed lines in one transaction. Returns ``(end of the last line handled,
+        stopped)``; ``stopped`` means a line has to wait for its drive and the rest of the file with it."""
+        listed = self._list_folders(chunk, places) if kind == "moved" else {}
+        with self.db.transaction():
+            for item, line_end in chunk:
+                if item is None:
+                    rec["bad"] += 1
+                else:
+                    try:
+                        if kind == "moved":
+                            applied = self._apply_moved(item, app, places, now, listed)  # type: ignore[arg-type]
+                        else:
+                            applied = self._apply_deleted(item, app, places, now)  # type: ignore[arg-type]
+                    except _Defer:
+                        return end, True
+                    if applied:
+                        rec[count] += 1
+                end = line_end
+        return end, False
+
+    def _list_folders(self, chunk: List[Tuple[object, int]], places: "_LazyPlaces") -> Dict[str, Dict[str, tuple]]:
+        """For folders that many moves in this chunk go into: one listing each (name -> size, modified time)
+        instead of a ``stat`` per file. Listing a folder costs about the same as checking a few dozen files,
+        so only busy folders are listed, and never one on a drive that may not be woken."""
+        per_dir: Dict[str, int] = {}
+        roots: Dict[str, str] = {}
+        for item, _end in chunk:
+            if item is None:
+                continue
+            dst = self._locate(places, item.to_vol, item.dst)  # type: ignore[attr-defined]
+            if dst is None:
+                continue
+            _fid, dpath, dsub, _name, _mode, _completed = dst
+            folder = scanner._abs(dpath, dsub) if dsub else dpath
+            per_dir[folder] = per_dir.get(folder, 0) + 1
+            roots[folder] = dpath
+        out: Dict[str, Dict[str, tuple]] = {}
+        for folder, n in per_dir.items():
+            if n < DIR_LIST_MIN or not self._allowed(roots[folder]):
+                continue
+            try:
+                with os.scandir(folder) as it:
+                    out[folder] = {e.name: (st.st_size, int(st.st_mtime)) for e in it
+                                   if e.is_file() for st in (e.stat(),)}
+            except OSError:
+                continue
+        return out
 
     # ---- where a (volume, path) is in the file index
 
@@ -304,7 +472,7 @@ class LocalApps:
         return out
 
     @staticmethod
-    def _locate(places: list, vol: str, rel: str):
+    def _locate(places: Iterable, vol: str, rel: str):
         """``(folder ID, folder path, subfolder inside it, file name, mode, completed_t)`` for a file
         given as volume + path from the volume root, or None if no folder of ours holds it."""
         for fid, path, v, prefix, mode, completed in places:
@@ -324,18 +492,29 @@ class LocalApps:
 
     # ---- applying
 
-    def _apply_moved(self, m: apps.Moved, app: str, places: list, now: int) -> bool:
+    def _apply_moved(self, m: apps.Moved, app: str, places: Iterable, now: int,
+                     listed: Optional[Dict[str, Dict[str, tuple]]] = None) -> bool:
         src = self._locate(places, m.vol, m.src)
         dst = self._locate(places, m.to_vol, m.dst)
         if src is None or dst is None:
             return False  # not ours; or it left our folders (the scanner retires it)
         sfid, _sp, ssub, sname, _m, _c = src
         dfid, dpath, dsub, dname, dmode, dcompleted = dst
-        try:
-            st = os.stat(scanner._abs(dpath, f"{dsub}/{dname}" if dsub else dname))
-        except OSError:
-            return False
-        if st.st_size != m.size or int(st.st_mtime) != m.mtime:
+        folder = scanner._abs(dpath, dsub) if dsub else dpath
+        if listed is not None and folder in listed:
+            found = listed[folder].get(dname)
+            if found is None:
+                return False
+            size, mtime = found
+        else:
+            if not self._allowed(dpath):
+                raise _Defer()
+            try:
+                st = os.stat(scanner._abs(dpath, f"{dsub}/{dname}" if dsub else dname))
+            except OSError:
+                return False
+            size, mtime = st.st_size, int(st.st_mtime)
+        if size != m.size or mtime != m.mtime:
             return False  # not the file the app moved any more: treat the new path normally
         with self.db.transaction() as con:
             row = self._row(con, sfid, ssub, sname)
@@ -358,11 +537,13 @@ class LocalApps:
                 self._save(ADDED_KEY, added)
         return True
 
-    def _apply_deleted(self, d: apps.DeletedLocal, app: str, places: list, now: int) -> bool:
+    def _apply_deleted(self, d: apps.DeletedLocal, app: str, places: Iterable, now: int) -> bool:
         place = self._locate(places, d.vol, d.path)
         if place is None:
             return False
         fid, fpath, sub, name, _m, _c = place
+        if not self._allowed(fpath):
+            raise _Defer()
         if os.path.exists(scanner._abs(fpath, f"{sub}/{name}" if sub else name)):
             return False  # it's still there: nothing to take out of the queue
         with self.db.transaction() as con:

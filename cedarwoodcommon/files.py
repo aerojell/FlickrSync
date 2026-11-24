@@ -333,6 +333,86 @@ def iter_jsonl(
             return
 
 
+HEAD_BYTES = 64
+
+
+def head_crc(path: PathLike) -> Optional[int]:
+    """CRC-32 of the first 64 bytes of a JSON Lines file (of the uncompressed bytes for ``.gz``), or ``None``
+    if it can't be read. A reader keeps it with its position: if a file is replaced by different content,
+    the checksum changes and the file is read again from the start. A plain month file that is gzipped
+    later has the same uncompressed bytes, so its position stays valid."""
+    path = Path(path)
+    try:
+        with (gzip.open(path, "rb") if path.name.endswith(".gz") else open(path, "rb")) as f:
+            return zlib.crc32(f.read(HEAD_BYTES))
+    except (OSError, EOFError, zlib.error):
+        return None
+
+
+@dataclass
+class StreamPos:
+    """Where a reader is in one JSON Lines file, and what the file looked like then.
+
+    ``offset`` is as for :func:`iter_jsonl`. ``size`` and ``mtime_ns`` say what the file was when it was
+    last read to the end: if both are still the same the file isn't opened at all. ``crc`` is
+    :func:`head_crc`: if it changes, the file was replaced and is read again from the start. A plain
+    number (an older saved position) means "an offset, nothing known about the file".
+    """
+
+    offset: int = 0
+    size: int = -1
+    mtime_ns: int = -1
+    crc: Optional[int] = None
+
+    def as_json(self) -> list:
+        return [self.offset, self.size, self.mtime_ns, self.crc]
+
+    @classmethod
+    def from_json(cls, value: Any) -> Optional["StreamPos"]:
+        def whole(v: Any) -> bool:
+            return isinstance(v, int) and not isinstance(v, bool) and v >= -1
+        if whole(value) and value >= 0:
+            return cls(value)
+        if isinstance(value, list) and len(value) == 4 and all(whole(v) for v in value[:3]) and value[0] >= 0                 and (value[3] is None or whole(value[3])):
+            return cls(*value)
+        return None
+
+
+class StreamRead:
+    """One look at a JSON Lines file that is followed incrementally (the files other apps publish).
+
+    ``unchanged`` is true when its size and modified time are what they were when it was last read to
+    the end, so it needn't be opened. Otherwise :meth:`lines` yields the new lines (from the start if
+    the first 64 bytes changed), and :meth:`position` gives what to save: pass the end of the last line
+    handled, and ``complete=False`` if reading stopped early, so the file is looked at again next time.
+    """
+
+    def __init__(self, path: PathLike, pos: Optional[StreamPos] = None):
+        self.path = Path(path)
+        self.pos = pos or StreamPos()
+        self.offset = self.pos.offset
+        self.crc: Optional[int] = None
+        try:
+            st = os.stat(self.path)
+            self._sig: Optional[Tuple[int, int]] = (st.st_size, st.st_mtime_ns)
+        except OSError:
+            self._sig = None
+        self.unchanged = self._sig is not None and (self.pos.size, self.pos.mtime_ns) == self._sig
+
+    def lines(self, stats: Optional[ReadStats] = None) -> Iterator[Tuple[dict, int]]:
+        stats = stats if stats is not None else ReadStats()
+        self.crc = head_crc(self.path)
+        if self.pos.crc is not None and self.crc is not None and self.crc != self.pos.crc:
+            self.offset = 0  # replaced by different content
+            stats.reset = True
+        yield from iter_jsonl(self.path, self.offset, stats=stats)
+
+    def position(self, end: Optional[int] = None, complete: bool = True) -> StreamPos:
+        end = self.offset if end is None else end
+        size, mtime = self._sig if (complete and self._sig is not None) else (-1, -1)
+        return StreamPos(end, size, mtime, self.crc if self.crc is not None else self.pos.crc)
+
+
 class JsonlCursor:
     """Remembers how far one JSON Lines file has been read.
 

@@ -30,7 +30,8 @@ from flickrcommon import match
 from flickrcommon.match import Local
 from flickrsync import stats
 from flickrsync.catalog import Catalog
-from flickrsync.db import DECISION, FORMAT, HOW, KIND, REASON, STATUS, WHY, WORKING_MAX, Database, pack_ids, unpack_ids
+from flickrsync.db import (DECISION, FORMAT, HEAD_SIZES_MAX, HOW, KIND, REASON, STATUS, WHY, WORKING_MAX, Database,
+                           pack_ids, unpack_ids)
 
 #: A hook for other computers' ledgers (step 4): given the local file, return
 #: ``(reason, computer ID, Flickr ID or None)`` if another computer has uploaded or claimed it.
@@ -40,6 +41,7 @@ PeerCheck = Callable[[Local], Optional[Tuple[int, str, Optional[int]]]]
 DecisionCheck = Callable[[bytes], Optional[Tuple[int, Optional[int]]]]
 #: Looks up an original's size on the image server; ``None`` if it's gone. May raise on network trouble.
 SizeLookup = Callable[[str], Optional[int]]
+HEAD_PRUNE_EVERY = 500  #: how many remembered sizes are written between checks of the table's cap
 
 _FORMAT_CODE = {name: code for name, code in FORMAT}
 _FORMAT_NAME = {code: name for name, code in FORMAT}
@@ -80,6 +82,7 @@ class Matcher:
         self.catalog = catalog
         self._uncertain = uncertain
         self._head_size = head_size
+        self._head_writes = 0
         self._peer_check = peer_check
         self._decision_check = decision_check
 
@@ -200,7 +203,7 @@ class Matcher:
         cands = self.catalog.find_candidates(local)
         res = match.match(local, cands, sizes)
         if res.need_sizes:
-            if not self._fetch_sizes(res.need_sizes, sizes, result):
+            if not self._fetch_sizes(res.need_sizes, sizes, result, now):
                 return None
             res = match.match(local, cands, sizes)
 
@@ -249,11 +252,32 @@ class Matcher:
         result.review += 1
         return STATUS.REVIEW, extra
 
-    def _fetch_sizes(self, ids: Sequence[int], sizes: Dict[int, Optional[int]], result: CheckResult) -> bool:
-        """Look up original sizes (HEAD requests). False if the network failed and the file should wait."""
+    def _remembered_size(self, item_id: int) -> Optional[int]:
+        row = self.db.con.execute("SELECT size FROM head_sizes WHERE id = ?", (item_id,)).fetchone()
+        return row[0] if row else None
+
+    def _remember_size(self, item_id: int, size: int, now: int) -> None:
+        """Keep a looked-up size (an original never changes). The table is capped; the oldest go first."""
+        con = self.db.con
+        con.execute("INSERT OR REPLACE INTO head_sizes (id, size, t) VALUES (?,?,?)", (item_id, size, now))
+        self._head_writes += 1
+        if self._head_writes % HEAD_PRUNE_EVERY == 0:
+            extra = con.execute("SELECT count(*) FROM head_sizes").fetchone()[0] - HEAD_SIZES_MAX
+            if extra > 0:
+                con.execute("DELETE FROM head_sizes WHERE id IN (SELECT id FROM head_sizes ORDER BY t, id LIMIT ?)",
+                            (extra,))
+
+    def _fetch_sizes(self, ids: Sequence[int], sizes: Dict[int, Optional[int]], result: CheckResult,
+                     now: int = 0) -> bool:
+        """Look up original sizes: remembered ones first, then HEAD requests. False if the network failed and
+        the file should wait."""
         con = self.db.con
         for item_id in ids:
             if item_id in sizes:
+                continue
+            known = self._remembered_size(item_id)
+            if known is not None:
+                sizes[item_id] = known
                 continue
             row = con.execute("SELECT server, osecret, format FROM cat.photos WHERE id = ?", (item_id,)).fetchone()
             url = original_url(*row[:2], item_id, row[2]) if row else None
@@ -263,6 +287,8 @@ class Matcher:
             try:
                 sizes[item_id] = self._head_size(url)
                 result.size_lookups += 1
+                if isinstance(sizes[item_id], int):
+                    self._remember_size(item_id, sizes[item_id], now)
             except Exception:  # network trouble: don't decide on missing information
                 return False
         return True

@@ -798,7 +798,7 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | Review decisions from every computer (`decisions` in `state.db`) | < 1 MB | ~10,000 rows (a few hundred typical) | One row per file fingerprint the user decided on, from any computer (including this one): the choice (same / upload / upload again), the Flickr ID, time and writer; the newest decision wins, ties to the larger computer ID. Filled incrementally from the decisions files; never pruned (it is the user's own record). Also holds which computers were forgotten |
 | Local API: paired apps (`api_apps` in `state.db`) | < 1 KB | 20 apps | One row per paired app (name, version, SHA-256 of the token, permission bits, times); a revoked app's row is deleted. Pending pairing requests are held only in memory (at most 5, gone after 10 minutes or a restart) |
 | Other computers' claims (`peer_claims` in `state.db`) | ~1 MB | 100,000 rows (test) | One row per claimed key from the other computers: 20-byte SHA-1, time, computer (~40 bytes). Filled incrementally from their claim files (one byte position per file) and pruned after 6 hours, the claim lifetime |
-| HEAD size results (`head_sizes` in `state.db`) | ~0.3 MB | 20,000 rows | One row per Flickr item whose original size was looked up (ID, size). The oldest rows go first. An original never changes, because FlickrSync never edits and nothing else may replace it, so a row stays right |
+| HEAD size results (`head_sizes` in `state.db`) | ~0.4 MB (measured at 20,000 rows) | 20,000 rows | One row per Flickr item whose original size was looked up (ID, size). The oldest rows go first. An original never changes, because FlickrSync never edits and nothing else may replace it, so a row stays right |
 | Write-ahead logs | ~0–10 MB | 64 MB each | `journal_size_limit`, truncated when idle |
 | Local backups | ~250 MB | 2 GB (setting) | Retention 8 recent / 7 daily / 4 weekly; library list only in the 2 newest daily; compressed; skipped when nothing changed |
 | Log files | ~10 MB | 25 MB | Rotated: 5 files of 5 MB. INFO by default, so a quiet day writes little; `--debug` or `FLICKRSYNC_DEBUG=1` turns on more (not a setting) |
@@ -851,7 +851,7 @@ Summary of the savings built into the design. Each item is described in full in 
 | Local backups | Library list only in the 2 newest daily backups (*Backups and recovery*) | ~80 MB per computer |
 | Code | One importer for the new-computer package and the shared folder; slow tests separated from quick ones | One import path to build and test; fast everyday test runs |
 | Folders and Setup | Quick "Rescan for new files" on upload-once folders; per-folder counters; one reachability check per drive; Setup checks only on demand plus a daily health check; echo tokens expire; HEIC support loaded on first use; start-up file uses the venv Python directly | Minutes of drive reading per archive rescan; ~25–30 MB of memory without HEIC work; idle background work |
-| Efficiency pass 4 (decision #77) | Ledger `done` lines batched; weekly snapshot, drive index and Drive backup; `peer_claims`; `head_sizes`; unchanged other-app files skipped; heavy jobs wait for power; wake staggering; local API limits | About half the Drive file changes per upload; about 7× less hidden Drive space; ~0.9 s CPU per settle saved; ~20 ms per other-apps poll saved |
+| Efficiency pass 4 (decision #77) | Ledger `done` lines batched; weekly snapshot, drive index and Drive backup; `peer_claims`; `head_sizes`; unchanged other-app files skipped; heavy jobs wait for power; wake staggering; local API limits | About half the Drive file changes per upload; about 7× less hidden Drive space; ~0.9 s CPU per settle saved; 20,000 deletions apply in 0.4 s instead of 2.7 s (**built and measured, batch A**) |
 
 **Efficiency pass 4: what it measured** (23 Nov 2026, local temp disk, fake client, nothing real called). 100 uploads: 2 ledger appends and 2.05 flushes to disk per file (about 29 ms each), 1.0 upload call per file, 2 reads per file. One settle against four computers' 72,000 claim lines each: 0.94 s. An idle other-apps poll: 2 ms for 1 app, 21 ms for 10 apps and 55 files. `state.db` 27.9 MB and `catalog.db` 20.9 MB at full scale; a 200,000-item snapshot 6.4 MB compressed (synthetic titles). 690 quick tests in 62 to 76 s; 204 s with `FLICKRSYNC_SLOW_TESTS=1`.
 
@@ -1030,7 +1030,8 @@ flickrsync/
                   start-up recovery and ledger replay, Google Drive space check and levels
   setupcheck.py   Setup tab checks for both paths: Python, packages, fixed venv + pip install,
                   Google Drive test and folder creation, path detection, final check
-  engine.py       background threads, bounded work queues, memory watch and idle self-restart
+  engine.py       background threads, bounded work queues, memory watch and idle self-restart; after a gap it starts due jobs a few seconds apart
+  log.py          the rotating log file (INFO by default, `--debug` or `FLICKRSYNC_DEBUG=1` for more)
   server.py       dashboard API (incl. skip-log CSV export, setup endpoints, estimate)
   localapi.py     FlickrSync's local API (/api/v1/): lookup, upload requests, cancel, change feed, on top of
                   cedarwoodcommon.localapi (pairing, hashed tokens, permissions, rate limits)

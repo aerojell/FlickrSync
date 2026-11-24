@@ -1,12 +1,12 @@
 # Status
 
-**Where we stopped (end of session, 2026-11-23).** Build steps 0 to 4 are done and committed. Step 5 (the engine): 5a to 5d are built and committed; a whole-code-base review fixed 9 of its 10 findings (finding 9 needs the live Flickr service). **Uncommitted:** the documentation changes of *efficiency pass 4* (decision #77, R119): PLAN.md, spec v1.6 in `docs/` and `spec/v1/` (text only), DECISIONS, REVISIONS, STATUS, CLAUDE.md and README.md. **No code changed**; 690 quick tests pass (62 to 76 s; 204 s with `FLICKRSYNC_SLOW_TESTS=1`).
+**Where we stopped (2026-11-23).** Build steps 0 to 4 and 5a to 5d are committed, and so is the documentation of *efficiency pass 4* (decision #77, spec v1.6). **Efficiency batch A is built and not committed, waiting for review:** `state.db` format 5 with `head_sizes`; other-apps read gates (unchanged files not opened, checksum catches a replaced file, stale positions dropped, state written only on change, chunks of 500 per transaction, busy folders listed once, an `allowed(folder)` hook so a sleeping drive isn't woken); the local exchange read every 15 minutes with volumes looked up only when a line needs one; `Database.transaction()` joins an enclosing one; engine wake staggering and clock-back clamp; `flickrsync/log.py`. **717 quick tests pass** (27 new, in `tests/test_efficiency_a.py`). Measured: 20,000 deletions 2.7 s → 0.4 s; `state.db` 28.3 MB with 20,000 `head_sizes` rows.
 
 **Next, in order:**
-1. The user reviews the Phase 0 docs and **confirms the weekly (not daily) Google Drive backup copy** (decision #77; local daily backups are unchanged). Commit when the user says so.
-2. **Efficiency batches A to D** (see *Next* below and PLAN.md *Build order*), each followed by a review stop. Batch A first (other-apps read gates, chunked applies, `head_sizes`, logging, wake staggering). Batch B adds `peer_claims` and batched ledger writes (`state.db` format 5).
+1. The user reviews batch A (and confirms the weekly, not daily, Google Drive backup copy from decision #77). Commit when the user says so.
+2. **Batch B:** `peer_claims` (added to format 5, which no one has run yet) and batched ledger writes, plus the Drive-traffic simulator. Then **C** (weekly Drive cadences in code, `heavy_ok()`, faster simulation tests) and **D** (spec v1.6 follow-through, local API pure limiters). Each ends with a review stop.
 3. Then **5e** (memory watch, self-restart, soak test): propose its plan first.
-4. Still open: review finding 9 (real Flickr error codes), and the read-only Google Drive check listed under *Assumptions to verify*.
+4. Still open: review finding 9 (real Flickr error codes), and the read-only Google Drive check under *Assumptions to verify*. Not yet wired (steps 8 and 9): the `allowed` hook for `LocalApps`, `heavy_ok()`, and calling `log.setup`.
 
 *Earlier headline:* **As of 2026-11-23: build steps 0 to 4 are done and committed. Step 5 (the engine) is in progress: 5a (people-tag removal), 5b (the single-upload pipeline, with crash recovery), 5c (parallel uploads, speed cap, statistics) and 5d (engine threads and scheduling) are built and committed. 5e is next. 690 quick tests pass.**
 

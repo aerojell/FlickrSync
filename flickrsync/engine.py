@@ -13,6 +13,8 @@ touches photo files itself, apart from :func:`hash_review`, which reads files to
   failures in a row make it a Problem.
 * One :meth:`Engine.pause_reason` says why uploads are stopped, for the workers and the dashboard.
 * The clock is injected and :meth:`Engine.tick` runs the due jobs once, so tests are deterministic.
+* After sleep or a long gap the jobs that became due start a few seconds apart, not all at once; if the
+  clock goes back, no job waits longer than its own interval (decision #77).
 """
 from __future__ import annotations
 
@@ -22,7 +24,10 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Union
 
+from flickrsync import log as _log
 from flickrsync.db import EVENT, LEVEL, STATUS, Database
+
+log = _log.get("engine")
 
 GROUPS = ("watcher", "catalog", "shared", "uploader")
 MAX_WORKERS = 4
@@ -38,6 +43,9 @@ RETRY_WAIT_S = 5
 WAITING_MAX_S = 60
 JOIN_S = 60.0
 EXAMINE_MAX = 1000  #: most files looked at in one hashing pass
+WAKE_GAP_S = 120  #: a longer gap between two ticks of a group means sleep or a clock change
+STAGGER_S = 5  #: jobs that became due during a gap start this far apart
+GROUP_OFFSET_S = 2  #: and each group starts a little after the one before
 
 #: A job returns this when there is more to do right away (it still yields to the other jobs).
 AGAIN = object()
@@ -119,6 +127,7 @@ class Engine:
         self._stop = threading.Event()
         self._threads: List[threading.Thread] = []
         self._started = 0.0
+        self._last_tick: Dict[str, float] = {}  #: when each group's last tick ended
 
     # ----------------------------------------------------------------- set-up
 
@@ -173,6 +182,34 @@ class Engine:
     def tick(self, group: str, now: Optional[int] = None) -> List[str]:
         """Run each job of ``group`` that is due, once, in order. Returns the names that ran."""
         ran: List[str] = []
+        self._after_gap(group, self._now() if now is None else now)
+        try:
+            self._tick_jobs(group, now, ran)
+        finally:
+            self._last_tick[group] = self._now() if now is None else now
+        return ran
+
+    def _after_gap(self, group: str, t: float) -> None:
+        """Sleep, hibernation or a clock change since this group last ticked: spread the jobs that are due
+        so they don't all start together, and never leave one waiting for longer than its interval."""
+        last = self._last_tick.get(group)
+        if last is None:
+            return
+        jobs = self._jobs[group]
+        if t < last:
+            for job in jobs:
+                if job.next_t is not None and job.next_t > t + job.interval():
+                    job.next_t = t + job.interval()
+            log.info("clock went back by %d s; %s jobs rescheduled", int(last - t), group)
+        elif t - last > WAKE_GAP_S:
+            due = [j for j in jobs if j.next_t is not None and j.next_t <= t]
+            base = GROUPS.index(group) * GROUP_OFFSET_S
+            for i, job in enumerate(due):
+                job.next_t = t + base + i * STAGGER_S
+            if due:
+                log.info("after a gap of %d s, %d %s jobs start staggered", int(t - last), len(due), group)
+
+    def _tick_jobs(self, group: str, now: Optional[int], ran: List[str]) -> None:
         for job in self._jobs[group]:
             if self.stopping:
                 break
@@ -198,7 +235,6 @@ class Engine:
             self._succeeded(job)
             end = self._now() if now is None else now  # the interval counts from when the job finished
             job.next_t = end if result is AGAIN else end + job.interval()
-        return ran
 
     def next_due(self, group: str, now: Optional[int] = None) -> float:
         """Seconds until a job of ``group`` is next due (0 if one is due now); ``MAX_SLEEP_S`` if none."""
@@ -218,6 +254,8 @@ class Engine:
         job.failures += 1
         job.last_error = f"{type(exc).__name__}: {exc}"[:200]
         job.next_t = now + min(BACKOFF_LAST_S, BACKOFF_FIRST_S * 2 ** (job.failures - 1))
+        log.warning("job %s failed (%d in a row): %s", job.name, job.failures, job.last_error)
+        log.debug("job %s next try at %s", job.name, job.next_t)
         if job.failures >= PROBLEM_AFTER:
             with self._lock:
                 self._problems[job.name] = job.last_error
