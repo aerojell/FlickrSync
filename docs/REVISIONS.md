@@ -730,3 +730,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R133 · Nov 24 · "go 6c"
 
 **Result:** Part 6c built, not committed. New `flickrsync/drivebackup.py` (weekly Drive copy without catalog or login, retention of 4, listing and fetching copies, the 24-hour silence rule), `flickrsync/drivespace.py` (account and FlickrSync use, the four levels, what each pauses, `drive-space.json`) and `flickrsync/footprint.py` (the report). `recovery.startup` now falls back to the Drive copy and the banner asks to connect Flickr again; `backup.py` gained `rewrite_without`, `extra` and `set_extra`. 35 new tests (`test_drivebackup.py` 33, `test_footprint.py` 2). PLAN.md (Backups, Storage, Files, build order) and decision #81 are updated.
+
+## R134 · Nov 24 · "prepare plan for 7", then "go"
+
+**Result:** Step 7 built, not committed. `flickrsync/stats.py` gains `ActivityClock` (writes `activity_hours`), `Estimator` and `Estimate` (the time to finish, range, drives not plugged in, uploaded per day). 51 new tests in `tests/test_stats.py` (one slow full-scale timing test); 939 quick tests pass. PLAN.md (*Upload statistics and time estimate*, build order) and decision #82 are updated.

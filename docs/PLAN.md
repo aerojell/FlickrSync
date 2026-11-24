@@ -414,6 +414,7 @@ Each computer keeps two SQLite files in its data folder:
   - waiting for the shared folder
   - not running (computer asleep or off, worked out from gaps between ticks)
 - Raw `upload_stats` rows are kept for 14 days, then rolled into one row per day per kind (kept for a year). `activity_hours` is kept for 90 days. The estimate uses the last 7 days of `upload_stats` and the last 14 days of `activity_hours`.
+- **How `activity_hours` is filled** (`stats.ActivityClock`, decision #82). The engine reports what the app is doing about every 30 seconds (running, idle, paused, waiting for allowance, waiting for the shared folder). The seconds since the previous report are booked to the previous state, split at hour boundaries. A gap of over 2 minutes (asleep, off, app closed, including across a restart) is booked as *not running*. Held in memory and written every 5 minutes and at shutdown, so a crash loses at most 5 minutes.
 
 **History used.** Two windows, because the two things being measured change differently:
 - **Upload speed** (time per file, per kind): the last **7 days**, with newer data counting more (half-life of 2 days), so a network change or new speed cap shows up quickly.
@@ -422,13 +423,15 @@ Each computer keeps two SQLite files in its data folder:
 
 **What's left.** Only files on drives that are plugged in now and still waiting, from both watched and upload-once folders:
 - **Left to check:** count and total size of pending files.
-- **Expected to upload:** left to check × the share of recently checked new files that actually needed uploading. The rest turned out to be already on Flickr or skipped. Photos and videos are counted separately, because their sizes and match rates differ.
-- Files claimed by another computer are excluded. Files in Review are excluded and listed separately.
+- **Expected to upload:** files not yet checked × the share of recently checked new files that actually needed uploading (the rest turned out to be already on Flickr or skipped), plus files that were already checked and are waiting, which all upload. Photos and videos are counted separately, because their sizes and match rates differ. A kind with under 20 recent rows uses the overall share; with no rows at all the share is 1.
+- *Left to check* counts files that are waiting to be checked, waiting to upload, settling a claim or uploading. Files claimed by another computer (skipped as such), Problems and files in Review are excluded; Review is listed separately.
 
 **How long it takes.**
-1. **Upload time per file** is modelled per kind (photo / video) as *fixed overhead + size ÷ speed*. Both numbers are fitted from the 7-day `upload_stats` rows, so many small photos and a few big videos are both estimated well. If the speed cap is lowered, the cap is used instead of the measured speed.
+1. **Upload time per file** is modelled per kind (photo / video) as *fixed overhead + size ÷ speed*. Both numbers are fitted from the 7-day `upload_stats` rows (weighted least squares; a kind with under 3 uploads uses both kinds together; a degenerate fit falls back to total time ÷ total bytes), so many small photos and a few big videos are both estimated well. If the speed cap is lowered, the cap is used instead of the measured speed (the time can't be shorter than expected bytes ÷ the cap).
+   - **Parallel uploads.** Per-file times add up to more than the clock time when up to 4 uploads run at once, so the sum is divided by the *concurrency* seen in the last 7 days: total per-file seconds ÷ seconds running (between 1 and 4).
+   - **Checking time.** A file not yet checked also costs its recent average hashing and checking time.
 2. **API limit.** The time can't be shorter than expected uploads × ~2 calls ÷ this computer's typical hourly allowance. Whichever of the two is longer wins.
-3. **Running time.** Hours actually running and able to upload ÷ elapsed hours, from the last 14 days of `activity_hours`, unweighted. Time waiting for a drive or for Review doesn't count against it. Wall-clock estimate = active time needed ÷ running time.
+3. **Running time.** From the last 14 days of `activity_hours`, unweighted: *running ÷ (running + paused + waiting for the shared folder + not running)*. Idle time (nothing to do, waiting for a drive or for Review) and time waiting for API allowance don't count against it (the allowance is already in step 2). Paused and off time do. Wall-clock estimate = active time needed ÷ running time.
 4. **Range.** The estimate is repeated with the slower and faster quarter of recent hours (25th/75th percentile of hourly throughput) to give a likely range.
 
 **When there isn't enough data.**
@@ -1030,7 +1033,8 @@ flickrsync/
                   (read-only, incremental): deletions, edits, moves, local deletions, fingerprints, status;
                   writes CedarwoodApps-local/FlickrSync/status.json;
                   copies spec/v1/FOR-OTHER-APPS.md to FlickrSync/shared/
-  stats.py        upload statistics, per-kind speed fit, running-time ratio, finish estimate and range
+  stats.py        upload statistics, the activity clock (`activity_hours`), per-kind speed fit, running-time ratio,
+                  finish estimate and range
   shared.py       regular sharing: heartbeats, ledgers, claims (resolved from the incremental `peer_claims` table), decisions, shared settings (newest wins),
                   known drives, drive file indexes, snapshots, clone detection, test echo
   snapshots.py    the one shared library snapshot: write rule (none under 7 days old, library changed), import of the
@@ -1159,7 +1163,7 @@ tests/            quick tests run by default (`python -m unittest discover -s te
    - **6a:** `backup.py`: local backups, verification, retention, skipping, power, the weekly test restore, the before-migration hook
    - **6b:** `recovery.py`: start-up recovery (damaged files set aside, restore, own-ledger replay, the banner), manual restore, the settings last-good copy (decision #80)
    - **6c:** the weekly Google Drive copy, the Drive-space levels, the footprint report and the footprint test (decision #81)
-7. Time estimate (`stats.py`) with its tests
+7. Time estimate (`stats.py`) with its tests (decision #82)
 8. Setup checks and autostart for all three systems
 9. Server + dashboard + local API (`localapi.py`) (all seven tabs: Overview, Folders, Review, Skipped, Backups, Settings, Setup; Computers card and estimate card), checked visually. Step 9 must follow the batch D review answers: only the lookup handler holds the `LookupCache` (with a test that an upload request right after a lookup sees fresh data); cache hits and already-known files cost no rate-limit budget, and `split_unknown` gets only the cache misses; a per-app, per-call `RateLimiter` sits in front of every endpoint; an ended change-feed call answers 200 with `{"cursor": <the cursor it sent>, "changes": []}`.
 10. README (install with git clone, update with git pull), version number and migrations
