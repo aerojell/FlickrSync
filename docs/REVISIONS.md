@@ -690,3 +690,11 @@ The same documents were also saved to the Flickr Uploader project.
 ## R123 · Nov 24 · "please fix the ingest-floor and ledger-failure logging"
 
 **Result:** Both fixed, not committed. Claim lines are stored with no age floor and pruned hourly from `Uploader.settle` (guarded by the oldest waiting claim); a ledger outage and its recovery are logged once each. 3 new tests (734 quick tests pass).
+
+## R124 · Nov 24 · "go start Batch C"
+
+**Result:** Efficiency batch C built, not committed. Snapshots and drive file lists are written at most weekly (were daily); `cedarwoodcommon/power.py` and `Engine.heavy_ok()` / `Job(heavy=True)` hold heavy jobs on battery until 6 hours overdue; `tests/footprint.py` models the 30-day hidden Drive space (daily 1.86 GB vs weekly 0.31 GB); the simulation's seeds run in threads (12 seeds 133 s → 52 s). 19 new tests in `tests/test_efficiency_c.py`; 753 quick tests pass. The unplug rule for drive lists was settled afterwards (see R125). The real jobs don't set `heavy=True` yet (steps 8 and 9).
+
+## R125 · Nov 24 · "what do you recommend for the drive file list?", then "go"
+
+**Result:** Docs only. Recommended keeping the code's behaviour (a drive file list is written once more on unplug whenever anything changed); PLAN.md (two places), decision #77 and STATUS.md now say so. No code change.

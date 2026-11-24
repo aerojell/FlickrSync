@@ -197,7 +197,7 @@ FlickrSync/drive-index/
 | Review decisions | `decisions/<id>.jsonl` | Each decision | Decide once, applied everywhere |
 | **Shared settings** | `settings/<id>.json` | When you change a shared setting | Keeping the rules the same on every computer |
 | **Known external drives** | `drives/<id>.jsonl` | When a folder on an external drive is added, changed, removed or completes (upload once); compacted once mostly outdated | Suggesting folders when that drive is plugged in elsewhere; keeping upload-once results |
-| **Drive file indexes** | `FlickrSync/drive-index/<volume>/<id>.fsdb.gz` (online-only) | Only when the drive's file list has changed: at most once a week, plus on unplug if the last copy is over 7 days old; one current copy per drive | Quick first scan when that drive moves to another computer; downloaded only then |
+| **Drive file indexes** | `FlickrSync/drive-index/<volume>/<id>.fsdb.gz` (online-only) | Only when the drive's file list has changed: at most once a week, plus once more on unplug if anything changed since the last copy; one current copy per drive | Quick first scan when that drive moves to another computer; downloaded only then |
 | Library snapshot | `snapshots/<id>-latest.fsdb.gz` | At most weekly, only if nobody else's is newer than 7 days and the library changed | Sharing the weekly Flickr re-read; starting a new computer without a package |
 
 - **Shared vs this-computer settings.**
@@ -218,7 +218,7 @@ FlickrSync/drive-index/
 - **Most recent change wins.** Each computer keeps the shared settings with the time each one was last changed. When it sees a newer change in another computer's `settings/<id>.json`, it adopts it and notes "changed on LAPTOP" in Activity. If two computers change the same setting within the same minute, the later timestamp wins, with ties broken by computer ID.
 - **Drives are recognised by volume ID,** not letter or mount point. When a known drive is plugged in, the Folders tab shows **Known drives from your other computers** with **Add as watched / upload once** and **Dismiss**. Nothing is added automatically. Adding one applies its upload-once results and, if available, downloads its file index first.
 - **Drive file indexes stay small and rare.**
-  - **Only when changed.** After a full scan, the index is written only if files on the drive were added, removed or changed since the copy in Google Drive, and at most once a week. It's also written when the drive is unplugged, if anything changed and the last copy is over 7 days old. An unchanged drive causes no Drive traffic at all.
+  - **Only when changed.** After a full scan, the index is written only if files on the drive were added, removed or changed since the copy in Google Drive, and at most once a week. It's also written once more when the drive is unplugged, if anything changed since the last copy (unplugging is the last chance to record the changes, and it costs at most one extra write per unplug). An unchanged drive causes no Drive traffic at all.
   - **One current copy per drive.** Like the library snapshot: a computer writes its index only if it's newer than every other computer's copy for that drive, and deletes its own older copy once another computer's is newer. Each computer still writes only its own file.
 - **Settings › Multiple computers** lists everything shared, why, and when this computer last updated each.
 
@@ -851,11 +851,11 @@ Summary of the savings built into the design. Each item is described in full in 
 | Local backups | Library list only in the 2 newest daily backups (*Backups and recovery*) | ~80 MB per computer |
 | Code | One importer for the new-computer package and the shared folder; slow tests separated from quick ones | One import path to build and test; fast everyday test runs |
 | Folders and Setup | Quick "Rescan for new files" on upload-once folders; per-folder counters; one reachability check per drive; Setup checks only on demand plus a daily health check; echo tokens expire; HEIC support loaded on first use; start-up file uses the venv Python directly | Minutes of drive reading per archive rescan; ~25–30 MB of memory without HEIC work; idle background work |
-| Efficiency pass 4 (decision #77) | Ledger `done` lines batched; weekly snapshot, drive index and Drive backup; `peer_claims`; `head_sizes`; unchanged other-app files skipped; heavy jobs wait for power; wake staggering; local API limits | About half the Drive file changes per upload; about 7× less hidden Drive space; ~0.9 s CPU per settle saved; 20,000 deletions apply in 0.4 s instead of 2.7 s (**built and measured, batch A**) |
+| Efficiency pass 4 (decision #77) | Ledger `done` lines batched; weekly snapshot, drive index and Drive backup; `peer_claims`; `head_sizes`; unchanged other-app files skipped; heavy jobs wait for power; wake staggering; local API limits | About half the Drive file changes per upload; about 7× less hidden Drive space; ~0.9 s CPU per settle saved; 20,000 deletions apply in 0.4 s instead of 2.7 s (**built and measured, batches A to C**) |
 
 **Efficiency pass 4: what it measured** (23 Nov 2026, local temp disk, fake client, nothing real called). 100 uploads: 2 ledger appends and 2.05 flushes to disk per file (about 29 ms each), 1.0 upload call per file, 2 reads per file. One settle against four computers' 72,000 claim lines each: 0.94 s. An idle other-apps poll: 2 ms for 1 app, 21 ms for 10 apps and 55 files. `state.db` 27.9 MB and `catalog.db` 20.9 MB at full scale; a 200,000-item snapshot 6.4 MB compressed (synthetic titles). 690 quick tests in 62 to 76 s; 204 s with `FLICKRSYNC_SLOW_TESTS=1`.
 
-**Tests it adds** (each batch lists its own in STATUS.md): a Drive-traffic simulator counting file changes × size for a simulated 8-hour day and the 150k-file first upload; a second other-apps poll opens 0 files and writes nothing, and one with no new lines looks up no volumes; settles read only the last 6 hours of claims; no job behind `heavy_ok()` starts on battery unless overdue; a clock jump of 8 hours runs each job once, staggered; a second matcher pass makes 0 HEAD requests; a replaced stream file loses no lines; 20,000 deletions apply in under 1 s; the footprint test's 30-day Drive model; the 12-seed simulation in under 60 s.
+**Tests it adds** (each batch lists its own in STATUS.md): a Drive-traffic simulator counting file changes × size for a simulated 8-hour day and the 150k-file first upload; a second other-apps poll opens 0 files and writes nothing, and one with no new lines looks up no volumes; settles read only the last 6 hours of claims; no job behind `heavy_ok()` starts on battery unless overdue; a clock jump of 8 hours runs each job once, staggered; a second matcher pass makes 0 HEAD requests; a replaced stream file loses no lines; 20,000 deletions apply in under 1 s; the footprint test's 30-day Drive model; the 12-seed simulation in under 60 s (**built in batch C**: the seeds of one test run in 6 threads, 133 s → 52 s).
 
 **Network details**
 - One persistent HTTPS connection (`http.client`) is kept per host (`api.flickr.com`, `up.flickr.com`, the image servers). It reconnects automatically after errors or idle timeouts.
@@ -964,6 +964,7 @@ cedarwoodcommon/            general code for all of your apps; nothing about Fli
   apps.py                   app.json, status.json and the CedarwoodApps-local/ exchange (moves, local deletions,
                             fingerprints.db), taking turns on drives
   volumes.py                volume ID and label on Windows, macOS and Linux; removable-drive detection
+  power.py                  on battery or plugged in (Windows, macOS, Linux); unknown counts as plugged in
   metadata.py               EXIF / HEIC / MP4 / MOV header reading
   localapi.py               the pairing, token and rate-limit parts of a local API, for any app that offers one
 flickrcommon/               shared by your Flickr apps; uses cedarwoodcommon; no Flickr method names

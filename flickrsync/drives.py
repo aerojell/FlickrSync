@@ -8,7 +8,7 @@
   drive is plugged in there. **Nothing is added automatically.**
 * :class:`DriveIndexes` (``FlickrSync/drive-index/<volume>/<computer>.fsdb.gz``): a compressed file
   list of one drive, so a drive that moves to another computer (or another app) needn't be read
-  again from scratch. Written only when the drive's files changed (at most once a day, plus once
+  again from scratch. Written only when the drive's files changed (at most once a week, plus once
   when it is unplugged), only if no other computer's copy is newer, and one current copy per
   drive is kept. Online-only in Google Drive, so it is downloaded only when needed.
 """
@@ -31,7 +31,7 @@ from flickrsync.scanner import Limits, classify
 DRIVES_DIR = "drives"
 INDEX_DIR = "drive-index"
 INDEX_SUFFIX = ".fsdb.gz"
-INDEX_MIN_INTERVAL = 24 * 3600
+INDEX_MIN_INTERVAL = 7 * 24 * 3600  # weekly (decision #77)
 INDEX_USER_VERSION = 1
 COMPACT_MIN_LINES = 20
 MODE_NAMES = {MODE.WATCHED: "watched", MODE.ONCE: "once"}
@@ -268,7 +268,7 @@ class DriveIndexes:
         return f"{n}:{size}:{mtime}"
 
     def write_due(self, database: Database, vol: str, now: int, *, unplugging: bool = False) -> bool:
-        """Only if the files changed since our last copy, at most daily (but once more when the drive
+        """Only if the files changed since our last copy, at most weekly (but once more when the drive
         is unplugged), and only if no other computer's copy is newer than what we know of the drive."""
         sig = self.signature(database, vol)
         if sig.startswith("0:"):

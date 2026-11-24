@@ -13,6 +13,8 @@ touches photo files itself, apart from :func:`hash_review`, which reads files to
   failures in a row make it a Problem.
 * One :meth:`Engine.pause_reason` says why uploads are stopped, for the workers and the dashboard.
 * The clock is injected and :meth:`Engine.tick` runs the due jobs once, so tests are deterministic.
+* A **heavy** job (full rescan, weekly re-read, snapshot building, hashing, HEIC conversion) is held while the
+  computer is on battery, unless it has been waiting longer than its ``overdue_s`` (decision #77).
 * After sleep or a long gap the jobs that became due start a few seconds apart, not all at once; if the
   clock goes back, no job waits longer than its own interval (decision #77).
 """
@@ -24,6 +26,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Union
 
+from cedarwoodcommon import power as _power
 from flickrsync import log as _log
 from flickrsync.db import EVENT, LEVEL, STATUS, Database
 
@@ -46,6 +49,7 @@ EXAMINE_MAX = 1000  #: most files looked at in one hashing pass
 WAKE_GAP_S = 120  #: a longer gap between two ticks of a group means sleep or a clock change
 STAGGER_S = 5  #: jobs that became due during a gap start this far apart
 GROUP_OFFSET_S = 2  #: and each group starts a little after the one before
+HEAVY_OVERDUE_S = 6 * 3600  #: a heavy job held for this long on battery runs anyway
 
 #: A job returns this when there is more to do right away (it still yields to the other jobs).
 AGAIN = object()
@@ -63,10 +67,13 @@ class Job:
     ready: Optional[Callable[[], bool]] = None  #: skipped while this says no (the library isn't read yet)
     pausable: bool = False  #: skipped while uploads are paused
     first_in: float = 0.0  #: seconds after start before the first run
+    heavy: bool = False  #: held while on battery (see :meth:`Engine.heavy_ok`)
+    overdue_s: float = HEAVY_OVERDUE_S  #: ... unless it has been held this long
     # kept by the engine
     next_t: Optional[float] = field(default=None, repr=False)
     failures: int = field(default=0, repr=False)
     last_error: str = field(default="", repr=False)
+    held_since: Optional[float] = field(default=None, repr=False)  #: when a heavy job was first held back
 
     def interval(self) -> float:
         return float(self.every() if callable(self.every) else self.every)
@@ -109,7 +116,8 @@ def event_sink(database: Database) -> Sink:
 class Engine:
     def __init__(self, *, clock: Callable[[], float] = time.time, on_event: Optional[Sink] = None,
                  on_thread_exit: Optional[Callable[[], None]] = None, workers: int = MAX_WORKERS,
-                 upload_step: Optional[Callable[[int], object]] = None):
+                 upload_step: Optional[Callable[[int], object]] = None,
+                 on_power: Callable[[], bool] = _power.on_power):
         if not 0 <= workers <= MAX_WORKERS:
             raise ValueError("workers must be 0 to 4")
         self._clock = clock
@@ -117,6 +125,7 @@ class Engine:
         self._on_thread_exit = on_thread_exit
         self._n_workers = workers
         self._upload_step = upload_step
+        self._on_power = on_power
         self._jobs: Dict[str, List[Job]] = {g: [] for g in GROUPS}
         self._bells: Dict[str, _Bell] = {g: _Bell() for g in GROUPS}
         self._bells["workers"] = _Bell()
@@ -174,10 +183,28 @@ class Engine:
     def _now(self) -> int:
         return int(self._clock())
 
-    def _blocked(self, job: Job) -> bool:
+    def heavy_ok(self, since: Optional[float] = None, overdue_s: float = HEAVY_OVERDUE_S, now: Optional[int] = None
+                 ) -> bool:
+        """May heavy work start? Yes on power (or when the state can't be read). On battery only if it has been
+        waiting since ``since`` for longer than ``overdue_s``. One gate for every heavy job, and for HEIC
+        conversion, which asks without a job (decision #77)."""
+        if self._on_power():
+            return True
+        t = self._now() if now is None else now
+        return since is not None and t - since >= overdue_s
+
+    def _blocked(self, job: Job, t: Optional[float] = None) -> bool:
         if job.pausable and self.pause_reason():
             return True
-        return job.ready is not None and not job.ready()
+        if job.ready is not None and not job.ready():
+            return True
+        if job.heavy:
+            if self.heavy_ok(job.held_since, job.overdue_s, t):
+                return False
+            if job.held_since is None:
+                job.held_since = job.next_t if job.next_t is not None else t
+            return True
+        return False
 
     def tick(self, group: str, now: Optional[int] = None) -> List[str]:
         """Run each job of ``group`` that is due, once, in order. Returns the names that ran."""
@@ -219,13 +246,14 @@ class Engine:
             if job.next_t > t:
                 continue
             try:
-                blocked = self._blocked(job)
+                blocked = self._blocked(job, t)
             except Exception as exc:  # a broken gate is a failure, not a quiet "no"
                 self._failed(job, exc, t)
                 continue
             if blocked:
                 job.next_t = t + min(NOT_READY_S, max(1.0, job.interval()))
                 continue
+            job.held_since = None
             ran.append(job.name)
             try:
                 result = job.run(t)

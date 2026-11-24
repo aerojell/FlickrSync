@@ -36,12 +36,30 @@ def owner_of(rel: str) -> Optional[str]:
 
 
 def _files(root: Path) -> Dict[str, Path]:
+    """Every file under ``root``: path relative to it (with ``/``) -> the file. (Plain string work: this runs
+    thousands of times in a simulation and ``pathlib`` made it the slowest part.)"""
     out = {}
-    for dirpath, _dirs, names in os.walk(root):
+    base = str(root)
+    cut = len(base) + 1
+    for dirpath, _dirs, names in os.walk(base):
+        rel_dir = dirpath[cut:].replace("\\", "/")
         for n in names:
-            p = Path(dirpath) / n
-            out[p.relative_to(root).as_posix()] = p
+            out[f"{rel_dir}/{n}" if rel_dir else n] = Path(dirpath, n)
     return out
+
+
+def _same(a: Path, b: Path) -> bool:
+    """Same content. A copy made here keeps the source's modified time, so equal size and time is enough;
+    anything else is compared byte by byte."""
+    sa, sb = a.stat(), b.stat()
+    if sa.st_size != sb.st_size:
+        return False
+    return sa.st_mtime_ns == sb.st_mtime_ns or a.read_bytes() == b.read_bytes()
+
+
+def _copy(src: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dest)
 
 
 class Cloud:
@@ -93,9 +111,8 @@ class Computer:
             if rel not in cloud and rel in self.pushed:
                 os.unlink(p)  # another computer deleted it (a package, after a verified import)
                 self.pushed.discard(rel)
-            elif rel not in cloud or dest.read_bytes() != p.read_bytes():
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(p, dest)
+            elif rel not in cloud or not _same(p, dest):
+                _copy(p, dest)
                 self.pushed.add(rel)
         for rel in cloud:
             if rel not in mine and rel in self.pushed and owner_of(rel) == self.cid:
@@ -113,15 +130,18 @@ class Computer:
         for rel, src in cloud.items():
             if owner_of(rel) == self.cid or rng.random() >= p:
                 continue
-            data = src.read_bytes()
-            if rel.endswith(".jsonl") and rng.random() < partial:
-                data = data[: rng.randint(0, len(data))]
             dest = self.drive / rel
-            if rel not in mine or dest.read_bytes() != data:
-                if rel in mine and rel.endswith(".jsonl") and len(data) < dest.stat().st_size:
+            if rel not in mine or not _same(src, dest):
+                size = src.stat().st_size
+                if rel.endswith(".jsonl") and rng.random() < partial:
+                    size = rng.randint(0, size)  # a sync caught half-way
+                if rel in mine and rel.endswith(".jsonl") and size < dest.stat().st_size:
                     continue  # a sync never takes a file back to an older version
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(data)
+                if size == src.stat().st_size:
+                    _copy(src, dest)
+                else:
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(src.read_bytes()[:size])
             self.known.add(rel)
         for rel, local in mine.items():
             if rel not in cloud and owner_of(rel) != self.cid and rng.random() < p:

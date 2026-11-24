@@ -13,6 +13,7 @@ from flickrsync import snapshots as SN
 NOW = 1_800_000_000
 NSID = "12345678@N00"
 DAY = 86400
+WEEK = 7 * DAY
 
 
 class Computer:
@@ -61,7 +62,7 @@ class WriteRulesTest(Base):
         self.assertEqual(counts["photos"], 1)
         self.assertTrue(exchange.snapshot_file(self.shared, "aaaaaa").exists())
 
-    def test_no_second_snapshot_inside_24_hours_or_when_nothing_changed(self):
+    def test_no_second_snapshot_inside_a_week_or_when_nothing_changed(self):
         a, b = self.computer("aaaaaa"), self.computer("bbbbbb")
         a.put(1)
         a.read_done(NOW - 100)
@@ -69,9 +70,9 @@ class WriteRulesTest(Base):
         b.put(1, now=NOW + 10)
         b.put(2, now=NOW + 10)
         b.read_done(NOW)
-        self.assertFalse(b.snaps.write_due(NSID, NOW + 3600))  # under 24 hours old
-        self.assertTrue(b.snaps.write_due(NSID, NOW + DAY + 1))  # old enough, and b's library has changed
-        self.assertFalse(a.snaps.write_due(NSID, NOW + 5 * DAY))  # a's library hasn't changed since its snapshot
+        self.assertFalse(b.snaps.write_due(NSID, NOW + 6 * DAY))  # under a week old
+        self.assertTrue(b.snaps.write_due(NSID, NOW + WEEK + 1))  # old enough, and b's library has changed
+        self.assertFalse(a.snaps.write_due(NSID, NOW + 20 * DAY))  # a's library hasn't changed since its snapshot
 
     def test_a_change_after_the_snapshot_makes_the_next_one_due(self):
         a = self.computer("aaaaaa")
@@ -79,7 +80,7 @@ class WriteRulesTest(Base):
         a.read_done(NOW - 100)
         a.snaps.write(NSID, NOW)
         a.put(2, now=NOW + 60)
-        self.assertTrue(a.snaps.write_due(NSID, NOW + DAY + 1))
+        self.assertTrue(a.snaps.write_due(NSID, NOW + WEEK + 1))
         self.assertIsNone(a.snaps.write(NSID, NOW + 100))  # but not yet
 
     def test_what_comes_from_a_snapshot_does_not_count_as_a_change(self):
@@ -90,7 +91,7 @@ class WriteRulesTest(Base):
         a.snaps.write(NSID, NOW)
         result, marker = b.snaps.import_newest(NSID, NOW + 10)
         self.assertEqual(result.photos, 2)
-        self.assertFalse(b.snaps.write_due(NSID, NOW + 3 * DAY))
+        self.assertFalse(b.snaps.write_due(NSID, NOW + 20 * DAY))
 
     def test_snapshots_of_another_account_are_not_used(self):
         a, b = self.computer("aaaaaa"), self.computer("bbbbbb")
@@ -108,7 +109,7 @@ class WriteRulesTest(Base):
         b.put(1, now=NOW + 10)
         b.put(2, now=NOW + 10)
         b.read_done(NOW)
-        self.assertIsNotNone(b.snaps.write(NSID, NOW + DAY + 1))
+        self.assertIsNotNone(b.snaps.write(NSID, NOW + WEEK + 1))
         self.assertTrue(a.snaps.drop_superseded(NSID))
         self.assertFalse(exchange.snapshot_file(self.shared, "aaaaaa").exists())
         self.assertTrue(exchange.snapshot_file(self.shared, "bbbbbb").exists())

@@ -1,6 +1,8 @@
 # Status
 
-**Where we stopped (2026-11-23).** Build steps 0 to 4 and 5a to 5d are committed, and so are the documentation of *efficiency pass 4* (decision #77, spec v1.6) and **batch A** (`7411c77`). **Efficiency batch B is built and not committed, waiting for review:** `peer_claims` in `state.db` format 5, with `Claims(shared, me, database)` resolving from it (276 → 0.9 ms per settle; a randomized test proves it gives the same answers as the old file scan); batched ledger writes (`done` and `fail` lines go out with the next `start` or after 10 s; one Google Drive change per upload instead of two); `tests/drivetraffic.py`. **734 quick tests pass** (17 new, in `tests/test_efficiency_b.py`); `state.db` is 31.9 MB at full scale (budget 45).
+**Where we stopped (2026-11-24).** Build steps 0 to 4 and 5a to 5d are committed, and so are the documentation of *efficiency pass 4* (decision #77, spec v1.6), **batch A** (`7411c77`) and **batch B** (`e244e4d`). **Efficiency batch C is built and not committed, waiting for review:** snapshots and drive file lists are written at most weekly; `cedarwoodcommon/power.py` and `Engine.heavy_ok()` / `Job(heavy=True)` hold heavy jobs on battery until they are 6 hours overdue; `tests/footprint.py` models the 30-day hidden Google Drive space (daily rules 1.86 GB, weekly 0.31 GB); the simulation seeds run in threads (12 seeds 133 s → 52 s). **753 quick tests pass** (19 new, in `tests/test_efficiency_c.py`).
+
+**Batch C: for the user's review.** (1) **Settled:** a drive file list is written once more on unplug whenever anything changed (plan wording fixed to match the code). (2) The jobs don't set `heavy=True` yet; that happens when steps 8 and 9 add them. (3) The Google Drive backup cadence is only in the plan until `backup.py` (step 6).
 
 **Batch B review notes (answered; for the user's final look).** The five review questions and what was found:
 1. **Can two computers upload the same file?** The winner rule is unchanged (earliest `(time, computer ID)`), but the claim lines now come from the `peer_claims` table. Protections: lines and file positions are saved in one transaction; a half-synced last line doesn't advance the position; the first-64-bytes checksum catches a replaced file; a randomized test compares the table with the old file scan through interleaved appends, prunes, pauses and time jumps (it fails with the old 12-hour prune). `start` lines are still written and flushed before any upload.
@@ -10,8 +12,8 @@
 5. **Is the 24-hour prune right?** **Fixed 24 Nov:** every claim line is now stored when read (no floor), so no line a waiting claim could need is skipped for good; `Claims.prune(now, oldest_own)` keeps what the oldest waiting claim still needs, and the uploader now calls it hourly from `settle`, so the table can't grow without a prune job.
 
 **Next, in order:**
-1. The user reviews batch B (and confirms the weekly, not daily, Google Drive backup copy from decision #77). Commit when the user says so.
-2. **C** (weekly Drive cadences in code, `heavy_ok()`, faster simulation tests, the footprint-model function) and **D** (spec v1.6 follow-through, local API pure limiters). Each ends with a review stop.
+1. The user reviews batch C (and confirms the weekly, not daily, Google Drive backup copy from decision #77). Commit when the user says so.
+2. **D** (spec v1.6 follow-through, local API pure limiters), with a review stop.
 3. Then **5e** (memory watch, self-restart, soak test): propose its plan first.
 4. Still open: review finding 9 (real Flickr error codes), and the read-only Google Drive check under *Assumptions to verify*. Not yet wired (steps 8 and 9): the `allowed` hook for `LocalApps`, `heavy_ok()`, `log.setup`, the engine's 10-second `flush_ledger(force=False)` job and shutdown `flush_ledger()`,  and building `Claims` with the database.
 

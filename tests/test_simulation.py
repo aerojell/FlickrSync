@@ -6,7 +6,9 @@ same files, however the changes were spread over time and over computers.
 import os
 import random
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import support  # noqa: F401
@@ -18,14 +20,23 @@ from flickrsync import db as D
 from flickrsync import shared as SH
 
 DAY = 86400
+WEEK = 7 * DAY
 SHAS = [bytes([i, i ^ 0x5A]) * 10 for i in range(1, 41)]
 CODE = {"start": D.PEER.STARTED, "done": D.PEER.DONE}
 
 
 class Sim(unittest.TestCase):
     N = 5
-    #: Two seeds in the everyday run; many more with FLICKRSYNC_SLOW_TESTS=1 (the file copying is slow on Windows).
+    #: Two seeds in the everyday run; twelve with FLICKRSYNC_SLOW_TESTS=1. The seeds of one test run side by
+    #: side in threads (file opens on Windows mostly wait, so they overlap well): 12 seeds in under 60 s.
     SEEDS = tuple(range(1, 13)) if os.environ.get("FLICKRSYNC_SLOW_TESTS") else (1, 2)
+    THREADS = 6
+
+    # What one seed works with is per thread, so a test body reads like a single-seed test.
+    _tl = threading.local()
+    cs = property(lambda self: self._tl.cs, lambda self, v: setattr(self._tl, "cs", v))
+    rng = property(lambda self: self._tl.rng, lambda self, v: setattr(self._tl, "rng", v))
+    cloud = property(lambda self: self._tl.cloud, lambda self, v: setattr(self._tl, "cloud", v))
 
     def build(self, n=None, seed=0):
         t = tempfile.TemporaryDirectory()
@@ -48,10 +59,20 @@ class Sim(unittest.TestCase):
         simnet.sync_some(self.cs, self.rng)
 
     def for_seeds(self, fn):
-        for seed in self.SEEDS:
-            with self.subTest(seed=seed):
-                self.cs = []
+        def one(seed):
+            self.cs = []
+            try:
                 fn(seed)
+            except BaseException as exc:  # reported below, as a failure of that seed
+                return exc
+            return None
+
+        with ThreadPoolExecutor(max_workers=self.THREADS) as pool:
+            results = list(pool.map(one, self.SEEDS))
+        for seed, exc in zip(self.SEEDS, results):
+            with self.subTest(seed=seed):
+                if exc is not None:
+                    raise exc
 
 
 class UploadHistoryTest(Sim):
@@ -229,13 +250,13 @@ class SnapshotTest(Sim):
                 c.snaps.import_newest(NSID, NOW + 10)
                 self.assertEqual(c.ids(), first.ids())
                 self.assertEqual(c.cat.watermark, 5000)
-            # a day later one computer's library changed: only that one writes, and the old one goes away
+            # a week later one computer's library changed: only that one writes, and the old one goes away
             late = self.rng.choice(self.cs[1:])
             late.put_photo(500, now=NOW + 60)
             late.put_photo(501, now=NOW + 61)
-            due = [c.cid for c in self.cs if c.snaps.write_due(NSID, NOW + DAY + 100)]
+            due = [c.cid for c in self.cs if c.snaps.write_due(NSID, NOW + WEEK + 100)]
             self.assertEqual(due, [late.cid])
-            late.snaps.write(NSID, NOW + DAY + 100)
+            late.snaps.write(NSID, NOW + WEEK + 100)
             self.settle()
             first.snaps.drop_superseded(NSID)
             self.settle()
@@ -243,7 +264,7 @@ class SnapshotTest(Sim):
                              [f"{late.cid}-latest.fsdb.gz"])
             for c in self.cs:
                 if c is not late:
-                    c.snaps.import_newest(NSID, NOW + DAY + 200)
+                    c.snaps.import_newest(NSID, NOW + WEEK + 200)
                     self.assertEqual(c.ids(), late.ids())
         self.for_seeds(run)
 

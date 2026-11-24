@@ -151,7 +151,7 @@ class DriveIndexTest(IndexBase):
         self.assertEqual(rows["Photos/2023/b.mp4"][2], 1)
         self.assertEqual(rows["Photos/c.cr2"][2], 2)
 
-    def test_written_only_when_files_changed_and_not_more_than_daily(self):
+    def test_written_only_when_files_changed_and_not_more_than_weekly(self):
         self.fill()
         self.assertTrue(self.ix.write_due(self.db, VOL, NOW))
         self.ix.write(self.db, VOL, "Archive", {self.folder: "Photos"}, NOW)
@@ -159,7 +159,8 @@ class DriveIndexTest(IndexBase):
         self.make("Photos/2023/new.jpg")
         self.scan()
         self.assertFalse(self.ix.write_due(self.db, VOL, NOW + 3600))  # changed, but written an hour ago
-        self.assertTrue(self.ix.write_due(self.db, VOL, NOW + 86_400))
+        self.assertFalse(self.ix.write_due(self.db, VOL, NOW + 6 * 86_400))  # still inside the week
+        self.assertTrue(self.ix.write_due(self.db, VOL, NOW + 7 * 86_400))
         self.assertTrue(self.ix.write_due(self.db, VOL, NOW + 3600, unplugging=True))  # once more at unplug
 
     def test_an_empty_drive_has_nothing_to_write(self):

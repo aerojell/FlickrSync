@@ -1,7 +1,7 @@
 """The one shared library snapshot (PLAN.md -> *One shared snapshot*, spec 4.4).
 
 Only one fresh snapshot is needed for all computers. A computer writes
-``snapshots/<its-id>-latest.fsdb.gz`` only if **no snapshot is newer than 24 hours and its
+``snapshots/<its-id>-latest.fsdb.gz`` only if **no snapshot is newer than a week and its
 own library list has changed since the newest one**; a quiet library causes no rewrite. Every
 computer imports the newest snapshot whoever wrote it (a weekly full re-read made by one
 computer then reaches the others without any API calls), and deletes its own once another
@@ -18,7 +18,7 @@ from flickrcommon import exchange
 from flickrcommon.exchange import SnapshotError
 from flickrsync.catalog import Catalog, ImportResult
 
-MIN_AGE_S = 24 * 3600  #: no new snapshot while one is younger than this
+MIN_AGE_S = 7 * 24 * 3600  #: no new snapshot while one is younger than this (weekly: decision #77)
 IMPORTED_KEY = "snapshot_imported"  #: state: "<written_t>:<computer>" of the last snapshot imported
 
 
@@ -37,7 +37,7 @@ class SharedSnapshots:
     # ---- writing
 
     def write_due(self, account_nsid: str, now: int) -> bool:
-        """No snapshot in the folder is under 24 hours old, and our library changed since the newest."""
+        """No snapshot in the folder is under a week old, and our library changed since the newest."""
         if not self.catalog.ready:
             return False
         path, meta = self.newest(account_nsid)
