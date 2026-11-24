@@ -758,3 +758,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R140 · Nov 24 · "spec wording next"
 
 **Result:** `FOR-OTHER-APPS.md` 11.6 and its change list updated (decision #87); `spec/v1/FOR-OTHER-APPS.md` copied; the 25 contract tests pass. Not committed.
+
+## R141 · Nov 24 · "finding 9"
+
+**Result:** Flickr's documented upload error codes read from its pages (decision #88) and the uploader's lists fixed: 96 to 100 are login, 7 to 10 are no longer login, 0/3/14/105/106 and "no code" are temporary but capped at 6 tries; `flickrclient` gives a code-less failure the code -1. Tests added in `test_uploader.py` and `test_flickrclient.py`. PLAN.md and STATUS.md updated. Not committed.

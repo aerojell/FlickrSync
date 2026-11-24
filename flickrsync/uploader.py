@@ -54,10 +54,18 @@ RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this 
 HASH_CHUNK = 1 << 20
 MESSAGE_MAX = 200
 
-#: Flickr's upload error codes (documented by Flickr; to be verified against the real service).
-_FULL = {6}  #: the user exceeded the upload limit
-_LOGIN = {7, 8, 9, 10, 95, 96, 97, 98, 99, 100}  #: signature, key or token rejected
-_TRANSIENT = {0, 3, 11, 105}  #: general failure, service unavailable
+#: Flickr's upload error codes, as listed on flickr.com/services/api/upload.api.html (read 24 Nov 2026; decision #88).
+#: Anything not named here is a refusal of that one file and becomes a Problem with Flickr's own message, for
+#: example 2 no photo, 4 filesize zero, 5 filetype not recognised, 7 video upload limit, 8 filesize too large,
+#: 9 duplicate detected, 15 non-safe content.
+_FULL = {6}  #: "Upload limit reached"
+_LOGIN = {96, 97, 98, 99, 100}  #: invalid or missing signature, login failed / invalid token, insufficient permissions, invalid API key
+_SECURE = {95}  #: "SSL is required"
+#: Temporary on Flickr's side: 0 video uploads disabled, 3 general failure, 14 auto upload / server at capacity,
+#: 105 service unavailable, 106 write failed, and a failure reply with no code. Tried again with a growing wait, but
+#: only ``MAX_CODE_TRIES`` times, then it is a Problem (a file Flickr keeps failing on must not wait forever).
+_TRANSIENT = {0, 3, 14, 105, 106, fc.UNKNOWN_CODE}
+MAX_CODE_TRIES = 6
 
 _CONTENT_TYPE = {"jpg": "image/jpeg", "png": "image/png", "gif": "image/gif", "tiff": "image/tiff",
                  "heic": "image/heic", "mp4": "video/mp4", "mov": "video/quicktime"}
@@ -639,7 +647,15 @@ class Uploader:
                 self.block = "Flickr rejected the login"
                 self._requeue(row, now, "login rejected")
                 return UploadResult("paused", message=self.block)
+            if exc.code in _SECURE:
+                self.block = "Flickr requires a secure connection"
+                self._requeue(row, now, "secure connection required")
+                return UploadResult("paused", message=self.block)
             if exc.code in _TRANSIENT:
+                with self._lock:
+                    tries = self._retry.get(row.id, (0, 0))[1]
+                if tries + 1 >= MAX_CODE_TRIES:
+                    return self._problem(row, now, exc.message or str(exc))
                 return self._retry_result(row, now, str(exc))
             return self._problem(row, now, exc.message or str(exc))
         except fc.HttpError as exc:

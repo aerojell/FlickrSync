@@ -18,7 +18,7 @@ Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: d
 - **Push** `f91d1a4`.
 - *(Done 24 Nov, not committed.)* `FOR-OTHER-APPS.md` 11.6 now says people-tag removal covers JPEG, PNG and TIFF and that IPTC keywords are not changed (a v1.6 clarification; no format change). `spec/v1/FOR-OTHER-APPS.md` is the same file.
 - **People data not covered by the removal:** IPTC keywords in a JPEG's Photoshop (APP13) segment or a TIFF's IPTC/Photoshop tags, and data after the end of the image. Documented in `strip.py` and decision #70. Say if you want these covered (safety rule 13).
-- **Review finding 9:** `flickrsync/uploader.py` `_LOGIN` error codes (7 to 10, 95, 99) are unverified, and code 0 from an unparseable reply is treated as transient and retried forever. A wrong code pauses all uploads for one file's rejection. Needs the real Flickr codes.
+- *(Done 24 Nov, not committed.)* **Review finding 9** is fixed (decision #88): the codes now follow Flickr's upload documentation, and a failure reply with no code is capped like the other temporary ones. **Still to check on the real service** (read-only): that code 9 (*duplicate detected*, which carries the existing item's ID) behaves as documented; today it is a Problem, but it may be better treated as "already on Flickr".
 
 ### Built but not wired (owner step in brackets)
 Every module below works and is tested alone; nothing calls it yet.
@@ -70,7 +70,7 @@ Marked ✱ are new from step 8a.
 ### Environment and test gaps
 - **Never run on a real Python 3.10** (only 3.14.10). Source scans check the syntax and the standard-library names, but a real 3.10 run is still worth doing once.
 - **Linux and macOS code is only tested with made-up system output.** WSL Debian here has no Python.
-- **Slow tests** (soak, footprint, full-scale estimate timing; `FLICKRSYNC_SLOW_TESTS=1`) last passed before the code review fixes (24 Nov) touched the uploader, engine, backups and recovery. A run is in progress now; result below.
+- **Slow tests** (soak, footprint, full-scale estimate timing; `FLICKRSYNC_SLOW_TESTS=1`): all 1,031 passed on 24 Nov (945 s) after the code review fixes and step 8a. Run them again after step 8d (the engine wiring), before a release.
 - The 3 skipped tests here are the POSIX symlink test(s) and the slow timing test.
 
 ### Known limits (by design, for awareness)
@@ -89,7 +89,7 @@ Marked ✱ are new from step 8a.
 | 3a to 3c | Catalog, HEIC converter, matcher | `746942b` `222f5ff` `04a7eec` `0d3f5a1` | #60 to #62 |
 | 4a to 4e | Budget, heartbeats, claims, other apps, decisions, snapshots, drives, new-computer package, n-computer simulation | `32c9e8f` `7536b3b` `8641675` `d81fc3a` `3e97f93` | #63 to #68 |
 | 5a to 5e | People-tag removal, upload pipeline and crash recovery, parallel uploads and statistics, engine threads, memory watch and soak test | `dbff63d` `778f35c` `8ee4f6e` `d1b41d4` `7d3c41d` `47d07e0` | #69 to #74, #78 |
-| Reviews | Code review of 23 Nov (10 findings, 9 fixed; finding 9 open) | `635b23e` `921bb5f` | #75, #76 |
+| Reviews | Code review of 23 Nov (10 findings, all fixed; finding 9 in #88) | `635b23e` `921bb5f` | #75, #76, #88 |
 | Efficiency A to D | Read gates, `peer_claims`, batched ledger, weekly Drive cadences, `heavy_ok`, local API limiters | `7411c77` `e244e4d` `646ba45` `f97d68a` | #77 |
 | 6a to 6c | Local backups, start-up recovery, weekly Drive copy, Drive space, footprint report | `219f3f5` `e45f2e3` `6fd64ae` | #79 to #81 |
 | 7 | Activity clock and time-to-finish estimate | `d6fdb47` | #82 |

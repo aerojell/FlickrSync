@@ -470,6 +470,58 @@ class Failures(UploaderBase):
         self.up.clear_block()
         self.assertEqual(self.up.upload_next(NOW + WAIT + 10).kind, "uploaded")
 
+    def test_every_documented_upload_code_is_handled_by_its_meaning(self):
+        """Flickr's upload error codes (upload.api.html): what each one does to the file and to the queue."""
+        pauses = {6: "limit", 95: "secure", 96: "login", 97: "login", 98: "login", 99: "login", 100: "login"}
+        retries = {0, 3, 14, 105, 106, fc.UNKNOWN_CODE}
+        problems = {2, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15, 116}  # a refusal of this file; the queue goes on
+        for code in sorted(pauses):
+            with self.subTest(code=code, expect="paused"):
+                self.assertEqual(self.outcome(code), "paused")
+        for code in sorted(retries):
+            with self.subTest(code=code, expect="retry"):
+                self.assertEqual(self.outcome(code), "retry")
+        for code in sorted(problems):
+            with self.subTest(code=code, expect="problem"):
+                self.assertEqual(self.outcome(code), "problem")
+
+    def outcome(self, code):
+        """What one upload does when Flickr answers with this error code (a fresh set-up each time)."""
+        self.tearDown()
+        self.setUp()
+        self.ready()
+        self.client.script = [fc.FlickrError(code, "message")]
+        return self.up.upload_next(NOW + WAIT).kind
+
+    def test_the_pause_messages_say_what_is_wrong(self):
+        self.ready()
+        self.client.script = [fc.FlickrError(95, "SSL is required")]
+        self.assertIn("secure", self.up.upload_next(NOW + WAIT).message)
+        self.up.clear_block()
+        self.client.script = [fc.FlickrError(100, "Invalid API Key")]
+        self.assertIn("login", self.up.upload_next(NOW + WAIT + 5).message)
+
+    def test_a_duplicate_or_too_large_file_is_never_a_login_problem(self):
+        self.ready()
+        self.client.script = [fc.FlickrError(9, "Duplicate photo/video detected")]
+        res = self.up.upload_next(NOW + WAIT)
+        self.assertEqual(res.kind, "problem")
+        self.assertIsNone(self.up.block)  # the other files can still go
+
+    def test_a_temporary_failure_is_tried_a_few_times_and_then_is_a_problem(self):
+        self.ready()
+        t = NOW + WAIT
+        kinds = []
+        for _ in range(U.MAX_CODE_TRIES + 2):
+            self.client.script = [fc.FlickrError(3, "General upload failure")]
+            res = self.up.upload_next(t)
+            kinds.append(res.kind)
+            if res.kind != "retry":
+                break
+            t += 4000  # past any back-off
+        self.assertEqual(kinds, ["retry"] * (U.MAX_CODE_TRIES - 1) + ["problem"])
+        self.assertEqual(self.status("a.jpg"), ST.PROBLEM)
+
     def test_account_full_pauses(self):
         self.ready()
         self.client.script = [fc.FlickrError(6, "limit")]

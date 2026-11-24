@@ -92,8 +92,11 @@ class HttpError(FlickrClientError):
         self.status = status
 
 
+UNKNOWN_CODE = -1  #: a failure reply with no usable error code (Flickr's own codes are 0 and up)
+
+
 class FlickrError(FlickrClientError):
-    """Flickr answered with ``stat: fail``."""
+    """Flickr answered with ``stat: fail``. ``code`` is :data:`UNKNOWN_CODE` if the reply didn't carry one."""
 
     def __init__(self, code: int, message: str):
         super().__init__(f"Flickr error {code}: {message}")
@@ -413,7 +416,7 @@ class FlickrClient:
             if not isinstance(data, dict):
                 raise TransientError("Flickr's reply wasn't a JSON object")
             if data.get("stat") != "ok":
-                raise FlickrError(int(data.get("code") or 0), str(data.get("message") or ""))
+                raise FlickrError(_error_code(data.get("code")), str(data.get("message") or ""))
             self._succeeded()
             return data
         raise AssertionError("unreachable")
@@ -580,5 +583,16 @@ def parse_upload_reply(body: bytes) -> int:
             return int(text)
         raise TransientError("the upload reply had no item ID")
     err = root.find("err")
-    code = int(err.get("code", "0")) if err is not None and (err.get("code") or "").isdigit() else 0
-    raise FlickrError(code, err.get("msg", "") if err is not None else "")
+    raise FlickrError(_error_code(err.get("code") if err is not None else None),
+                      err.get("msg", "") if err is not None else "")
+
+
+def _error_code(value: object) -> int:
+    """A reply's error code as a number, or ``UNKNOWN_CODE`` if it isn't one."""
+    if isinstance(value, bool):
+        return UNKNOWN_CODE
+    if isinstance(value, int):
+        return value if value >= 0 else UNKNOWN_CODE
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value)
+    return UNKNOWN_CODE

@@ -185,6 +185,19 @@ class CallTest(ClientTestBase):
             c.call("flickr.test.login")
         self.assertEqual(cm.exception.code, 98)
 
+    def test_a_failure_reply_without_a_usable_code_has_the_unknown_code(self):
+        c = self.client()
+        for body in ({"stat": "fail"}, {"stat": "fail", "code": "x"}, {"stat": "fail", "code": -3},
+                     {"stat": "fail", "code": None, "message": "odd"}):
+            self.srv.reply_json(body)
+            with self.assertRaises(C.FlickrError) as cm:
+                c.call("flickr.test.login")
+            self.assertEqual(cm.exception.code, C.UNKNOWN_CODE, body)
+        self.srv.reply_json({"stat": "fail", "code": "98", "message": "Invalid auth token"})
+        with self.assertRaises(C.FlickrError) as cm:
+            c.call("flickr.test.login")
+        self.assertEqual(cm.exception.code, 98)  # a number sent as text still counts
+
     def test_not_logged_in(self):
         c = self.client(token=None, token_secret=None)
         with self.assertRaises(C.FlickrClientError):
@@ -324,6 +337,12 @@ class UploadTest(ClientTestBase):
         with self.assertRaises(C.FlickrError) as cm:
             c.upload(io.BytesIO(b"abc"), 3, "a.jpg", {})
         self.assertEqual(cm.exception.code, 6)
+        for body in (b'<rsp stat="fail"/>', b'<rsp stat="fail"><err msg="odd"/></rsp>',
+                     b'<rsp stat="fail"><err code="x" msg="odd"/></rsp>'):
+            self.srv.reply(200, body)
+            with self.assertRaises(C.FlickrError) as cm:
+                c.upload(io.BytesIO(b"abc"), 3, "a.jpg", {})
+            self.assertEqual(cm.exception.code, C.UNKNOWN_CODE, body)
         with self.assertRaises(C.FlickrClientError):
             c.upload(io.BytesIO(b"ab"), 3, "a.jpg", {})  # the file shrank
         for bad in [{"photo": "x"}, {"oauth_token": "x"}]:
