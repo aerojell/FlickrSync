@@ -14,7 +14,7 @@
 5. **Is the 24-hour prune right?** **Fixed 24 Nov:** every claim line is now stored when read (no floor), so no line a waiting claim could need is skipped for good; `Claims.prune(now, oldest_own)` keeps what the oldest waiting claim still needs, and the uploader now calls it hourly from `settle`, so the table can't grow without a prune job.
 
 **Next, in order:**
-1. The user confirms the weekly, not daily, Google Drive backup copy from decision #77 (batch C is committed).
+1. *(Done 24 Nov: the user confirmed the weekly Google Drive backup copy, decision #77.)*
 2. The user reviews batch D (built and committed).
 3. Then **5e** (memory watch, self-restart, soak test): propose its plan first.
 4. Still open: review finding 9 (real Flickr error codes), and the read-only Google Drive check under *Assumptions to verify*. Not yet wired (steps 8 and 9): the `allowed` hook for `LocalApps`, `heavy_ok()`, `log.setup`, the engine's 10-second `flush_ledger(force=False)` job and shutdown `flush_ledger()`,  and building `Claims` with the database.

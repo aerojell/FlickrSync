@@ -710,3 +710,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R128 · Nov 24 · "please commit batch C on its own", then "commit"
 
 **Result:** Batch C was already committed (`646ba45`), so only batch D was committed; the "not committed" wording about C in `STATUS.md` was corrected.
+
+## R129 · Nov 24 · "I want to confirm the weekly Google Drive backup copy"
+
+**Result:** Docs only. The user's sign-off is recorded in decision #77 and STATUS.md. `backup.py` (step 6) will write the Google Drive copy at most weekly; the daily backups stay on the computer. No code change.
