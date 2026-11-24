@@ -44,7 +44,7 @@ SizeLookup = Callable[[str], Optional[int]]
 _FORMAT_CODE = {name: code for name, code in FORMAT}
 _FORMAT_NAME = {code: name for name, code in FORMAT}
 _HOW_CODE = {name: code for name, code in HOW}
-_STATUS_TWINS = (STATUS.QUEUED, STATUS.CLAIMED, STATUS.UPLOADING)
+_STATUS_TWINS = (STATUS.QUEUED, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED)
 
 IMAGE_URL = "https://live.staticflickr.com/{server}/{id}_{secret}_o.{fmt}"
 
@@ -274,7 +274,9 @@ class Matcher:
         con = self.db.con
         for status in _STATUS_TWINS:
             for other, fmt, w, h, name in con.execute(
-                    f"SELECT id, fmt, width, height, name FROM files WHERE status <= {WORKING_MAX} AND status = {int(status)} AND taken = ? AND id != ?",
+                    f"SELECT id, fmt, width, height, name FROM files WHERE "
+                    f"{f'status <= {WORKING_MAX} AND ' if status <= WORKING_MAX else ''}status = {int(status)} "
+                    "AND taken = ? AND id != ?",
                     (local.taken, fid)):
                 theirs = Local(kind="photo", name=name, format=_FORMAT_NAME.get(fmt), width=w, height=h,
                                taken=local.taken)

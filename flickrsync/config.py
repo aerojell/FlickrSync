@@ -189,7 +189,16 @@ class Settings:
         if obj is None and status != files.JSON_MISSING:
             if status == files.JSON_NEWER:
                 raise ConfigError("settings.json is from a newer FlickrSync; update this copy first")
-            self.problems.append(f"settings.json couldn't be read ({status}); using defaults")
+            if status == files.JSON_UNREADABLE:  # locked for a moment (antivirus, Google Drive): never guess
+                raise ConfigError("settings.json can't be read right now (another program may have it open); "
+                                  "try again in a moment")
+            # damaged: keep the file for the user and start from defaults, so a later save can't destroy it
+            kept = self.path.with_name(self.path.name + ".damaged")
+            try:
+                os.replace(self.path, kept)
+            except OSError as exc:
+                raise ConfigError(f"settings.json is damaged and couldn't be set aside: {exc}") from exc
+            self.problems.append(f"settings.json was damaged; it was kept as {kept.name} and defaults are in use")
         obj = obj or {}
         shared = obj.get(SHARED) if isinstance(obj.get(SHARED), dict) else {}
         local = obj.get(LOCAL) if isinstance(obj.get(LOCAL), dict) else {}

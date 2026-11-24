@@ -34,7 +34,7 @@ STATE_FILE = "state.db"
 CATALOG_FILE = "catalog.db"
 CATALOG = "cat"  #: schema name of the attached catalog
 APPLICATION_ID = 0x464C5359  #: "FLSY"
-STATE_VERSION = 3
+STATE_VERSION = 4
 CATALOG_VERSION = 1
 JOURNAL_LIMIT = 64 << 20
 
@@ -89,6 +89,7 @@ REASON = Codes(
     EMPTY=(8, "Empty file"),
     DELETED=(9, "Deleted on Flickr"),
     POSSIBLE_MATCH=(10, "Possible match on Flickr"),
+    TYPE_OFF=(11, "Photos or videos turned off in Settings"),
 )
 
 #: How a file was matched; the names are the ledger's ``how`` values.
@@ -208,6 +209,7 @@ CREATE TABLE files (
 );
 CREATE INDEX files_work ON files (status, taken) WHERE status <= {WORKING_MAX};
 CREATE INDEX files_sha1 ON files (sha1) WHERE sha1 IS NOT NULL;
+CREATE INDEX files_uploaded ON files (taken) WHERE status = {STATUS.UPLOADED};
 CREATE INDEX files_skipped ON files (reason, status_t) WHERE status = {STATUS.SKIPPED};
 CREATE TABLE review (
   file_id INTEGER PRIMARY KEY,
@@ -298,7 +300,13 @@ def _state_3(con: sqlite3.Connection, schema: str) -> None:
             con.execute(statement)
 
 
-MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2, 3: _state_3}, "catalog": {}}
+def _state_4(con: sqlite3.Connection, schema: str) -> None:
+    """Format 4: an index of uploaded files by date taken, so the HEIC/JPG twin check can see a twin that
+    has uploaded but isn't in the library list yet."""
+    con.execute(f"CREATE INDEX files_uploaded ON files (taken) WHERE status = {STATUS.UPLOADED}")
+
+
+MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2, 3: _state_3, 4: _state_4}, "catalog": {}}
 
 
 # --------------------------------------------------------------------------- errors

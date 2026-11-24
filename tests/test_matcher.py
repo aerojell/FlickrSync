@@ -344,6 +344,22 @@ class KindsTest(Base):
         jpg_row, heic_row = self.row("IMG_0042.JPG"), self.row("IMG_0042.HEIC")
         self.assertEqual((jpg_row[0], heic_row[0], heic_row[1], heic_row[9]), (ST.UPLOADING, ST.SKIPPED, RE.LOCAL_COPY, jpg_row[10]))
 
+    def test_a_jpg_that_has_uploaded_but_isnt_in_the_library_list_yet_still_counts_as_a_twin(self):
+        self.make("IMG_0042.JPG", photo())
+        self.check()
+        self.con.execute("UPDATE files SET status = ?, flickr_id = 77", (ST.UPLOADED,))
+        self.make("IMG_0042.HEIC", heic(exif=tiff(original=SHOT)))
+        self.check()
+        jpg_row, heic_row = self.row("IMG_0042.JPG"), self.row("IMG_0042.HEIC")
+        self.assertEqual((jpg_row[0], heic_row[0], heic_row[1], heic_row[9]), (ST.UPLOADED, ST.SKIPPED, RE.LOCAL_COPY, jpg_row[10]))
+
+    def test_uploaded_twin_lookup_uses_its_own_index(self):
+        plan = " ".join(r[3] for r in self.con.execute(
+            f"EXPLAIN QUERY PLAN SELECT id, fmt, width, height, name FROM files WHERE status = {ST.UPLOADED} "
+            "AND taken = ? AND id != ?", (1, 2)))
+        self.assertIn("files_uploaded", plan)
+        self.assertNotIn("SCAN files", plan)
+
     def test_different_shots_are_not_twins(self):
         self.make("A.HEIC", heic(exif=tiff(original=SHOT)))
         self.make("B.JPG", photo(taken="2019:06:02 14:03:12"))

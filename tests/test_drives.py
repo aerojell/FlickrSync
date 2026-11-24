@@ -200,6 +200,12 @@ class DriveIndexTest(IndexBase):
         with self.assertRaises(ValueError):
             with self.ix.open(self.ix.mine(VOL)):
                 pass
+        import gzip
+        good = gzip.compress(bytes(range(256)) * 400)  # a valid header, then corrupt data
+        self.ix.mine(VOL).write_bytes(good[:20] + bytes(b ^ 0xFF for b in good[20:60]) + good[60:])
+        with self.assertRaises(ValueError):
+            with self.ix.open(self.ix.mine(VOL)):
+                pass
 
 
 class PrefillTest(IndexBase):
@@ -224,6 +230,23 @@ class PrefillTest(IndexBase):
         self.assertEqual(rows["a.jpg"], (1000, 40, bytes.fromhex("cd" * 20), D.STATUS.PENDING))  # kept: nothing re-read
         self.assertEqual(rows["b.jpg"][0:3], (None, None, None))  # changed on disk: treated as new
         self.assertEqual(db2.con.execute("SELECT count(*) FROM files").fetchone()[0], 2)
+
+    def test_prefilled_files_are_sorted_with_this_computers_limits(self):
+        self.make("Photos/ok.jpg")
+        self.make("Photos/big.jpg", b"x" * 100)
+        self.make("Photos/empty.jpg", b"")
+        self.make("Photos/clip.mp4", b"v" * 50)
+        self.scan()  # the other computer allowed everything it saw, or skipped some of it
+        self.ix.write(self.db, VOL, "Archive", {self.folder: "Photos"}, NOW)
+        db2 = D.Database(self.dir / "data2")
+        self.addCleanup(db2.close)
+        f2 = S.add_folder(db2, str(self.lib), D.MODE.WATCHED, NOW)
+        with self.ix.open(self.ix.mine(VOL)) as con:
+            V.prefill(db2, f2, "Photos", con, NOW, S.Limits(photo=60, video=1 << 20, videos=False))
+        got = {r[0]: r[1:] for r in db2.con.execute("SELECT name, status, reason FROM files")}
+        ST, RE = D.STATUS, D.REASON
+        self.assertEqual(got, {"ok.jpg": (ST.PENDING, None), "big.jpg": (ST.SKIPPED, RE.TOO_LARGE),
+                               "empty.jpg": (ST.SKIPPED, RE.EMPTY), "clip.mp4": (ST.SKIPPED, RE.TYPE_OFF)})
 
     def test_only_a_never_scanned_folder_is_prefilled(self):
         self.make("Photos/a.jpg")

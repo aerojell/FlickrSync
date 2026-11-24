@@ -259,6 +259,25 @@ class CandidateTest(Base):
         far = self.cat.find_candidates(Local("video", "other.mov", "mov", taken=taken("2020-05-09 12:00:00")))
         self.assertNotIn(2, self.ids(far))
 
+    def test_a_busy_day_cannot_push_out_the_matching_video(self):
+        for i in range(100, 160):  # 60 photos in the video's +/-26 hour window, all with lower IDs
+            self.put(i, taken="2020-05-06 12:30:00", title=f"P{i}", width=10, height=10, format="jpg")
+        self.put(200, taken="2020-05-06 12:00:00", title="Clip2", media="video", width=1920, height=1080,
+                 format="mov")
+        got = self.cat.find_candidates(Local("video", "other.mov", "mov", taken=taken("2020-05-06 12:00:00")))
+        self.assertEqual(self.ids(got), [2, 3, 200])  # videos, and item 3 by its name; none of the 60 photos
+
+    def test_a_fingerprint_hit_survives_the_cap(self):
+        for i in range(100, 160):  # many items from the same second, with lower IDs than the real match
+            self.put(i, taken="2020-05-07 12:00:00", title=f"P{i}", width=10, height=10, format="jpg")
+        other = "ab" * 20
+        self.put(900, taken="2020-05-07 12:00:00", title="Real", width=10, height=10, format="jpg",
+                 machine_tags=f"flickrsync:sha1={other}")
+        got = self.cat.find_candidates(Local("photo", "x.jpg", "jpg", taken=taken("2020-05-07 12:00:00"),
+                                             sha1=bytes.fromhex(other)))
+        self.assertEqual(len(got), 40)
+        self.assertIn(900, self.ids(got))
+
     def test_tombstones_are_candidates_with_size(self):
         (c,) = self.cat.find_candidates(Local("photo", "gone.jpg", "jpg"))
         self.assertEqual((c.id, c.deleted, c.size), (4, True, 99))

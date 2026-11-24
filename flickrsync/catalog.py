@@ -529,25 +529,32 @@ class Catalog:
             names = [local.name] + ([stem] if stem and stem != local.name.casefold() else [])
         window = match.VIDEO_WINDOW if local.kind == "video" else 0
 
-        def ids_in(table: str) -> List[int]:
-            found: List[int] = []
+        media = VIDEO if local.kind == "video" else PHOTO
 
-            def add(sql: str, args: Tuple) -> None:
-                found.extend(r[0] for r in con.execute(sql, args + (limit,)))
+        def ids_in(table: str) -> List[int]:
+            """Fingerprint hits first, then name hits, then date hits, so a cap never drops the strongest
+            evidence in favour of a crowd of items that merely share a day."""
+            by_sha1: List[int] = []
+            by_name: List[int] = []
+            by_date: List[int] = []
+
+            def add(into: List[int], sql: str, args: Tuple) -> None:
+                into.extend(r[0] for r in con.execute(sql, args + (limit,)))
 
             if local.sha1 is not None:
-                add(f"SELECT id FROM cat.{table} WHERE sha1 = ? LIMIT ?", (local.sha1,))
+                add(by_sha1, f"SELECT id FROM cat.{table} WHERE sha1 = ? LIMIT ?", (local.sha1,))
             if local.taken is not None:
-                add(f"SELECT id FROM cat.{table} WHERE taken BETWEEN ? AND ? LIMIT ?",
-                    (local.taken - window, local.taken + window))
+                add(by_date, f"SELECT id FROM cat.{table} WHERE taken BETWEEN ? AND ? AND media = ? LIMIT ?",
+                    (local.taken - window, local.taken + window, media))
                 if table == "photos":
-                    add("SELECT id FROM cat.aliases WHERE taken BETWEEN ? AND ? LIMIT ?",
+                    add(by_date, "SELECT id FROM cat.aliases WHERE taken BETWEEN ? AND ? LIMIT ?",
                         (local.taken - window, local.taken + window))
             for n in names:
-                add(f"SELECT id FROM cat.{table} WHERE title = ? COLLATE NOCASE LIMIT ?", (n,))
+                add(by_name, f"SELECT id FROM cat.{table} WHERE title = ? COLLATE NOCASE LIMIT ?", (n,))
                 if table == "photos":
-                    add("SELECT id FROM cat.aliases WHERE title = ? COLLATE NOCASE LIMIT ?", (n,))
-            return sorted(set(found))[:limit]
+                    add(by_name, "SELECT id FROM cat.aliases WHERE title = ? COLLATE NOCASE LIMIT ?", (n,))
+            ordered = list(dict.fromkeys(by_sha1 + by_name + by_date))
+            return ordered[:limit]
 
         out: List[Candidate] = []
         for table, deleted in (("photos", False), ("tombstones", True)):

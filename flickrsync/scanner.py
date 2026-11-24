@@ -48,13 +48,17 @@ _CHUNK = 500
 
 @dataclass(frozen=True)
 class Limits:
-    """Largest file sizes in bytes (settings ``max_photo_mb`` / ``max_video_mb``)."""
+    """Largest file sizes in bytes (settings ``max_photo_mb`` / ``max_video_mb``) and whether photos and
+    videos are uploaded at all (``upload_photos`` / ``upload_videos``)."""
     photo: int = 200 << 20
     video: int = 1024 << 20
+    photos: bool = True
+    videos: bool = True
 
     @classmethod
     def from_settings(cls, settings) -> "Limits":
-        return cls(settings.get("max_photo_mb") << 20, settings.get("max_video_mb") << 20)
+        return cls(settings.get("max_photo_mb") << 20, settings.get("max_video_mb") << 20,
+                   bool(settings.get("upload_photos")), bool(settings.get("upload_videos")))
 
 
 @dataclass
@@ -81,25 +85,37 @@ def classify(name: str, size: int, limits: Limits) -> Optional[Tuple[Optional[in
     (documents, sidecars and system files aren't logged)."""
     ext = os.path.splitext(name)[1].lower()
     if ext in PHOTO_EXTENSIONS:
-        kind, cap = KIND.photo, limits.photo
+        kind, cap, on = KIND.photo, limits.photo, limits.photos
     elif ext in VIDEO_EXTENSIONS:
-        kind, cap = KIND.video, limits.video
+        kind, cap, on = KIND.video, limits.video, limits.videos
     elif ext in RAW_EXTENSIONS:
         return None, STATUS.SKIPPED, REASON.UNSUPPORTED
     else:
         return None
     if size == 0:
         return kind, STATUS.SKIPPED, REASON.EMPTY
+    if not on:
+        return kind, STATUS.SKIPPED, REASON.TYPE_OFF
     if size > cap:
         return kind, STATUS.SKIPPED, REASON.TOO_LARGE
     return kind, STATUS.PENDING, None
 
 
 def apply_size_limits(database: Database, limits: Limits, now: int) -> int:
-    """After the size settings change: move waiting files over a limit to Skipped, and
-    skipped files that now fit back to waiting. Returns how many changed."""
+    """After the size or type settings change: waiting files of a type that is turned off, or over a
+    size limit, move to Skipped; skipped files that are allowed again go back to waiting. Files already
+    being uploaded carry on. Returns how many changed."""
     n = 0
     with database.transaction() as con:
+        for kind, on in ((KIND.photo, limits.photos), (KIND.video, limits.videos)):
+            if on:
+                n += con.execute(
+                    "UPDATE files SET status = ?, reason = NULL, status_t = ? WHERE status = ? AND reason = ? "
+                    "AND kind = ?", (STATUS.PENDING, now, STATUS.SKIPPED, REASON.TYPE_OFF, kind)).rowcount
+            else:
+                n += con.execute(
+                    "UPDATE files SET status = ?, reason = ?, status_t = ? WHERE status IN (?, ?) AND kind = ?",
+                    (STATUS.SKIPPED, REASON.TYPE_OFF, now, STATUS.PENDING, STATUS.QUEUED, kind)).rowcount
         n += con.execute(
             "UPDATE files SET status = ?, reason = ?, status_t = ? WHERE status IN (?, ?) AND "
             "((kind = ? AND size > ?) OR (kind = ? AND size > ?))",
@@ -107,9 +123,9 @@ def apply_size_limits(database: Database, limits: Limits, now: int) -> int:
              KIND.photo, limits.photo, KIND.video, limits.video)).rowcount
         n += con.execute(
             "UPDATE files SET status = ?, reason = NULL, status_t = ? WHERE status = ? AND reason = ? AND "
-            "((kind = ? AND size <= ?) OR (kind = ? AND size <= ?))",
+            "((kind = ? AND size <= ? AND ?) OR (kind = ? AND size <= ? AND ?))",
             (STATUS.PENDING, now, STATUS.SKIPPED, REASON.TOO_LARGE,
-             KIND.photo, limits.photo, KIND.video, limits.video)).rowcount
+             KIND.photo, limits.photo, int(limits.photos), KIND.video, limits.video, int(limits.videos))).rowcount
     return n
 
 

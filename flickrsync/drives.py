@@ -18,6 +18,7 @@ import os
 import secrets
 import shutil
 import sqlite3
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, Iterator, List, Optional, Tuple
@@ -25,6 +26,7 @@ from typing import Dict, Iterable, Iterator, List, Optional, Tuple
 from cedarwoodcommon import files
 from flickrcommon.exchange import valid_computer_id
 from flickrsync.db import MODE, STATUS, Database
+from flickrsync.scanner import Limits, classify
 
 DRIVES_DIR = "drives"
 INDEX_DIR = "drive-index"
@@ -354,7 +356,7 @@ class DriveIndexes:
                 con = sqlite3.connect(f"{local.resolve().as_uri()}?mode=ro", uri=True)
                 version = con.execute("PRAGMA user_version").fetchone()[0]
                 tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            except (OSError, EOFError, sqlite3.Error) as exc:
+            except (OSError, EOFError, zlib.error, sqlite3.Error) as exc:
                 raise ValueError(f"damaged drive list: {exc}") from exc
             if version != INDEX_USER_VERSION or not {"meta", "files"} <= tables:
                 raise ValueError("not a drive list this version understands")
@@ -366,10 +368,13 @@ class DriveIndexes:
                 os.unlink(local)
 
 
-def prefill(database: Database, folder_id: int, prefix: str, con: sqlite3.Connection, now: int) -> int:
+def prefill(database: Database, folder_id: int, prefix: str, con: sqlite3.Connection, now: int,
+            limits: Limits = Limits()) -> int:
     """Before a folder's **first** scan: record the files another computer listed, with their dates,
     sizes and fingerprints, as waiting to be checked. The scan then keeps every row whose size and
-    modified time still match and reads only what differs. Returns the number of files recorded."""
+    modified time still match and reads only what differs, so each file is classified here with this
+    computer's own limits (empty, too large, a type turned off), not the other computer's. Returns the
+    number of files recorded."""
     row = database.con.execute("SELECT scan_t FROM folders WHERE id = ?", (folder_id,)).fetchone()
     if row is None or row[0] is not None:
         return 0
@@ -385,13 +390,17 @@ def prefill(database: Database, folder_id: int, prefix: str, con: sqlite3.Connec
             sub, _, name = inner.rpartition("/")
             if not name or not _valid_path(sub):
                 continue
+            sorted_out = classify(name, size, limits)
+            if sorted_out is None or sorted_out[0] != kind:
+                continue  # not a photo or video here, or the other computer filed it differently
+            _kind, status, reason = sorted_out
             if sub not in dirs:
                 found = db.execute("SELECT id FROM dirs WHERE folder_id = ? AND path = ?", (folder_id, sub)).fetchone()
                 dirs[sub] = found[0] if found else db.execute(
                     "INSERT INTO dirs (folder_id, path, mtime) VALUES (?, ?, NULL)", (folder_id, sub)).lastrowid
             n += db.execute(
-                "INSERT OR IGNORE INTO files (dir_id, name, size, mtime, kind, taken, width, height, sha1, status, status_t) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT OR IGNORE INTO files (dir_id, name, size, mtime, kind, taken, width, height, sha1, status, "
+                "status_t, reason) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 (dirs[sub], name, size, mtime, kind, taken, w, h, sha1 if isinstance(sha1, bytes) and len(sha1) == 20 else None,
-                 STATUS.PENDING, now)).rowcount
+                 status, now, reason)).rowcount
     return n

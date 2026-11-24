@@ -211,6 +211,15 @@ class SnapshotTest(TmpTest):
                 con.execute("DELETE FROM photos")  # read-only
         self.assertEqual(os.listdir(self.dir / "read"), [])  # local copy removed
 
+    def test_a_corrupt_compressed_stream_is_a_damaged_snapshot_not_a_crash(self):
+        good = gzip.compress(bytes(range(256)) * 400)  # a valid header, then corrupt data
+        bad = self.dir / "corrupt.fsdb.gz"
+        bad.write_bytes(good[:20] + bytes(b ^ 0xFF for b in good[20:60]) + good[60:])
+        with self.assertRaises(X.SnapshotError):
+            with X.open_snapshot(bad, self.dir / "read"):
+                pass
+        self.assertEqual(os.listdir(self.dir / "read"), [])
+
     def test_refusals(self):
         with self.assertRaises(ValueError):
             X.write_snapshot(self.dir / "x.gz", {"written_t": 1}, [], workdir=self.dir)

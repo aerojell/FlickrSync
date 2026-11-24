@@ -113,9 +113,25 @@ class SettingsTest(TmpTest):
 
         (self.dir / C.SETTINGS_FILE).write_text("{broken", "utf-8")
         self.assertEqual(len(C.Settings(self.dir, "c7f3a1").problems), 1)
+        self.assertEqual((self.dir / (C.SETTINGS_FILE + ".damaged")).read_text("utf-8"), "{broken")  # kept
+        self.assertFalse((self.dir / C.SETTINGS_FILE).exists())
         F.atomic_write_json(self.dir / C.SETTINGS_FILE, {"v": 2})
         with self.assertRaises(C.ConfigError):
             C.Settings(self.dir, "c7f3a1")
+
+    def test_a_settings_file_that_cant_be_read_now_is_never_replaced_by_defaults(self):
+        s = C.Settings(self.dir, "c7f3a1")
+        s.set("scan_min", 20, 9)
+        s.save()
+        before = (self.dir / C.SETTINGS_FILE).read_bytes()
+        from unittest import mock
+        with mock.patch.object(C.files, "read_json", return_value=(None, C.files.JSON_UNREADABLE)):
+            with self.assertRaises(C.ConfigError):
+                C.Settings(self.dir, "c7f3a1")
+            with self.assertRaises(C.ConfigError):
+                s.load()
+        self.assertEqual((self.dir / C.SETTINGS_FILE).read_bytes(), before)
+        self.assertEqual(C.Settings(self.dir, "c7f3a1").get("scan_min"), 20)  # readable again: all there
 
     def test_get_returns_copies(self):
         s = C.Settings(self.dir, "c7f3a1")

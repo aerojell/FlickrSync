@@ -84,7 +84,8 @@ class UploadResult:
     """What ``upload_next`` did. ``kind`` is one of: ``idle`` (nothing ready), ``paused`` (``message`` says
     why), ``waiting`` (API allowance used up; try again in ``wait_s``), ``uploaded``, ``skipped``,
     ``vanished``, ``changed``, ``deferred``, ``limited`` (files are ready but none may start now: the
-    number at once, a large file, or a removable drive), ``retry`` (will try again), ``problem``."""
+    number at once, a large file, or a removable drive), ``retry`` (will try again), ``uncertain`` (all
+    sent but no answer: it stays *Uploading* until crash recovery has checked the library), ``problem``."""
     kind: str
     file_id: Optional[int] = None
     flickr_id: Optional[int] = None
@@ -368,8 +369,9 @@ class Uploader:
                     self._ready = [i for i in self._ready if i not in gone]
                 result.renewed = len(old)
             with self._lock:
-                held = set(self._ready)
-            room = min(limit, READY_MAX - len(held))
+                ready = set(self._ready)
+                held = ready | set(self._active) | self._inflight  # a file a worker has taken is still CLAIMED
+            room = min(limit, READY_MAX - len(ready))
             if room <= 0:
                 return result
             rows = [r for r in self._rows(f"f.status = {STATUS.CLAIMED} AND f.status_t <= ?", (now - wait,),
@@ -423,8 +425,8 @@ class Uploader:
         limited = False
         with self._lock:
             for fid in list(self._ready):
-                if self._retry.get(fid, (0, 0))[0] > now:
-                    continue
+                if self._retry.get(fid, (0, 0))[0] > now or fid in self._active:
+                    continue  # waiting for its retry, or another worker still has it
                 row = self._row(fid)
                 if row is None or row.status != STATUS.CLAIMED or row.sha1 is None:
                     self._ready.remove(fid)
@@ -463,7 +465,7 @@ class Uploader:
                 self._active.pop(fid, None)
                 self._inflight.discard(fid)
         result.file_id = fid
-        if self._parallel is not None and result.kind in ("uploaded", "retry"):
+        if self._parallel is not None and result.kind in ("uploaded", "retry", "uncertain"):
             self._parallel.finished(now, job, result.kind == "uploaded", result.upload_ms / 1000.0)
         self._record(row, now, result)
         return result
@@ -472,7 +474,7 @@ class Uploader:
         """One statistics row for a file that reached a final outcome (or a failed try)."""
         if result.kind == "uploaded":
             outcome = stats.UPLOADED
-        elif result.kind in ("problem", "retry"):
+        elif result.kind in ("problem", "retry", "uncertain"):
             outcome = stats.ERROR
         elif result.kind == "skipped":
             r = self.db.con.execute("SELECT status, reason FROM files WHERE id = ?", (row.id,)).fetchone()
@@ -568,10 +570,10 @@ class Uploader:
             return self._problem(row, now, exc.message or str(exc))
         except fc.HttpError as exc:
             if exc.status >= 500 or exc.status in (408, 425):
-                return self._retry_result(row, now, str(exc))
+                return self._after_error(row, now, str(exc), sent_at[0] is not None)
             return self._problem(row, now, str(exc))
         except (fc.FlickrClientError, OSError) as exc:
-            return self._retry_result(row, now, str(exc))
+            return self._after_error(row, now, str(exc), sent_at[0] is not None)
         finally:
             if stream is not None:
                 stream.close()
@@ -597,6 +599,19 @@ class Uploader:
 
     def _ledger_fail(self, row: _Row, now: int, err: str) -> None:
         self._write_ledger(self._line("fail", row, now, err=_short(err)))
+
+    def _after_error(self, row: _Row, now: int, err: str, all_sent: bool) -> UploadResult:
+        """A network or server error. Before the last byte went, the upload can't have arrived, so it is
+        tried again. After it, Flickr may well have it (the reply was lost or late): the file stays
+        *Uploading* with its "started" line, and crash recovery settles it from the library list instead
+        of risking a duplicate."""
+        if not all_sent:
+            return self._retry_result(row, now, err)
+        self._event(now, LEVEL.WARNING, row.id,
+                    f"{row.rel_path}: sent, but Flickr's answer was lost ({_short(err)}); checking the library "
+                    "before trying again")
+        self._retry.pop(row.id, None)
+        return UploadResult("uncertain", size=row.size, message=_short(err))
 
     def _retry_result(self, row: _Row, now: int, err: str, *, after: Optional[int] = None,
                       throttled: bool = False) -> UploadResult:

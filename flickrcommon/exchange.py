@@ -26,6 +26,7 @@ import re
 import secrets
 import shutil
 import sqlite3
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple, TypeVar
@@ -638,7 +639,7 @@ def open_snapshot(path: Path, workdir: Path) -> Iterator[sqlite3.Connection]:
             files.gunzip_file(path, local)
         except FileNotFoundError:
             raise
-        except (OSError, EOFError) as exc:
+        except (OSError, EOFError, zlib.error) as exc:  # zlib.error: a corrupt stream, not an OSError
             raise SnapshotError(f"damaged snapshot: {exc}") from exc
         try:
             con = sqlite3.connect(f"{local.resolve().as_uri()}?mode=ro", uri=True)

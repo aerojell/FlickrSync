@@ -168,6 +168,7 @@ class VersionTest(TmpTest):
         con = sqlite3.connect(self.dir / D.STATE_FILE)
         con.execute("DROP TABLE peer_ledger")
         con.execute("DROP TABLE decisions")
+        con.execute("DROP INDEX files_uploaded")
         con.execute("PRAGMA user_version = 1")
         con.close()
         calls = []
@@ -178,6 +179,7 @@ class VersionTest(TmpTest):
         d.con.execute("INSERT INTO decisions VALUES (x'00', 1, 5, 1, 'bbbbbb')")
         self.assertEqual(d.con.execute("PRAGMA main.user_version").fetchone()[0], D.STATE_VERSION)
         self.assertIn("peer_ledger_open", [r[0] for r in d.con.execute("SELECT name FROM main.sqlite_master")])
+        self.assertIn("files_uploaded", [r[0] for r in d.con.execute("SELECT name FROM main.sqlite_master")])
 
 
 class CodesTest(unittest.TestCase):

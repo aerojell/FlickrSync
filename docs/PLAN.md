@@ -86,7 +86,7 @@ A background app for native Windows (it also works on macOS and Linux). It watch
 | Uncertain | Similar candidates but no confirmation (bursts, edited copies, several candidates), including uncertain tombstone matches | Review tab, or skipped as **Possible match on Flickr** with the *skip* setting |
 | None | No candidate | Upload (after the claim step below) |
 
-**4. Local copies.** The same content in two folders or drives is caught by SHA-1 before upload. A HEIC and its exported JPG twin match each other through date + dimensions.
+**4. Local copies.** The same content in two folders or drives is caught by SHA-1 before upload. A HEIC and its exported JPG twin match each other through date + dimensions, including a twin that has already uploaded but isn't in the library list yet.
 
 **Match aliases.** When a re-read or refresh finds that an item's date taken or title changed on Flickr (for example, an organizer app fixed a date), the catalog keeps the **first values it saw** as aliases, and matching tries both. Fixing a date or title on Flickr therefore never makes FlickrSync think the local file is new.
 
@@ -355,7 +355,7 @@ Each computer keeps two SQLite files in its data folder:
 | `state.db` | What only this computer knows: folders, file index, Review decisions, stored skip entries, upload statistics, activity, events, state | ~32 MB | Every 4 hours (the backup schedule) |
 | `catalog.db` | The Flickr library list. It can always be rebuilt from a shared snapshot or from Flickr | ~25 MB | Once a day, and it doubles as the shared snapshot |
 
-- **`state.db` also holds `peer_ledger`** and **`decisions`** (added in formats 2 and 3, by forward migrations): the other computers' upload history, searchable by fingerprint without holding it in memory (see *Storage*).
+- **`state.db` also holds `peer_ledger`** and **`decisions`** (added in formats 2 and 3, by forward migrations; format 4 adds the small `files_uploaded` index by date taken, for the HEIC/JPG twin check): the other computers' upload history, searchable by fingerprint without holding it in memory (see *Storage*).
 - **Total about 57 MB.** The single compact database planned earlier was about 70 MB, and a naive schema about 170 MB. A compressed `state.db` backup is about 12 MB.
 - The app opens `state.db` and `ATTACH`es `catalog.db`, so queries can join across both.
 
@@ -630,6 +630,7 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 | Unsupported format | Extension (RAW such as .CR2/.NEF/.ARW/.DNG/.RAF/.ORF/.RW2, and other formats Flickr doesn't accept) |
 | Too large | Size vs Flickr's limit (200 MB photo / 1 GB video) |
 | Empty file | (none) |
+| Photos or videos turned off in Settings | Which type. Turning it back on returns the waiting files (those over a size limit stay *Too large*); files already uploading carry on |
 | Deleted on Flickr | Which app deleted it and when, or "missing at the weekly re-read"; **Upload again** puts it back in the queue |
 | Possible match on Flickr | Only with **Uncertain matches: skip**. The candidate Flickr IDs and why it was uncertain (burst, edited copy, several candidates); **Upload anyway** puts it back in the queue |
 
@@ -709,7 +710,7 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 - **People tags removed in memory** when that setting is on (see *Your local photo app*): only the JPEG's small header segments are rewritten; the image data streams from disk unchanged.
 - **HEIC in memory.** HEIC files are converted to JPEG in memory and streamed from there; no temporary file is written. That uses about 50 MB of memory briefly, and conversions run one at a time.
 - **The pipeline for one file, in order:** (1) take the next waiting file; (2) check it still exists with the same size and modified time; (3) fingerprint it (the claim's key is its SHA-1, so this comes before the claim; a fingerprint already known from the same size and time is reused); (4) check again with the fingerprint: the same content already on its way from this computer, the user's Review decisions, other computers' ledgers, the catalog's fingerprint tags; (5) write the claim; (6) wait for it to settle and resolve it (a lost claim becomes a skip, "Claimed by <computer>"); (7) just before uploading, check size and time again and repeat step 4 (the catalog may have changed); (8) check the pause conditions below; (9) wait for the API allowance if it's used up; (10) write the ledger line "upload started" (if it can't be written, nothing is uploaded); (11) strip people tags or convert HEIC, in memory, and upload; (12) write "upload finished" with the Flickr ID (a line the shared folder won't take is kept, at most 500, and retried); (13) mark the file done.
-  - **Network errors and HTTP 429** retry with back-off; the file stays queued and its "upload started" row is dropped. **A Flickr rejection** goes to Problems with Flickr's message. **A file that vanished** leaves the queue with no Problem. **A crash mid-upload** leaves the file *Uploading* and an "upload started" row; see *After a crash* below.
+  - **Network errors and HTTP 429** retry with back-off; the file stays queued and its "upload started" row is dropped. **A Flickr rejection** goes to Problems with Flickr's message. **A file that vanished** leaves the queue with no Problem. **A crash mid-upload** leaves the file *Uploading* and an "upload started" row; see *After a crash* below. **A network or server error after the last byte was sent** is treated the same way, not retried: Flickr may already have the file, so it stays *Uploading* and *After a crash* settles it from the library list (an answer from Flickr itself, such as a temporary error code, is a definite failure and does retry).
 - **After a crash.** A file left *Uploading* is never sent again until it is shown not to be on Flickr. At start-up, and every few minutes while any remain, FlickrSync settles each one in this order:
   1. **Our own history:** a `done` line for its fingerprint means it finished (no API call).
   2. **The library list:** the catalog is refreshed (the usual shared 5-minute refresh) and searched for the fingerprint tag. An item uploaded from this computer means it arrived: the file is marked uploaded and the missing `done` line is written. An item another computer uploaded means the file is skipped as already on Flickr.

@@ -36,6 +36,7 @@ QUERIES = [
     (f"SELECT id FROM files WHERE status <= {W} AND status = 1 ORDER BY taken LIMIT 100", "files_work"),
     (f"SELECT id FROM files WHERE status <= {W} AND status = 4", "files_work"),
     ("SELECT id FROM files WHERE sha1 = x'00'", "files_sha1"),
+    (f"SELECT id FROM files WHERE status = {D.STATUS.UPLOADED} AND taken = 1 AND id != 2", "files_uploaded"),
     (f"SELECT id FROM files WHERE status = {SK} AND reason = 1 ORDER BY status_t DESC LIMIT 50", "files_skipped"),
     (f"SELECT reason, count(*) FROM files WHERE status = {SK} GROUP BY reason", "files_skipped"),
     ("SELECT id FROM skip_archive WHERE reason = 1 ORDER BY t DESC LIMIT 50", "skip_archive_reason"),

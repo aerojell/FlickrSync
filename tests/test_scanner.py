@@ -57,6 +57,10 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(S.classify("a.jpg", 101, L), (D.KIND.photo, ST.SKIPPED, RE.TOO_LARGE))
         self.assertEqual(S.classify("a.mp4", 1001, L), (D.KIND.video, ST.SKIPPED, RE.TOO_LARGE))
         self.assertEqual(S.classify("a.NEF", 5, L), (None, ST.SKIPPED, RE.UNSUPPORTED))
+        self.assertEqual(S.classify("a.jpg", 5, S.Limits(photos=False)), (D.KIND.photo, ST.SKIPPED, RE.TYPE_OFF))
+        self.assertEqual(S.classify("a.mp4", 5, S.Limits(videos=False)), (D.KIND.video, ST.SKIPPED, RE.TYPE_OFF))
+        self.assertEqual(S.classify("a.jpg", 5, S.Limits(videos=False))[1], ST.PENDING)
+        self.assertEqual(S.classify("a.jpg", 0, S.Limits(photos=False))[2], RE.EMPTY)
         self.assertIsNone(S.classify("a.xmp", 5, L))
         self.assertIsNone(S.classify("notes.txt", 5, L))
 
@@ -312,6 +316,54 @@ class QuickScanTest(ScanCase):
         n = S.apply_size_limits(self.db, S.Limits(photo=9000, video=10_000), NOW)
         self.assertEqual(n, 1)
         self.assertEqual(self.rows()["s1/b.jpg"][:2], (ST.PENDING, None))
+
+
+class TypeSettingTest(ScanCase):
+    def setUp(self):
+        super().setUp()
+        self.make("a.jpg")
+        self.make("c.mp4")
+        self.make("d.mp4", size=500)
+        self.scan()
+
+    def test_turning_videos_off_skips_waiting_videos_and_turning_them_on_restores_them(self):
+        n = S.apply_size_limits(self.db, S.Limits(videos=False), NOW)
+        self.assertEqual(n, 2)
+        got = self.rows()
+        self.assertEqual(got["c.mp4"][:2], (ST.SKIPPED, RE.TYPE_OFF))
+        self.assertEqual(got["a.jpg"][:2], (ST.PENDING, None))
+        self.assertEqual(S.apply_size_limits(self.db, S.Limits(videos=False), NOW), 0)  # nothing more
+        self.assertEqual(S.apply_size_limits(self.db, S.Limits(), NOW), 2)
+        self.assertEqual(self.rows()["c.mp4"][:2], (ST.PENDING, None))
+
+    def test_a_file_that_is_off_and_too_large_comes_back_only_as_far_as_the_limits_allow(self):
+        S.apply_size_limits(self.db, S.Limits(video=100, videos=False), NOW)  # d.mp4 is off *and* over 100
+        S.apply_size_limits(self.db, S.Limits(video=100), NOW)  # back on: c is fine, d is too large
+        got = self.rows()
+        self.assertEqual((got["c.mp4"][:2], got["d.mp4"][:2]), ((ST.PENDING, None), (ST.SKIPPED, RE.TOO_LARGE)))
+
+    def test_a_too_large_file_stays_skipped_while_its_type_is_off(self):
+        S.apply_size_limits(self.db, S.Limits(video=100), NOW)  # d.mp4 over the limit
+        n = S.apply_size_limits(self.db, S.Limits(video=1000, videos=False), NOW)  # now fits, but videos are off
+        self.assertEqual(self.rows()["d.mp4"][1], RE.TOO_LARGE)  # never became PENDING
+        self.assertEqual(self.rows()["c.mp4"][:2], (ST.SKIPPED, RE.TYPE_OFF))
+        self.assertEqual(n, 1)
+
+    def test_files_being_uploaded_are_left_alone(self):
+        self.con.execute("UPDATE files SET status = ? WHERE name = 'c.mp4'", (ST.UPLOADING,))
+        S.apply_size_limits(self.db, S.Limits(videos=False), NOW)
+        self.assertEqual(self.rows()["c.mp4"][0], ST.UPLOADING)
+
+    def test_new_files_are_sorted_by_the_setting_during_a_scan(self):
+        self.make("e.mp4")
+        self.scan(full=True, limits=S.Limits(videos=False))
+        self.assertEqual(self.rows()["e.mp4"][:2], (ST.SKIPPED, RE.TYPE_OFF))
+
+    def test_the_settings_make_the_limits(self):
+        class Fake(dict):
+            get = dict.__getitem__
+        L = S.Limits.from_settings(Fake(max_photo_mb=1, max_video_mb=2, upload_photos=False, upload_videos=True))
+        self.assertEqual((L.photo, L.video, L.photos, L.videos), (1 << 20, 2 << 20, False, True))
 
 
 class FolderTest(ScanCase):

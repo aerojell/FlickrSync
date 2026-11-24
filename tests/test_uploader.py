@@ -30,6 +30,7 @@ class FakeClient:
         self.script = []
         self.calls = []
         self.next_id = 1000
+        self.report_sent = False  #: tell the uploader the last byte went out before the script step runs
 
     def upload(self, fileobj, size, filename, params, *, content_type="", on_progress=None):
         data = b""
@@ -39,6 +40,8 @@ class FakeClient:
                 break
             data += chunk
         self.calls.append(dict(data=data, size=size, filename=filename, params=dict(params), ctype=content_type))
+        if self.report_sent and on_progress is not None:
+            on_progress(size)
         if self.script:
             step = self.script.pop(0)
             if isinstance(step, BaseException):
@@ -479,6 +482,57 @@ class Failures(UploaderBase):
         self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "retry")
         self.client.script = [fc.HttpError(413, "too big")]
         self.assertEqual(self.up.upload_next(NOW + WAIT + 100).kind, "problem")
+
+    def test_an_error_after_the_last_byte_is_not_retried_but_left_for_recovery(self):
+        self.ready()
+        self.client.report_sent = True
+        self.client.script = [fc.TransientError("read timed out")]
+        t = NOW + WAIT
+        res = self.up.upload_next(t)
+        self.assertEqual(res.kind, "uncertain")
+        self.assertEqual(self.status("a.jpg"), ST.UPLOADING)
+        self.assertEqual([x["e"] for x in self.ledger_lines()], ["start"])  # no "fail": others keep waiting
+        self.assertEqual(self.up.upload_next(t + 3600).kind, "idle")
+        self.assertEqual(len(self.client.calls), 1)  # never sent again
+        self.assertEqual(len(self.up.interrupted()), 1)
+        # crash recovery settles it: once the wait has passed and the library doesn't have it
+        r = self.up.recover_interrupted(t + U.RECOVER_WAIT_S, lambda: True)
+        self.assertEqual(r.requeued, 1)
+        self.assertEqual(self.status("a.jpg"), ST.QUEUED)
+
+    def test_a_server_error_after_the_last_byte_is_also_uncertain(self):
+        self.ready()
+        self.client.report_sent = True
+        self.client.script = [fc.HttpError(503, "busy")]
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uncertain")
+        self.assertEqual(self.status("a.jpg"), ST.UPLOADING)
+
+    def test_an_answer_from_flickr_is_still_a_definite_failure_after_the_last_byte(self):
+        self.ready()
+        self.client.report_sent = True
+        self.client.script = [fc.FlickrError(105, "Service currently unavailable")]
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "retry")
+        self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
+
+    def test_a_file_a_worker_has_taken_is_not_settled_into_the_ready_list_again(self):
+        self.ready()
+        t = NOW + WAIT
+        row, _ = self.up._take_ready(t)  # a worker has it: still CLAIMED while it is checked
+        self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
+        self.assertEqual(self.up.ready_count(), 0)
+        self.assertEqual(self.up.settle(t).won, 0)
+        self.assertEqual(self.up.ready_count(), 0)
+
+    def test_a_file_put_back_while_its_worker_is_finishing_is_not_taken_by_another(self):
+        self.ready()
+        t = NOW + WAIT
+        row, _ = self.up._take_ready(t)
+        self.up._put_back(row.id)  # e.g. waiting for the API allowance; the first worker is still active
+        again, _ = self.up._take_ready(t)
+        self.assertIsNone(again)
+        self.assertEqual(self.up.ready_count(), 1)  # not lost
+        self.up._active.pop(row.id)
+        self.assertEqual(self.up._take_ready(t)[0].id, row.id)
 
     def test_retry_timers_are_bounded(self):
         old = U.RETRY_MAX

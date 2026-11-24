@@ -310,7 +310,7 @@ class Engine:
         kind = getattr(result, "kind", "idle")
         if kind in _BUSY:
             return 0.0
-        if kind == "retry":
+        if kind in ("retry", "uncertain"):
             return RETRY_WAIT_S
         if kind == "limited":
             return LIMITED_WAIT_S

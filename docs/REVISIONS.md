@@ -662,3 +662,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R116 · Nov 23 · "can you do a code review for all the code written so far?", then "save all the findings"
 
 **Result:** A whole-code-base review found 10 issues (7 important, 2 minor, 1 needing the real service). None is fixed; all are recorded in STATUS.md under *Open code review findings*. Not committed.
+
+## R117 · Nov 23 · "go" (fix the review findings)
+
+**Result:** Eight of the ten code review findings fixed with tests (1 to 6, 8 and 10); 7 and 9 left for the user. State.db is now format 4 (`files_uploaded` index); new skip reason *Photos or videos turned off in Settings*; new upload result `uncertain`. 687 quick tests pass. PLAN.md updated (skip log, database formats, uploading); decision #75. Not committed.
