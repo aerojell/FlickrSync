@@ -141,7 +141,7 @@ SPECS: Tuple[Spec, ...] = (
     Spec("reread_days", SHARED, 7, _int_in(1, 30), "Full library re-read (days)"),
     Spec("backup_hours", SHARED, 4, _one_of(1, 3, 4, 6, 12, 24), "Back up every (hours)"),
     Spec("backup_cap_mb", SHARED, 2048, _int_in(200, 100_000), "Local backups cap (MB)"),
-    Spec("backup_to_drive", SHARED, True, _bool, "Daily backup copy to Google Drive"),
+    Spec("backup_to_drive", SHARED, True, _bool, "Weekly backup copy to Google Drive"),
     Spec("name", LOCAL, None, _name, "This computer's name"),
     Spec("drive_location", LOCAL, None, _optional_path, "Google Drive location"),
     Spec("speed_cap_kbs", LOCAL, 0, _int_in(0, 10_000_000), "Upload speed cap (KB/s, 0 = none)"),

@@ -718,3 +718,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R130 · Nov 24 · "propose the plan for 5e", then "go"
 
 **Result:** Part 5e built, not committed. New `cedarwoodcommon/memory.py` (process memory and free memory for Windows, macOS and Linux), `flickrsync/memwatch.py` (400 MB for 10 minutes, 1-hour cool-down, three in 24 hours is a Problem, history in `memory-restarts.json`), engine `memory` job with `restart_ready` / `on_restart` and a count of busy upload workers, and `tests/test_soak.py`. 23 new tests; 782 quick tests pass. The slow soak (3,000 uploads) passed in 261 s. Docs: PLAN.md *Memory*, *Storage*, *Files*, engine scheduling; decision #78. **Not wired:** the process re-launch and the HEIC free-memory rule (step 8/9).
+
+## R131 · Nov 24 · "propose the plan for step 6", then "go"
+
+**Result:** Part 6a built, not committed. New `flickrsync/backup.py` (local backups, verification, retention, skipping, power gate, weekly test restore, `before_migrate`) and `tests/test_backup.py` (28 tests). The plan's "nothing changed" check was corrected to use `PRAGMA data_version`; the `backup_to_drive` label now says "Weekly". PLAN.md (*Backups and recovery*, *Storage*, build order) and decision #79 are updated. 6b and 6c are next.

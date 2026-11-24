@@ -464,7 +464,7 @@ Not backed up because they already live elsewhere:
 - HEIC→JPEG conversions: done in memory, never written to disk.
 
 **How a backup is made** (low priority, no pause in uploading)
-1. SQLite's online backup API copies `state.db` (plus `catalog.db` in the daily backup; it's dropped from a daily backup once two newer ones have it) page by page while the app keeps running, with short pauses so uploads aren't blocked. The copy is always consistent, never half-written.
+1. SQLite's online backup API copies `state.db` (plus `catalog.db` in the first backup of each day (UTC, or the *This computer* offset); it's dropped from a daily backup once two newer ones have it) page by page while the app keeps running, with short pauses so uploads aren't blocked. The copy is always consistent, never half-written.
 2. The settings and identity files are added. Everything is compressed into one `flickrsync-backup-<computer>-<YYYYMMDD-HHMM>.zip`.
 3. The file is written under a temporary name and then renamed, so an interrupted backup never looks complete.
 4. **Verification:** the backup is opened, `PRAGMA integrity_check` must pass, and the table row counts must match. A SHA-256 checksum goes into a `manifest.json` next to the backups. A backup that fails verification is deleted and retried, and the dashboard warns if two in a row fail.
@@ -477,7 +477,7 @@ Not backed up because they already live elsewhere:
   - Before an Import
   - Before any Restore
 - **Google Drive copy:** once a week at about 3 AM on Sunday, or the next time the computer is on (decision #77: Google Drive keeps deleted and replaced files for up to 30 days, so a daily copy would leave about a month of hidden copies; the daily copies stay on this computer), into `<computer-id>/` in the online-only `FlickrSync/backups` folder. Other computers never download it.
-- **Skipped when nothing changed.** Before a scheduled backup, the app compares the database's change counter (SQLite's `total_changes` for its connection) and the settings file's timestamp with the values saved at the last backup. If neither moved, the backup is skipped and logged as "skipped, no changes". An idle computer therefore does no backup work at all. The daily Google Drive copy is skipped the same way when it would be identical to the previous one.
+- **Skipped when nothing changed.** Before a scheduled or shutdown backup, the app compares SQLite's `PRAGMA data_version` and the settings and identity files' timestamps with the values taken at the last good backup. `data_version` is read on one long-lived connection and changes whenever *any other* connection commits, so writes from every thread count (`total_changes` is per connection and would miss them; decision #79). If nothing moved, the backup is skipped and logged as "skipped, no changes". An idle computer therefore does no backup work at all. After a restart nothing is known, so the first backup is always made. Backups before an update, an import or a restore, and **Back up now**, are never skipped. The weekly Google Drive copy is skipped the same way when it would be identical to the previous one.
 - **Waits on battery.** If a laptop is running on battery, a scheduled backup waits until it's plugged in. The exception is when the last good backup is more than 6 hours old; then it runs anyway.
   - Power is detected with `GetSystemPowerStatus` on Windows, `pmset -g batt` on macOS and `/sys/class/power_supply` on Linux.
   - If the power state can't be read (e.g. a desktop with no battery), the computer counts as plugged in.
@@ -810,7 +810,7 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | HEIC support (`venv`) | ~45 MB | (fixed) | Only `pillow` and `pillow-heif`; installed with `--no-cache-dir`, so pip keeps no download cache |
 | `damaged/` | usually 0 | (see below) | Damaged files set aside during recovery are removed after 30 days; the newest set is always kept |
 | Downloads | 0 when idle | (none kept) | Snapshots, drive file indexes and new-computer packages are read and then deleted; nothing is kept after it's imported |
-| Temporary files | 0 | (none) | No temporary copies of photos or videos (HEIC is converted in memory); temporary names are used only while writing a file, then renamed |
+| Temporary files | 0 | (none) | No temporary copies of photos or videos (HEIC is converted in memory); temporary names are used only while writing a file, then renamed. While a backup runs, a `~work-…` folder in `backups/` holds a scratch copy of the databases (about the size of `state.db`); it is removed at once and any leftover (`~` names) at start-up |
 | App itself | ~2 MB | | Standard library only |
 | **Total** | **~380 MB** | **~2.2 GB** | Most of it is local backups, which you can cap lower in Backups |
 
@@ -1143,7 +1143,10 @@ tests/            quick tests run by default (`python -m unittest discover -s te
    - **5d:** the engine threads and their scheduling
    - **Efficiency batches A to D (decision #77), before 5e,** each with a review stop: **A** (other-apps gates, chunking, HEAD sizes, logging, wake staggering), **B** (`peer_claims` and batched ledger writes, `state.db` format 5, Drive-traffic simulator), **C** (weekly Drive cadences, `heavy_ok()`, faster simulation tests), **D** (spec v1.6 follow-through and the local API's pure limiters; the server is step 9)
    - **5e:** the memory watch, self-restart and soak test
-6. Backups and start-up recovery (`backup.py`) with crash and corruption tests, plus the footprint report and footprint test
+6. Backups and start-up recovery, with crash and corruption tests, plus the footprint report and footprint test (decision #79), in three parts with a review stop after each:
+   - **6a:** `backup.py`: local backups, verification, retention, skipping, power, the weekly test restore, the before-migration hook
+   - **6b:** start-up recovery (damaged files set aside, restore, own-ledger replay, the banner), manual restore, the settings last-good copy
+   - **6c:** the weekly Google Drive copy, the Drive-space levels, the footprint report and the footprint test
 7. Time estimate (`stats.py`) with its tests
 8. Setup checks and autostart for all three systems
 9. Server + dashboard + local API (`localapi.py`) (all seven tabs: Overview, Folders, Review, Skipped, Backups, Settings, Setup; Computers card and estimate card), checked visually. Step 9 must follow the batch D review answers: only the lookup handler holds the `LookupCache` (with a test that an upload request right after a lookup sees fresh data); cache hits and already-known files cost no rate-limit budget, and `split_unknown` gets only the cache misses; a per-app, per-call `RateLimiter` sits in front of every endpoint; an ended change-feed call answers 200 with `{"cursor": <the cursor it sent>, "changes": []}`.
