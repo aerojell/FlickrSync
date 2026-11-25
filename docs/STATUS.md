@@ -1,16 +1,15 @@
 # Status
 
-**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; 8c and 8d-1 committed; 8d-2, 8d-3 and 8e to do); steps 9 and 10 are not started. **1,158 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `5a1ee62`.
+**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; 8c and 8d-1 committed; **8d-2 and 8d-3 built, waiting for your review**; 8e to do); steps 9 and 10 are not started. **1,197 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `5a1ee62`.
 
 ## Next
 
-1. **8d-1 is done and committed** (25 Nov, `5a1ee62`): `flickrsync/services.py` and `tests/test_services.py`. It builds the object graph and the `Services` methods; `rewire()` rebuilds what depends on the login or `drive_location`; uploads pause with a reason when the login, the Drive folder or the shared folder is missing, or a newer major format is seen (`note_newer_format`). The engine has no jobs or upload workers yet.
-2. **8d-2 then 8d-3** (decision #93): the engine jobs by group, then the hooks and pause rules (the backlog below).
-3. **8e** end-to-end test with the fake Flickr, plus the slow tests.
-4. **Decision checkpoint before step 9 (scheduled by the user, 24 Nov):** discuss and answer three open questions first: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
-5. **Step 9** server, dashboard and local API (port 8765 first, then the next free port up to 8774, published as `dashboard_url`). **Step 10** README, version, migrations.
+1. **Review 8d-2 and 8d-3** (built 25 Nov, not committed): `flickrsync/jobs.py`, `flickrsync/services.py`, `tests/test_jobs.py`, `tests/test_jobs_hooks.py`, and small changes to `engine.py` (`Engine.sleep`), `uploader.py` (`fingerprint` hook) and `cedarwoodcommon/apps.py` (a lock in `FingerprintLookup`). Decisions #94 and #95.
+2. **8e** end-to-end test with the fake Flickr, plus the slow tests.
+3. **Decision checkpoint before step 9 (answered 25 Nov, decision #95):** (a) code 9 stays a Problem until checked on the real service; (b) the real-service check pass comes before step 9, starting with how Google Drive marks online-only files; (c) a real Python 3.10 run before step 10, macOS and Linux after the Windows release. The original three questions were: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
+4. **Step 9** server, dashboard and local API (port 8765 first, then the next free port up to 8774, published as `dashboard_url`). **Step 10** README, version, migrations.
 
-Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: decision #83.
+8d-1 (`services.py`, the object graph and the `Services` methods) is committed as `5a1ee62`. Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: decision #83.
 
 ## Outstanding issues
 
@@ -20,30 +19,10 @@ Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: d
 - *(Done 24 Nov, not committed.)* **IPTC keywords** that are a `People|` branch or match a person's name in the XMP are now blanked (decision #89). Still not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
 - *(Done 24 Nov, not committed.)* **Review finding 9** is fixed (decision #88): the codes now follow Flickr's upload documentation, and a failure reply with no code is capped like the other temporary ones. **Still to check on the real service** (read-only): that code 9 (*duplicate detected*, which carries the existing item's ID) behaves as documented; today it is a Problem, but it may be better treated as "already on Flickr".
 
-### Built but not wired (owner step in brackets)
-Every module below works and is tested alone; nothing calls it yet.
-- **Start-up and shutdown [8c built the order; 8d-1 built most of the rest]:**
-  - *(Done in 8c: `recovery.startup` before `Database` with `Backups.before_migrate`; `log.setup`; `Backups.close()`; the lock; the shutdown order.)*
-  - *(Done in 8d-1: `clean_temp()` and the work folder at start-up; `Recovery.catch_up`; the shutdown backup, `flush_ledger()` and `ActivityClock.close` in the shutdown order.)*
-  - The format guard: `RealServices.note_newer_format()` pauses uploads, but nothing calls it yet (8d-2: the snapshot import and package paths).
-  - Re-launching the process after `Engine.restart_ready`.
-- **Engine jobs [8d]:**
-  - Scans, `Catalog.refresh`, `Matcher.check_pending`, `Uploader.claim_next` / `settle` / `recover_interrupted`.
-  - The polls: `Decisions`, `PeerLedger`, `RemoteApps`, `LocalApps`.
-  - `Decisions.apply_to_files` after hashing, and `hash_review`.
-  - `LocalApps.release()` when hashing pauses.
-  - Backups `run_scheduled` (heavy), the weekly Drive backup (heavy), `DriveSpace.check` every 6 hours.
-  - The 5-minute estimate job and `ActivityClock` ticks, and a recalculation when a folder goes online or offline.
-  - The 10-second `flush_ledger(force=False)`, the weekly snapshot, nightly housekeeping.
-- **Hooks [8d]:**
-  - `heavy=True` on the heavy jobs, and the `allowed` hook for `LocalApps`.
-  - `Claims` built with the database.
-  - `finish_t` into the heartbeat.
-  - `Recovery.catch_up` / `finish` (with `online_folders`) and `pause_reason` as the engine's pause hook.
-  - `blocks_package` before `Packages.create`, and `blocks_uploads` as a pause reason.
-  - The HEIC "1 GB free" rule using `memory.free_bytes()`.
-  - `Heartbeats.write(extra=SetupEcho.heartbeat_fields(...))` and `SetupEcho.observe` (8a).
-- **Run options [8c, built]:** `--restore`, `--backup-now`, `--footprint`, `--install-heic`, `--install-autostart` work now. `--import` and `--new-computer-package` call the services, so they work when 8d lands.
+### Wired in step 8, waiting for the end-to-end test (8e)
+Everything built in steps 1 to 7 is now called by `services.py` and `jobs.py` (decisions #93 to #95): start-up and shutdown order, the engine's 23 jobs, the upload step, the pause reasons (login, Drive folder, shared folder, newer major format, recovery, full Drive, unreachable shared folder, cloned computer ID), the other apps' exchange rule, the HEIC 1 GB rule, the shared drive lists, fingerprint reuse, and the re-launch after `Engine.restart_ready` (8c). The pieces are tested through the real services with a fake Flickr; **8e** adds the full run (start, upload, shut down, restart, no re-upload) and the slow tests.
+- **Run options [8c, built]:** `--restore`, `--backup-now`, `--footprint`, `--install-heic`, `--install-autostart`, `--import` and `--new-computer-package` all work now.
+- **Not done on purpose, for step 9:** adding a folder from another computer's drive suggestion (`drives.prefill`), the server's calls into `RealServices` (`rewire()`, `note_newer_format()`, `setup_echo`, `estimate`, `findings`, a rescan-now call), and publishing `dashboard_url`.
 - **Dashboard [9]:**
   - The Backups tab (Drive card, options, Restore), "Restore this computer from a backup" on Setup, and the recovery banner.
   - The Overview estimate card.
@@ -68,7 +47,7 @@ Marked ✱ are new from step 8a.
 ### Environment and test gaps
 - **Never run on a real Python 3.10** (only 3.14.10). Source scans check the syntax and the standard-library names, but a real 3.10 run is still worth doing once.
 - **Linux and macOS code is only tested with made-up system output.** WSL Debian here has no Python.
-- **Slow tests** (soak, footprint, full-scale estimate timing; `FLICKRSYNC_SLOW_TESTS=1`): all 1,031 passed on 24 Nov (945 s) after the code review fixes and step 8a. Run them again after step 8d (the engine wiring), before a release.
+- **Slow tests** (soak, footprint, full-scale estimate timing; `FLICKRSYNC_SLOW_TESTS=1`): all 1,031 passed on 24 Nov (945 s) after the code review fixes and step 8a. Run them again in step 8e (the engine is now wired), before a release.
 - The 3 skipped tests here are the POSIX symlink test(s) and the slow timing test.
 
 ### Known limits (by design, for awareness)
@@ -97,6 +76,8 @@ Marked ✱ are new from step 8a.
 | **8b** | `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux desktop entry and systemd user service; takes effect at the next login; out-of-date detection and fix | `7b23cff` | #90 |
 | **8c** | `run.py`, `__main__.py`, `instance.py`, the three start-up files; single instance, start-up and shutdown order, every flag | `062ddcd` | #91, #92 |
 | **8d-1** | `services.py`: the object graph, `rewire()`, pauses for a missing login, Drive folder or shared folder, the `Services` methods | `5a1ee62` | #93 |
+| **8d-2** | `jobs.py`: every engine job by group, the upload step, `Engine.sleep` | not yet committed | #94 |
+| **8d-3** | pause reasons in one place, the recovery job, the other apps' exchange rule, HEIC memory rule, shared drive lists, fingerprint reuse | not yet committed | #95 |
 
 State of the data formats: `state.db` format 5, `catalog.db` per `snapshot.sql`, spec v1.6.
 

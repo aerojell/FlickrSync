@@ -16,16 +16,17 @@ hooks in 8d-3, so for now the engine runs with no jobs and no upload workers.
 from __future__ import annotations
 
 import datetime
+import os
 import threading
 import time
 from pathlib import Path
 from typing import Any, Callable, List, Optional
 
-from cedarwoodcommon import apps, memory
+from cedarwoodcommon import apps, memory, power, volumes
 from flickrcommon import exchange
 from flickrsync import budget, config, flickr, log, setupcheck, stats, transfer
 from flickrsync import catalog as catalog_mod
-from flickrsync import drivebackup, drivespace, engine as engine_mod
+from flickrsync import drivebackup, drivespace, engine as engine_mod, jobs as jobs_mod
 from flickrsync import matcher as matcher_mod
 from flickrsync import otherapps, parallel, shared as shared_mod, snapshots, uploader as uploader_mod
 from flickrsync.__main__ import Context, Services, StartupError
@@ -35,11 +36,21 @@ _LOG = log.get("services")
 
 WORK_DIR = "work"  #: temporary files of ours in the data folder (cleaned at start-up)
 MEMORY_FILE = "memory-restarts.json"
+GB = 1 << 30
+VOLUME_TTL_S = 600  #: how long a volume lookup (mount point) is remembered
 BUDGET_WAIT_S = 60  #: how long an upload waits when this computer's hourly API allowance is used up
 NO_DRIVE = "Choose your Google Drive folder in Setup before uploading."
 NO_SHARED = "The shared Google Drive folder isn't there yet (finish Setup, or wait for Google Drive to sync)."
 NEWER_FORMAT = "Another computer runs a newer FlickrSync. Update this copy (git pull and restart) before uploading."
+NO_SPACE = "Google Drive is full: FlickrSync can't share its work with your other computers until there is room."
 NO_LOGIN = "Connect FlickrSync to your Flickr account in Setup before uploading."
+
+
+class _Idle:
+    kind = "idle"
+
+
+_IDLE = _Idle()
 
 
 class FormatGuard:
@@ -79,7 +90,8 @@ class RealServices(Services):
                  client_factory: Callable[..., Any] = flickr.new_client,
                  utc_offset: Callable[[], int] = _utc_offset,
                  local_apps_root: Optional[Path] = None,
-                 memory_reader: Callable[[], Optional[int]] = memory.used_bytes):
+                 memory_reader: Callable[[], Optional[int]] = memory.used_bytes,
+                 on_power: Callable[[], bool] = power.on_power):
         self.ctx = ctx
         self.data = Path(ctx.data)
         self.db = ctx.database
@@ -95,6 +107,8 @@ class RealServices(Services):
         self._closed = False
         self._started = False
         self.guard = FormatGuard()
+        self._volumes: dict = {}  # root folder -> (time, VolumeInfo or None)
+        self._pause_state: dict = {}  # pause key -> reason last given to the engine
 
         # --- what needs neither the login nor the shared folder
         self.catalog = catalog_mod.Catalog(self.db)
@@ -107,13 +121,18 @@ class RealServices(Services):
         self.activity = stats.ActivityClock(self.db)
         self.estimator = stats.Estimator(self.db, utc_offset)
         self.limiter = parallel.SpeedLimiter(self._cap_kbs)
-        self.parallelism = parallel.Parallelism(lambda: self.settings.get("parallel"), self._cap_kbs, self.api_room)
+        self.parallelism = parallel.Parallelism(lambda: self.settings.get("parallel"), self._cap_kbs, self.api_room,
+                                                heic_slots=self.heic_slots)
         self.presence = otherapps.LocalPresence(self._local_root, self.version)
         self.matcher = matcher_mod.Matcher(
             self.db, self.catalog, uncertain=lambda: self.settings.get("uncertain"),
             head_size=self._head_size, peer_check=self._peer_check, decision_check=self._decision_check)
         self.memory = MemoryWatch(self.data / MEMORY_FILE, reader=memory_reader)
+        self.setup_echo = shared_mod.SetupEcho(self.me)
+        self.estimate: Optional[stats.Estimate] = None  # the last time-to-finish estimate (the estimate job sets it)
+        self.findings: Optional[shared_mod.Findings] = None  # what the last heartbeat read found
         self.engine = engine_mod.Engine(clock=clock, on_event=engine_mod.event_sink(self.db), memory=self.memory,
+                                        upload_step=self.upload_step, on_power=on_power,
                                         on_restart=lambda: _LOG.info("memory use stayed high: ready to restart"))
         self.restart_ready: threading.Event = self.engine.restart_ready
 
@@ -127,6 +146,8 @@ class RealServices(Services):
         self.settings_sync = self.snapshots = self.packages = self.importer = None
         self.remote_apps = self.local_apps = self.drive_space = self.drive_backups = None
         self.rewire()
+        self.jobs = jobs_mod.Jobs(self)
+        self.jobs.install()
 
     # ------------------------------------------------------------------------------------------------- wiring
 
@@ -178,15 +199,25 @@ class RealServices(Services):
             self.db, self.matcher, self.client, self.claims, self.ledger, me, self.computer_name,
             self.settings.get, pause_reason=self.engine.pause_reason, budget_wait=self.budget_wait,
             parallel=self.parallelism, limiter=self.limiter, cap_kbs=self._cap_kbs,
-            is_removable=self._is_removable)
+            is_removable=self.is_removable, fingerprint=self.fingerprint_for)
 
     def _refresh_pauses(self) -> None:
-        """Pause uploads while something basic is missing. 8d-3 adds the recovery and Drive-space reasons."""
-        eng = self.engine
-        eng.set_pause("login", None if self.client is not None else NO_LOGIN)
-        eng.set_pause("drive", None if self.drive_folder is not None else NO_DRIVE)
-        eng.set_pause("shared", None if self.shared is not None or self.drive_folder is None else NO_SHARED)
-        eng.set_pause("format", self.guard.reason())
+        """Set or clear every basic pause reason. The engine is told only when one changes (a change wakes the
+        workers), so this is cheap to call every few seconds."""
+        now = int(self.clock())
+        space = self.drive_space.blocks_uploads(now) if self.drive_folder is not None else False
+        want = {
+            "login": None if self.client is not None else NO_LOGIN,
+            "drive": None if self.drive_folder is not None else NO_DRIVE,
+            "shared": None if self.shared is not None or self.drive_folder is None else NO_SHARED,
+            "format": self.guard.reason(),
+            "recovery": self.recovery.pause_reason() if self.recovery is not None else None,
+            "space": NO_SPACE if space else None,
+        }
+        for key, reason in want.items():
+            if self._pause_state.get(key, "unset") != reason:
+                self._pause_state[key] = reason
+                self.engine.set_pause(key, reason)
 
     def note_newer_format(self, source: str) -> None:
         """Called wherever a shared file turns out to come from a newer major format (``SnapshotError.newer``,
@@ -242,10 +273,57 @@ class RealServices(Services):
         decisions = self.decisions
         return decisions.lookup(sha1) if decisions is not None else None
 
-    def _app_allowed(self, vol: str) -> bool:
-        return True  # 8d-3: the exchange with other apps waits while hashing runs on the drive (spec 11.8)
+    def _app_allowed(self, folder: str) -> bool:
+        """May the other apps' exchange touch this folder now? A removable drive only while one of our folders on it
+        is known to be there, so a drive that has gone to sleep or been unplugged is never woken for it."""
+        if not self.is_removable(folder):
+            return True
+        norm = os.path.normcase(os.path.abspath(folder))
+        for fid, root in self.db.con.execute("SELECT id, path FROM folders"):
+            base = os.path.normcase(os.path.abspath(root))
+            if (norm == base or norm.startswith(base + os.sep)) and fid not in self.jobs.offline:
+                return True
+        return False
 
-    def _is_removable(self, root: str) -> bool:
+    def heic_slots(self) -> int:
+        """How many HEIC conversions may run at once: two only with at least 1 GB of free memory (decision #78)."""
+        free = memory.free_bytes()
+        return 2 if free is not None and free >= GB else 1
+
+    def volume_for(self, root: str) -> Optional[volumes.VolumeInfo]:
+        """The volume a folder is on, remembered for ten minutes (the lookup asks the system)."""
+        now = self.clock()
+        hit = self._volumes.get(root)
+        if hit is not None and now - hit[0] < VOLUME_TTL_S:
+            return hit[1]
+        if len(self._volumes) > 64:
+            self._volumes.clear()
+        info = volumes.volume_for_path(root)
+        self._volumes[root] = (now, info)
+        return info
+
+    def fingerprint_for(self, row: Any) -> Optional[bytes]:
+        """Another app's SHA-1 for this file, if its fingerprint list has one for the same size and modified time."""
+        local = self.local_apps
+        if local is None or not row.vol:
+            return None
+        info = self.volume_for(row.root)
+        if info is None:
+            return None
+        try:
+            rel = volumes.path_on_volume(row.path, info.mount)
+        except ValueError:
+            return None
+        return local.fingerprint(row.vol, rel, row.size, row.mtime)
+
+    def upload_step(self, now: int) -> Any:
+        """What each upload worker runs: start the next ready file and finish it."""
+        up = self.uploader
+        if up is None:
+            return _IDLE
+        return up.upload_next(now)
+
+    def is_removable(self, root: str) -> bool:
         from cedarwoodcommon import volumes
         info = volumes.volume_for_path(root)
         return bool(info is not None and getattr(info, "removable", False))

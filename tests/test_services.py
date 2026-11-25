@@ -198,6 +198,11 @@ class TestLifecycle(Base):
 
     def test_a_failing_recovery_does_not_stop_the_start(self):
         class Boom:
+            pending = []
+
+            def pause_reason(self):
+                return None
+
             def catch_up(self, *a, **k):
                 raise RuntimeError("boom")
         self.ctx.recovery = Boom()
@@ -209,6 +214,11 @@ class TestLifecycle(Base):
         seen = {}
 
         class Rec:
+            pending = []
+
+            def pause_reason(self):
+                return None
+
             def catch_up(self, database, **k):
                 seen.update(k)
         self.ctx.recovery = Rec()

@@ -194,6 +194,10 @@ class Engine:
     def stopping(self) -> bool:
         return self._stop.is_set()
 
+    def sleep(self, seconds: float) -> bool:
+        """Wait up to ``seconds``, or until the engine is asked to stop. Returns True if it is stopping."""
+        return self._stop.wait(seconds)
+
     # ----------------------------------------------------------------- memory watch
 
     def busy_workers(self) -> int:

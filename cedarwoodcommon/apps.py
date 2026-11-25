@@ -16,6 +16,7 @@ import os
 import re
 import sqlite3
 import sys
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -329,6 +330,7 @@ class FingerprintLookup:
         self.path = Path(path)
         self._con: Optional[sqlite3.Connection] = None
         self._usable: Optional[bool] = None
+        self._lock = threading.RLock()  # the engine's threads share one lookup
 
     def _connect(self) -> Optional[sqlite3.Connection]:
         if self._usable is False:
@@ -338,7 +340,8 @@ class FingerprintLookup:
                 return None  # it may appear later; try again next time
             con = None
             try:
-                con = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True, timeout=1.0)
+                con = sqlite3.connect(f"{self.path.resolve().as_uri()}?mode=ro", uri=True, timeout=1.0,
+                                      check_same_thread=False)
                 version = con.execute("PRAGMA user_version").fetchone()[0]
             except sqlite3.Error:
                 if con is not None:
@@ -352,22 +355,25 @@ class FingerprintLookup:
         return self._con
 
     def lookup(self, vol: str, path: str, size: int, mtime: int) -> Optional[bytes]:
-        con = self._connect()
-        if con is None:
-            return None
-        try:
-            row = con.execute("SELECT size, mtime, sha1 FROM files WHERE vol = ? AND path = ?", (vol, path)).fetchone()
-        except sqlite3.Error:
-            self.close()
-            return None
+        with self._lock:
+            con = self._connect()
+            if con is None:
+                return None
+            try:
+                row = con.execute("SELECT size, mtime, sha1 FROM files WHERE vol = ? AND path = ?",
+                                  (vol, path)).fetchone()
+            except sqlite3.Error:
+                self.close()
+                return None
         if row and row[0] == size and row[1] == mtime and isinstance(row[2], bytes) and len(row[2]) == 20:
             return row[2]
         return None
 
     def close(self) -> None:
-        if self._con is not None:
-            self._con.close()
-            self._con = None
+        with self._lock:
+            if self._con is not None:
+                self._con.close()
+                self._con = None
 
     def __enter__(self) -> "FingerprintLookup":
         return self

@@ -177,7 +177,8 @@ class Uploader:
                  budget_wait: Callable[[int], int] = lambda now: 0,
                  parallel: Optional[Parallelism] = None, limiter: Optional[SpeedLimiter] = None,
                  cap_kbs: Callable[[], int] = lambda: 0, is_removable: Callable[[str], bool] = lambda root: False,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic,
+                 fingerprint: Optional[Callable[["_Row"], Optional[bytes]]] = None):
         self.db = database
         self.matcher = matcher
         self.client = client
@@ -189,6 +190,7 @@ class Uploader:
         self._pause_reason = pause_reason
         self._budget_wait = budget_wait
         self._clock = clock
+        self._fingerprint = fingerprint  # another app's SHA-1 for this exact file (size and time match), or None
         self._parallel = parallel
         self._limiter = limiter
         self._cap_kbs = cap_kbs
@@ -282,6 +284,17 @@ class Uploader:
             self._backlog.append(line)
         self.flush_ledger(force=False)
 
+    def _known_fingerprint(self, row: "_Row") -> Optional[bytes]:
+        """A fingerprint another app already worked out. It saves reading the file; it can never cause an upload."""
+        if self._fingerprint is None:
+            return None
+        try:
+            sha1 = self._fingerprint(row)
+        except Exception as exc:  # any trouble just means "hash it ourselves"
+            log.info("could not use another app's fingerprint: %s", exc)
+            return None
+        return sha1 if isinstance(sha1, bytes) and len(sha1) == 20 else None
+
     def flush_ledger(self, force: bool = True) -> int:
         """Write the queued ledger lines in one append. With ``force=False`` only if ``LEDGER_BATCH_S``
         seconds have passed since the last write. Returns how many are still waiting.
@@ -365,7 +378,9 @@ class Uploader:
             if sha1 is None:
                 t0 = self._clock()
                 try:
-                    sha1 = sha1_of(row.path, stop)
+                    sha1 = self._known_fingerprint(row)
+                    if sha1 is None:
+                        sha1 = sha1_of(row.path, stop)
                     hash_ms = int((self._clock() - t0) * 1000)
                 except OSError:
                     result.deferred += 1

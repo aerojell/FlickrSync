@@ -1,0 +1,537 @@
+"""The engine's jobs: which module's method runs when (PLAN.md -> *Engine scheduling*, build step 8d-2, decision #93).
+
+``Jobs(services).install()`` adds every job to ``services.engine``, in the four groups:
+
+* **watcher**: quick scans and first scans (``scan``), full scans (``scan-full``, heavy).
+* **catalog**: the first library read, the 5-minute refresh, the weekly re-read (heavy, one computer, by claim),
+  snapshots, the other apps' folders, backups, the weekly Drive copy and the Drive-space check.
+* **shared**: heartbeat and the other computers' heartbeats, ledgers, claims, shared settings, the 10-second ledger
+  flush, the time estimate and the activity clock.
+* **uploader**: matching and hashing, hashing files in Review, claiming and settling, recovering interrupted
+  uploads, housekeeping. The upload workers run :meth:`RealServices.upload_step`.
+
+Nothing here decides a pause reason (8d-3); a job that should not run while uploads are paused is ``pausable``.
+Every job reads what it needs from the services *when it runs*, so ``RealServices.rewire()`` can replace the
+objects without the jobs noticing. Nothing here calls Flickr except through ``services.client``, whose allowlist is
+fixed, and every API call is counted for the hourly budget.
+"""
+from __future__ import annotations
+
+from typing import Dict, List, Optional, Set
+
+from cedarwoodcommon import power, volumes
+from flickrcommon import exchange
+from flickrsync import budget, log, scanner, stats
+from flickrsync import catalog as catalog_mod
+from flickrsync import db as db_mod
+from flickrsync import drives as drives_mod
+from flickrsync import shared as shared_mod
+from flickrsync import snapshots as snapshots_mod
+from flickrsync.db import MODE, STATUS, WORKING_MAX
+from flickrsync.engine import AGAIN, Job, hash_review
+
+_LOG = log.get("jobs")
+MB = 1024 * 1024
+
+# --- how often each job looks (seconds); every job also has its own "is it due" test, so these are cheap checks
+SCAN_EVERY = 30
+FULL_SCAN_EVERY = 300
+FULL_SCAN_AFTER_S = 6 * 3600  #: a watched folder is read in full this often (and when its drive comes back)
+LIBRARY_EVERY = 60
+REREAD_EVERY = 120
+REREAD_HOLD_S = 3600  #: after losing the claim, or a read that did not finish, wait this long
+SNAPSHOT_IMPORT_EVERY = 900
+SNAPSHOT_WRITE_EVERY = 3600
+APPS_EVERY = 60
+BACKUP_EVERY = 600
+DRIVE_BACKUP_EVERY = 3600
+DRIVE_SPACE_EVERY = 6 * 3600
+DRIVES_EVERY = 600
+PAUSES_EVERY = 15
+RECOVERY_EVERY = 30
+HEARTBEAT_EVERY = 30
+LEDGERS_EVERY = 60
+CLAIM_CLEAN_EVERY = 600
+SETTINGS_EVERY = 120
+FLUSH_EVERY = 10
+ESTIMATE_EVERY = 300
+ACTIVITY_EVERY = 30
+CHECK_EVERY = 10
+CHECK_LIMIT = 200
+REVIEW_HASH_EVERY = 60
+CLAIM_EVERY = 10
+RECOVER_EVERY = 120
+HOUSEKEEPING_EVERY = 3600
+IDLE_HOUSEKEEPING_EVERY = 1800
+HOUSEKEEPING_KEY = "housekeeping_t"
+HOUSEKEEPING_GAP_S = 22 * 3600
+UNREACHABLE = "The shared Google Drive folder can't be written to right now."
+CLONE = "Another computer is using this computer's ID (a copied FlickrSync data folder). Close one of them."
+SECONDS_PER_DAY = 86400
+
+
+class Jobs:
+    def __init__(self, services) -> None:
+        self.svc = services
+        self.engine = services.engine
+        self.db = services.db
+        self.settings = services.settings
+        self.catalog = services.catalog
+        self.offline: Set[int] = set()  #: folders whose last scan found the drive missing
+        self.pending_full: Set[int] = set()  #: folders whose drive came back: scanned in full soon
+        self._tried: Dict[int, float] = {}  #: folder -> when we last tried to scan it (a missing drive isn't retried each tick)
+        self._last_full: Dict[int, float] = {}  #: folder -> when it was last read in full (this run)
+        self._limits: Optional[tuple] = None
+        self._uncertain: Optional[str] = None
+        self._claim_t: Optional[int] = None  #: when we claimed the weekly re-read
+        self._hold_until = 0  #: no weekly re-read attempt before this time
+        self._decisions_changed = True
+        self._last_clean = 0
+        self._pauses: Dict[str, Optional[str]] = {}
+        self.unplugged: Set[str] = set()  #: volume IDs whose drive has just gone: their file list is written once more
+        self._drive_cache: Dict[int, tuple] = {}  #: folder -> (volume ID, label, path from the volume root) while online
+
+    # ------------------------------------------------------------------------------------------------ install
+
+    def install(self) -> None:
+        e = self.engine.add
+        svc = self.svc
+        ready_lib = lambda: svc.client is not None and self.catalog.ready  # noqa: E731
+        shared_ok = lambda: svc.shared is not None  # noqa: E731
+        lib_ready = lambda: self.catalog.ready  # noqa: E731
+
+        e("watcher", Job("scan", self.scan, SCAN_EVERY))
+        e("watcher", Job("scan-full", self.scan_full, FULL_SCAN_EVERY, heavy=True))
+
+        e("catalog", Job("library-first", self.library_first, LIBRARY_EVERY,
+                         ready=lambda: svc.client is not None and not self.catalog.ready))
+        e("catalog", Job("library-refresh", self.library_refresh, LIBRARY_EVERY, ready=ready_lib))
+        e("catalog", Job("library-reread", self.library_reread, REREAD_EVERY, ready=ready_lib, heavy=True))
+        e("catalog", Job("snapshot-import", self.snapshot_import, SNAPSHOT_IMPORT_EVERY,
+                         ready=lambda: svc.snapshots is not None and bool(svc.nsid)))
+        e("catalog", Job("snapshot-write", self.snapshot_write, SNAPSHOT_WRITE_EVERY, heavy=True,
+                         ready=lambda: svc.snapshots is not None and bool(svc.nsid) and self.catalog.ready))
+        e("catalog", Job("other-apps", self.other_apps, APPS_EVERY, ready=lib_ready))
+        e("catalog", Job("backup", self.backup, BACKUP_EVERY, heavy=True))
+        e("catalog", Job("drive-backup", self.drive_backup, DRIVE_BACKUP_EVERY, heavy=True,
+                         ready=lambda: svc.drive_folder is not None))
+        e("catalog", Job("drives", self.drives, DRIVES_EVERY,
+                         ready=lambda: svc.shared is not None and svc.drive_folder is not None))
+        e("catalog", Job("drive-space", self.drive_space, DRIVE_SPACE_EVERY,
+                         ready=lambda: svc.drive_folder is not None))
+
+        e("shared", Job("heartbeat", self.heartbeat, HEARTBEAT_EVERY, ready=shared_ok))
+        e("shared", Job("ledgers", self.ledgers, LEDGERS_EVERY, ready=shared_ok))
+        e("shared", Job("shared-settings", self.shared_settings, SETTINGS_EVERY, ready=shared_ok))
+        e("shared", Job("flush-ledger", self.flush_ledger, FLUSH_EVERY, ready=lambda: svc.uploader is not None))
+        e("shared", Job("pause-check", self.pause_check, PAUSES_EVERY))
+        e("shared", Job("estimate", self.estimate, ESTIMATE_EVERY))
+        e("shared", Job("activity", self.activity, ACTIVITY_EVERY))
+
+        e("uploader", Job("check", self.check, CHECK_EVERY, ready=lib_ready, heavy=True))
+        e("uploader", Job("review-hash", self.review_hash, REVIEW_HASH_EVERY, ready=lib_ready, heavy=True))
+        e("uploader", Job("claim", self.claim, CLAIM_EVERY, pausable=True,
+                          ready=lambda: svc.uploader is not None and self.catalog.ready))
+        e("uploader", Job("recover", self.recover, RECOVER_EVERY,
+                          ready=lambda: svc.uploader is not None and svc.client is not None and self.catalog.ready))
+        e("uploader", Job("recovery", self.recovery, RECOVERY_EVERY,
+                          ready=lambda: svc.recovery is not None and bool(svc.recovery.pending)))
+        e("uploader", Job("housekeeping", self.housekeeping, HOUSEKEEPING_EVERY, heavy=True))
+        e("uploader", Job("idle-housekeeping", self.idle_housekeeping, IDLE_HOUSEKEEPING_EVERY))
+
+    # ---------------------------------------------------------------------------------------------- helpers
+
+    def _pause(self, key: str, reason: Optional[str]) -> None:
+        """Set or clear one pause reason, waking the engine only when it changes."""
+        if self._pauses.get(key) != reason:
+            self._pauses[key] = reason
+            self.engine.set_pause(key, reason)
+
+    def stopping(self) -> bool:
+        return self.engine.stopping
+
+    def gate(self) -> None:
+        """Called before each Flickr page of a library read: wait while this computer's hourly allowance is used up."""
+        svc = self.svc
+        while True:
+            now = int(svc.clock())
+            if budget.calls_left(svc.allowance(now), svc.calls_hour(now)) > 0:
+                return
+            if self.engine.sleep(1.0):
+                raise catalog_mod.Stopped()
+
+    def online_folders(self) -> List[int]:
+        return [r[0] for r in self.db.con.execute("SELECT id FROM folders") if r[0] not in self.offline]
+
+    def _has_work(self) -> bool:
+        return self.db.con.execute(
+            "SELECT 1 FROM files WHERE status <= ? LIMIT 1", (WORKING_MAX,)).fetchone() is not None
+
+    def _count(self, status: int) -> int:
+        return self.db.con.execute("SELECT count(*) FROM files WHERE status = ?", (status,)).fetchone()[0]
+
+    def limits(self) -> scanner.Limits:
+        get = self.settings.get
+        return scanner.Limits(photo=int(get("max_photo_mb")) * MB, video=int(get("max_video_mb")) * MB,
+                              photos=bool(get("upload_photos")), videos=bool(get("upload_videos")))
+
+    # ------------------------------------------------------------------------------------------------ watcher
+
+    def _interval(self, path: str) -> float:
+        minutes = self.settings.get("external_rescan_min") if self.svc.is_removable(path) \
+            else self.settings.get("scan_min")
+        return float(minutes) * 60
+
+    def _scan(self, fid: int, now: int, *, full: bool) -> Optional[scanner.ScanResult]:
+        self._tried[fid] = now
+        res = scanner.scan_folder(self.db, fid, full=full, now=now, limits=self.limits(),
+                                  should_stop=self.stopping)
+        was_offline = fid in self.offline
+        if res.status == "offline":
+            if not was_offline:
+                self.offline.add(fid)
+                vol = self.db.con.execute("SELECT vol FROM folders WHERE id = ?", (fid,)).fetchone()
+                if vol and vol[0] and fid in self._drive_cache:
+                    self.unplugged.add(vol[0])
+                self.engine.make_due("estimate")
+                self.engine.make_due("drives")
+        elif res.status == "ok":
+            if was_offline:
+                self.offline.discard(fid)
+                self.pending_full.add(fid)  # a drive that came back is read in full
+                self.engine.make_due("estimate")
+                self.engine.make_due("scan-full")
+            if res.full:
+                self._last_full[fid] = now
+            if res.new or res.changed or res.removed:
+                self.engine.wake("uploader")
+        return res
+
+    def _sync_limits(self, now: int) -> None:
+        key = tuple(self.limits().__dict__.values())
+        if self._limits is not None and key != self._limits:
+            scanner.apply_size_limits(self.db, self.limits(), now)
+            self.engine.wake("uploader")
+        self._limits = key
+
+    def scan(self, now: int):
+        """First scans and quick rescans. An upload-once folder is scanned only the first time."""
+        self._sync_limits(now)
+        for fid, path, mode, scan_t in self.db.con.execute("SELECT id, path, mode, scan_t FROM folders ORDER BY id").fetchall():
+            if self.stopping():
+                break
+            if scan_t is not None and mode == MODE.ONCE:
+                continue
+            last = max(scan_t or 0, self._tried.get(fid, 0))  # a drive that isn't there is not tried every tick
+            if last and now - last < self._interval(path):
+                continue
+            self._scan(fid, now, full=False)
+
+    def scan_full(self, now: int):
+        """Full rescans of watched folders every 6 hours, and of a folder whose drive has just come back."""
+        for fid, path, mode, scan_t in self.db.con.execute("SELECT id, path, mode, scan_t FROM folders ORDER BY id").fetchall():
+            if self.stopping():
+                break
+            if mode != MODE.WATCHED or scan_t is None or fid in self.offline:
+                continue
+            last = self._last_full.setdefault(fid, float(now))  # not at every start-up: a drive may be asleep
+            if fid in self.pending_full or now - last >= FULL_SCAN_AFTER_S:
+                self.pending_full.discard(fid)
+                self._scan(fid, now, full=True)
+
+    # ------------------------------------------------------------------------------------------------ catalog
+
+    def library_first(self, now: int):
+        """No library list yet: take the newest snapshot if there is one, else read the whole library."""
+        svc = self.svc
+        if svc.snapshots is not None and svc.nsid:
+            self._import_snapshot(now)
+        if self.catalog.ready or svc.client is None:
+            return
+        try:
+            res = self.catalog.read_all(svc.client, now, gate=self.gate, stop=self.stopping)
+        except catalog_mod.Stopped:
+            return
+        if res.complete:
+            self.engine.make_due("snapshot-write")
+            self.engine.wake("uploader")
+
+    def library_refresh(self, now: int):
+        if not self.catalog.refresh_due(now) or self.svc.client is None:
+            return
+        try:
+            self.catalog.refresh(self.svc.client, now, gate=self.gate, stop=self.stopping)
+        except catalog_mod.Stopped:
+            return
+        self.engine.wake("uploader")
+
+    def library_reread(self, now: int):
+        """The weekly full read. One computer does it: the earliest claim of ``catalog-reread`` wins, and the
+        others import the snapshot it writes."""
+        svc = self.svc
+        interval = int(self.settings.get("reread_days")) * SECONDS_PER_DAY
+        if now - self.catalog.full_read_t < interval:
+            self._claim_t = None
+            return
+        if now < self._hold_until or svc.client is None:
+            return
+        if svc.snapshots is not None and svc.nsid:
+            self._import_snapshot(now)  # another computer may have done it already
+            if now - self.catalog.full_read_t < interval:
+                return
+        if svc.claims is not None:
+            if self._claim_t is None:
+                svc.claims.claim([shared_mod.CATALOG_REREAD], now)
+                self._claim_t = now
+                return
+            if now - self._claim_t < int(self.settings.get("claim_wait_min")) * 60:
+                return
+            won = svc.claims.resolve({shared_mod.CATALOG_REREAD: self._claim_t})[shared_mod.CATALOG_REREAD] is None
+            self._claim_t = None
+            if not won:
+                self._hold_until = now + REREAD_HOLD_S
+                return
+        try:
+            res = self.catalog.read_all(svc.client, now, gate=self.gate, stop=self.stopping)
+        except catalog_mod.Stopped:
+            return
+        if not res.complete or res.suspicious:
+            self._hold_until = now + REREAD_HOLD_S
+            return
+        self.engine.make_due("snapshot-write")
+
+    def _import_snapshot(self, now: int) -> None:
+        svc = self.svc
+        try:
+            result, marker = svc.snapshots.import_newest(svc.nsid, now, self.db.get_state(snapshots_mod.IMPORTED_KEY))
+            svc.snapshots.drop_superseded(svc.nsid)
+        except exchange.SnapshotError as exc:
+            if exc.newer:
+                svc.note_newer_format("snapshot")
+            else:
+                _LOG.warning("a shared snapshot could not be used: %s", exc)
+            return
+        if marker is not None and marker != self.db.get_state(snapshots_mod.IMPORTED_KEY):
+            self.db.set_state(snapshots_mod.IMPORTED_KEY, marker)
+        if result is not None:
+            self.engine.wake("uploader")
+
+    def snapshot_import(self, now: int):
+        self._import_snapshot(now)
+
+    def snapshot_write(self, now: int):
+        self.svc.snapshots.write(self.svc.nsid, now)
+
+    def other_apps(self, now: int):
+        svc = self.svc
+        if svc.remote_apps is not None and svc.remote_apps.due(now):
+            svc.remote_apps.poll(now)
+        if svc.local_apps is not None and svc.local_apps.due(now):
+            svc.local_apps.poll(now)
+
+    def backup(self, now: int):
+        svc = self.svc
+        svc.backups.run_scheduled(now, lambda since: self.engine.heavy_ok(since))
+        if svc.backups.test_due(now):
+            svc.backups.test_restore(now)
+
+    def drive_backup(self, now: int):
+        self.svc.drive_backups.run_scheduled(now, lambda since: self.engine.heavy_ok(since))
+
+    def drive_space(self, now: int):
+        self.svc.drive_space.check(now)
+        self.svc._refresh_pauses()
+
+    def drives(self, now: int):
+        """Tell the other computers about external drives: which drives and folders this computer knows (small, on
+        change only) and each drive's file list (weekly, once more when it is unplugged, and only if no other
+        computer's copy is newer)."""
+        svc = self.svc
+        known = drives_mod.KnownDrives(svc.shared, svc.me)
+        indexes = drives_mod.DriveIndexes(svc.drive_folder, svc.me, svc.work)
+        rows = self.db.con.execute(
+            "SELECT id, path, vol, mode, completed_t, rescan_t, rescan_new FROM folders WHERE vol IS NOT NULL").fetchall()
+        for fid, path, vol, mode, completed_t, rescan_t, rescan_new in rows:
+            if not svc.is_removable(path):
+                continue
+            if fid not in self.offline:  # only a drive that is there is asked (an asleep one is left alone)
+                info = svc.volume_for(path)
+                if info is not None:
+                    try:
+                        self._drive_cache[fid] = (vol, info.label, volumes.path_on_volume(path, info.mount))
+                    except ValueError:
+                        pass
+        by_vol: Dict[str, Dict[int, tuple]] = {}
+        for fid, path, vol, mode, completed_t, rescan_t, rescan_new in rows:
+            cached = self._drive_cache.get(fid)
+            if cached is None or cached[0] != vol:
+                continue
+            by_vol.setdefault(vol, {})[fid] = (cached[1], cached[2], mode, completed_t, rescan_t, rescan_new)
+        for vol, folders in by_vol.items():
+            try:
+                label = next(iter(folders.values()))[0]
+                known.note_drive(vol, label, now)
+                mine = known.mine().get(vol)
+                for label_, rel, mode, completed_t, rescan_t, rescan_new in folders.values():
+                    known.add_folder(vol, rel, mode, now)
+                    have = mine.folders.get(rel) if mine is not None else None
+                    if (completed_t or rescan_t) and (have is None or have.completed_t != completed_t
+                                                      or have.rescan_t != rescan_t):
+                        known.record_result(vol, rel, now, completed_t=completed_t, rescan_t=rescan_t,
+                                            rescan_new=rescan_new)
+                unplugging = vol in self.unplugged
+                if indexes.write_due(self.db, vol, now, unplugging=unplugging):
+                    prefixes = {fid: rel for fid, (_l, rel, *_rest) in folders.items()}
+                    indexes.write(self.db, vol, label, prefixes, now)
+                indexes.drop_superseded(vol)
+                self.unplugged.discard(vol)
+            except ValueError as exc:  # a volume ID or path the files can't hold: leave this drive out
+                _LOG.info("drive %s is not shared: %s", vol, exc)
+        known.compact(now)
+
+    def pause_check(self, now: int):
+        self.svc._refresh_pauses()
+
+    # ------------------------------------------------------------------------------------------------ shared
+
+    def heartbeat(self, now: int):
+        svc = self.svc
+        busy = self._has_work() or self.engine.busy_workers() > 0
+        if svc.setup_echo.token is not None:
+            status = "setup"
+        elif self.engine.pause_reason():
+            status = "paused"
+        else:
+            status = "running" if busy else "idle"
+        key_fp = svc.login.key_fingerprint() if svc.login is not None else None
+        est = svc.estimate
+        finish_t = est.finish_t if est is not None and est.state == stats.READY else None
+        try:
+            svc.heartbeats.write(now, svc.computer_name, status, key_fp, svc.calls_hour(now), busy,
+                                 svc.allowance(now, busy), svc.nsid, finish_t,
+                                 extra=svc.setup_echo.heartbeat_fields(now))
+        except OSError as exc:
+            _LOG.warning("heartbeat not written: %s", exc)
+            svc.drive_space.write_failed(now, exc)  # a full Drive is told apart from a missing folder
+            self._pause("unreachable", UNREACHABLE)
+            return
+        svc.drive_space.write_ok(now)
+        self._pause("unreachable", None)
+        peers, found = svc.heartbeats.read(now, key_fp, svc.computer_name)
+        svc.peers = [p.budget_peer() for p in peers if p.id != svc.me]
+        svc.peers_fresh = True
+        svc.findings = found
+        svc.setup_echo.observe(peers, now)
+        self._pause("clone", CLONE if found.clone else None)
+
+    def ledgers(self, now: int):
+        svc = self.svc
+        if svc.decisions.poll(now):
+            self._decisions_changed = True
+        svc.peer_ledger.poll(now)
+        svc.claims.fold_in()
+        oldest = svc.uploader.oldest_claim_t() if svc.uploader is not None else None
+        svc.claims.prune(now, oldest)
+        if now - self._last_clean >= CLAIM_CLEAN_EVERY:
+            self._last_clean = now
+            svc.claims.clean(now)
+            svc.peer_ledger.prune(now)
+
+    def shared_settings(self, now: int):
+        sync = self.svc.settings_sync
+        if sync.adopt(self.settings):
+            self.engine.wake()
+        sync.publish(self.settings)
+
+    def flush_ledger(self, now: int):
+        self.svc.uploader.flush_ledger(force=False)
+
+    def estimate(self, now: int):
+        svc = self.svc
+        svc.estimate = svc.estimator.estimate(now, self.online_folders(), cap_kbs=svc._cap_kbs(),
+                                              allowance_per_hour=svc.allowance(now))
+
+    def activity(self, now: int):
+        svc = self.svc
+        if self.engine.pause_reason():
+            state = stats.PAUSED
+        elif self.engine.busy_workers() > 0:
+            state = stats.RUNNING
+        elif self._count(STATUS.CLAIMED) > 0:
+            state = stats.SHARED
+        elif self._has_work() and svc.budget_wait(now) > 0:
+            state = stats.ALLOWANCE
+        else:
+            state = stats.IDLE
+        svc.activity.tick(svc.clock(), state)
+
+    # ---------------------------------------------------------------------------------------------- uploader
+
+    def check(self, now: int):
+        """Fingerprint and match the files that are waiting, then apply the user's earlier decisions."""
+        svc = self.svc
+        uncertain = self.settings.get("uncertain")
+        if self._uncertain is not None and uncertain != self._uncertain:
+            svc.matcher.apply_uncertain_setting(now)
+        self._uncertain = uncertain
+        res = svc.matcher.check_pending(now, limit=CHECK_LIMIT, stop=self.stopping)
+        if svc.decisions is not None and (res.checked or self._decisions_changed):
+            self._decisions_changed = False
+            svc.decisions.apply_to_files(svc.matcher, now)
+        if res.checked:
+            self.engine.wake("uploader")
+            self.engine.wake("workers")
+        else:
+            svc.local_apps.release()  # hashing has paused: let go of the other apps' fingerprint files
+        if res.checked + res.deferred >= CHECK_LIMIT:
+            return AGAIN
+
+    def review_hash(self, now: int):
+        done = hash_review(self.db, now, stop=self.stopping,
+                           allowed=lambda root: not self.svc.is_removable(root))  # let external drives sleep
+        if done >= 20:
+            return AGAIN
+
+    def claim(self, now: int):
+        up = self.svc.uploader
+        claimed = up.claim_next(now, stop=self.stopping)
+        settled = up.settle(now)
+        if settled.won:
+            self.engine.wake("workers")
+        if claimed.claimed >= 20:
+            return AGAIN
+
+    def recover(self, now: int):
+        svc = self.svc
+
+        def refresh() -> bool:
+            try:
+                self.catalog.refresh(svc.client, int(svc.clock()), gate=self.gate, stop=self.stopping)
+                return True
+            except Exception as exc:  # the answer is "couldn't confirm"; the uploader decides what that means
+                _LOG.info("library refresh for recovery failed: %s", exc)
+                return False
+        res = svc.uploader.recover_interrupted(now, refresh)
+        if res.requeued or res.found:
+            self.engine.wake("workers")
+
+    def recovery(self, now: int):
+        """After a restore: replay what the ledger holds once the folders are scanned again, then let uploads go."""
+        svc = self.svc
+        rec = svc.recovery
+        rec.catch_up(self.db, shared=svc.shared, me=svc.me, now=now, snapshots=svc.snapshots, account_nsid=svc.nsid)
+        rec.finish(self.db, shared=svc.shared, me=svc.me, now=now, online_folders=self.online_folders())
+        svc._refresh_pauses()
+
+    def housekeeping(self, now: int):
+        """Once a day: exact totals, statistics roll-up, pruning."""
+        last = int(self.db.get_state(HOUSEKEEPING_KEY) or 0)
+        if now - last < HOUSEKEEPING_GAP_S:
+            return
+        db_mod.nightly_housekeeping(self.db, now, self.svc._utc_offset())
+        self.db.set_state(HOUSEKEEPING_KEY, str(now))
+
+    def idle_housekeeping(self, now: int):
+        if self._has_work() or self.engine.busy_workers() > 0:
+            return
+        db_mod.idle_housekeeping(self.db, on_power=power.on_power())

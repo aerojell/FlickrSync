@@ -1134,3 +1134,26 @@ The same documents were also saved to the Flickr Uploader project.
 **You said:** "commit", then "update status.md and other docs"
 
 **Result:** 8d-1 is committed as `5a1ee62`. STATUS.md now shows it as done (last commit, the progress table, the next-steps list and the backlog items it finished), and REVISIONS.md records the hash. Docs only. Not committed.
+
+## R152 · Nov 25 · Step 8d-2 built: the engine's jobs
+
+**You said:** "go"
+
+*Decision #94*
+
+**Result:** `flickrsync/jobs.py` adds 23 jobs to the engine in its four groups (scans, library read and refresh, weekly re-read by claim, snapshots, other apps, backups, heartbeat and peers, ledgers, claims, shared settings, ledger flush, estimate, activity, matching, hashing, claiming, recovery, housekeeping) and the services give the upload workers their step. 27 tests added in `tests/test_jobs.py`, including a photo going from scan to uploaded with the fake Flickr; all 1,185 quick tests pass. Two things need your decision (STATUS): nothing writes the shared drive indexes yet, and hashing doesn't reuse other apps' fingerprints. Not committed.
+
+## R153 · Nov 25 · The five open questions answered; step 8d-3 built
+
+**You said:** "what decisions need to be made?", then "go"
+
+*Decisions #94, #95*
+
+**Result:** Every recommended default was taken: the shared drive lists are wired, hashing reuses another app's fingerprint on an exact match, code 9 stays a Problem for now, the real-service check pass comes before step 9, and a real Python 3.10 run before step 10. 8d-3 is built: pause reasons from one place (login, Drive folder, shared folder, newer format, recovery, a full Drive), a recovery job, the other apps' exchange rule for removable drives, the HEIC 1 GB rule, a `drives` job, and the fingerprint hook. 12 tests added in `tests/test_jobs_hooks.py`; all 1,197 quick tests pass. Not committed.
+
+
+## R154 · Nov 25 · Documentation brought up to date after 8d-2 and 8d-3
+
+**You said:** "update all documentation"
+
+**Result:** `STATUS.md`: the next-steps list is renumbered; the old "built but not wired" backlog is now "wired in step 8, waiting for the end-to-end test" (with what is left on purpose for step 9); the slow-test note points to 8e. `CLAUDE.md`: the planned code layout lists `services.py`, `jobs.py` and `instance.py`. `PLAN.md`, `DECISIONS.md` (#93 to #95) and `REVISIONS.md` were already current. Docs only. Not committed.
