@@ -737,3 +737,17 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **HEIC:** two conversions at a time only with 1 GB of free memory.
 - **Open items from the checkpoint, answered:** (a) Flickr code 9 stays a Problem until it has been checked on the real service. (b) The real-service check pass comes before step 9, starting with how Google Drive marks online-only files. (c) A real Python 3.10 run before step 10; a real macOS or Linux run after the Windows release.
 
+**96. Step 8e: how the whole app is tested** (25 Nov 2026; the user said go).
+- **A fast clock, real threads.** The end-to-end test gives the services a clock that runs 600 times faster than the wall clock, so the 2-minute claim wait and the 30-second job intervals take fractions of a second, while the engine, the upload workers and the databases are the real ones. Only Flickr is fake. The test wakes the engine every 50 ms, because the engine sleeps in real seconds.
+- **"Nothing uploaded twice" is checked across a real shutdown and start** on the same data folder, using `__main__`'s shutdown order (stop, flush the ledger, shutdown backup, close).
+- **The slow tests are part of this step.** All 1,201 passed in 692 s with the engine fully wired (footprint 328.9 MB locally after 70 simulated days against 600 MB; 78.1 MB per computer in Google Drive against 250 MB). They run again after step 9 and before a release.
+
+**97. Code review after step 8d: six findings fixed** (25 Nov 2026; the user said go).
+- **Matching job** (`check`): it asks to run again at once only after real progress (200 files checked), not when 200 files merely couldn't be checked now, which could spin the CPU.
+- **Pause reasons** are worked out and given to the engine under one lock, because four threads call `_refresh_pauses`; before, an older answer could overwrite a newer one (a stale "Google Drive is full").
+- **`is_removable` uses the cached volume lookup** (ten minutes), so scan ticks, hashing and uploads no longer ask the system about a drive each time, which could wake a sleeping external drive.
+- **Jobs take one copy** of `snapshots`, `claims`, `decisions`, `peer_ledger`, `uploader`, `heartbeats`, `settings_sync`, `remote_apps`, `local_apps` and `drive_space` and return quietly if it is gone, because `rewire()` can replace them while a job runs.
+- **`_app_allowed` works before the jobs exist** (`self.jobs` starts as `None`).
+- **`rewire()` clears the "unreachable" pause** (`Jobs.shared_changed()`), so it can't hide "Choose your Google Drive folder". A new failed write sets it again.
+- **Test flake found on the way:** the end-to-end test missed a new file about one run in five, because the folder's modified time did not change from a quick rescan's point of view (the test's fake clock is ahead of the real file times). The test now sets the folder's time explicitly; 10 runs in a row pass. The app itself is unchanged by this.
+

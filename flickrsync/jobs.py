@@ -279,14 +279,15 @@ class Jobs:
             self._import_snapshot(now)  # another computer may have done it already
             if now - self.catalog.full_read_t < interval:
                 return
-        if svc.claims is not None:
+        claims = svc.claims
+        if claims is not None:
             if self._claim_t is None:
-                svc.claims.claim([shared_mod.CATALOG_REREAD], now)
+                claims.claim([shared_mod.CATALOG_REREAD], now)
                 self._claim_t = now
                 return
             if now - self._claim_t < int(self.settings.get("claim_wait_min")) * 60:
                 return
-            won = svc.claims.resolve({shared_mod.CATALOG_REREAD: self._claim_t})[shared_mod.CATALOG_REREAD] is None
+            won = claims.resolve({shared_mod.CATALOG_REREAD: self._claim_t})[shared_mod.CATALOG_REREAD] is None
             self._claim_t = None
             if not won:
                 self._hold_until = now + REREAD_HOLD_S
@@ -302,9 +303,12 @@ class Jobs:
 
     def _import_snapshot(self, now: int) -> None:
         svc = self.svc
+        snaps, nsid = svc.snapshots, svc.nsid  # a rewire may replace them while this runs: use one copy
+        if snaps is None or not nsid:
+            return
         try:
-            result, marker = svc.snapshots.import_newest(svc.nsid, now, self.db.get_state(snapshots_mod.IMPORTED_KEY))
-            svc.snapshots.drop_superseded(svc.nsid)
+            result, marker = snaps.import_newest(nsid, now, self.db.get_state(snapshots_mod.IMPORTED_KEY))
+            snaps.drop_superseded(nsid)
         except exchange.SnapshotError as exc:
             if exc.newer:
                 svc.note_newer_format("snapshot")
@@ -320,14 +324,20 @@ class Jobs:
         self._import_snapshot(now)
 
     def snapshot_write(self, now: int):
-        self.svc.snapshots.write(self.svc.nsid, now)
+        snaps, nsid = self.svc.snapshots, self.svc.nsid
+        if snaps is not None and nsid:
+            snaps.write(nsid, now)
 
     def other_apps(self, now: int):
-        svc = self.svc
-        if svc.remote_apps is not None and svc.remote_apps.due(now):
-            svc.remote_apps.poll(now)
-        if svc.local_apps is not None and svc.local_apps.due(now):
-            svc.local_apps.poll(now)
+        remote, local = self.svc.remote_apps, self.svc.local_apps
+        if remote is not None and remote.due(now):
+            remote.poll(now)
+        if local is not None and local.due(now):
+            local.poll(now)
+
+    def shared_changed(self) -> None:
+        """The services were rewired (a new login or Drive location): what the old shared folder said no longer holds."""
+        self._pause("unreachable", None)
 
     def backup(self, now: int):
         svc = self.svc
@@ -396,6 +406,9 @@ class Jobs:
 
     def heartbeat(self, now: int):
         svc = self.svc
+        beats, space = svc.heartbeats, svc.drive_space  # one copy each, whatever a rewire does meanwhile
+        if beats is None:
+            return
         busy = self._has_work() or self.engine.busy_workers() > 0
         if svc.setup_echo.token is not None:
             status = "setup"
@@ -407,17 +420,17 @@ class Jobs:
         est = svc.estimate
         finish_t = est.finish_t if est is not None and est.state == stats.READY else None
         try:
-            svc.heartbeats.write(now, svc.computer_name, status, key_fp, svc.calls_hour(now), busy,
+            beats.write(now, svc.computer_name, status, key_fp, svc.calls_hour(now), busy,
                                  svc.allowance(now, busy), svc.nsid, finish_t,
                                  extra=svc.setup_echo.heartbeat_fields(now))
         except OSError as exc:
             _LOG.warning("heartbeat not written: %s", exc)
-            svc.drive_space.write_failed(now, exc)  # a full Drive is told apart from a missing folder
+            space.write_failed(now, exc)  # a full Drive is told apart from a missing folder
             self._pause("unreachable", UNREACHABLE)
             return
-        svc.drive_space.write_ok(now)
+        space.write_ok(now)
         self._pause("unreachable", None)
-        peers, found = svc.heartbeats.read(now, key_fp, svc.computer_name)
+        peers, found = beats.read(now, key_fp, svc.computer_name)
         svc.peers = [p.budget_peer() for p in peers if p.id != svc.me]
         svc.peers_fresh = True
         svc.findings = found
@@ -426,25 +439,32 @@ class Jobs:
 
     def ledgers(self, now: int):
         svc = self.svc
-        if svc.decisions.poll(now):
+        decisions, peer_ledger, claims, uploader = svc.decisions, svc.peer_ledger, svc.claims, svc.uploader
+        if decisions is None or peer_ledger is None or claims is None:  # rewired away while this was due
+            return
+        if decisions.poll(now):
             self._decisions_changed = True
-        svc.peer_ledger.poll(now)
-        svc.claims.fold_in()
-        oldest = svc.uploader.oldest_claim_t() if svc.uploader is not None else None
-        svc.claims.prune(now, oldest)
+        peer_ledger.poll(now)
+        claims.fold_in()
+        oldest = uploader.oldest_claim_t() if uploader is not None else None
+        claims.prune(now, oldest)
         if now - self._last_clean >= CLAIM_CLEAN_EVERY:
             self._last_clean = now
-            svc.claims.clean(now)
-            svc.peer_ledger.prune(now)
+            claims.clean(now)
+            peer_ledger.prune(now)
 
     def shared_settings(self, now: int):
         sync = self.svc.settings_sync
+        if sync is None:
+            return
         if sync.adopt(self.settings):
             self.engine.wake()
         sync.publish(self.settings)
 
     def flush_ledger(self, now: int):
-        self.svc.uploader.flush_ledger(force=False)
+        uploader = self.svc.uploader
+        if uploader is not None:
+            uploader.flush_ledger(force=False)
 
     def estimate(self, now: int):
         svc = self.svc
@@ -483,7 +503,7 @@ class Jobs:
             self.engine.wake("workers")
         else:
             svc.local_apps.release()  # hashing has paused: let go of the other apps' fingerprint files
-        if res.checked + res.deferred >= CHECK_LIMIT:
+        if res.checked >= CHECK_LIMIT:  # only real progress asks for another pass; files that can't be checked wait
             return AGAIN
 
     def review_hash(self, now: int):

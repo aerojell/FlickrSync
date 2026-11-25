@@ -5,6 +5,8 @@ from unittest import mock
 
 import support  # noqa: F401  (makes the repository importable)
 from flickrsync import drives
+from flickrsync import jobs as J
+from flickrsync import services as S
 from flickrsync.services import NO_SPACE
 from test_jobs import JobsBase, item
 from test_matcher import OLD
@@ -140,7 +142,7 @@ class TestDrives(JobsBase):
         self.tick("watcher")
         self.database.con.execute("UPDATE folders SET vol = 'AAAA-BBBB'")
         self.database.con.commit()
-        info = mock.Mock(mount=str(self.tmp), label="Archive")
+        info = mock.Mock(mount=str(self.tmp), label="Archive", removable=True)
         return s, fid, info
 
     def test_a_removable_drive_is_shared_with_the_other_computers(self):
@@ -161,6 +163,7 @@ class TestDrives(JobsBase):
 
     def test_a_fixed_drive_is_not_shared(self):
         s, fid, info = self.prepare()
+        info.removable = False
         with mock.patch.object(s, "volume_for", return_value=info):
             s.jobs.drives(NOW)
         self.assertFalse((s.shared / "drives" / f"{s.me}.jsonl").exists())
@@ -178,6 +181,79 @@ class TestDrives(JobsBase):
                 s.jobs.drives(NOW + 7 * 3600 + 300)
         write.assert_called_once()
         self.assertEqual(s.jobs.unplugged, set())
+
+
+class TestReviewFixes(JobsBase):
+    """Decision #97: the findings of the code review after 8d."""
+    items = [item(1)]
+
+    def test_the_check_job_runs_again_only_after_real_progress(self):
+        from flickrsync import matcher
+        from flickrsync.engine import AGAIN
+        s = self.build()
+        res = matcher.CheckResult()
+        res.checked, res.deferred = 0, 200  # 200 files that can't be checked now
+        with mock.patch.object(s.matcher, "check_pending", return_value=res):
+            self.assertIsNot(s.jobs.check(NOW), AGAIN)
+        res = matcher.CheckResult()
+        res.checked = 200
+        with mock.patch.object(s.matcher, "check_pending", return_value=res):
+            self.assertIs(s.jobs.check(NOW), AGAIN)
+
+    def test_pause_reasons_are_worked_out_and_given_one_caller_at_a_time(self):
+        import threading
+        import time
+        s = self.build()
+        inside, worst = [0], [0]
+        lock = threading.Lock()
+
+        def slow(now):
+            with lock:
+                inside[0] += 1
+                worst[0] = max(worst[0], inside[0])
+            time.sleep(0.01)
+            with lock:
+                inside[0] -= 1
+            return False
+        threads = [threading.Thread(target=s._refresh_pauses) for _ in range(8)]
+        with mock.patch.object(s.drive_space, "blocks_uploads", side_effect=slow):
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        self.assertEqual(worst[0], 1)
+
+    def test_asking_whether_a_folder_is_removable_does_not_ask_the_system_every_time(self):
+        s = self.build()
+        info = mock.Mock(removable=True)
+        with mock.patch("flickrsync.services.volumes.volume_for_path", return_value=info) as ask:
+            self.assertTrue(all(s.is_removable(str(self.photos)) for _ in range(5)))
+        self.assertEqual(ask.call_count, 1)
+
+    def test_the_apps_exchange_rule_works_before_the_jobs_exist(self):
+        s = self.build()
+        self.add_folder()
+        s.jobs = None
+        with mock.patch.object(s, "is_removable", return_value=True):
+            self.assertTrue(s._app_allowed(str(self.photos)))
+
+    def test_jobs_survive_the_shared_folder_being_rewired_away(self):
+        s = self.build()
+        for name in ("snapshots", "claims", "decisions", "peer_ledger", "uploader", "heartbeats", "settings_sync",
+                     "remote_apps", "local_apps"):
+            setattr(s, name, None)
+        for run in (s.jobs.snapshot_import, s.jobs.snapshot_write, s.jobs.other_apps, s.jobs.ledgers,
+                    s.jobs.shared_settings, s.jobs.flush_ledger, s.jobs.heartbeat):
+            run(NOW)  # none of them raises
+
+    def test_a_stale_unreachable_pause_is_cleared_when_the_drive_location_goes(self):
+        s = self.build()
+        with mock.patch.object(s.heartbeats, "write", side_effect=OSError("down")):
+            self.tick("shared")
+        self.assertEqual(s.engine.pause_reason(), J.UNREACHABLE)
+        self.settings.set("drive_location", None, NOW + 5)
+        s.rewire()
+        self.assertEqual(s.engine.pause_reason(), S.NO_DRIVE)
 
 
 if __name__ == "__main__":

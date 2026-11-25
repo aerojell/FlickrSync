@@ -1,11 +1,11 @@
 # Status
 
-**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; 8c and 8d-1 committed; **8d-2 and 8d-3 committed**; 8e to do); steps 9 and 10 are not started. **1,197 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `abd120b`.
+**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is built** (8a to 8d committed; **8e built and the 8d code review fixed, waiting for your review (decisions #96, #97)**); steps 9 and 10 are not started. **1,207 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `abd120b`.
 
 ## Next
 
-1. **8d-2 and 8d-3 are done and committed** (25 Nov, `abd120b`): `flickrsync/jobs.py`, `flickrsync/services.py`, `tests/test_jobs.py`, `tests/test_jobs_hooks.py`, and small changes to `engine.py` (`Engine.sleep`), `uploader.py` (`fingerprint` hook) and `cedarwoodcommon/apps.py` (a lock in `FingerprintLookup`). Decisions #94 and #95.
-2. **8e** end-to-end test with the fake Flickr, plus the slow tests.
+1. **Review 8e and the 8d review fixes** (25 Nov, not committed): `tests/test_e2e.py` and the six fixes of decision #97 in `services.py` and `jobs.py` (tests in `tests/test_jobs_hooks.py`). `tests/test_e2e.py`: Real engine threads and a clock 600 times faster, with the fake Flickr: start, scan, match, claim, upload, shut down in `__main__`'s order, start again, nothing uploaded twice and a new photo still uploads; a copy of an uploaded file is a local copy; a paused computer uploads nothing and then resumes; the heartbeat and snapshot reach the shared folder.
+2. **The real-service check pass** (list below), then the Step 9 plan for your approval.
 3. **Decision checkpoint before step 9 (answered 25 Nov, decision #95):** (a) code 9 stays a Problem until checked on the real service; (b) the real-service check pass comes before step 9, starting with how Google Drive marks online-only files; (c) a real Python 3.10 run before step 10, macOS and Linux after the Windows release. The original three questions were: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
 4. **Step 9** server, dashboard and local API (port 8765 first, then the next free port up to 8774, published as `dashboard_url`). **Step 10** README, version, migrations.
 
@@ -20,8 +20,8 @@
 - **IPTC keywords (decision #89):** keywords that are a `People|` branch or match a person's name in the XMP are blanked. Still not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
 - **Flickr code 9, *duplicate detected* (decision #88, #95):** it is a Problem for now. It carries the existing item's ID, so it may be better treated as "already on Flickr"; that needs one read-only check on the real service, which is part of the real-service check pass before step 9.
 
-### Wired in step 8, waiting for the end-to-end test (8e)
-Everything built in steps 1 to 7 is now called by `services.py` and `jobs.py` (decisions #93 to #95): start-up and shutdown order, the engine's 23 jobs, the upload step, the pause reasons (login, Drive folder, shared folder, newer major format, recovery, full Drive, unreachable shared folder, cloned computer ID), the other apps' exchange rule, the HEIC 1 GB rule, the shared drive lists, fingerprint reuse, and the re-launch after `Engine.restart_ready` (8c). The pieces are tested through the real services with a fake Flickr; **8e** adds the full run (start, upload, shut down, restart, no re-upload) and the slow tests.
+### Wired in step 8 (end-to-end tested in 8e)
+Everything built in steps 1 to 7 is now called by `services.py` and `jobs.py` (decisions #93 to #95): start-up and shutdown order, the engine's 23 jobs, the upload step, the pause reasons (login, Drive folder, shared folder, newer major format, recovery, full Drive, unreachable shared folder, cloned computer ID), the other apps' exchange rule, the HEIC 1 GB rule, the shared drive lists, fingerprint reuse, and the re-launch after `Engine.restart_ready` (8c). The pieces are tested through the real services with a fake Flickr, and `tests/test_e2e.py` runs the whole app (start, upload, shut down, restart, no re-upload).
 - **Run options [8c, built]:** `--restore`, `--backup-now`, `--footprint`, `--install-heic`, `--install-autostart`, `--import` and `--new-computer-package` all work now.
 - **Not done on purpose, for step 9:** adding a folder from another computer's drive suggestion (`drives.prefill`), the server's calls into `RealServices` (`rewire()`, `note_newer_format()`, `setup_echo`, `estimate`, `findings`, a rescan-now call), and publishing `dashboard_url`.
 - **Dashboard [9]:**
@@ -37,6 +37,7 @@ Marked ✱ are new from step 8a.
 - ✱ Start at login on real systems: sign out and in on Windows (the `.vbs` was run for real here, but not from the Startup folder), and on macOS and Linux (only the file texts are tested). Check the Task Manager › Startup apps entry on Windows, that a LaunchAgent with `RunAtLoad` starts at the next login, and that the systemd user service works with and without `loginctl enable-linger`.
 - ✱ The Drive process name (`GoogleDriveFS.exe`, `Google Drive`) and the volume label ("Google Drive") used to find the drive.
 - ✱ `python -m venv` and `pillow-heif` wheels for this Python, and `winget install Python.Python.3.14`.
+- Whether a quick rescan can miss a file added within the same second as the previous scan of its folder (folder times compare whole seconds; the scanner skips files changed in the last few seconds, which may already cover it). Check on a real NTFS and an exFAT drive.
 - `url_o` HEAD sizes equal the original's size; how deep `people.getPhotos` pages before a cap; how quickly a new upload appears in the listing and in machine-tag searches; whether a deleted item leaves the listing at once (tombstones rely on it).
 - Flickr honours `Accept-Encoding: gzip`; how much 2, 3 and 4 parallel uploads help and whether Flickr pushes back (429) at 3 or 4.
 - Whether Google Drive for desktop re-uploads a changed file whole, how long it keeps replaced and deleted versions (30 days?) and whether they count toward storage (decision #77).
@@ -48,7 +49,7 @@ Marked ✱ are new from step 8a.
 ### Environment and test gaps
 - **Never run on a real Python 3.10** (only 3.14.10). Source scans check the syntax and the standard-library names, but a real 3.10 run is still worth doing once.
 - **Linux and macOS code is only tested with made-up system output.** WSL Debian here has no Python.
-- **Slow tests** (soak, footprint, full-scale estimate timing; `FLICKRSYNC_SLOW_TESTS=1`): all 1,031 passed on 24 Nov (945 s) after the code review fixes and step 8a. Run them again in step 8e (the engine is now wired), before a release.
+- **Slow tests** (soak, footprint, full-scale estimate timing; `FLICKRSYNC_SLOW_TESTS=1`): all 1,201 passed on 25 Nov (692 s) after step 8e, with the engine fully wired (run them again after the review fixes of decision #97, before a release). The footprint test reached 328.9 MB locally after 70 simulated days (limit 600) and 78.1 MB per computer in Google Drive (limit 250). Run them again after step 9, before a release.
 - The 3 skipped tests here are the POSIX symlink test(s) and the slow timing test.
 
 ### Known limits (by design, for awareness)
@@ -79,6 +80,7 @@ Marked ✱ are new from step 8a.
 | **8d-1** | `services.py`: the object graph, `rewire()`, pauses for a missing login, Drive folder or shared folder, the `Services` methods | `5a1ee62` | #93 |
 | **8d-2** | `jobs.py`: every engine job by group, the upload step, `Engine.sleep` | `abd120b` | #94 |
 | **8d-3** | pause reasons in one place, the recovery job, the other apps' exchange rule, HEIC memory rule, shared drive lists, fingerprint reuse | `abd120b` | #95 |
+| **8e** | `tests/test_e2e.py`: the whole app with the fake Flickr; the slow tests run (1,201 pass) | not yet committed | #96 |
 
 State of the data formats: `state.db` format 5, `catalog.db` per `snapshot.sql`, spec v1.6.
 

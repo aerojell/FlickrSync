@@ -109,6 +109,8 @@ class RealServices(Services):
         self.guard = FormatGuard()
         self._volumes: dict = {}  # root folder -> (time, VolumeInfo or None)
         self._pause_state: dict = {}  # pause key -> reason last given to the engine
+        self._pause_lock = threading.Lock()  # four threads call _refresh_pauses
+        self.jobs: Optional[jobs_mod.Jobs] = None  # built at the end of __init__
 
         # --- what needs neither the login nor the shared folder
         self.catalog = catalog_mod.Catalog(self.db)
@@ -156,6 +158,8 @@ class RealServices(Services):
         either. Engine jobs find these through ``self``, never through a captured copy."""
         self._wire_login()
         self._wire_shared()
+        if self.jobs is not None:
+            self.jobs.shared_changed()
         self._refresh_pauses()
 
     def _wire_login(self) -> None:
@@ -204,6 +208,10 @@ class RealServices(Services):
     def _refresh_pauses(self) -> None:
         """Set or clear every basic pause reason. The engine is told only when one changes (a change wakes the
         workers), so this is cheap to call every few seconds."""
+        with self._pause_lock:  # work out and give the reasons as one step, so an older answer can't overwrite a newer
+            self._set_pauses()
+
+    def _set_pauses(self) -> None:
         now = int(self.clock())
         space = self.drive_space.blocks_uploads(now) if self.drive_folder is not None else False
         want = {
@@ -281,7 +289,8 @@ class RealServices(Services):
         norm = os.path.normcase(os.path.abspath(folder))
         for fid, root in self.db.con.execute("SELECT id, path FROM folders"):
             base = os.path.normcase(os.path.abspath(root))
-            if (norm == base or norm.startswith(base + os.sep)) and fid not in self.jobs.offline:
+            offline = self.jobs.offline if self.jobs is not None else ()
+            if (norm == base or norm.startswith(base + os.sep)) and fid not in offline:
                 return True
         return False
 
@@ -324,8 +333,7 @@ class RealServices(Services):
         return up.upload_next(now)
 
     def is_removable(self, root: str) -> bool:
-        from cedarwoodcommon import volumes
-        info = volumes.volume_for_path(root)
+        info = self.volume_for(root)  # remembered for ten minutes: asking the system can wake a sleeping drive
         return bool(info is not None and getattr(info, "removable", False))
 
     # ------------------------------------------------------------------------------------ the Services contract

@@ -1163,3 +1163,23 @@ The same documents were also saved to the Flickr Uploader project.
 **You said:** "please clear the stale entries"
 
 **Result:** `STATUS.md` no longer lists "Push `f91d1a4`" (it was pushed long ago; only the four newest commits are unpushed) or the 24 Nov items marked "not committed" (all committed). What is still open from them (IPTC gaps, the code 9 check) is kept under *Known gaps in finished work*. Docs only. Not committed.
+
+## R156 · Nov 25 · Step 8e built: the end-to-end test and the slow tests
+
+**You said:** "go"
+
+**Result:** `tests/test_e2e.py` runs the whole app with the fake Flickr on real engine threads (clock 600 times faster): two photos upload, FlickrSync shuts down in the order `__main__` uses and starts again, nothing is uploaded twice, and a new photo still uploads. It also checks that a copy of an uploaded file becomes a local copy, that a paused computer uploads nothing until it resumes, and that the heartbeat and snapshot reach the shared folder. All 1,201 tests pass with `FLICKRSYNC_SLOW_TESTS=1` (692 s), including the safety allowlist, size-budget, footprint and soak tests. Decision #96 records how it is tested. Not committed.
+
+## R157 · Nov 25 · Code review of step 8d: six findings fixed
+
+**You said:** "/code-review", then "go"
+
+*Decision #97*
+
+**Result:** Three real problems fixed (the matching job could spin when many files couldn't be checked; pause reasons could be overwritten by an older answer from another thread; every drive-type check asked the system and could wake a sleeping drive) and three small ones (the apps' exchange rule before the jobs exist; jobs using a part that a rewire replaced; a stale "unreachable" pause after the Drive folder was cleared). Six tests added. A flaky check in the end-to-end test was a test problem (the folder's time) and is fixed. All 1,207 quick tests pass. Not committed.
+
+## R158 · Nov 25 · Documentation brought up to date after the 8d review fixes
+
+**You said:** "update documentation"
+
+**Result:** `STATUS.md` gains one item for the real-service check pass (whether a quick rescan can miss a file added in the same second as the previous scan). Everything else for 8e and decision #97 was already recorded in `PLAN.md`, `DECISIONS.md` (#96, #97), `STATUS.md` and `REVISIONS.md` (R156, R157). Docs only. Not committed.
