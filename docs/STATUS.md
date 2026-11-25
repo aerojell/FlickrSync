@@ -1,10 +1,10 @@
 # Status
 
-**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; 8c and 8d-1 committed; **8d-2 and 8d-3 built, waiting for your review**; 8e to do); steps 9 and 10 are not started. **1,197 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `5a1ee62`.
+**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; 8c and 8d-1 committed; **8d-2 and 8d-3 committed**; 8e to do); steps 9 and 10 are not started. **1,197 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `abd120b`.
 
 ## Next
 
-1. **Review 8d-2 and 8d-3** (built 25 Nov, not committed): `flickrsync/jobs.py`, `flickrsync/services.py`, `tests/test_jobs.py`, `tests/test_jobs_hooks.py`, and small changes to `engine.py` (`Engine.sleep`), `uploader.py` (`fingerprint` hook) and `cedarwoodcommon/apps.py` (a lock in `FingerprintLookup`). Decisions #94 and #95.
+1. **8d-2 and 8d-3 are done and committed** (25 Nov, `abd120b`): `flickrsync/jobs.py`, `flickrsync/services.py`, `tests/test_jobs.py`, `tests/test_jobs_hooks.py`, and small changes to `engine.py` (`Engine.sleep`), `uploader.py` (`fingerprint` hook) and `cedarwoodcommon/apps.py` (a lock in `FingerprintLookup`). Decisions #94 and #95.
 2. **8e** end-to-end test with the fake Flickr, plus the slow tests.
 3. **Decision checkpoint before step 9 (answered 25 Nov, decision #95):** (a) code 9 stays a Problem until checked on the real service; (b) the real-service check pass comes before step 9, starting with how Google Drive marks online-only files; (c) a real Python 3.10 run before step 10, macOS and Linux after the Windows release. The original three questions were: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
 4. **Step 9** server, dashboard and local API (port 8765 first, then the next free port up to 8774, published as `dashboard_url`). **Step 10** README, version, migrations.
@@ -76,8 +76,8 @@ Marked ✱ are new from step 8a.
 | **8b** | `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux desktop entry and systemd user service; takes effect at the next login; out-of-date detection and fix | `7b23cff` | #90 |
 | **8c** | `run.py`, `__main__.py`, `instance.py`, the three start-up files; single instance, start-up and shutdown order, every flag | `062ddcd` | #91, #92 |
 | **8d-1** | `services.py`: the object graph, `rewire()`, pauses for a missing login, Drive folder or shared folder, the `Services` methods | `5a1ee62` | #93 |
-| **8d-2** | `jobs.py`: every engine job by group, the upload step, `Engine.sleep` | not yet committed | #94 |
-| **8d-3** | pause reasons in one place, the recovery job, the other apps' exchange rule, HEIC memory rule, shared drive lists, fingerprint reuse | not yet committed | #95 |
+| **8d-2** | `jobs.py`: every engine job by group, the upload step, `Engine.sleep` | `abd120b` | #94 |
+| **8d-3** | pause reasons in one place, the recovery job, the other apps' exchange rule, HEIC memory rule, shared drive lists, fingerprint reuse | `abd120b` | #95 |
 
 State of the data formats: `state.db` format 5, `catalog.db` per `snapshot.sql`, spec v1.6.
 
