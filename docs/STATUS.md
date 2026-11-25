@@ -1,6 +1,6 @@
 # Status
 
-**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; **8c built and reviewed, waiting for your commit**; 8d and 8e to do); steps 9 and 10 are not started. **1,135 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `e700b65`.
+**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; **8c built and reviewed, waiting for your commit**; 8d and 8e to do); steps 9 and 10 are not started. **1,135 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `062ddcd`.
 
 ## Next
 
@@ -97,7 +97,7 @@ Marked ✱ are new from step 8a.
 | 8 plan | Step 8 in five parts | `2584a09` | #83 |
 | **8a** | `setupcheck.py`, `shared.SetupEcho`, `Matcher.dry_run` | `f91d1a4` | #86 |
 | **8b** | `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux desktop entry and systemd user service; takes effect at the next login; out-of-date detection and fix | `7b23cff` | #90 |
-| **8c** | `run.py`, `__main__.py`, `instance.py`, the three start-up files; single instance, start-up and shutdown order, every flag | not committed | #91 |
+| **8c** | `run.py`, `__main__.py`, `instance.py`, the three start-up files; single instance, start-up and shutdown order, every flag | `062ddcd` | #91, #92 |
 
 State of the data formats: `state.db` format 5, `catalog.db` per `snapshot.sql`, spec v1.6.
 
