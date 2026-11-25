@@ -1,10 +1,10 @@
 # Status
 
-**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is built** (8a to 8d committed; **8e built and the 8d code review fixed, waiting for your review (decisions #96, #97)**); steps 9 and 10 are not started. **1,207 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `abd120b`.
+**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is built** (8a to 8d committed; **8e and the 8d review fixes committed (decisions #96, #97)**); steps 9 and 10 are not started. **1,207 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `93e81c1`.
 
 ## Next
 
-1. **Review 8e and the 8d review fixes** (25 Nov, not committed): `tests/test_e2e.py` and the six fixes of decision #97 in `services.py` and `jobs.py` (tests in `tests/test_jobs_hooks.py`). `tests/test_e2e.py`: Real engine threads and a clock 600 times faster, with the fake Flickr: start, scan, match, claim, upload, shut down in `__main__`'s order, start again, nothing uploaded twice and a new photo still uploads; a copy of an uploaded file is a local copy; a paused computer uploads nothing and then resumes; the heartbeat and snapshot reach the shared folder.
+1. **8e and the 8d review fixes are done and committed** (25 Nov, `93e81c1`): `tests/test_e2e.py` and the six fixes of decision #97 in `services.py` and `jobs.py` (tests in `tests/test_jobs_hooks.py`). `tests/test_e2e.py`: Real engine threads and a clock 600 times faster, with the fake Flickr: start, scan, match, claim, upload, shut down in `__main__`'s order, start again, nothing uploaded twice and a new photo still uploads; a copy of an uploaded file is a local copy; a paused computer uploads nothing and then resumes; the heartbeat and snapshot reach the shared folder.
 2. **The real-service check pass** (list below), then the Step 9 plan for your approval.
 3. **Decision checkpoint before step 9 (answered 25 Nov, decision #95):** (a) code 9 stays a Problem until checked on the real service; (b) the real-service check pass comes before step 9, starting with how Google Drive marks online-only files; (c) a real Python 3.10 run before step 10, macOS and Linux after the Windows release. The original three questions were: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
 4. **Step 9** server, dashboard and local API (port 8765 first, then the next free port up to 8774, published as `dashboard_url`). **Step 10** README, version, migrations.
@@ -80,7 +80,7 @@ Marked ✱ are new from step 8a.
 | **8d-1** | `services.py`: the object graph, `rewire()`, pauses for a missing login, Drive folder or shared folder, the `Services` methods | `5a1ee62` | #93 |
 | **8d-2** | `jobs.py`: every engine job by group, the upload step, `Engine.sleep` | `abd120b` | #94 |
 | **8d-3** | pause reasons in one place, the recovery job, the other apps' exchange rule, HEIC memory rule, shared drive lists, fingerprint reuse | `abd120b` | #95 |
-| **8e** | `tests/test_e2e.py`: the whole app with the fake Flickr; the slow tests run (1,201 pass) | not yet committed | #96 |
+| **8e** | `tests/test_e2e.py`: the whole app with the fake Flickr; the slow tests run (1,201 pass) | `93e81c1` | #96, #97 |
 
 State of the data formats: `state.db` format 5, `catalog.db` per `snapshot.sql`, spec v1.6.
 
