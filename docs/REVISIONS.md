@@ -1096,3 +1096,19 @@ The same documents were also saved to the Flickr Uploader project.
 *Decision #91 · Docs only*
 
 **Result:** The 8c plan is written into `PLAN.md` (the 8c build-order entry, the Files list with `instance.py` and the new flags, and the start-up-file sentence that wrongly said it creates the environment), decision #91, and STATUS.md. Nothing is built. Not committed.
+
+## R147 · Nov 25 · Step 8c built: start-up files, run.py, single instance and every flag
+
+**You said:** "go"
+
+*Decision #91 · Not committed*
+
+**Result:** `run.py`, `flickrsync/__main__.py`, `flickrsync/instance.py` and the three start-up files (`Start FlickrSync.cmd`, `Start FlickrSync.command`, `start-flickrsync.sh`) are built as agreed in #91, with `tests/test_run.py`. The real services (8d) come in through a factory; until `services.py` exists a plain start says so. Nothing else changed.
+
+## R148 · Nov 25 · Step 8c review: eight findings fixed
+
+**You said:** "/code-review", then "go"
+
+*Decision #92 · Not committed*
+
+**Result:** Three real problems fixed (a status probe or a closing copy could make a real launch exit as "already running"; `--new-computer-package` could migrate the databases under a running copy, so it now needs FlickrSync closed) and five small ones (signals before start-up, a failed re-launch reported plainly, one command flag at a time, public `InstanceLock.held`, STATUS numbering). Seven tests added.

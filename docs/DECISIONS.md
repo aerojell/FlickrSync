@@ -709,3 +709,8 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **The start-up files never create the Python environment** (safety rule 7: only "Install for me" or `--install-heic` does). `PLAN.md` said "creates ... on first use"; corrected.
 - **A re-launch after `restart_ready`** releases the lock first and starts the new process with an internal `--after-restart` flag that waits up to 30 s for the lock and opens no browser.
 - **The services come in through an injected factory** so 8c is testable before 8d writes `services.py`.
+
+**92. Step 8c review follow-ups** (25 Nov 2026; the user said go).
+- **`--new-computer-package` needs FlickrSync closed** (it moves from the "beside the app" list of #91): opening the databases could migrate them under a running older copy. The dashboard makes the package while the app runs.
+- **A launch retries the lock for 0.6 s** and, if the holder has just gone, takes it, so a status probe or a copy that is closing can't make a real launch say "already running" and exit.
+- **Signals are caught from the moment the lock is taken**, so a SIGTERM during start-up still runs the shutdown order. A failed re-launch is logged and reported, never a traceback. Two command flags together are an error. `InstanceLock.held` is public.

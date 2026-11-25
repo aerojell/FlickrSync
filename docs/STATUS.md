@@ -1,15 +1,14 @@
 # Status
 
-**As of 24 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a done, 8b done, 8c to 8e to do); steps 9 and 10 are not started. **1,083 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `a02a655`, pushed (`origin/main` is the same). The 8c plan is agreed in outline and waits for the user's go.
+**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; **8c built and reviewed, waiting for your commit**; 8d and 8e to do); steps 9 and 10 are not started. **1,135 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `e700b65`.
 
 ## Next
 
-1. **8c (plan saved 24 Nov, build next session):** start-up files, `run.py`, `__main__.py`, `instance.py` and every CLI flag, as written in `PLAN.md` → *Build order* and decision #91. It must accept `--from-login` and call `Autostart.record_login_start`, and a second instance that finds the lock held must exit with code 0 (decision #90).
-2. *(8b `autostart.py` is built; see below.)*
-3. **8d `services.py`**: the real engine job list and hooks (the backlog below).
-4. **8e** end-to-end test with the fake Flickr, plus the slow tests.
-5. **Decision checkpoint before step 9 (scheduled by the user, 24 Nov):** discuss and answer three open questions first: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
-6. **Step 9** server, dashboard and local API (port 8765 first, then the next free port up to 8774, published as `dashboard_url`). **Step 10** README, version, migrations.
+1. **Review 8c** (built 25 Nov, not committed): `run.py`, `flickrsync/__main__.py`, `flickrsync/instance.py`, the three start-up files and `tests/test_run.py`.
+2. **8d `services.py`**: the real engine job list and hooks (the backlog below). It must provide `services.build(context)` returning an object with the `Services` methods in `__main__.py` (`start`, `stop`, `flush`, `shutdown_backup`, `close`, `import_package`, `new_computer_package`, `dashboard_url`, `restart_ready`). Until then `python run.py` stops with "services aren't built yet".
+3. **8e** end-to-end test with the fake Flickr, plus the slow tests.
+4. **Decision checkpoint before step 9 (scheduled by the user, 24 Nov):** discuss and answer three open questions first: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
+5. **Step 9** server, dashboard and local API (port 8765 first, then the next free port up to 8774, published as `dashboard_url`). **Step 10** README, version, migrations.
 
 Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: decision #83.
 
@@ -23,10 +22,9 @@ Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: d
 
 ### Built but not wired (owner step in brackets)
 Every module below works and is tested alone; nothing calls it yet.
-- **Start-up and shutdown [8c, 8d]:**
-  - `recovery.startup(drive_folder=...)` before `Database`, with `Backups.before_migrate` handed to `Database`.
-  - `Backups.close()` before any restore, and `clean_temp()` at start-up.
-  - `log.setup`.
+- **Start-up and shutdown [8c built the order; 8d the rest]:**
+  - *(Done in 8c: `recovery.startup` before `Database` with `Backups.before_migrate`; `log.setup`; `Backups.close()`; the lock; the shutdown order.)*
+  - `clean_temp()` at start-up.
   - The format guard (a newer major format pauses uploads).
   - Re-launching the process after `Engine.restart_ready`.
   - The shutdown backup and the shutdown `flush_ledger()`.
@@ -47,7 +45,7 @@ Every module below works and is tested alone; nothing calls it yet.
   - `blocks_package` before `Packages.create`, and `blocks_uploads` as a pause reason.
   - The HEIC "1 GB free" rule using `memory.free_bytes()`.
   - `Heartbeats.write(extra=SetupEcho.heartbeat_fields(...))` and `SetupEcho.observe` (8a).
-- **Run options [8c]:** `run.py --restore`, `--backup-now`, `--footprint`, `--install-heic`, `--import`, `--new-computer-package`, `--install-autostart`.
+- **Run options [8c, built]:** `--restore`, `--backup-now`, `--footprint`, `--install-heic`, `--install-autostart` work now. `--import` and `--new-computer-package` call the services, so they work when 8d lands.
 - **Dashboard [9]:**
   - The Backups tab (Drive card, options, Restore), "Restore this computer from a backup" on Setup, and the recovery banner.
   - The Overview estimate card.
@@ -99,6 +97,7 @@ Marked ✱ are new from step 8a.
 | 8 plan | Step 8 in five parts | `2584a09` | #83 |
 | **8a** | `setupcheck.py`, `shared.SetupEcho`, `Matcher.dry_run` | `f91d1a4` | #86 |
 | **8b** | `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux desktop entry and systemd user service; takes effect at the next login; out-of-date detection and fix | `7b23cff` | #90 |
+| **8c** | `run.py`, `__main__.py`, `instance.py`, the three start-up files; single instance, start-up and shutdown order, every flag | not committed | #91 |
 
 State of the data formats: `state.db` format 5, `catalog.db` per `snapshot.sql`, spec v1.6.
 

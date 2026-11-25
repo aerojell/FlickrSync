@@ -466,6 +466,10 @@ class InstanceLock:
         self.path = Path(folder) / LOCK_FILE
         self._f = None
 
+    @property
+    def held(self) -> bool:
+        return self._f is not None
+
     def acquire(self) -> bool:
         if self._f is not None:
             return True
