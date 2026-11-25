@@ -762,3 +762,7 @@ The same documents were also saved to the Flickr Uploader project.
 ## R141 · Nov 24 · "finding 9"
 
 **Result:** Flickr's documented upload error codes read from its pages (decision #88) and the uploader's lists fixed: 96 to 100 are login, 7 to 10 are no longer login, 0/3/14/105/106 and "no code" are temporary but capped at 6 tries; `flickrclient` gives a code-less failure the code -1. Tests added in `test_uploader.py` and `test_flickrclient.py`. PLAN.md and STATUS.md updated. Not committed.
+
+## R142 · Nov 24 · "work on the IPTC keywords" / "go with option A"
+
+**Result:** `strip.py` blanks IPTC keywords that name a person (found in the XMP) or start with `People|`, in a JPEG's APP13 block and a TIFF's tags 33723 and 34377, at the same size (decision #89). 13 tests added to `test_strip.py`. PLAN.md, `FOR-OTHER-APPS.md` 11.6 (both copies) and STATUS.md updated. Not committed.

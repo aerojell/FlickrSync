@@ -686,3 +686,10 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Now:** 6 pauses (upload limit); 96 to 100 pause as a login problem; 95 pauses with its own message; 0, 3, 14, 105, 106 and "no code" (`UNKNOWN_CODE`, -1, in `flickrclient`) are temporary, tried at most 6 times and then a Problem, so a file Flickr keeps failing on doesn't wait for ever; every other code is a Problem for that file only, with Flickr's message. A reply whose code is text ("98") is read as a number.
 - **Network and HTTP errors are unchanged** (retried without a limit, since the network may simply be down).
 - **Open (needs the real service, read-only):** code 9 says it returns the existing item's ID (`duplicate_photo_id`), but the page doesn't name the XML element. If it behaves as documented, a duplicate could be skipped as "already on Flickr" instead of being a Problem. Left as a Problem for now (the safe choice: nothing is uploaded again).
+
+**89. IPTC keywords that name a person are blanked** (24 Nov 2026; the user chose option A).
+- **Why:** old tools (older Picasa, Windows Photo Gallery) write a person's name as a plain IPTC keyword, which decision #70 had left out of scope, so the name could reach Flickr as a tag (safety rule 13).
+- **Rule:** in a JPEG's Photoshop APP13 block, and a TIFF's IPTC (33723) or Photoshop (34377) tag, each keyword record (2:25) that is a `People|` branch or equals (ignoring case) a person name found in the file's XMP is overwritten with spaces. The file keeps its size and every length field stays valid; no other record changes. Text is read as UTF-8, else Windows-1252.
+- **Why only names from the XMP:** an IPTC keyword on its own can't be told from "Beach". Blanking every keyword (option B) would strip ordinary tags; leaving it (option C) leaves rule 13 open.
+- **A damaged IPTC or Photoshop block** raises `StripError` (a Problem), like a damaged header, since it can't be known to be free of names.
+- **Not covered:** a person named only in IPTC with no XMP people data; a PNG's `Raw profile type iptc` text; names from an XMP block that had to be dropped; data after the image end.

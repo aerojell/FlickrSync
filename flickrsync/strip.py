@@ -26,12 +26,18 @@ Rules:
   isn't sent.
 - A PNG or TIFF whose structure can't be read, or whose XMP is over 8 MB, raises
   ``StripError`` for the same reason.
-- Not covered: IPTC keywords in a Photoshop (APP13) segment or a TIFF's
-  IPTC/Photoshop tags, and data stored after the end of the image.
+- IPTC keywords (the old IIM ``2:25`` records in a JPEG's Photoshop APP13 segment, or in a TIFF's
+  IPTC tag 33723 or Photoshop tag 34377) are blanked with spaces, in place and at the same size, if
+  they are a ``People|...`` branch or match a person name found in the file's XMP. Other keywords stay.
+  A damaged IPTC block raises ``StripError``.
+- Not covered: a person named only in IPTC with no XMP people data to say so (an IPTC keyword on its
+  own can't be told from an ordinary one), a PNG's ``Raw profile type iptc`` text, an XMP block that
+  had to be dropped (its names are unknown), and data stored after the end of the image.
 """
 
 from __future__ import annotations
 
+import io
 import os
 import struct
 import xml.etree.ElementTree as ET
@@ -160,10 +166,11 @@ def _scrub(elem, names: Set[str]) -> int:
     return removed
 
 
-def clean_xmp(packet: bytes) -> bytes:
+def clean_xmp(packet: bytes, found: Optional[Set[str]] = None) -> bytes:
     """Return the XMP packet without people data (the same bytes if there was none).
 
-    Raises ``XmpUnsafe`` when it can't be parsed safely.
+    ``found``, if given, gets the person names the packet holds (lower-cased), whether or not
+    anything was removed. Raises ``XmpUnsafe`` when it can't be parsed safely.
     """
     low = packet[:65536].lower()
     if b"<!doctype" in low or b"<!entity" in low or b"<!doctype" in packet.lower():
@@ -172,7 +179,7 @@ def clean_xmp(packet: bytes) -> bytes:
         root = ET.fromstring(packet)
     except (ET.ParseError, ValueError, LookupError) as exc:
         raise XmpUnsafe(str(exc)) from None
-    names: Set[str] = set()
+    names: Set[str] = found if found is not None else set()
     _collect(root, names)
     if _scrub(root, names) == 0:
         return packet
@@ -184,6 +191,90 @@ def clean_xmp(packet: bytes) -> bytes:
     if len(XMP_ID) + len(out) > MAX_SEGMENT - 2:
         raise XmpUnsafe("rewritten XMP too big")
     return out
+
+
+# ------------------------------------------------ IPTC keywords (old-style IIM, in Photoshop resources)
+
+_PS_ID = b"Photoshop 3.0\x00"
+_RES_IPTC = 0x0404  # the Photoshop image resource that holds the IIM records
+MAX_IIM = MAX_HEADER
+Span = Tuple[int, int]  # (offset, length) of text to blank
+
+
+def _person_keyword(raw: bytes, names: Set[str]) -> bool:
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1252", "replace")
+    text = text.strip(" \x00")
+    return bool(text) and (_is_branch(text) or text.casefold() in names)
+
+
+def _iim_spans(iim: bytes, base: int, names: Set[str]) -> List[Span]:
+    """Where the keywords (record 2, dataset 25) that are people sit in ``iim``, as offsets from ``base``."""
+    spans: List[Span] = []
+    pos, n = 0, len(iim)
+    while pos < n:
+        if iim[pos] != 0x1C:
+            if not iim[pos:].strip(b"\x00"):
+                break  # padding at the end
+            raise StripError("the IPTC block is damaged")
+        if pos + 5 > n:
+            raise StripError("the IPTC block is cut short")
+        rec, ds = iim[pos + 1], iim[pos + 2]
+        length = struct.unpack(">H", iim[pos + 3:pos + 5])[0]
+        pos += 5
+        if length & 0x8000:  # the length itself is longer than 2 bytes
+            k = length & 0x7FFF
+            if k > 4 or pos + k > n:
+                raise StripError("the IPTC block is damaged")
+            length = int.from_bytes(iim[pos:pos + k], "big")
+            pos += k
+        if pos + length > n:
+            raise StripError("the IPTC block is cut short")
+        if rec == 2 and ds == 25 and _person_keyword(iim[pos:pos + length], names):
+            spans.append((base + pos, length))
+        pos += length
+    return spans
+
+
+def _resource_spans(f: IO[bytes], start: int, length: int, names: Set[str], base: int = 0) -> List[Span]:
+    """Walk the 8BIM resources in ``f[start:start+length]``; the people keywords in the IPTC one.
+
+    Only the IPTC resource is read; the others (thumbnails, layers) are stepped over. Offsets are
+    ``base`` plus the position in ``f``.
+    """
+    spans: List[Span] = []
+    pos, end = start, start + length
+    while pos + 12 <= end:
+        f.seek(pos)
+        head = f.read(7)
+        if len(head) < 7 or head[:4] != b"8BIM":
+            break  # not (or no longer) a resource list: trailing bytes
+        rid, name_len = struct.unpack(">HB", head[4:7])
+        at = pos + 7 + name_len + ((1 + name_len) & 1)
+        f.seek(at)
+        raw = f.read(4)
+        if len(raw) < 4:
+            raise StripError("the Photoshop block is cut short")
+        size = struct.unpack(">I", raw)[0]
+        at += 4
+        if at + size > end:
+            raise StripError("the Photoshop block is cut short")
+        if rid == _RES_IPTC:
+            if size > MAX_IIM:
+                raise StripError("the IPTC block is too large")
+            f.seek(at)
+            spans += _iim_spans(f.read(size), base + at, names)
+        pos = at + size + (size & 1)
+    return spans
+
+
+def _blank(data: bytes, spans: List[Span]) -> bytes:
+    out = bytearray(data)
+    for off, ln in spans:
+        out[off:off + ln] = b" " * ln
+    return bytes(out)
 
 
 def _segment(marker: int, data: bytes) -> bytes:
@@ -199,6 +290,8 @@ def _plan(f: IO[bytes]) -> Optional[Tuple[bytes, int]]:
     held = 2
     changed = False
     pos = 2
+    names: Set[str] = set()
+    photoshop: List[Tuple[int, int, bytes]] = []  # (place in out, marker, data): done once the names are known
     while True:
         f.seek(pos)
         b = f.read(2)
@@ -230,18 +323,25 @@ def _plan(f: IO[bytes]) -> Optional[Tuple[bytes, int]]:
         if marker == 0xE1 and data.startswith(XMP_ID):
             packet = data[len(XMP_ID):]
             try:
-                cleaned = clean_xmp(packet)
+                cleaned = clean_xmp(packet, names)
             except XmpUnsafe:
                 changed = True
                 continue
             if cleaned is not packet:
                 data = XMP_ID + cleaned
                 changed = True
+        if marker == 0xED and data.startswith(_PS_ID):
+            photoshop.append((len(out), marker, data))
         seg = _segment(marker, data)
         held += len(seg)
         if held > MAX_HEADER:
             raise StripError("the JPEG header is too large")
         out.append(seg)
+    for place, marker, data in photoshop:
+        spans = _resource_spans(io.BytesIO(data), len(_PS_ID), len(data) - len(_PS_ID), names)
+        if spans:
+            out[place] = _segment(marker, _blank(data, spans))
+            changed = True
     if not changed:
         return None
     return b"".join(out), pos
@@ -274,10 +374,10 @@ def _fit(packet: bytes, length: int) -> bytes:
     return packet + pad
 
 
-def _clean_fixed(packet: bytes) -> Optional[bytes]:
+def _clean_fixed(packet: bytes, names: Optional[Set[str]] = None) -> Optional[bytes]:
     """None if the packet has no people data, else a replacement of exactly the same length."""
     try:
-        cleaned = clean_xmp(packet)
+        cleaned = clean_xmp(packet, names)
     except XmpUnsafe:
         cleaned = _BLANK_XMP
     if cleaned is packet:
@@ -353,6 +453,8 @@ def _plan_tiff(f: IO[bytes], total: int) -> List[Patch]:
     patches: List[Patch] = []
     seen: Set[int] = set()
     held = 0
+    names: Set[str] = set()
+    iptc: List[Tuple[int, int, int]] = []  # (tag, offset, bytes): looked at once the names are known
     while off and off not in seen and len(seen) < MAX_IFDS:
         seen.add(off)
         if off + count_size > total:
@@ -367,6 +469,14 @@ def _plan_tiff(f: IO[bytes], total: int) -> List[Patch]:
         for i in range(n):
             entry = table[i * entry_size:(i + 1) * entry_size]
             tag, typ = struct.unpack(e + "HH", entry[:4])
+            if tag in (33723, 34377) and typ in (1, 4, 7):  # IPTC records; Photoshop resources
+                count = struct.unpack(off_fmt, entry[4:4 + inline])[0] * (4 if typ == 4 else 1)
+                voff = struct.unpack(off_fmt, entry[4 + inline:4 + 2 * inline])[0]
+                if count > inline:
+                    if voff + count > total:
+                        raise StripError("the TIFF is cut short or damaged")
+                    iptc.append((tag, voff, count))
+                continue
             if tag != 700 or typ not in (1, 2, 6, 7):  # XMP is stored as bytes
                 continue
             count = struct.unpack(off_fmt, entry[4:4 + inline])[0]
@@ -379,10 +489,20 @@ def _plan_tiff(f: IO[bytes], total: int) -> List[Patch]:
             if count > MAX_HEADER or held > MAX_HEADER:
                 raise StripError("the TIFF's XMP is too large")
             f.seek(voff)
-            fixed = _clean_fixed(f.read(count))
+            fixed = _clean_fixed(f.read(count), names)
             if fixed is not None:
                 patches.append((voff, fixed))
         off = nxt
+    for tag, voff, count in iptc:
+        if tag == 34377:
+            spans = _resource_spans(f, voff, count, names)
+        else:
+            if count > MAX_IIM:
+                raise StripError("the IPTC block is too large")
+            f.seek(voff)
+            spans = _iim_spans(f.read(count), voff, names)
+        for at, ln in spans:
+            patches.append((at, b" " * ln))
     return sorted(set(patches))
 
 

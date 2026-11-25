@@ -426,5 +426,157 @@ class PngTiff(Base):
             strip.open_for_upload(path)
 
 
+# ------------------------------------------------------------------ IPTC keywords
+
+
+def iim(*records) -> bytes:
+    """IIM records: (record, dataset, bytes) tuples."""
+    return b"".join(b"\x1c" + bytes([r, d]) + struct.pack(">H", len(t)) + t for r, d, t in records)
+
+
+def kw(text: str, encoding="utf-8"):
+    return (2, 25, text.encode(encoding))
+
+
+def resources(iim_bytes: bytes) -> bytes:
+    """Photoshop image resources: an unrelated one, then the IPTC one (0x0404)."""
+    def res(rid, data, name=b""):
+        pn = bytes([len(name)]) + name
+        pn += b"\x00" * (len(pn) & 1)
+        return b"8BIM" + struct.pack(">H", rid) + pn + struct.pack(">I", len(data)) + data + b"\x00" * (len(data) & 1)
+    return res(0x03ED, b"\x00" * 7, b"ab") + res(0x0404, iim_bytes)
+
+
+def app13(iim_bytes: bytes) -> bytes:
+    return seg(0xED, strip._PS_ID + resources(iim_bytes))
+
+
+def make_tiff_iptc(path, packet, tag, blob, endian="<"):
+    """A classic TIFF: width, an optional XMP tag (700) and one IPTC (33723) or Photoshop (34377) tag."""
+    e = endian
+    items = ([(700, packet)] if packet is not None else []) + [(tag, blob)]
+    count = 1 + len(items)
+    off = 8 + 2 + count * 12 + 4
+    entries, body = [struct.pack(e + "HHII", 256, 4, 1, 4)], b""
+    for t, data in items:
+        entries.append(struct.pack(e + "HHII", t, 7, len(data), off + len(body)))
+        body += data
+    ifd = struct.pack(e + "H", count) + b"".join(entries) + struct.pack(e + "I", 0)
+    head = (b"II" if e == "<" else b"MM") + struct.pack(e + "HI", 42, 8)
+    Path(path).write_bytes(head + ifd + body)
+    return Path(path)
+
+
+class IptcKeywords(Base):
+    PEOPLE = xmp(KEEP + REGIONS)  # the person is "Alice Example"
+    RECORDS = (kw("Alice Example"), kw("Beach"), kw("People|Bob"), kw("alice example"),
+               (2, 120, b"Alice Example at the beach"))
+
+    def jpeg_with(self, iim_bytes, xmp_first=True, name="k.jpg", packet=None):
+        x = seg(0xE1, strip.XMP_ID + (self.PEOPLE if packet is None else packet))
+        return self.jpeg([x, app13(iim_bytes)] if xmp_first else [app13(iim_bytes), x], name=name)
+
+    def sent(self, path):
+        with strip.open_for_upload(path) as up:
+            return read_all(up), up.size, up.changed
+
+    def test_person_keywords_are_blanked_whichever_comes_first_and_others_kept(self):
+        for first in (True, False):
+            with self.subTest(xmp_first=first):
+                path = self.jpeg_with(iim(*self.RECORDS), first, name=f"a{first}.jpg")
+                out, size, changed = self.sent(path)
+                self.assertTrue(changed)
+                self.assertEqual(size, len(out))
+                self.assertNotIn(b"Bob", out)
+                self.assertNotIn(b"Alice Example\x1c", out)  # no keyword copy is left
+                self.assertEqual(out.count(b"Alice Example"), 1)  # only the caption's
+                self.assertIn(b"Beach", out)
+                self.assertIn(b"Alice Example at the beach", out)  # a caption is not a keyword
+
+    def test_the_blanked_record_keeps_its_length(self):
+        out, _, _ = self.sent(self.jpeg_with(iim(*self.RECORDS)))
+        j = out.index(b"\x1c\x02\x19")
+        self.assertEqual(out[j:j + 18], b"\x1c\x02\x19\x00\x0d" + b" " * 13)
+
+    def test_a_name_that_xmp_doesnt_call_a_person_is_kept(self):
+        path = self.jpeg_with(iim(kw("Alice Example"), kw("Beach")), packet=xmp(KEEP))
+        out, _, changed = self.sent(path)
+        self.assertFalse(changed)
+        self.assertEqual(out, path.read_bytes())
+
+    def test_a_people_branch_keyword_goes_even_without_xmp(self):
+        path = self.jpeg([app13(iim(kw("People|Bob"), kw("Beach")))], name="p.jpg")
+        out, _, changed = self.sent(path)
+        self.assertTrue(changed)
+        self.assertNotIn(b"Bob", out)
+        self.assertIn(b"Beach", out)
+
+    def test_latin1_and_utf8_spellings_of_a_name_both_match(self):
+        packet = xmp(KEEP + REGIONS.replace("Alice Example", "Zoë Muller"))
+        records = iim(kw("Zoë MULLER", "latin-1"), kw("Zoë Muller", "utf-8"), kw("Beach"))
+        out, _, changed = self.sent(self.jpeg_with(records, packet=packet))
+        self.assertTrue(changed)
+        tail = out[out.index(b"8BIM"):]
+        self.assertNotIn("Zoë".encode("latin-1"), tail)
+        self.assertNotIn("Zoë".encode("utf-8"), tail)
+        self.assertIn(b"Beach", tail)
+
+    def test_long_form_lengths_and_trailing_padding_are_walked(self):
+        long_record = b"\x1c\x02\x19" + struct.pack(">H", 0x8002) + struct.pack(">H", 5) + b"Alice"
+        packet = xmp(KEEP + REGIONS.replace("Alice Example", "Alice"))
+        out, _, changed = self.sent(self.jpeg_with(iim(kw("Beach")) + long_record + b"\x00\x00", packet=packet))
+        self.assertTrue(changed)
+        tail = out[out.index(b"8BIM"):]
+        self.assertIn(b"Beach", tail)
+        self.assertNotIn(b"Alice", tail)
+
+    def test_a_damaged_iptc_block_raises(self):
+        for bad in (b"\x1c\x02\x19\x00\x50ab", b"junk" + iim(kw("x")), b"\x1c\x02"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(strip.StripError):
+                    strip.open_for_upload(self.jpeg_with(bad))
+
+    def test_a_cut_short_photoshop_resource_raises(self):
+        data = strip._PS_ID + resources(iim(kw("Beach")))[:-10]
+        with self.assertRaises(strip.StripError):
+            strip.open_for_upload(self.jpeg([seg(0xED, data)], name="c.jpg"))
+
+    def test_other_app13_segments_and_a_block_without_iptc_are_left_alone(self):
+        path = self.jpeg([seg(0xED, b"Adobe_CM\x00\x01"), seg(0xED, strip._PS_ID)], name="o.jpg")
+        out, _, changed = self.sent(path)
+        self.assertFalse(changed)
+        self.assertEqual(out, path.read_bytes())
+
+    def test_tiff_iptc_tag_and_photoshop_tag_are_blanked_in_place(self):
+        for tag, blob in ((33723, iim(*self.RECORDS)), (34377, resources(iim(*self.RECORDS)))):
+            for endian in ("<", ">"):
+                with self.subTest(tag=tag, endian=endian):
+                    path = make_tiff_iptc(self.dir / f"i{tag}{endian == '<'}.tif", self.PEOPLE, tag, blob, endian)
+                    original = path.read_bytes()
+                    out, size, changed = self.sent(path)
+                    self.assertTrue(changed)
+                    self.assertEqual((len(out), size), (len(original), len(original)))
+                    self.assertNotIn(b"Bob", out)
+                    self.assertEqual(out.count(b"Alice Example"), 1)  # only the caption's
+                    self.assertIn(b"Beach", out)
+                    self.assertEqual(path.read_bytes(), original)
+
+    def test_tiff_without_people_names_keeps_ordinary_keywords(self):
+        path = make_tiff_iptc(self.dir / "n.tif", xmp(KEEP), 33723, iim(kw("Alice Example"), kw("Beach")))
+        out, _, changed = self.sent(path)
+        self.assertFalse(changed)
+        self.assertEqual(out, path.read_bytes())
+
+    def test_a_cut_short_tiff_iptc_block_raises(self):
+        path = make_tiff_iptc(self.dir / "d.tif", self.PEOPLE, 33723, iim(kw("Beach"))[:-2])
+        with self.assertRaises(strip.StripError):
+            strip.open_for_upload(path)
+
+    def test_the_setting_off_leaves_iptc_alone(self):
+        path = self.jpeg_with(iim(*self.RECORDS))
+        with strip.open_for_upload(path, False) as up:
+            self.assertEqual(read_all(up), path.read_bytes())
+
+
 if __name__ == "__main__":
     unittest.main()

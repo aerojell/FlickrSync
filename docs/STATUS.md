@@ -17,7 +17,7 @@ Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: d
 ### Waiting on you
 - **Push** `f91d1a4`.
 - *(Done 24 Nov, not committed.)* `FOR-OTHER-APPS.md` 11.6 now says people-tag removal covers JPEG, PNG and TIFF and that IPTC keywords are not changed (a v1.6 clarification; no format change). `spec/v1/FOR-OTHER-APPS.md` is the same file.
-- **People data not covered by the removal:** IPTC keywords in a JPEG's Photoshop (APP13) segment or a TIFF's IPTC/Photoshop tags, and data after the end of the image. Documented in `strip.py` and decision #70. Say if you want these covered (safety rule 13).
+- *(Done 24 Nov, not committed.)* **IPTC keywords** that are a `People|` branch or match a person's name in the XMP are now blanked (decision #89). Still not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
 - *(Done 24 Nov, not committed.)* **Review finding 9** is fixed (decision #88): the codes now follow Flickr's upload documentation, and a failure reply with no code is capped like the other temporary ones. **Still to check on the real service** (read-only): that code 9 (*duplicate detected*, which carries the existing item's ID) behaves as documented; today it is a Problem, but it may be better treated as "already on Flickr".
 
 ### Built but not wired (owner step in brackets)
