@@ -1,6 +1,6 @@
 # Status
 
-**As of 24 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a done, 8b done, 8c to 8e to do); steps 9 and 10 are not started. **1,083 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `5043de0` (8b), not yet pushed (`origin/main` is at `82b359f`). Working tree clean.
+**As of 24 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a done, 8b done, 8c to 8e to do); steps 9 and 10 are not started. **1,083 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `7b23cff` (8b), not yet pushed (`origin/main` is at `82b359f`). Working tree clean.
 
 ## Next
 
@@ -97,7 +97,7 @@ Marked ✱ are new from step 8a.
 | Review 24 Nov | Nine findings: PNG/TIFF people tags, recovery, ledger lock, backups, engine hold; parallelism now probes up from 2 | `2584a09` `746cebe` | #84, #85 |
 | 8 plan | Step 8 in five parts | `2584a09` | #83 |
 | **8a** | `setupcheck.py`, `shared.SetupEcho`, `Matcher.dry_run` | `f91d1a4` | #86 |
-| **8b** | `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux desktop entry and systemd user service; takes effect at the next login; out-of-date detection and fix | `5043de0` | #90 |
+| **8b** | `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux desktop entry and systemd user service; takes effect at the next login; out-of-date detection and fix | `7b23cff` | #90 |
 
 State of the data formats: `state.db` format 5, `catalog.db` per `snapshot.sql`, spec v1.6.
 
