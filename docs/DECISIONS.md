@@ -701,3 +701,11 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Setup shows only the button on the system you are on** (no command, no copy button, no "turn off" command; Settings has the switch). The commands show for the other systems only.
 - **Fixed commands only:** none on Windows and macOS (a loaded LaunchAgent keeps running; the file just isn't loaded again), and `systemctl --user daemon-reload` / `enable [--now]` / `disable` on Linux. Never `disable --now`, so turning it off doesn't stop the running app. No input from the page (safety rule 4: only the start-at-login entry, plus `autostart.json`, is written).
 - **For 8c:** `run.py` accepts `--from-login`, calls `Autostart.record_login_start` once it is up, and a second instance that finds the single-instance lock held must exit with code **0**, or `Restart=on-failure` would loop.
+
+**91. Step 8c: single instance, start-up order, flags and start-up files** (24 Nov 2026; the user took the defaults).
+- **Single instance** by an OS-held lock file in the data folder, so a crash can't leave it stuck. A second launch opens the running copy's dashboard and exits with code 0 (required by #90's `Restart=on-failure`). The browser opens only on a manual start.
+- **Port (decided for step 9):** `localhost:8765` first, then the next free port up to 8774, published as `dashboard_url` and in `instance.json`.
+- **`--restore`, `--import` and `--install-heic` need FlickrSync closed** (they refuse while it runs and hold the lock). Reason: they replace the databases or the environment the running app is using. `--footprint`, `--backup-now`, `--new-computer-package` and the autostart flags may run beside it.
+- **The start-up files never create the Python environment** (safety rule 7: only "Install for me" or `--install-heic` does). `PLAN.md` said "creates ... on first use"; corrected.
+- **A re-launch after `restart_ready`** releases the lock first and starts the new process with an internal `--after-restart` flag that waits up to 30 s for the lock and opens no browser.
+- **The services come in through an injected factory** so 8c is testable before 8d writes `services.py`.

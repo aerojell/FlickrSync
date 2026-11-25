@@ -930,7 +930,7 @@ Summary of the savings built into the design. Each item is described in full in 
 
 **Install (once per computer).**
 1. `git clone <your repository address> Cedarwood`, e.g. into `Documents`. Without git, a zip of the repository unpacked to the same place works too.
-2. Double-click the start-up file. It checks for Python 3.10+, creates FlickrSync's own Python environment on first use (for HEIC support, Setup step 2), starts FlickrSync and opens the dashboard.
+2. Double-click the start-up file. It checks for Python 3.10+, uses FlickrSync's own Python environment if Setup step 2 has created one (the start-up file never creates it), starts FlickrSync and opens the dashboard.
 
 The one folder holds every app and the shared packages (`cedarwoodcommon`, `flickrcommon`, `flickrsync`, `organizer`, `localphotoapp`), so they're always at matching versions.
 
@@ -1019,9 +1019,10 @@ Start FlickrSync.cmd        Windows start-up file: checks for Python 3.10+, offe
 Start FlickrSync.command    macOS start-up file (same checks)
 start-flickrsync.sh         Linux start-up file (same checks)
 flickrsync/
-  __main__.py     startup, low priority, single instance, CLI flags
+  __main__.py     startup and shutdown order, CLI flags, the re-launch after restart_ready
+  instance.py     single-instance lock, instance.json, low process priority
                   (--import / --new-computer-package / --install-autostart [--systemd] / --uninstall-autostart / --install-heic /
-                   --backup-now / --restore latest|<file> / --footprint)
+                   --backup-now / --restore latest|<file> / --footprint / --from-login / --no-browser / --debug / --version)
   config.py       settings, per-user data folder, computer ID and name
   db.py           state.db + attached catalog.db; compact schema (folders, files, review, skip_archive,
                   events, state, upload_stats, daily rollups, activity_hours; catalog), codes and labels,
@@ -1177,7 +1178,14 @@ tests/            quick tests run by default (`python -m unittest discover -s te
 8. Setup checks, autostart, start-up files and the wiring of everything built so far (no HTTP; decision #83), in five parts with a review stop after each:
    - **8a:** `setupcheck.py`: Python and HEIC checks, FlickrSync's venv and the fixed "Install for me", the Google Drive test (items 1 to 7), path detection, the required-steps gate, the daily health check, the step 10 final check with its dry run
    - **8b:** `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux XDG and systemd user service, uninstall, out-of-date detection and fix; takes effect at the next login (decision #90); all outside effects injected
-   - **8c:** the three start-up files, `run.py` and `__main__.py` (low priority, single instance, log, `recovery.startup` before `Database`, format guard, all CLI flags, the re-launch after `restart_ready`)
+   - **8c:** the three start-up files, `run.py`, `__main__.py` and `instance.py` (decision #91). Built last, because the engine wiring they start is 8d:
+     - **Start-up order:** log, single-instance lock, low priority, `recovery.startup` (before the `Database`, with `Backups.before_migrate`), open the databases (a newer format stops the run with a message pointing to `--restore latest`), build the services through an injected factory (the real one is 8d's `services.py`), record a `--from-login` start (`Autostart.record_login_start`), run until Ctrl-C, SIGTERM or `restart_ready`.
+     - **Shutdown order:** stop the engine, `flush_ledger()`, the shutdown backup, `ActivityClock.close`, `Backups.close`, release the lock.
+     - **Single instance:** an OS-held file lock in the data folder (a crash can't leave a stale lock) and `instance.json` (pid, start time, dashboard address). A second launch opens the running copy's dashboard and exits with code 0. The browser opens only on a manual start, never for `--from-login`, `--no-browser` or a re-launch.
+     - **Re-launch after `restart_ready`:** the lock is released, then a new process starts with the internal `--after-restart` flag, which waits up to 30 s for the lock and opens no browser.
+     - **Flags:** the existing `--import`, `--new-computer-package`, `--install-autostart [--systemd]`, `--uninstall-autostart`, `--install-heic`, `--backup-now`, `--restore latest|<file>`, `--footprint`, plus `--from-login`, `--no-browser`, `--debug`, `--version`. `--restore`, `--import` and `--install-heic` need FlickrSync to be closed: they refuse with a message if it is running and hold the lock while they run. The others may run beside the app. `--install-autostart --systemd` starts the service now only when no copy is running.
+     - **Start-up files:** use the environment's Python from the data folder first (honouring `FLICKRSYNC_DATA`), else `py -3`, `python` or `python3`; check 3.10 or newer; if missing, print the install steps and wait (Windows offers the one fixed winget command after the user types `y`); then run `<python> run.py` with the arguments, pausing on a failure so the window stays readable. They never create the environment (rule 7).
+     - **Tests:** the lock (held, released, a killed child process releases it, a stale `instance.json`), every flag, each command's action with fakes, the exclusive commands refusing, start-up and shutdown order, second-launch and `--from-login` rules, the re-launch, the start-up files (text checks, plus real runs of the `.cmd` on Windows and of the `.sh` and `.command` files through Git Bash with `--version`, in a folder with spaces and accents), and a real `python run.py --version`.
    - **8d:** `services.py`: builds the real engine job list and hooks from the modules of steps 1 to 7 (scans, catalog, matcher, uploader, polls, backups, Drive backup and space, the estimate and `ActivityClock`, ledger flush, `finish_t`, `allowed`, `heavy=True`, `blocks_package` / `blocks_uploads`, the HEIC free-memory rule) and the plain methods the server will call
    - **8e:** an end-to-end test with the fake Flickr (start, upload, shut down, restart, no re-upload) and the safety, size-budget, footprint and soak tests
 9. Server + dashboard + local API (`localapi.py`) (all seven tabs: Overview, Folders, Review, Skipped, Backups, Settings, Setup; Computers card and estimate card), checked visually. Step 9 must follow the batch D review answers: only the lookup handler holds the `LookupCache` (with a test that an upload request right after a lookup sees fresh data); cache hits and already-known files cost no rate-limit budget, and `split_unknown` gets only the cache misses; a per-app, per-call `RateLimiter` sits in front of every endpoint; an ended change-feed call answers 200 with `{"cursor": <the cursor it sent>, "changes": []}`.

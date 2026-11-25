@@ -1080,3 +1080,19 @@ The same documents were also saved to the Flickr Uploader project.
 *Decision #90*
 
 **Result:** The 8b plan was agreed with four defaults (the entry runs the interpreter, `run.py` sets its own priority, nothing starts when it is turned on, a changed interpreter is *out of date* with a **Fix** button). The mockup (Setup step 9 on both Setup screens, and the Settings Startup card) now says it takes effect at the next sign-in. On the system you are on, step 9 shows only **Turn on** and its note, with no command, copy button or turn-off command; the other systems keep theirs. The published canvas was updated (versions 28 to 31). PLAN.md (*Running in the background*, the Settings Startup text, build order, Storage row for `autostart.json`), `MOCKUP.md` and decision #90 are updated. Then **8b was built**: `flickrsync/autostart.py` and `tests/test_autostart.py` (34 tests, including a real Windows Script Host run of the written `.vbs` from a folder with spaces and accents). Not committed.
+
+## R145 · Nov 24 · Open decisions listed; three scheduled before step 9
+
+**You said:** "are there any other decisions that needs to be discussed?", then "go with defaults", then "let's schedule discussing questions 6-8 and answer them before we start step 9"
+
+*Docs only*
+
+**Result:** Eight open decisions were listed. Five for step 8c were answered with the defaults (a lock file for a single instance, a second launch opens the running dashboard and exits 0, the browser opens only on a manual start, port 8765 with a fallback, `--restore`, `--import` and `--install-heic` refused while running). The 8c plan was written out but not yet approved or built. The other three (the duplicate code 9, the real-service check pass, a real Python 3.10 and macOS or Linux run) are now a **decision checkpoint before step 9** in STATUS.md. Not committed.
+
+## R146 · Nov 24 · Step 8c plan saved for the next session
+
+**You said:** "i need to end this session now. could we save the 8c plan and build it tomorrow?"
+
+*Decision #91 · Docs only*
+
+**Result:** The 8c plan is written into `PLAN.md` (the 8c build-order entry, the Files list with `instance.py` and the new flags, and the start-up-file sentence that wrongly said it creates the environment), decision #91, and STATUS.md. Nothing is built. Not committed.

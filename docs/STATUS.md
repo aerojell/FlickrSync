@@ -1,14 +1,15 @@
 # Status
 
-**As of 24 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a done, 8b done, 8c to 8e to do); steps 9 and 10 are not started. **1,083 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `7b23cff` (8b), not yet pushed (`origin/main` is at `82b359f`). Working tree clean.
+**As of 24 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a done, 8b done, 8c to 8e to do); steps 9 and 10 are not started. **1,083 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `a02a655`, pushed (`origin/main` is the same). The 8c plan is agreed in outline and waits for the user's go.
 
 ## Next
 
-1. **8c** start-up files, `run.py`, `__main__.py` and every CLI flag. It must accept `--from-login` and call `Autostart.record_login_start`, and a second instance that finds the single-instance lock held must exit with code 0 (decision #90).
+1. **8c (plan saved 24 Nov, build next session):** start-up files, `run.py`, `__main__.py`, `instance.py` and every CLI flag, as written in `PLAN.md` → *Build order* and decision #91. It must accept `--from-login` and call `Autostart.record_login_start`, and a second instance that finds the lock held must exit with code 0 (decision #90).
 2. *(8b `autostart.py` is built; see below.)*
 3. **8d `services.py`**: the real engine job list and hooks (the backlog below).
 4. **8e** end-to-end test with the fake Flickr, plus the slow tests.
-5. **Step 9** server, dashboard and local API. **Step 10** README, version, migrations.
+5. **Decision checkpoint before step 9 (scheduled by the user, 24 Nov):** discuss and answer three open questions first: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
+6. **Step 9** server, dashboard and local API (port 8765 first, then the next free port up to 8774, published as `dashboard_url`). **Step 10** README, version, migrations.
 
 Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: decision #83.
 
