@@ -1112,3 +1112,19 @@ The same documents were also saved to the Flickr Uploader project.
 *Decision #92*
 
 **Result:** Three real problems fixed (a status probe or a closing copy could make a real launch exit as "already running"; `--new-computer-package` could migrate the databases under a running copy, so it now needs FlickrSync closed) and five small ones (signals before start-up, a failed re-launch reported plainly, one command flag at a time, public `InstanceLock.held`, STATUS numbering). Seven tests added.
+
+## R149 · Nov 25 · Step 8d planned in three parts
+
+**You said:** "prepare plan for the next step", then "go"
+
+*Decision #93*
+
+**Result:** The 8d plan (object graph, jobs by group, hooks and pause rules, a review stop after each) is in `PLAN.md` and decision #93. 8d-1 built: see R150. Not committed.
+
+## R150 · Nov 25 · Step 8d-1 built: the object graph and the Services methods
+
+**You said:** "go"
+
+*Decision #93*
+
+**Result:** `flickrsync/services.py` builds every module of steps 1 to 7 and implements `start`, `stop`, `flush`, `shutdown_backup`, `close`, `import_package` and `new_computer_package`. A file named with `--import` is checked like any package but never deleted. Uploads pause with a plain reason when the login, the Drive folder or the shared folder is missing, or a newer major format is seen. The engine has no jobs or upload workers yet (8d-2). 23 tests added in `tests/test_services.py`; all 1,158 quick tests pass. Not committed.

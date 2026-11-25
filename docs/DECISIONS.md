@@ -714,3 +714,8 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **`--new-computer-package` needs FlickrSync closed** (it moves from the "beside the app" list of #91): opening the databases could migrate them under a running older copy. The dashboard makes the package while the app runs.
 - **A launch retries the lock for 0.6 s** and, if the holder has just gone, takes it, so a status probe or a copy that is closing can't make a real launch say "already running" and exit.
 - **Signals are caught from the moment the lock is taken**, so a SIGTERM during start-up still runs the shutdown order. A failed re-launch is logged and reported, never a traceback. Two command flags together are an error. `InstanceLock.held` is public.
+
+**93. Step 8d plan: `services.py` in three parts** (25 Nov 2026; the user said go).
+- **Split:** 8d-1 the object graph and the `Services` methods; 8d-2 the engine jobs by group; 8d-3 the hooks and pause rules. A review stop after each.
+- **Intervals** are named constants in `services.py`, taken from the plan; no new settings.
+- **Real-service checks** (code 9 duplicate, Drive process name, and the rest) stay on the decision checkpoint before step 9; 8d changes none of them.

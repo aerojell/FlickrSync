@@ -1,0 +1,246 @@
+"""Step 8d-1: the real services' object graph and the plain methods (no engine jobs yet)."""
+import argparse
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+import support  # noqa: F401  (makes the repository importable)
+
+from flickrsync import __main__ as M
+from flickrsync import backup, config, db, flickr, services as S
+
+NOW = 1_800_000_000
+NSID = "12345678@N00"
+
+
+class FakeClient:
+    def __init__(self, login, **kw):
+        self.login = login
+        self.kw = kw
+
+    def head_size(self, url):
+        return None
+
+
+class Base(unittest.TestCase):
+    login = True
+    drive = True
+    make_shared = True
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="fs-svc-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.data = self.tmp / "data"
+        self.data.mkdir()
+        self.now = NOW
+        ident = config.load_identity(self.data, NOW)
+        self.settings = config.Settings(self.data, ident.computer_id)
+        self.gdrive = self.tmp / "gdrive"
+        self.backups = backup.Backups(self.data, ident.computer_id, self.settings.get)
+        self.database = db.Database(self.data)
+        self.ctx = M.Context(self.data, NOW, ident, self.settings, self.database, self.backups, None,
+                             argparse.Namespace())
+        self.svc = None
+        self.addCleanup(self.cleanup)
+
+    def cleanup(self):
+        if self.svc is not None:
+            self.svc.stop()
+            self.svc.close()
+        self.backups.close()
+        self.database.close()
+
+    def configure(self):
+        """Apply the flags a test set (``self.drive`` and so on) before it builds the services."""
+        if self.drive:
+            self.settings.set("drive_location", str(self.gdrive), NOW)
+            if self.make_shared:
+                (self.gdrive / "FlickrSync" / "shared").mkdir(parents=True, exist_ok=True)
+        if self.login:
+            config.save_login(self.data, config.Login("key", "secret", "tok", "toksecret", NSID))
+
+    def build(self, **kw):
+        self.configure()
+        kw.setdefault("client_factory", FakeClient)
+        kw.setdefault("local_apps_root", self.tmp / "local-apps")
+        kw.setdefault("clock", lambda: self.now)
+        self.svc = S.RealServices(self.ctx, **kw)
+        return self.svc
+
+
+class TestGraph(Base):
+    def test_everything_is_built(self):
+        s = self.build()
+        for name in ("catalog", "matcher", "uploader", "claims", "ledger", "decisions", "peer_ledger", "heartbeats",
+                     "settings_sync", "snapshots", "packages", "importer", "remote_apps", "local_apps",
+                     "drive_space", "drive_backups", "engine", "activity", "estimator", "parallelism", "limiter"):
+            self.assertIsNotNone(getattr(s, name), name)
+        self.assertEqual(s.shared, self.gdrive / "FlickrSync" / "shared")
+        self.assertIsNone(s.engine.pause_reason())
+        self.assertIs(s.restart_ready, s.engine.restart_ready)
+        self.assertIsInstance(s, M.Services)
+
+    def test_client_gets_the_login_and_counts_calls(self):
+        s = self.build()
+        self.assertEqual(s.client.login.api_key, "key")
+        self.assertIs(s.uploader.client, s.client)
+        s.client.kw["on_call"]("flickr.people.getPhotos")
+        s.client.kw["on_call"]("flickr.people.getPhotos")
+        self.assertEqual(s.calls_hour(), 2)
+
+    def test_the_real_client_is_limited_to_the_allowlist(self):
+        s = self.build(client_factory=flickr.new_client)
+        self.assertIsNotNone(s.client)
+        self.assertEqual(set(flickr.ALLOWED), {"flickr.test.login", "flickr.people.getPhotos", flickr.UPLOAD})
+
+    def test_no_login_pauses(self):
+        self.login = False
+        s = self.build()
+        self.assertIsNone(s.client)
+        self.assertEqual(s.engine.pause_reason(), S.NO_LOGIN)
+
+    def test_login_later_rewires(self):
+        self.login = False
+        s = self.build()
+        config.save_login(self.data, config.Login("key", "secret", "tok", "toksecret", NSID))
+        s.rewire()
+        self.assertIsNotNone(s.client)
+        self.assertIs(s.uploader.client, s.client)
+        self.assertIsNone(s.engine.pause_reason())
+
+    def test_no_drive_location_pauses_and_builds_nothing_shared(self):
+        self.drive = False
+        s = self.build()
+        self.assertEqual(s.engine.pause_reason(), S.NO_DRIVE)
+        self.assertIsNone(s.uploader)
+        self.assertIsNone(s.packages)
+        self.assertIsNone(s.remote_apps)
+        s.flush()  # nothing to flush, and no error
+
+    def test_missing_shared_folder_pauses(self):
+        self.make_shared = False
+        s = self.build()
+        self.assertEqual(s.engine.pause_reason(), S.NO_SHARED)
+        self.assertIsNone(s.uploader)
+        (self.gdrive / "FlickrSync" / "shared").mkdir(parents=True)
+        s.rewire()
+        self.assertIsNotNone(s.uploader)
+        self.assertIsNone(s.engine.pause_reason())
+
+    def test_newer_major_format_pauses_uploads(self):
+        s = self.build()
+        s.note_newer_format("snapshot")
+        self.assertEqual(s.engine.pause_reason(), S.NEWER_FORMAT)
+        self.assertEqual(s.guard.sources(), ["snapshot"])
+        s.rewire()  # a rewire keeps it
+        self.assertEqual(s.engine.pause_reason(), S.NEWER_FORMAT)
+
+    def test_allowance_shrinks_with_use(self):
+        s = self.build()
+        self.assertGreater(s.allowance(NOW), 0)
+        self.assertEqual(s.budget_wait(NOW), 0)
+        for _ in range(3000):
+            s.client.kw["on_call"]("x")
+        self.assertEqual(s.budget_wait(NOW), S.BUDGET_WAIT_S)
+        self.assertFalse(s.api_room(2))
+
+    def test_matcher_hooks_have_nothing_to_say_without_the_shared_folder(self):
+        self.drive = False
+        s = self.build()
+        self.assertIsNone(s._peer_check(None))
+        self.assertIsNone(s._decision_check(b"x" * 20))
+        self.assertIsNone(s._head_size("https://x/y.jpg"))
+
+    def test_version_is_read(self):
+        self.assertEqual(self.build().version, (support.REPO / "VERSION").read_text().strip())
+
+    def test_build_function(self):
+        self.configure()
+        self.svc = S.build(self.ctx)
+        self.assertIsInstance(self.svc, S.RealServices)
+
+
+class TestLifecycle(Base):
+    def test_start_stop_flush_backup_close_in_order(self):
+        s = self.build()
+        s.start()
+        self.assertTrue(s.engine.running)
+        s.stop()
+        self.assertFalse(s.engine.running)
+        s.flush()
+        s.shutdown_backup()
+        s.close()
+        s.close()  # twice is fine
+        self.assertTrue(self.backups.backups())
+
+    def test_start_twice_is_an_error(self):
+        s = self.build()
+        s.start()
+        with self.assertRaises(RuntimeError):
+            s.start()
+
+    def test_start_announces_and_cleans_our_leftovers(self):
+        s = self.build()
+        s.work.mkdir()
+        (s.work / "old").mkdir()
+        (s.work / "old" / "x").write_bytes(b"1")
+        (s.work / "y").write_bytes(b"1")
+        (self.data / "backups").mkdir(exist_ok=True)
+        (self.data / "backups" / "~half").write_bytes(b"1")
+        s.start()
+        self.assertEqual(list(s.work.iterdir()), [])
+        self.assertFalse((self.data / "backups" / "~half").exists())
+        self.assertTrue((self.tmp / "local-apps" / "FlickrSync" / "app.json").is_file())
+
+    def test_stop_before_start_is_fine(self):
+        self.build().stop()
+
+    def test_a_failing_recovery_does_not_stop_the_start(self):
+        class Boom:
+            def catch_up(self, *a, **k):
+                raise RuntimeError("boom")
+        self.ctx.recovery = Boom()
+        s = self.build()
+        s.start()
+        self.assertTrue(s.engine.running)
+
+    def test_recovery_catch_up_gets_the_shared_folder_and_account(self):
+        seen = {}
+
+        class Rec:
+            def catch_up(self, database, **k):
+                seen.update(k)
+        self.ctx.recovery = Rec()
+        s = self.build()
+        s.start()
+        self.assertEqual(seen["shared"], s.shared)
+        self.assertEqual(seen["account_nsid"], NSID)
+        self.assertIs(seen["snapshots"], s.snapshots)
+
+
+class TestCommands(Base):
+    def test_package_needs_a_read_library(self):
+        self.assertIn("hasn't read", self.build().new_computer_package())
+
+    def test_package_without_drive(self):
+        self.drive = False
+        self.assertEqual(self.build().new_computer_package(), S.NO_DRIVE)
+        self.assertEqual(self.svc.import_package(None), S.NO_DRIVE)
+
+    def test_package_without_login(self):
+        self.login = False
+        self.assertEqual(self.build().new_computer_package(), S.NO_LOGIN)
+        self.assertEqual(self.svc.import_package(None), S.NO_LOGIN)
+
+    def test_import_with_nothing_found(self):
+        self.assertIn("No new-computer package", self.build().import_package(None))
+
+    def test_import_of_a_bad_file_says_so(self):
+        bad = self.tmp / "bad.zip"
+        bad.write_bytes(b"not a zip")
+        self.assertIn("could not be imported", self.build().import_package(str(bad)))
+
+
+if __name__ == "__main__":
+    unittest.main()

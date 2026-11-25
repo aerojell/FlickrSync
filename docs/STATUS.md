@@ -1,11 +1,11 @@
 # Status
 
-**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; **8c built and reviewed, waiting for your commit**; 8d and 8e to do); steps 9 and 10 are not started. **1,135 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `062ddcd`.
+**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; 8c committed; **8d-1 built, waiting for your review**; 8d-2, 8d-3 and 8e to do); steps 9 and 10 are not started. **1,158 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `062ddcd`.
 
 ## Next
 
-1. **Review 8c** (built 25 Nov, not committed): `run.py`, `flickrsync/__main__.py`, `flickrsync/instance.py`, the three start-up files and `tests/test_run.py`.
-2. **8d `services.py`**: the real engine job list and hooks (the backlog below). It must provide `services.build(context)` returning an object with the `Services` methods in `__main__.py` (`start`, `stop`, `flush`, `shutdown_backup`, `close`, `import_package`, `new_computer_package`, `dashboard_url`, `restart_ready`). Until then `python run.py` stops with "services aren't built yet".
+1. **Review 8d-1** (built 25 Nov, not committed): `flickrsync/services.py` and `tests/test_services.py`. It builds the object graph and the `Services` methods; `rewire()` rebuilds what depends on the login or `drive_location`; uploads pause with a reason when the login, the Drive folder or the shared folder is missing, or a newer major format is seen (`note_newer_format`). The engine has no jobs or upload workers yet.
+2. **8d-2 then 8d-3** (decision #93): the engine jobs by group, then the hooks and pause rules (the backlog below). It must provide `services.build(context)` returning an object with the `Services` methods in `__main__.py` (`start`, `stop`, `flush`, `shutdown_backup`, `close`, `import_package`, `new_computer_package`, `dashboard_url`, `restart_ready`). Until then `python run.py` stops with "services aren't built yet".
 3. **8e** end-to-end test with the fake Flickr, plus the slow tests.
 4. **Decision checkpoint before step 9 (scheduled by the user, 24 Nov):** discuss and answer three open questions first: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
 5. **Step 9** server, dashboard and local API (port 8765 first, then the next free port up to 8774, published as `dashboard_url`). **Step 10** README, version, migrations.
