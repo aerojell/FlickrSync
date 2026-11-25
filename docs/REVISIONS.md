@@ -1157,3 +1157,9 @@ The same documents were also saved to the Flickr Uploader project.
 **You said:** "update all documentation"
 
 **Result:** `STATUS.md`: the next-steps list is renumbered; the old "built but not wired" backlog is now "wired in step 8, waiting for the end-to-end test" (with what is left on purpose for step 9); the slow-test note points to 8e. `CLAUDE.md`: the planned code layout lists `services.py`, `jobs.py` and `instance.py`. `PLAN.md`, `DECISIONS.md` (#93 to #95) and `REVISIONS.md` were already current. Docs only. Not committed.
+
+## R155 · Nov 25 · Stale status entries cleared
+
+**You said:** "please clear the stale entries"
+
+**Result:** `STATUS.md` no longer lists "Push `f91d1a4`" (it was pushed long ago; only the four newest commits are unpushed) or the 24 Nov items marked "not committed" (all committed). What is still open from them (IPTC gaps, the code 9 check) is kept under *Known gaps in finished work*. Docs only. Not committed.

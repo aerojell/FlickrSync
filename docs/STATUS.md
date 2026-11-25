@@ -14,10 +14,11 @@
 ## Outstanding issues
 
 ### Waiting on you
-- **Push** `f91d1a4`.
-- *(Done 24 Nov, not committed.)* `FOR-OTHER-APPS.md` 11.6 now says people-tag removal covers JPEG, PNG and TIFF and that IPTC keywords are not changed (a v1.6 clarification; no format change). `spec/v1/FOR-OTHER-APPS.md` is the same file.
-- *(Done 24 Nov, not committed.)* **IPTC keywords** that are a `People|` branch or match a person's name in the XMP are now blanked (decision #89). Still not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
-- *(Done 24 Nov, not committed.)* **Review finding 9** is fixed (decision #88): the codes now follow Flickr's upload documentation, and a failure reply with no code is capped like the other temporary ones. **Still to check on the real service** (read-only): that code 9 (*duplicate detected*, which carries the existing item's ID) behaves as documented; today it is a Problem, but it may be better treated as "already on Flickr".
+- **Push:** `origin/main` is 4 commits behind (`5a1ee62` to `e39bcc3`: steps 8d-1 to 8d-3). Everything older is pushed.
+
+### Known gaps in finished work
+- **IPTC keywords (decision #89):** keywords that are a `People|` branch or match a person's name in the XMP are blanked. Still not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
+- **Flickr code 9, *duplicate detected* (decision #88, #95):** it is a Problem for now. It carries the existing item's ID, so it may be better treated as "already on Flickr"; that needs one read-only check on the real service, which is part of the real-service check pass before step 9.
 
 ### Wired in step 8, waiting for the end-to-end test (8e)
 Everything built in steps 1 to 7 is now called by `services.py` and `jobs.py` (decisions #93 to #95): start-up and shutdown order, the engine's 23 jobs, the upload step, the pause reasons (login, Drive folder, shared folder, newer major format, recovery, full Drive, unreachable shared folder, cloned computer ID), the other apps' exchange rule, the HEIC 1 GB rule, the shared drive lists, fingerprint reuse, and the re-launch after `Engine.restart_ready` (8c). The pieces are tested through the real services with a fake Flickr; **8e** adds the full run (start, upload, shut down, restart, no re-upload) and the slow tests.
