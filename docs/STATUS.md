@@ -1,11 +1,11 @@
 # Status
 
-**As of 24 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a done, 8b to 8e to do); steps 9 and 10 are not started. **1,031 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `f91d1a4` (8a), **not yet pushed** (`origin/main` is at `746cebe`). Working tree clean.
+**As of 24 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a done, 8b done, 8c to 8e to do); steps 9 and 10 are not started. **1,083 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `5043de0` (8b), not yet pushed (`origin/main` is at `82b359f`). Working tree clean.
 
 ## Next
 
-1. **8b `autostart.py`**: Windows `.vbs`, macOS LaunchAgent, Linux XDG and systemd user service, uninstall, stale-entry detection.
-2. **8c** start-up files, `run.py`, `__main__.py` and every CLI flag.
+1. **8c** start-up files, `run.py`, `__main__.py` and every CLI flag. It must accept `--from-login` and call `Autostart.record_login_start`, and a second instance that finds the single-instance lock held must exit with code 0 (decision #90).
+2. *(8b `autostart.py` is built; see below.)*
 3. **8d `services.py`**: the real engine job list and hooks (the backlog below).
 4. **8e** end-to-end test with the fake Flickr, plus the slow tests.
 5. **Step 9** server, dashboard and local API. **Step 10** README, version, migrations.
@@ -57,6 +57,7 @@ Every module below works and is tested alone; nothing calls it yet.
 ### Verify against the real services (read-only; never modify the Flickr account)
 Marked ✱ are new from step 8a.
 - ✱ How Google Drive for desktop marks online-only files (Windows file attributes, macOS dataless flag) and whether `shared` can be set to offline by hand. The Drive test relies on both.
+- ✱ Start at login on real systems: sign out and in on Windows (the `.vbs` was run for real here, but not from the Startup folder), and on macOS and Linux (only the file texts are tested). Check the Task Manager › Startup apps entry on Windows, that a LaunchAgent with `RunAtLoad` starts at the next login, and that the systemd user service works with and without `loginctl enable-linger`.
 - ✱ The Drive process name (`GoogleDriveFS.exe`, `Google Drive`) and the volume label ("Google Drive") used to find the drive.
 - ✱ `python -m venv` and `pillow-heif` wheels for this Python, and `winget install Python.Python.3.14`.
 - `url_o` HEAD sizes equal the original's size; how deep `people.getPhotos` pages before a cap; how quickly a new upload appears in the listing and in machine-tag searches; whether a deleted item leaves the listing at once (tombstones rely on it).
@@ -96,6 +97,7 @@ Marked ✱ are new from step 8a.
 | Review 24 Nov | Nine findings: PNG/TIFF people tags, recovery, ledger lock, backups, engine hold; parallelism now probes up from 2 | `2584a09` `746cebe` | #84, #85 |
 | 8 plan | Step 8 in five parts | `2584a09` | #83 |
 | **8a** | `setupcheck.py`, `shared.SetupEcho`, `Matcher.dry_run` | `f91d1a4` | #86 |
+| **8b** | `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux desktop entry and systemd user service; takes effect at the next login; out-of-date detection and fix | `5043de0` | #90 |
 
 State of the data formats: `state.db` format 5, `catalog.db` per `snapshot.sql`, spec v1.6.
 

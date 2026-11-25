@@ -811,6 +811,7 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | HEAD size results (`head_sizes` in `state.db`) | ~0.4 MB (measured at 20,000 rows) | 20,000 rows | One row per Flickr item whose original size was looked up (ID, size). The oldest rows go first. An original never changes, because FlickrSync never edits and nothing else may replace it, so a row stays right |
 | Memory restarts (`memory-restarts.json`) | < 1 KB | 3 entries | The last three restart times with the MB at each; replaced in one step, never appended; entries older than 24 hours are ignored |
 | Setup state (`setup.json`) | < 5 KB | (fixed) | Which path was chosen, the last Google Drive test (each check with its time), the last final check and the last health check. (The chosen Drive location is the `drive_location` setting; each step's state is worked out when asked, not stored.) Replaced in one step, never appended; echo tokens are never stored here |
+| Start-at-login state (`autostart.json`) | < 1 KB | (fixed) | Whether the app has started from the start-at-login entry since it was turned on, so Settings can say "On" instead of "On · from your next sign-in". Deleted whenever the entry is turned on or off |
 | Drive space notes (`drive-space.json`) | < 2 KB | 1 file | The last Google Drive space check, when a write was last refused, and one total per day for 30 days; replaced in one step, never appended. Not in backups |
 | Last good settings (`settings.last-good.json`) | < 20 KB | (fixed) | A copy of `settings.json` written at every save, replaced in one step, never appended. Not in backups (it is derived) |
 | Recovery state (`recovery.json`) | < 2 KB | 1 file | Written only after a restore: what was done, and which catch-up steps are still to do. Deleted when the user closes the banner and nothing is left to do |
@@ -914,7 +915,7 @@ Summary of the savings built into the design. Each item is described in full in 
   - A **Shared** or **This computer** tag next to every setting
   - **Your other photo apps:** each app found (Google Drive or this computer), what FlickrSync used from it (deletions, edits, moves, local deletions, fingerprints reused, drive it's busy with) and when last checked, with links to its dashboard
   - A link to the Backups tab
-  - **Startup:** shows the detected system with an on/off switch worded for it ("sign in to Windows", "log in to this Mac", "start automatically"), where the start-at-login entry is installed and where the data folder is. On Linux it also offers a choice between starting with the desktop session and running as a background service. macOS shows a hint about allowing drive and Pictures access
+  - **Startup:** shows the detected system with an on/off switch worded for it ("sign in to Windows", "log in to this Mac", "start automatically"), where the start-at-login entry is installed and where the data folder is, and a line saying it starts at your next sign-in (FlickrSync is already running, so turning it on opens no second copy). It shows **Out of date** with a **Fix** button when the entry points at a folder that moved. On Linux it also offers a choice between starting with the desktop session and running as a background service. macOS shows a hint about allowing drive and Pictures access
 - **Setup:** the ten-step checklist above, with a progress count in the tab label (e.g. "7/10").
 - **Tab order:** Overview · Folders · Review (count) · Skipped · Backups · Settings · Setup (progress).
 - **Lean updates:**
@@ -941,7 +942,7 @@ The one folder holds every app and the shared packages (`cedarwoodcommon`, `flic
 3. Run the start-up file again.
 - **Database changes on update:** if a new version changes the database layout, FlickrSync makes a backup first (already in *Backups and recovery*), then migrates. Migrations only move forward.
 - **Going back:** `git checkout <version>` and restart. If the newer version had already migrated the databases, the older version refuses to open them and offers the pre-update backup (**Backups › Restore…**) instead of guessing.
-- **The start-up-at-login entry** points at the start-up file in the cloned folder, so it keeps working after `git pull`. Moving the folder means turning start at login off and on again; Settings detects a stale entry and offers to fix it.
+- **The start-up-at-login entry** points at the start-up file in the cloned folder, so it keeps working after `git pull`. Moving the folder makes the entry *out of date*; Settings detects that and offers **Fix**, which rewrites it (see *Running in the background*).
 
 **Versions across computers.**
 - **Version number:** a single version for the whole repository (e.g. `1.3.0`), plus the git commit when available. Shown in Settings ("Version 1.3.0 (a1b2c3d)") and for each computer on the Computers card. Each heartbeat already carries it. The number is read from the `VERSION` file (and the commit from the repository, if there is one); **FlickrSync never checks for updates over the network.**
@@ -955,16 +956,22 @@ The one folder holds every app and the shared packages (`cedarwoodcommon`, `flic
 
 ## Running in the background
 
-Turned on from Setup step 9 (the **Turn on** button) or with the command below. Each entry starts FlickrSync with no window, at low priority, using FlickrSync's own Python environment when HEIC support is installed (otherwise the system Python). `--uninstall-autostart` removes it.
+Turned on from Setup step 9 (the **Turn on** button), from the Startup switch on Settings, or with the command below. Each entry runs the interpreter directly, `<python> <code folder>/run.py --from-login`, with no window: FlickrSync's own Python environment when HEIC support is installed, otherwise the system Python (`pythonw` on Windows). `run.py` lowers its own priority on every system (step 8c). `--uninstall-autostart` removes the entry.
+
+- **It takes effect at the next sign-in or log-in.** Turning it on never starts anything: FlickrSync is already running, so no second copy opens. Turning it off leaves the running app alone. The one exception is a Linux command-line install with no desktop, which starts the service now only if FlickrSync isn't already running (decision #90).
+- **Every file we write carries a marker line** with the code folder and interpreter it was made for (`FlickrSync autostart v1 code=… python=…`). A file at our path without the marker is someone else's: it is never overwritten or removed, and Settings says another file is in the way.
+- **Out of date.** The entry is *out of date* when the marker's code folder no longer exists, or its interpreter is missing or is no longer the one FlickrSync would use now (for example after HEIC support is installed). Settings and Setup then show **Out of date** with a **Fix** button, which rewrites our own file; nothing else changes.
+- **On, from next sign-in.** The status reads "On · from your next sign-in" until FlickrSync has started once from the entry (`--from-login`, recorded in the data folder), then plain "On".
+- **Only fixed commands run:** none on Windows or macOS (removing the file is enough; a job already loaded keeps running, so turning it off never stops the app), and on Linux with systemd only `systemctl --user daemon-reload`, `enable` (with `--now` only when asked and FlickrSync isn't running) and `disable` (never `--now`). A failed command is reported plainly; the file stays right and takes effect at the next login.
 
 | System | Command | What it installs | Notes |
 |---|---|---|---|
 | Windows | `py run.py --install-autostart` | `FlickrSync.vbs` in `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`, starting `pythonw` (no console) at below-normal priority | Also visible and switchable in Task Manager › Startup apps. Log: `%APPDATA%\FlickrSync\flickrsync.log` |
 | macOS | `python3 run.py --install-autostart` | LaunchAgent `~/Library/LaunchAgents/com.flickrsync.agent.plist` with `RunAtLoad`, `ProcessType=Background`, low-priority I/O; loaded with `launchctl` | macOS asks once whether Python may access external drives and Pictures; Setup explains where to allow it in Privacy & Security if missed. Log: `~/Library/Application Support/FlickrSync/flickrsync.log` |
 | Linux (desktop) | `python3 run.py --install-autostart` | `~/.config/autostart/flickrsync.desktop`, started with `nice 10` | Starts with the desktop session, so USB drives auto-mounted under `/media/<you>` are visible. Log: `~/.config/flickrsync/flickrsync.log` |
-| Linux (no desktop) | `python3 run.py --install-autostart --systemd` | systemd **user** service `~/.config/systemd/user/flickrsync.service` (`Nice=10`, `IOSchedulingClass=idle`, `Restart=on-failure`), enabled with `systemctl --user enable --now` | For a home server or headless machine. Setup suggests `loginctl enable-linger` so it runs without anyone logged in. Drives must be mounted by the system (e.g. `/etc/fstab`), since no desktop auto-mounts them |
+| Linux (no desktop) | `python3 run.py --install-autostart --systemd` | systemd **user** service `~/.config/systemd/user/flickrsync.service` (`Nice=10`, `IOSchedulingClass=idle`, `Restart=on-failure`), enabled with `systemctl --user enable` (and started now only when FlickrSync isn't running) | For a home server or headless machine. Setup suggests `loginctl enable-linger` so it runs without anyone logged in. Drives must be mounted by the system (e.g. `/etc/fstab`), since no desktop auto-mounts them |
 
-The Setup tab detects the system it's running on and offers **Turn on** only for that one, while showing the commands for the other two.
+The Setup tab detects the system it's running on and shows only the **Turn on** button for that one (with a line saying it takes effect at the next sign-in, and no command to copy). It shows the commands, with **Copy command**, only for the other two systems. Settings shows the same wording.
 
 ## Files
 
@@ -1169,7 +1176,7 @@ tests/            quick tests run by default (`python -m unittest discover -s te
 7. Time estimate (`stats.py`) with its tests (decision #82)
 8. Setup checks, autostart, start-up files and the wiring of everything built so far (no HTTP; decision #83), in five parts with a review stop after each:
    - **8a:** `setupcheck.py`: Python and HEIC checks, FlickrSync's venv and the fixed "Install for me", the Google Drive test (items 1 to 7), path detection, the required-steps gate, the daily health check, the step 10 final check with its dry run
-   - **8b:** `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux XDG and systemd user service, uninstall, stale-entry detection
+   - **8b:** `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux XDG and systemd user service, uninstall, out-of-date detection and fix; takes effect at the next login (decision #90); all outside effects injected
    - **8c:** the three start-up files, `run.py` and `__main__.py` (low priority, single instance, log, `recovery.startup` before `Database`, format guard, all CLI flags, the re-launch after `restart_ready`)
    - **8d:** `services.py`: builds the real engine job list and hooks from the modules of steps 1 to 7 (scans, catalog, matcher, uploader, polls, backups, Drive backup and space, the estimate and `ActivityClock`, ledger flush, `finish_t`, `allowed`, `heavy=True`, `blocks_package` / `blocks_uploads`, the HEIC free-memory rule) and the plain methods the server will call
    - **8e:** an end-to-end test with the fake Flickr (start, upload, shut down, restart, no re-upload) and the safety, size-budget, footprint and soak tests

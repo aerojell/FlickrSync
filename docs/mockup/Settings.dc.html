@@ -282,6 +282,9 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         <input type="checkbox" checked style="width: 20px; height: 20px; margin-top: 2px; accent-color: #1F5BD8">
         <span>{{os.toggle}}<br><span style="color: #5B6472; font-size: 12px">{{os.how}}</span></span>
       </label>
+      <div style="display: flex; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #EAF1FD; color: #1D3F8F; font-size: 13px">
+        <span><strong>Starts at your next {{os.when}}.</strong> FlickrSync is already running now, so turning this on doesn't open a second copy. Turning it off keeps FlickrSync running until you close it. If you move the FlickrSync folder, this shows &ldquo;Out of date&rdquo; with a <strong>Fix</strong> button.</span>
+      </div>
 
       <sc-if value="{{os.isLinux}}" hint-placeholder-val="{{false}}">
         <fieldset style="margin: 0; padding: 12px 14px; border: 1px solid #E3E6EB; border-radius: 10px; display: flex; flex-direction: column; gap: 8px">
@@ -344,28 +347,28 @@ class Component extends DCLogic {
     const picked = (this.state && this.state.os) || thisOs;
     const systems = {
       win: {
-        label: 'Windows', system: 'Windows 11',
+        label: 'Windows', when: 'sign-in', system: 'Windows 11',
         toggle: 'Start FlickrSync in the background when I sign in to Windows',
         how: 'Runs without a window at below-normal priority. Also listed in Task Manager › Startup apps.',
-        status: 'On',
+        status: 'On · from your next sign-in',
         where: '%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\FlickrSync.vbs',
         data: '%APPDATA%\\FlickrSync',
         note: ''
       },
       mac: {
-        label: 'macOS', system: 'macOS',
+        label: 'macOS', when: 'log-in', system: 'macOS',
         toggle: 'Start FlickrSync in the background when I log in to this Mac',
         how: 'Runs as a background LaunchAgent with low-priority disk access.',
-        status: 'On',
+        status: 'On · from your next log-in',
         where: '~/Library/LaunchAgents/com.flickrsync.agent.plist',
         data: '~/Library/Application Support/FlickrSync',
         note: 'If FlickrSync can’t see an external drive or your Pictures folder, allow Python in System Settings › Privacy & Security › Files and Folders (or Full Disk Access).'
       },
       linux: {
-        label: 'Linux', system: 'Linux',
+        label: 'Linux', when: 'log-in', system: 'Linux',
         toggle: 'Start FlickrSync automatically',
         how: 'Runs at low priority (nice 10).',
-        status: 'On · starts with your desktop session',
+        status: 'On · from your next desktop log-in',
         where: '~/.config/autostart/flickrsync.desktop',
         data: '~/.config/flickrsync',
         note: 'Switching to the background service installs ~/.config/systemd/user/flickrsync.service and turns on lingering, which may ask for your password once.'

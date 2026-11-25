@@ -1072,3 +1072,11 @@ The same documents were also saved to the Flickr Uploader project.
 *Docs only*
 
 **Result:** Every entry from R52 and R65 onward that had a quote or "Yes" for a title now has a title saying what happened, and your own words are kept on a **You said:** line. Build entries show their commit hashes, decision numbers and test counts; docs-only entries are tagged. R0 to R36 now show the date with their time. The stale header ("no application code has been written") is replaced by the current state, a contents table, a list of the reviews and a list of spec versions. The long entries were not rewritten into a new shape: they keep their original **Result** text. New entries should follow the same pattern (title, **You said:**, a meta line, **Result:**). Not committed.
+
+## R144 · Nov 24 · Step 8b planned: start at login takes effect at the next login
+
+**You said:** "yes" (draft the 8b plan), then "for item 3, could we change the dashboard and specify that it'll be turn on at the next login?", "could i see the edited mockup?", and "go"
+
+*Decision #90*
+
+**Result:** The 8b plan was agreed with four defaults (the entry runs the interpreter, `run.py` sets its own priority, nothing starts when it is turned on, a changed interpreter is *out of date* with a **Fix** button). The mockup (Setup step 9 on both Setup screens, and the Settings Startup card) now says it takes effect at the next sign-in. On the system you are on, step 9 shows only **Turn on** and its note, with no command, copy button or turn-off command; the other systems keep theirs. The published canvas was updated (versions 28 to 31). PLAN.md (*Running in the background*, the Settings Startup text, build order, Storage row for `autostart.json`), `MOCKUP.md` and decision #90 are updated. Then **8b was built**: `flickrsync/autostart.py` and `tests/test_autostart.py` (34 tests, including a real Windows Script Host run of the written `.vbs` from a folder with spaces and accents). Not committed.

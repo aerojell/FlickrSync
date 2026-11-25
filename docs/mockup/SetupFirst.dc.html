@@ -207,7 +207,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s9" style="margin: 0; font-size: 16px; font-weight: 600">9. Start at login</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 600">Optional</span></div>
 
-        <div style="color: #4A5260">Runs FlickrSync in the background, with no window and at low priority, each time you sign in. Detected on this computer: <strong>{{detected}}</strong>.</div>
+        <div style="color: #4A5260">Runs FlickrSync in the background, with no window and at low priority, each time you sign in. <strong>Turning it on doesn't start anything now: FlickrSync is already running, and it starts by itself at your next {{os.when}}.</strong> Detected on this computer: <strong>{{detected}}</strong>.</div>
         <div role="group" aria-label="Operating system" style="display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; background: #EEF0F3; align-self: flex-start">
           <sc-for list="{{osTabs}}" as="t" hint-placeholder-count="3">
             <button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="font: inherit; font-size: 13px; font-weight: 600; padding: 8px 16px; min-height: 40px; border-radius: 8px; border: 0; cursor: pointer; background: {{t.bg}}; color: {{t.fg}}; box-shadow: {{t.shadow}}">{{t.label}}</button>
@@ -215,10 +215,13 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         </div>
         <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
           <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
-            <code style="flex: 1 1 320px; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 13px; background: #14171C; color: #E8EAED; padding: 12px 14px; border-radius: 8px">{{os.cmd}}</code>
-            <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Copy command</button>
+            <sc-if value="{{os.isOther}}" hint-placeholder-val="{{false}}">
+              <code style="flex: 1 1 320px; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 13px; background: #14171C; color: #E8EAED; padding: 12px 14px; border-radius: 8px">{{os.cmd}}</code>
+              <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Copy command</button>
+            </sc-if>
             <sc-if value="{{os.isThis}}" hint-placeholder-val="{{true}}">
               <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Turn on</button>
+              <span style="flex: 1 1 240px; color: #4A5260; font-size: 13px">Takes effect at your next {{os.when}}. After you press it, this step says: &ldquo;On. FlickrSync will start automatically at your next {{os.when}}.&rdquo;</span>
             </sc-if>
           </div>
           <dl style="margin: 0; display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 6px 16px; font-size: 13px">
@@ -226,7 +229,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
             <dt style="color: #5B6472">Installed at</dt><dd style="margin: 0; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all">{{os.where}}</dd>
             <dt style="color: #5B6472">Runs as</dt><dd style="margin: 0">{{os.runs}}</dd>
             <dt style="color: #5B6472">Logs</dt><dd style="margin: 0; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all">{{os.logs}}</dd>
-            <dt style="color: #5B6472">Turn off</dt><dd style="margin: 0"><code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 2px 6px; border-radius: 4px">{{os.off}}</code></dd>
+            <dt style="color: #5B6472; display: {{os.offShow}}">Turn off</dt><dd style="margin: 0; display: {{os.offShow}}"><code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 2px 6px; border-radius: 4px">{{os.off}}</code></dd>
           </dl>
           <div style="display: flex; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #F6F7F9; color: #3D4552; font-size: 13px">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
@@ -285,34 +288,34 @@ class Component extends DCLogic {
     const picked = (this.state && this.state.os) || thisOs;
     const systems = {
       win: {
-        label: 'Windows',
+        label: 'Windows', when: 'sign-in',
         cmd: 'py run.py --install-autostart',
         what: 'A small launcher in your Startup folder that starts FlickrSync with pythonw, so no console window appears.',
         where: '%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\FlickrSync.vbs',
         runs: 'Your Windows user, below-normal priority',
         logs: '%APPDATA%\\FlickrSync\\flickrsync.log',
         off: 'py run.py --uninstall-autostart',
-        note: 'Starts after you sign in, so drives you plug in later are picked up within 15 seconds. You can also turn it off in Task Manager › Startup apps.'
+        note: 'Takes effect at your next sign-in. Starts after you sign in, so drives you plug in later are picked up within 15 seconds. You can also turn it off in Task Manager › Startup apps.'
       },
       mac: {
-        label: 'macOS',
+        label: 'macOS', when: 'log-in',
         cmd: 'python3 run.py --install-autostart',
         what: 'A LaunchAgent that macOS starts at login, marked as a background process with low-priority disk access.',
         where: '~/Library/LaunchAgents/com.flickrsync.agent.plist',
         runs: 'Your Mac user, background priority (launchd)',
         logs: '~/Library/Application Support/FlickrSync/flickrsync.log',
         off: 'python3 run.py --uninstall-autostart',
-        note: 'The first time it reads an external drive or your Pictures folder, macOS asks whether Python may access it. Click Allow. If you missed it: System Settings › Privacy & Security › Files and Folders (or Full Disk Access).'
+        note: 'Takes effect at your next log-in. The first time it reads an external drive or your Pictures folder, macOS asks whether Python may access it. Click Allow. If you missed it: System Settings › Privacy & Security › Files and Folders (or Full Disk Access).'
       },
       linux: {
-        label: 'Linux',
+        label: 'Linux', when: 'log-in',
         cmd: 'python3 run.py --install-autostart',
         what: 'A desktop autostart entry that starts FlickrSync when you log in to your desktop session.',
         where: '~/.config/autostart/flickrsync.desktop',
         runs: 'Your user, nice 10 (low priority)',
         logs: '~/.config/flickrsync/flickrsync.log',
         off: 'python3 run.py --uninstall-autostart',
-        note: 'Starting with the desktop session means USB drives auto-mounted under /media/<you> are visible. For a computer with no desktop (e.g. a home server), add --systemd to install a systemd user service instead.'
+        note: 'Takes effect at your next log-in. Starting with the desktop session means USB drives auto-mounted under /media/<you> are visible. For a computer with no desktop (e.g. a home server), add --systemd to install a systemd user service instead.'
       }
     };
     const osTabs = Object.keys(systems).map((k) => {
@@ -325,7 +328,7 @@ class Component extends DCLogic {
         pick: () => this.setState({ os: k })
       };
     });
-    const os = { ...systems[picked], isThis: picked === thisOs };
+    const os = { ...systems[picked], isThis: picked === thisOs, isOther: picked !== thisOs, offShow: picked === thisOs ? 'none' : 'block' };
     const ok = { icon: '✓', color: '#16603C' };
     const wait = { icon: '…', color: '#7A4A00' };
     const no = { icon: '✕', color: '#B42318' };
