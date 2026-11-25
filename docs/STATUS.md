@@ -1,11 +1,11 @@
 # Status
 
-**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; 8c committed; **8d-1 built, waiting for your review**; 8d-2, 8d-3 and 8e to do); steps 9 and 10 are not started. **1,158 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `062ddcd`.
+**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is in progress** (8a, 8b done; 8c and 8d-1 committed; 8d-2, 8d-3 and 8e to do); steps 9 and 10 are not started. **1,158 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `5a1ee62`.
 
 ## Next
 
-1. **Review 8d-1** (built 25 Nov, not committed): `flickrsync/services.py` and `tests/test_services.py`. It builds the object graph and the `Services` methods; `rewire()` rebuilds what depends on the login or `drive_location`; uploads pause with a reason when the login, the Drive folder or the shared folder is missing, or a newer major format is seen (`note_newer_format`). The engine has no jobs or upload workers yet.
-2. **8d-2 then 8d-3** (decision #93): the engine jobs by group, then the hooks and pause rules (the backlog below). It must provide `services.build(context)` returning an object with the `Services` methods in `__main__.py` (`start`, `stop`, `flush`, `shutdown_backup`, `close`, `import_package`, `new_computer_package`, `dashboard_url`, `restart_ready`). Until then `python run.py` stops with "services aren't built yet".
+1. **8d-1 is done and committed** (25 Nov, `5a1ee62`): `flickrsync/services.py` and `tests/test_services.py`. It builds the object graph and the `Services` methods; `rewire()` rebuilds what depends on the login or `drive_location`; uploads pause with a reason when the login, the Drive folder or the shared folder is missing, or a newer major format is seen (`note_newer_format`). The engine has no jobs or upload workers yet.
+2. **8d-2 then 8d-3** (decision #93): the engine jobs by group, then the hooks and pause rules (the backlog below).
 3. **8e** end-to-end test with the fake Flickr, plus the slow tests.
 4. **Decision checkpoint before step 9 (scheduled by the user, 24 Nov):** discuss and answer three open questions first: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
 5. **Step 9** server, dashboard and local API (port 8765 first, then the next free port up to 8774, published as `dashboard_url`). **Step 10** README, version, migrations.
@@ -22,13 +22,11 @@ Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: d
 
 ### Built but not wired (owner step in brackets)
 Every module below works and is tested alone; nothing calls it yet.
-- **Start-up and shutdown [8c built the order; 8d the rest]:**
+- **Start-up and shutdown [8c built the order; 8d-1 built most of the rest]:**
   - *(Done in 8c: `recovery.startup` before `Database` with `Backups.before_migrate`; `log.setup`; `Backups.close()`; the lock; the shutdown order.)*
-  - `clean_temp()` at start-up.
-  - The format guard (a newer major format pauses uploads).
+  - *(Done in 8d-1: `clean_temp()` and the work folder at start-up; `Recovery.catch_up`; the shutdown backup, `flush_ledger()` and `ActivityClock.close` in the shutdown order.)*
+  - The format guard: `RealServices.note_newer_format()` pauses uploads, but nothing calls it yet (8d-2: the snapshot import and package paths).
   - Re-launching the process after `Engine.restart_ready`.
-  - The shutdown backup and the shutdown `flush_ledger()`.
-  - `ActivityClock.close` at shutdown.
 - **Engine jobs [8d]:**
   - Scans, `Catalog.refresh`, `Matcher.check_pending`, `Uploader.claim_next` / `settle` / `recover_interrupted`.
   - The polls: `Decisions`, `PeerLedger`, `RemoteApps`, `LocalApps`.
@@ -98,6 +96,7 @@ Marked ✱ are new from step 8a.
 | **8a** | `setupcheck.py`, `shared.SetupEcho`, `Matcher.dry_run` | `f91d1a4` | #86 |
 | **8b** | `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux desktop entry and systemd user service; takes effect at the next login; out-of-date detection and fix | `7b23cff` | #90 |
 | **8c** | `run.py`, `__main__.py`, `instance.py`, the three start-up files; single instance, start-up and shutdown order, every flag | `062ddcd` | #91, #92 |
+| **8d-1** | `services.py`: the object graph, `rewire()`, pauses for a missing login, Drive folder or shared folder, the `Services` methods | `5a1ee62` | #93 |
 
 State of the data formats: `state.db` format 5, `catalog.db` per `snapshot.sql`, spec v1.6.
 

@@ -1119,7 +1119,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 *Decision #93*
 
-**Result:** The 8d plan (object graph, jobs by group, hooks and pause rules, a review stop after each) is in `PLAN.md` and decision #93. 8d-1 built: see R150. Not committed.
+**Result:** The 8d plan (object graph, jobs by group, hooks and pause rules, a review stop after each) is in `PLAN.md` and decision #93. 8d-1 built: see R150.
 
 ## R150 · Nov 25 · Step 8d-1 built: the object graph and the Services methods
 
@@ -1127,4 +1127,10 @@ The same documents were also saved to the Flickr Uploader project.
 
 *Decision #93*
 
-**Result:** `flickrsync/services.py` builds every module of steps 1 to 7 and implements `start`, `stop`, `flush`, `shutdown_backup`, `close`, `import_package` and `new_computer_package`. A file named with `--import` is checked like any package but never deleted. Uploads pause with a plain reason when the login, the Drive folder or the shared folder is missing, or a newer major format is seen. The engine has no jobs or upload workers yet (8d-2). 23 tests added in `tests/test_services.py`; all 1,158 quick tests pass. Not committed.
+**Result:** `flickrsync/services.py` builds every module of steps 1 to 7 and implements `start`, `stop`, `flush`, `shutdown_backup`, `close`, `import_package` and `new_computer_package`. A file named with `--import` is checked like any package but never deleted. Uploads pause with a plain reason when the login, the Drive folder or the shared folder is missing, or a newer major format is seen. The engine has no jobs or upload workers yet (8d-2). 23 tests added in `tests/test_services.py`; all 1,158 quick tests pass. Committed as `5a1ee62`.
+
+## R151 · Nov 25 · Docs brought up to date after 8d-1
+
+**You said:** "commit", then "update status.md and other docs"
+
+**Result:** 8d-1 is committed as `5a1ee62`. STATUS.md now shows it as done (last commit, the progress table, the next-steps list and the backlog items it finished), and REVISIONS.md records the hash. Docs only. Not committed.
