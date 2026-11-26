@@ -1183,3 +1183,20 @@ The same documents were also saved to the Flickr Uploader project.
 **You said:** "update documentation"
 
 **Result:** `STATUS.md` gains one item for the real-service check pass (whether a quick rescan can miss a file added in the same second as the previous scan). Everything else for 8e and decision #97 was already recorded in `PLAN.md`, `DECISIONS.md` (#96, #97), `STATUS.md` and `REVISIONS.md` (R156, R157). Docs only. Not committed.
+
+## R159 · Nov 25 · Real-service checks: the test setup and group 1 built
+
+**You said:** "i have a test Flickr account I can use", "and a test Google drive as well", "let's start with group 1"
+
+*Decision #98*
+
+**Result:** The real-service check pass will run on a test Flickr account, a test Google Drive and a separate test data folder. `tools/realcheck.py` (outside the app) has the group 1 checks: `drive`, `versions`, `fs` and `wheels`, tried here on a scratch folder (nothing real was touched). Reports are saved as `realcheck-<command>.txt`, which Git ignores. Not committed.
+
+## R160 · Nov 26 · Google Drive findings: confirm "available offline" by tick box, find Drive by its real label
+
+**You said:** "let's go with option 1", then "go"
+
+*Decision #99*
+
+**Result:** The real-service checks showed that Windows can't tell online-only files from offline ones, and that Drive's volume label is the account's address, not "Google Drive". Setup step 3 now asks you to tick *I set shared to Available offline* (macOS still checks), and finds Drive by either label. Plan, Setup mockup (both versions), `setupcheck.py` and five tests are updated; `tools/realcheck.py` gained a read-only `drive` mode, `readtime`, and time-stamped reports. 1,211 quick tests pass. The Drive-space question is open. Not committed; the published mockup canvas is not updated yet.
+

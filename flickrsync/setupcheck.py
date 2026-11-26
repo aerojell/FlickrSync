@@ -60,6 +60,15 @@ class SetupState:
     drive_test: Optional[dict] = None
     final_check: Optional[dict] = None
     health: Optional[dict] = None  #: ``{"t": ..., "failed": [step numbers]}``
+    offline_ack: Optional[dict] = None  #: ``{"t": ..., "location": ...}``: the user said ``shared`` is Available offline
+
+    def shared_offline_confirmed(self, location: Optional[str]) -> bool:
+        """Did the user confirm it for this Google Drive location? A different location asks again."""
+        ack = self.offline_ack or {}
+        return bool(location) and ack.get("location") == str(location) and isinstance(ack.get("t"), int)
+
+    def confirm_shared_offline(self, now: int, location: str) -> None:
+        self.offline_ack = {"t": int(now), "location": str(location)}
 
     @classmethod
     def load(cls, data_dir: Path) -> "SetupState":
@@ -71,11 +80,12 @@ class SetupState:
             v = obj.get(key)
             return v if isinstance(v, dict) else None
         path = obj.get("path")
-        return cls(path if path in (FIRST, ANOTHER) else None, dic("drive_test"), dic("final_check"), dic("health"))
+        return cls(path if path in (FIRST, ANOTHER) else None, dic("drive_test"), dic("final_check"), dic("health"),
+                   dic("offline_ack"))
 
     def save(self, data_dir: Path) -> bool:
         rec: Dict[str, Any] = {"v": 1}
-        for key in ("path", "drive_test", "final_check", "health"):
+        for key in ("path", "drive_test", "final_check", "health", "offline_ack"):
             if getattr(self, key) is not None:
                 rec[key] = getattr(self, key)
         return files.write_json_if_changed(Path(data_dir) / SETUP_FILE, rec)
@@ -468,16 +478,22 @@ def drive_roots(platform: Optional[str] = None, *, isdir: Callable[[str], bool] 
                 letters: str = "DEFGHIJKLMNOPQRSTUVWXYZ") -> List[Path]:
     """Where Google Drive for desktop is mounted: the places to offer as the "Google Drive location".
 
-    Windows: a drive whose label is "Google Drive" (its ``My Drive`` folder when it has one). Note that asking a
-    drive for its label can wake a sleeping external drive; this runs only while Setup is open. macOS: the
+    Windows: a drive whose label starts with "Google Drive", or (as Drive for desktop labels it, checked on a real
+    computer) is the account's address followed by " - Google Drive", cut at 32 characters. The second form must hold a
+    ``My Drive`` folder. Two signed-in accounts give two places. The label holds the address, so it is never stored
+    or shown anywhere but this computer's Setup page. Note that asking a drive for its label can wake a sleeping
+    external drive; this runs only while Setup is open. macOS: the
     ``~/Library/CloudStorage/GoogleDrive-*`` folders. Linux has no official client, so nothing is guessed."""
     plat = platform or sys.platform
     out: List[Path] = []
     if plat.startswith("win"):
         for letter in letters:
             root = f"{letter}:\\"
-            if isdir(root) and label_of(root).lower().startswith("google drive"):
-                mine = os.path.join(root, "My Drive")
+            if not isdir(root):
+                continue
+            label = label_of(root).lower()
+            mine = os.path.join(root, "My Drive")
+            if label.startswith("google drive") or (" - google" in label and isdir(mine)):
                 out.append(Path(mine if isdir(mine) else root))
     elif plat == "darwin":
         base = (home or Path.home()) / "Library" / "CloudStorage"
@@ -582,9 +598,11 @@ def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequ
                    my_nsid: Optional[str] = None, echo_state: str = "idle", platform: Optional[str] = None,
                    running: Callable[[str], Optional[bool]] = process_running,
                    roots: Optional[Sequence[Path]] = None, cloud: Callable[[Path], str] = cloud_state,
-                   token: Callable[[], str] = lambda: secrets.token_hex(8)) -> DriveTestResult:
+                   token: Callable[[], str] = lambda: secrets.token_hex(8),
+                   offline_ack: bool = False) -> DriveTestResult:
     """The seven checks of Setup step 3. ``peers`` are the heartbeats read from ``shared/computers``,
-    ``echo_state`` is ``SetupEcho.observe``'s answer (only used on the *another* path)."""
+    ``echo_state`` is ``SetupEcho.observe``'s answer (only used on the *another* path); ``offline_ack`` is the user's
+    confirmation that ``shared`` is Available offline (``SetupState.shared_offline_confirmed``)."""
     plat = platform or sys.platform
     checks: List[Check] = []
 
@@ -613,19 +631,29 @@ def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequ
         (root / s).mkdir(exist_ok=True)
     add("folder", "FlickrSync folder found", OK, str(root) + (f" (made {', '.join(missing)})" if missing else ""))
 
-    # 3. stored the right way
+    # 3. stored the right way. Windows and Linux give no sign (checked on a real Drive: online-only files carry the
+    # same attributes as offline ones), so ``shared`` needs the user's confirmation there; macOS can be asked.
     notes: List[str] = []
     state = OK
-    shared_state = cloud(root / SHARED_DIR)
+    trusted = plat == "darwin"
+    shared_state = cloud(root / SHARED_DIR) if trusted else "unknown"
     if shared_state == "cloud":
         state = FAIL
         notes.append("shared is online-only: in Google Drive right-click the folder and choose Available offline")
+    elif shared_state == "unknown":
+        if offline_ack:
+            notes.append("you confirmed that shared is Available offline")
+        else:
+            state = FAIL
+            notes.append("set shared to Available offline (right-click the folder in Google Drive, Offline access, "
+                         "Available offline; FlickrSync can't check this here), then tick the box")
     for s in (BACKUPS_DIR, EXPORT_DIR, INDEX_DIR):
-        if cloud(root / s) == "local":
+        if trusted and cloud(root / s) == "local":
             state = WARN if state == OK else state
             notes.append(f"{s} is kept offline: in Google Drive choose Online only to save space")
-    add("storage", "Stored the right way", state,
-        "; ".join(notes) if notes else ("As expected." if shared_state != "unknown" else "FlickrSync can't tell on this system."))
+    if not trusted and state == OK:
+        notes.append("set backups, export and drive-index to Online only to save space (not checked here)")
+    add("storage", "Stored the right way", state, "; ".join(notes) if notes else "As expected.")
 
     # 4. can write and remove a file in each
     problems: List[str] = []

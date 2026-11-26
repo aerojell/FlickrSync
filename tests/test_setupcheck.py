@@ -321,6 +321,14 @@ class RootsTest(Tmp):
         got = SC.drive_roots("win32", isdir=lambda p: p in dirs, label_of=lambda r: labels.get(r, ""))
         self.assertEqual(got, [Path("G:\\My Drive")])
 
+    def test_windows_finds_a_drive_labelled_with_the_account_address(self):
+        # the label Drive for desktop really gives: the address, " - Google Drive", cut at 32 characters
+        label = "someone@example.com - Google..."
+        labels = {"G:\\": label, "H:\\": label, "E:\\": "Backup - Google photos"}
+        dirs = {"G:\\", "H:\\", "E:\\", "G:\\My Drive", "H:\\My Drive"}
+        got = SC.drive_roots("win32", isdir=lambda p: p in dirs, label_of=lambda r: labels.get(r, ""))
+        self.assertEqual(got, [Path("G:\\My Drive"), Path("H:\\My Drive")])  # two accounts, two places; E: has no My Drive
+
     def test_windows_without_a_my_drive_folder_uses_the_root(self):
         got = SC.drive_roots("win32", isdir=lambda p: p == "H:\\", label_of=lambda r: "Google Drive (H)")
         self.assertEqual(got, [Path("H:\\")])
@@ -384,7 +392,8 @@ class DriveTestBase(Tmp):
         self.loc = self.dir / "drive"
         self.loc.mkdir()
         SC.create_folders(self.loc)
-        self.kw = dict(path=FIRST, me="aaaaaa", running=lambda name: True, roots=[], cloud=lambda p: "unknown")
+        self.kw = dict(path=FIRST, me="aaaaaa", running=lambda name: True, roots=[], cloud=lambda p: "unknown",
+                       offline_ack=True)
 
     def run_test(self, **over):
         kw = dict(self.kw)
@@ -431,15 +440,41 @@ class DriveTestTest(DriveTestBase):
         self.assertTrue((self.loc / "FlickrSync" / "export").is_dir())
         self.assertIn("export", next(c.detail for c in res.checks if c.key == "folder"))
 
-    def test_shared_online_only_blocks_and_others_offline_only_warn(self):
-        res = self.run_test(cloud=lambda p: "cloud" if p.name == "shared" else "unknown")
+    def test_on_macos_shared_online_only_blocks_and_others_offline_only_warn(self):
+        res = self.run_test(platform="darwin", cloud=lambda p: "cloud" if p.name == "shared" else "unknown")
         self.assertEqual(self.state(res, "storage"), FAIL)
         self.assertIn("Available offline", res.detail())
-        res = self.run_test(cloud=lambda p: "local")
+        res = self.run_test(platform="darwin", cloud=lambda p: "local")
         self.assertEqual(self.state(res, "storage"), WARN)
         self.assertTrue(res.ok)  # a warning is not a blocker
-        res = self.run_test(cloud=lambda p: "cloud" if p.name != "shared" else "local")
+        res = self.run_test(platform="darwin", cloud=lambda p: "cloud" if p.name != "shared" else "local")
         self.assertEqual(self.state(res, "storage"), OK)
+
+    def test_on_windows_the_file_attributes_are_not_trusted_and_the_users_tick_decides(self):
+        # Drive for desktop on Windows marks nothing: even "cloud" answers are ignored
+        for answer in ("cloud", "local", "unknown"):
+            res = self.run_test(platform="win32", offline_ack=False, cloud=lambda p, a=answer: a)
+            self.assertEqual(self.state(res, "storage"), FAIL, answer)
+            self.assertIn("tick the box", res.detail())
+            res = self.run_test(platform="win32", offline_ack=True, cloud=lambda p, a=answer: a)
+            self.assertEqual(self.state(res, "storage"), OK, answer)
+            self.assertTrue(res.ok)
+
+    def test_linux_asks_for_the_tick_too(self):
+        self.assertFalse(self.run_test(platform="linux", offline_ack=False).ok)
+        self.assertTrue(self.run_test(platform="linux", offline_ack=True).ok)
+
+    def test_the_confirmation_is_remembered_for_that_location_only(self):
+        st = SC.SetupState()
+        self.assertFalse(st.shared_offline_confirmed(str(self.loc)))
+        st.confirm_shared_offline(NOW, str(self.loc))
+        self.assertTrue(st.shared_offline_confirmed(str(self.loc)))
+        self.assertFalse(st.shared_offline_confirmed(str(self.loc / "other")))
+        self.assertFalse(st.shared_offline_confirmed(None))
+        st.save(self.dir)
+        again = SC.SetupState.load(self.dir)
+        self.assertTrue(again.shared_offline_confirmed(str(self.loc)))
+        self.assertEqual(again.offline_ack["t"], NOW)
 
     def test_a_folder_that_cant_be_written_fails(self):
         real = Path.write_bytes

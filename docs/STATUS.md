@@ -1,11 +1,11 @@
 # Status
 
-**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is built** (8a to 8d committed; **8e and the 8d review fixes committed (decisions #96, #97)**); steps 9 and 10 are not started. **1,207 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `93e81c1`.
+**As of 25 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is built** (8a to 8d committed; **8e and the 8d review fixes committed (decisions #96, #97)**); steps 9 and 10 are not started. **1,211 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `93e81c1`.
 
 ## Next
 
 1. **8e and the 8d review fixes are done and committed** (25 Nov, `93e81c1`): `tests/test_e2e.py` and the six fixes of decision #97 in `services.py` and `jobs.py` (tests in `tests/test_jobs_hooks.py`). `tests/test_e2e.py`: Real engine threads and a clock 600 times faster, with the fake Flickr: start, scan, match, claim, upload, shut down in `__main__`'s order, start again, nothing uploaded twice and a new photo still uploads; a copy of an uploaded file is a local copy; a paused computer uploads nothing and then resumes; the heartbeat and snapshot reach the shared folder.
-2. **The real-service check pass** (list below), then the Step 9 plan for your approval.
+2. **The real-service check pass** (list below; work so far is from decisions #98 and #99, uncommitted as of 26 Nov. Next: the read-only `drive` run on the real G: Drive, the `versions` observations, then Flickr groups 2 and 3), then the Step 9 plan for your approval.
 3. **Decision checkpoint before step 9 (answered 25 Nov, decision #95):** (a) code 9 stays a Problem until checked on the real service; (b) the real-service check pass comes before step 9, starting with how Google Drive marks online-only files; (c) a real Python 3.10 run before step 10, macOS and Linux after the Windows release. The original three questions were: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
 4. **Step 9** server, dashboard and local API (port 8765 first, then the next free port up to 8774, published as `dashboard_url`). **Step 10** README, version, migrations.
 
@@ -14,7 +14,7 @@
 ## Outstanding issues
 
 ### Waiting on you
-- **Push:** `origin/main` is 4 commits behind (`5a1ee62` to `e39bcc3`: steps 8d-1 to 8d-3). Everything older is pushed.
+- **Push:** nothing waiting. Everything up to `3e5dbbf` is on `origin/main` (pushed 25 Nov).
 
 ### Known gaps in finished work
 - **IPTC keywords (decision #89):** keywords that are a `People|` branch or match a person's name in the XMP are blanked. Still not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
@@ -32,8 +32,10 @@ Everything built in steps 1 to 7 is now called by `services.py` and `jobs.py` (d
 - **Docs [10]:** `README.md` still describes the handoff kit; rewrite for git clone / git pull.
 
 ### Verify against the real services (read-only; never modify the Flickr account)
+**How (decision #98):** on a test Flickr account, a test Google Drive and a separate test data folder, with `tools/realcheck.py`. **Group 1 is built** (no Flickr account): `drive --location <test Drive> --init`, then `drive` again (process names, volume label and file system, free space, online-only attributes), `versions --step 1/2/--cleanup` (does Drive re-upload a changed file whole, how versions count toward storage), `fs --folder <folder on an NTFS or exFAT drive>` (folder times, same-second changes, files in use) and `wheels` (Pillow and pillow-heif). Each saves `realcheck-<command>.txt`; paste the output back. Group 2 (read-only Flickr) and group 3 (uploads to the test account, guarded by its account ID) come next. Run so far: `drive`, `fs` (E:, NTFS), `wheels` (Pillow 13.0.0 and pillow-heif 1.9.0 install for Python 3.14) and `readtime`; `versions` still needs its observations.
 Marked ✱ are new from step 8a.
-- ✱ How Google Drive for desktop marks online-only files (Windows file attributes, macOS dataless flag) and whether `shared` can be set to offline by hand. The Drive test relies on both.
+- **Done 26 Nov (decision #99): Drive for desktop on Windows marks online-only files with no attribute and no timing difference**, so `shared` offline is confirmed by a tick box; Drive's Windows volume label is the account's address followed by ` - Google Drive` (cut at 32 characters), and Setup now finds it. **Still to check:** the macOS dataless flag, and whether Drive keeps replaced versions for 30 days and counts them toward storage (the `versions` check; observations not yet given).
+- **Open (Drive space):** on the test Drive Windows reported 4.79 GB used for an account with 0.14 GB; the total (15 GB) matched. The Drive-space levels read the volume's figures, so run `python tools/realcheck.py drive --location "G:\My Drive"` on the real Drive (read-only) and compare with Google account → Storage before deciding whether to change them.
 - ✱ Start at login on real systems: sign out and in on Windows (the `.vbs` was run for real here, but not from the Startup folder), and on macOS and Linux (only the file texts are tested). Check the Task Manager › Startup apps entry on Windows, that a LaunchAgent with `RunAtLoad` starts at the next login, and that the systemd user service works with and without `loginctl enable-linger`.
 - ✱ The Drive process name (`GoogleDriveFS.exe`, `Google Drive`) and the volume label ("Google Drive") used to find the drive.
 - ✱ `python -m venv` and `pillow-heif` wheels for this Python, and `winget install Python.Python.3.14`.
