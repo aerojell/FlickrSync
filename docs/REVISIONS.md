@@ -1200,3 +1200,10 @@ The same documents were also saved to the Flickr Uploader project.
 
 **Result:** The real-service checks showed that Windows can't tell online-only files from offline ones, and that Drive's volume label is the account's address, not "Google Drive". Setup step 3 now asks you to tick *I set shared to Available offline* (macOS still checks), and finds Drive by either label. Plan, Setup mockup (both versions), `setupcheck.py` and five tests are updated; `tools/realcheck.py` gained a read-only `drive` mode, `readtime`, and time-stamped reports. 1,211 quick tests pass. The Drive-space question is open. Not committed; the published mockup canvas is not updated yet.
 
+## R161 · Nov 26 · Step 9 planned in six parts; the real-service checks postponed
+
+**You said:** "i'm not home right now. could we postpone finishing the real-service checks and move on to step 9?", then "update docs please first so i could run clear"
+
+*Decision #100 · Docs only*
+
+**Result:** Step 9 is written into `PLAN.md` as six parts (9a server core, 9b Overview, Skipped and Folders, 9c Review, Backups and Settings, 9d Setup, 9e the local API, 9f the final check) with a review stop after each; `views.py` is added to the Files list. Decision #100 overrides #95(b): the real-service checks resume just before step 10, and only the Backups tab's Drive card depends on them. STATUS.md says to start with 9a. Nothing is built. Not committed.
