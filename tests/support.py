@@ -10,3 +10,8 @@ SAMPLES = SPEC / "samples"
 
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
+
+# Tests never bind the dashboard's real ports (a running FlickrSync may own them); the server tests build their own.
+import flickrsync.services as _services  # noqa: E402
+
+_services.SERVE_DASHBOARD = False

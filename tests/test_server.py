@@ -1,0 +1,226 @@
+"""Step 9a: the dashboard's server: the request checks, the port choice, the connection cap, the changed-only state."""
+import http.client
+import json
+import socket
+import threading
+import unittest
+from pathlib import Path
+
+import support  # noqa: F401  (makes the repository importable)
+
+from flickrsync import server as S
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.sections = {"app": {"n": 1}, "other": {"x": "a"}}
+        self.dash = S.Dashboard(lambda: self.sections, ports=[0])
+        self.dash.post("/api/echo", lambda body: (200, {"got": body}))
+        self.dash.get("/api/boom", lambda q: 1 / 0)
+        self.assertIsNotNone(self.dash.start())
+        self.addCleanup(self.dash.stop)
+        self.port = self.dash.port
+
+    def call(self, method, path, body=None, headers=None, host=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            h = {"Host": host if host is not None else f"127.0.0.1:{self.port}"}
+            h.update(headers or {})
+            conn.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+            for k, v in h.items():
+                conn.putheader(k, v)
+            data = body if isinstance(body, bytes) else (json.dumps(body).encode() if body is not None else None)
+            if data is not None:
+                conn.putheader("Content-Length", str(len(data)))
+            conn.endheaders(data)
+            r = conn.getresponse()
+            raw = r.read()
+            return r.status, r.getheaders(), raw
+        finally:
+            conn.close()
+
+    def post(self, path="/api/echo", body=None, **kw):
+        h = {"X-FlickrSync-Dashboard": "1", "Content-Type": "application/json"}
+        h.update(kw.pop("headers", {}))
+        return self.call("POST", path, {} if body is None else body, h, **kw)
+
+
+class RequestChecks(Base):
+    def test_page_is_served_with_a_strict_policy(self):
+        status, headers, raw = self.call("GET", "/")
+        self.assertEqual(status, 200)
+        h = {k.lower(): v for k, v in headers}
+        self.assertIn(b"FlickrSync", raw)
+        self.assertIn("default-src 'none'", h["content-security-policy"])
+        self.assertEqual(h["cache-control"], "no-store")
+        self.assertEqual(h["x-frame-options"], "DENY")
+
+    def test_localhost_name_also_works(self):
+        self.assertEqual(self.call("GET", "/", host=f"localhost:{self.port}")[0], 200)
+
+    def test_wrong_host_refused_on_every_route(self):
+        for host in ("evil.example", f"evil.example:{self.port}", f"127.0.0.1:{self.port + 1}", ""):
+            for path in ("/", "/api/state"):
+                self.assertEqual(self.call("GET", path, host=host)[0], 400, (host, path))
+            self.assertEqual(self.post(host=host)[0], 400)
+
+    def test_foreign_origin_refused_own_origin_allowed(self):
+        self.assertEqual(self.call("GET", "/api/state", headers={"Origin": "http://evil.example"})[0], 400)
+        self.assertEqual(self.post(headers={"Origin": "http://evil.example"})[0], 400)
+        own = {"Origin": f"http://localhost:{self.port}"}
+        self.assertEqual(self.post(headers=own)[0], 200)
+
+    def test_post_needs_the_custom_header_and_json(self):
+        self.assertEqual(self.call("POST", "/api/echo", {}, {"Content-Type": "application/json"})[0], 400)
+        self.assertEqual(self.call("POST", "/api/echo", {}, {"X-FlickrSync-Dashboard": "1"})[0], 400)
+        self.assertEqual(self.call("POST", "/api/echo", {}, {"X-FlickrSync-Dashboard": "1",
+                                                              "Content-Type": "text/plain"})[0], 400)
+        status, _h, raw = self.post(body={"a": 1})
+        self.assertEqual((status, json.loads(raw)), (200, {"got": {"a": 1}}))
+
+    def test_bad_bodies(self):
+        self.assertEqual(self.post(body=b"{not json")[0], 400)
+        self.assertEqual(self.post(path="/api/nothing")[0], 404)
+
+    def test_a_huge_body_is_refused_unread(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(conn.close)
+        conn.putrequest("POST", "/api/echo")
+        conn.putheader("X-FlickrSync-Dashboard", "1")
+        conn.putheader("Content-Type", "application/json")
+        conn.putheader("Content-Length", str(S.MAX_BODY + 1))
+        conn.endheaders()
+        self.assertEqual(conn.getresponse().status, 413)
+
+    def test_other_methods_and_paths(self):
+        for m in ("PUT", "DELETE", "PATCH"):
+            self.assertEqual(self.call(m, "/api/state")[0], 405)
+        self.assertEqual(self.call("GET", "/nothing")[0], 404)
+        self.assertEqual(self.call("GET", "/api/v1/status")[0], 404)  # the local API is 9e
+
+    def test_a_failing_route_answers_500_without_details(self):
+        status, _h, raw = self.call("GET", "/api/boom")
+        self.assertEqual(status, 500)
+        self.assertNotIn(b"division", raw)
+        self.assertEqual(self.call("GET", "/")[0], 200)  # and the server carries on
+
+    def test_only_loopback_is_bound(self):
+        self.assertEqual(self.dash._server.server_address[0], "127.0.0.1")
+
+
+class State(Base):
+    def state(self, since=None, epoch=None):
+        q = "" if since is None else f"?since={since}&epoch={epoch}"
+        status, _h, raw = self.call("GET", "/api/state" + q)
+        self.assertEqual(status, 200)
+        return json.loads(raw)
+
+    def test_first_call_sends_everything_then_only_changes(self):
+        first = self.state()
+        self.assertEqual(set(first["sections"]), {"app", "other"})
+        same = self.state(first["version"], first["epoch"])
+        self.assertEqual(same["sections"], {})
+        self.assertEqual(same["version"], first["version"])
+        self.sections["app"] = {"n": 2}
+        changed = self.state(first["version"], first["epoch"])
+        self.assertEqual(changed["sections"], {"app": {"n": 2}})
+        self.assertGreater(changed["version"], first["version"])
+
+    def test_a_new_epoch_gets_everything(self):
+        first = self.state()
+        again = self.state(first["version"], "00000000")
+        self.assertEqual(set(again["sections"]), {"app", "other"})
+
+    def test_a_removed_section_is_forgotten(self):
+        first = self.state()
+        del self.sections["other"]
+        self.assertGreater(self.state(first["version"], first["epoch"])["version"], first["version"])
+        self.assertEqual(set(self.state()["sections"]), {"app"})
+
+    def test_junk_since_is_everything(self):
+        first = self.state()
+        _s, _h, raw = self.call("GET", f"/api/state?since=abc&epoch={first['epoch']}")
+        self.assertEqual(set(json.loads(raw)["sections"]), {"app", "other"})
+
+
+class Ports(unittest.TestCase):
+    def test_first_free_port_wins_and_all_taken_means_none(self):
+        a, b, free = socket.socket(), socket.socket(), socket.socket()
+        for s in (a, b):
+            self.addCleanup(s.close)
+            s.bind(("127.0.0.1", 0))
+            s.listen()
+        taken, taken2 = a.getsockname()[1], b.getsockname()[1]
+        free.bind(("127.0.0.1", 0))
+        wanted = free.getsockname()[1]
+        free.close()
+        dash = S.Dashboard(dict, ports=[taken, taken2, wanted])
+        self.addCleanup(dash.stop)
+        self.assertEqual(dash.start(), f"http://localhost:{wanted}/")
+        self.assertEqual(dash.port, wanted)
+        none = S.Dashboard(dict, ports=[taken, taken2])
+        self.assertIsNone(none.start())
+        self.assertIsNone(none.url)
+
+    def test_stop_can_repeat(self):
+        dash = S.Dashboard(dict, ports=[0])
+        dash.start()
+        dash.stop()
+        dash.stop()
+
+    def test_default_ports(self):
+        self.assertEqual((S.PORTS[0], S.PORTS[-1]), (8765, 8774))
+
+
+class Cap(unittest.TestCase):
+    def test_too_many_at_once_is_answered_503(self):
+        gate = threading.Event()
+        entered = threading.Semaphore(0)
+
+        def slow(_q):
+            entered.release()
+            gate.wait(10)
+            return 200, {}
+
+        dash = S.Dashboard(dict, ports=[0])
+        dash.get("/api/slow", slow)
+        dash.start()
+        self.addCleanup(dash.stop)
+        self.addCleanup(gate.set)
+        results = []
+
+        def one():
+            c = http.client.HTTPConnection("127.0.0.1", dash.port, timeout=10)
+            c.request("GET", "/api/slow")
+            results.append(c.getresponse().status)
+            c.close()
+
+        threads = [threading.Thread(target=one) for _ in range(S.MAX_CONNECTIONS)]
+        for t in threads:
+            t.start()
+        for _ in range(S.MAX_CONNECTIONS):
+            self.assertTrue(entered.acquire(timeout=5))
+        c = http.client.HTTPConnection("127.0.0.1", dash.port, timeout=5)
+        c.request("GET", "/")
+        self.assertEqual(c.getresponse().status, 503)
+        c.close()
+        gate.set()
+        for t in threads:
+            t.join(10)
+        self.assertEqual(results, [200] * S.MAX_CONNECTIONS)
+        c = http.client.HTTPConnection("127.0.0.1", dash.port, timeout=5)  # the slots came back
+        c.request("GET", "/")
+        self.assertEqual(c.getresponse().status, 200)
+        c.close()
+
+
+class Page(unittest.TestCase):
+    def test_the_real_page_has_no_outside_files_or_forms(self):
+        text = (Path(__file__).resolve().parent.parent / "flickrsync" / S.PAGE).read_text(encoding="utf-8")
+        for bad in ("http://", "https://", "<form", "<link", "src=", "@import", "eval("):
+            self.assertNotIn(bad, text, bad)
+        self.assertIn("X-FlickrSync-Dashboard", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

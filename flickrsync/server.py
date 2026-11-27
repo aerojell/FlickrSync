@@ -1,0 +1,314 @@
+"""The dashboard's HTTP server (PLAN.md -> *Build order* 9a, decision #100).
+
+Standard library only. It listens on 127.0.0.1 and nothing else, and every request is checked before anything runs:
+
+* the ``Host`` header must be this computer on our port (keeps DNS-rebinding pages out);
+* a request that carries an ``Origin`` must carry our own (a page on another site can't pass);
+* every POST needs the custom header ``X-FlickrSync-Dashboard`` and a JSON content type (a web page can't add a
+  custom header without our permission), and a body of at most :data:`MAX_BODY` bytes.
+
+At most :data:`MAX_CONNECTIONS` requests are handled at once; one more is answered 503 at once, so memory stays flat.
+
+The page is one plain HTML file (``dashboard.html``, no framework, no outside files). ``GET /api/state`` sends only
+the sections that changed since the version the browser last saw. Later parts add routes with :meth:`Dashboard.get`
+and :meth:`Dashboard.post`; no route here can change anything on Flickr (safety rule 1).
+"""
+from __future__ import annotations
+
+import json
+import os
+import random
+import socket
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from urllib.parse import parse_qs, urlsplit
+
+from . import config, log
+
+_LOG = log.get("server")
+
+HOST = "127.0.0.1"
+PORTS = tuple(range(8765, 8775))  #: the first free one is used
+HEADER = "X-FlickrSync-Dashboard"  #: required on every POST
+MAX_BODY = 1 << 20
+MAX_CONNECTIONS = 8
+PAGE = "dashboard.html"
+SOCKET_TIMEOUT_S = 15
+
+Reply = Tuple[int, Any]  #: (HTTP status, JSON-able body)
+GetRoute = Callable[[Dict[str, str]], Reply]
+PostRoute = Callable[[Any], Reply]
+StateProvider = Callable[[], Dict[str, Any]]
+
+
+class StateTracker:
+    """Numbers the sections of the dashboard's state so a poll can be answered with only what changed.
+
+    ``update(sections)`` compares each section with the last one (as JSON text); a changed or new section gets the
+    next version number. ``since(v)`` returns the sections newer than ``v``. A browser that knows a different
+    ``epoch`` (this process started again) gets everything. Only the JSON text of each section is kept.
+    """
+
+    def __init__(self) -> None:
+        self.epoch = "%08x" % random.getrandbits(32)
+        self._lock = threading.Lock()
+        self._version = 0
+        self._text: Dict[str, str] = {}
+        self._at: Dict[str, int] = {}
+
+    def update(self, sections: Dict[str, Any]) -> None:
+        with self._lock:
+            for name, value in sections.items():
+                text = json.dumps(value, separators=(",", ":"), sort_keys=True, default=str)
+                if self._text.get(name) != text:
+                    self._version += 1
+                    self._text[name] = text
+                    self._at[name] = self._version
+            for name in [n for n in self._text if n not in sections]:  # a section that went away
+                self._version += 1
+                del self._text[name], self._at[name]
+
+    def since(self, version: int, epoch: Optional[str]) -> Dict[str, Any]:
+        with self._lock:
+            everything = epoch != self.epoch or version > self._version
+            return {"epoch": self.epoch, "version": self._version,
+                    "sections": {n: json.loads(t) for n, t in self._text.items()
+                                 if everything or self._at[n] > version}}
+
+
+class _Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 16
+    allow_reuse_address = os.name != "nt"  # on Windows this would let a second program share the port
+
+    def __init__(self, address: Tuple[str, int], handler: type, dash: "Dashboard"):
+        self.dash = dash
+        self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        super().__init__(address, handler)
+
+    def process_request(self, request: socket.socket, client_address: Any) -> None:
+        if not self._slots.acquire(blocking=False):  # too many at once: refuse this one, quickly and cheaply
+            try:
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Length: 0\r\n"
+                                b"Connection: close\r\n\r\n")
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request: socket.socket, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
+
+    def handle_error(self, request: Any, client_address: Any) -> None:  # a dropped connection is not news
+        _LOG.debug("dashboard connection error", exc_info=True)
+
+
+class _Handler(BaseHTTPRequestHandler):
+    server: _Server
+    protocol_version = "HTTP/1.1"
+    server_version = "FlickrSync"
+    sys_version = ""
+    timeout = SOCKET_TIMEOUT_S
+
+    def log_message(self, format: str, *args: Any) -> None:  # the default writes every request to stderr
+        _LOG.debug("dashboard %s", format % args)
+
+    # ----------------------------------------------------------------------------------------------- the checks
+
+    def _refuse(self, status: int, message: str) -> None:
+        self._send_json(status, {"error": message})
+
+    def _checked(self, post: bool) -> bool:
+        dash = self.server.dash
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host not in dash.hosts():
+            self._refuse(400, "Requests must be addressed to this computer")
+            return False
+        origin = self.headers.get("Origin")
+        if origin is not None and origin.strip().lower() not in {f"http://{h}" for h in dash.hosts()}:
+            self._refuse(400, "Requests from other sites aren't accepted")
+            return False
+        if post:
+            if self.headers.get(HEADER) is None:
+                self._refuse(400, f"The {HEADER} header is required")
+                return False
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                self._refuse(400, "POST bodies must be application/json")
+                return False
+        return True
+
+    # ---------------------------------------------------------------------------------------------- the answers
+
+    def _send(self, status: int, body: bytes, ctype: str, extra: Sequence[Tuple[str, str]] = ()) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        for k, v in extra:
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _send_json(self, status: int, obj: Any) -> None:
+        self._send(status, json.dumps(obj, separators=(",", ":"), default=str).encode("utf-8"),
+                   "application/json; charset=utf-8")
+
+    def _send_page(self) -> None:
+        try:
+            body = self.server.dash.page_bytes()
+        except OSError:
+            self._refuse(500, "The dashboard page is missing")
+            return
+        self._send(200, body, "text/html; charset=utf-8", [("Content-Security-Policy", CSP)])
+
+    # ------------------------------------------------------------------------------------------------- methods
+
+    def do_HEAD(self) -> None:
+        self.do_GET()
+
+    def do_GET(self) -> None:
+        if not self._checked(False):
+            return
+        url = urlsplit(self.path)
+        dash = self.server.dash
+        if url.path in ("/", "/index.html"):
+            self._send_page()
+            return
+        query = {k: v[0] for k, v in parse_qs(url.query, max_num_fields=20).items()}
+        route = dash.gets.get(url.path)
+        if route is None:
+            self._refuse(404, "Not found")
+            return
+        self._run(route, query)
+
+    def do_POST(self) -> None:
+        if not self._checked(True):
+            self.close_connection = True  # the body was not read
+            return
+        url = urlsplit(self.path)
+        route = self.server.dash.posts.get(url.path)
+        if route is None:
+            self.close_connection = True
+            self._refuse(404, "Not found")
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or "")
+        except ValueError:
+            self.close_connection = True
+            self._refuse(411, "A Content-Length is required")
+            return
+        if length < 0 or length > MAX_BODY:
+            self.close_connection = True
+            self._refuse(413, "The request is too large")
+            return
+        raw = self.rfile.read(length) if length else b""
+        try:
+            body = json.loads(raw.decode("utf-8")) if raw else {}
+        except (ValueError, UnicodeDecodeError):
+            self._refuse(400, "The body isn't valid JSON")
+            return
+        self._run(route, body)
+
+    def _run(self, route: Callable[[Any], Reply], arg: Any) -> None:
+        try:
+            status, obj = route(arg)
+        except Exception:  # a broken route never takes the server down, and never shows its insides
+            _LOG.exception("dashboard route failed: %s", self.path)
+            self._refuse(500, "Something went wrong; see FlickrSync's log")
+            return
+        self._send_json(status, obj)
+
+    def _unsupported(self) -> None:
+        self.close_connection = True
+        self._refuse(405, "Method not allowed")
+
+    do_PUT = do_DELETE = do_PATCH = do_OPTIONS = _unsupported
+
+
+#: One inline script and one inline style, nothing from outside, no framing, no forms.
+CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; "
+       "img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+
+class Dashboard:
+    """The server plus its routes. ``start()`` binds the first free port; ``url`` is then the dashboard's address."""
+
+    def __init__(self, state: StateProvider, *, ports: Sequence[int] = PORTS, page: Optional[Path] = None):
+        self.state_provider = state
+        self.tracker = StateTracker()
+        self.ports = tuple(ports)
+        self.page = Path(page) if page is not None else config.CODE_DIR / "flickrsync" / PAGE
+        self.gets: Dict[str, GetRoute] = {"/api/state": self._state}
+        self.posts: Dict[str, PostRoute] = {}
+        self.port: Optional[int] = None
+        self._server: Optional[_Server] = None
+        self._thread: Optional[threading.Thread] = None
+
+    # ----------------------------------------------------------------------------------------------- routing
+
+    def get(self, path: str, fn: GetRoute) -> None:
+        self.gets[path] = fn
+
+    def post(self, path: str, fn: PostRoute) -> None:
+        self.posts[path] = fn
+
+    def hosts(self) -> List[str]:
+        return [f"127.0.0.1:{self.port}", f"localhost:{self.port}"]
+
+    def page_bytes(self) -> bytes:
+        return self.page.read_bytes()
+
+    def _state(self, query: Dict[str, str]) -> Reply:
+        self.tracker.update(self.state_provider())
+        try:
+            since = int(query.get("since", "-1"))
+        except ValueError:
+            since = -1
+        return 200, self.tracker.since(since, query.get("epoch"))
+
+    # ----------------------------------------------------------------------------------------------- running
+
+    @property
+    def url(self) -> Optional[str]:
+        return f"http://localhost:{self.port}/" if self.port is not None else None
+
+    def start(self) -> Optional[str]:
+        """Bind the first free port and serve in a background thread. Returns the address, or ``None`` if every
+        port is taken (FlickrSync then runs without a dashboard, and says so in its log)."""
+        if self._server is not None:
+            return self.url
+        for port in self.ports:
+            try:
+                server = _Server((HOST, port), _Handler, self)
+            except OSError:
+                continue
+            self._server = server
+            self.port = server.server_address[1]  # a port of 0 (tests) is turned into the real one
+            self._thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.5},
+                                            name="dashboard", daemon=True)
+            self._thread.start()
+            return self.url
+        _LOG.warning("no free port from %s to %s for the dashboard", self.ports[0] if self.ports else "?",
+                     self.ports[-1] if self.ports else "?")
+        return None
+
+    def stop(self) -> None:
+        server, self._server = self._server, None
+        if server is None:
+            return
+        server.shutdown()
+        server.server_close()
+        if self._thread is not None:
+            self._thread.join(5)
+        self._thread = None

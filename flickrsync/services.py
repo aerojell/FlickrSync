@@ -20,7 +20,7 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, List, Optional, Sequence
 
 from cedarwoodcommon import apps, memory, power, volumes
 from flickrcommon import exchange
@@ -28,7 +28,8 @@ from flickrsync import budget, config, flickr, log, setupcheck, stats, transfer
 from flickrsync import catalog as catalog_mod
 from flickrsync import drivebackup, drivespace, engine as engine_mod, jobs as jobs_mod
 from flickrsync import matcher as matcher_mod
-from flickrsync import otherapps, parallel, shared as shared_mod, snapshots, uploader as uploader_mod
+from flickrsync import otherapps, parallel, server as server_mod, shared as shared_mod, snapshots, views
+from flickrsync import uploader as uploader_mod
 from flickrsync.__main__ import Context, Services, StartupError
 from flickrsync.memwatch import MemoryWatch
 
@@ -43,6 +44,7 @@ NO_DRIVE = "Choose your Google Drive folder in Setup before uploading."
 NO_SHARED = "The shared Google Drive folder isn't there yet (finish Setup, or wait for Google Drive to sync)."
 NEWER_FORMAT = "Another computer runs a newer FlickrSync. Update this copy (git pull and restart) before uploading."
 NO_SPACE = "Google Drive is full: FlickrSync can't share its work with your other computers until there is room."
+SERVE_DASHBOARD = True  #: tests turn it off (tests/support.py) so they never bind the real ports
 NO_LOGIN = "Connect FlickrSync to your Flickr account in Setup before uploading."
 
 
@@ -91,8 +93,12 @@ class RealServices(Services):
                  utc_offset: Callable[[], int] = _utc_offset,
                  local_apps_root: Optional[Path] = None,
                  memory_reader: Callable[[], Optional[int]] = memory.used_bytes,
-                 on_power: Callable[[], bool] = power.on_power):
+                 on_power: Callable[[], bool] = power.on_power,
+                 serve: Optional[bool] = None, dashboard_ports: Sequence[int] = server_mod.PORTS):
         self.ctx = ctx
+        self._serve = SERVE_DASHBOARD if serve is None else serve
+        self._ports = tuple(dashboard_ports)
+        self.dashboard: Optional[server_mod.Dashboard] = None
         self.data = Path(ctx.data)
         self.db = ctx.database
         self.settings = ctx.settings
@@ -103,7 +109,7 @@ class RealServices(Services):
         self._local_root = Path(local_apps_root) if local_apps_root is not None else apps.local_exchange_root()
         self.version = _version()
         self.work = self.data / WORK_DIR
-        self.dashboard_url: Optional[str] = None  # step 9 publishes it
+        self.dashboard_url: Optional[str] = None  # set by start() once the dashboard has a port
         self._closed = False
         self._started = False
         self.guard = FormatGuard()
@@ -357,6 +363,19 @@ class RealServices(Services):
                 _LOG.error("start-up recovery could not finish: %s", exc)
         self.presence.announce(now)
         self.engine.start()
+        self._start_dashboard()
+
+    def _start_dashboard(self) -> None:
+        if not self._serve:
+            return
+        try:
+            self.dashboard = server_mod.Dashboard(lambda: views.all_sections(self), ports=self._ports)
+            self.dashboard_url = self.dashboard.start()
+        except Exception as exc:  # no dashboard is bad, but uploads must still work
+            _LOG.error("the dashboard could not start: %s", exc)
+            self.dashboard = None
+        if self.dashboard_url is None:
+            _LOG.warning("FlickrSync is running without a dashboard")
 
     def _clean_work(self) -> None:
         """Our own temporary files only: everything in ``work/`` is rebuilt when needed."""
@@ -369,6 +388,8 @@ class RealServices(Services):
                     _LOG.warning("could not remove %s: %s", p.name, exc)
 
     def stop(self) -> None:
+        if self.dashboard is not None:
+            self.dashboard.stop()
         if self._started:
             self.engine.stop()
 

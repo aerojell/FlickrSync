@@ -1207,3 +1207,11 @@ The same documents were also saved to the Flickr Uploader project.
 *Decision #100 · Docs only*
 
 **Result:** Step 9 is written into `PLAN.md` as six parts (9a server core, 9b Overview, Skipped and Folders, 9c Review, Backups and Settings, 9d Setup, 9e the local API, 9f the final check) with a review stop after each; `views.py` is added to the Files list. Decision #100 overrides #95(b): the real-service checks resume just before step 10, and only the Backups tab's Drive card depends on them. STATUS.md says to start with 9a. Nothing is built. Not committed.
+
+## R162 · Nov 26 · Step 9a built: the dashboard's server core
+
+**You said:** "go"
+
+*Decision #101*
+
+**Result:** New `server.py` (loopback only, Host, Origin, custom-header and JSON checks, 1 MB body cap, 8 requests at once, port 8765 to 8774, changed-only state), `views.py` (the `app` section) and a shell `dashboard.html`; `RealServices` starts it and publishes `dashboard_url`. 22 new tests (19 in `tests/test_server.py`, 3 in `tests/test_services.py`); 1,233 quick tests pass. Slow tests not run yet (run after 9f). Review stop: nothing of 9b started. Not committed.

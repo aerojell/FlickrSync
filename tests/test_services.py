@@ -252,5 +252,50 @@ class TestCommands(Base):
         self.assertIn("could not be imported", self.build().import_package(str(bad)))
 
 
+class TestDashboard(Base):
+    def get(self, url, path):
+        import http.client
+        from urllib.parse import urlsplit
+        port = urlsplit(url).port
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        c.request("GET", path)
+        r = c.getresponse()
+        body = r.read()
+        c.close()
+        return r.status, body
+
+    def test_off_by_default_in_tests(self):
+        s = self.build()
+        s.start()
+        self.assertIsNone(s.dashboard_url)
+        self.assertIsNone(s.dashboard)
+
+    def test_start_publishes_the_address_and_stop_closes_it(self):
+        import json
+        s = self.build(serve=True, dashboard_ports=[0])
+        s.start()
+        url = s.dashboard_url
+        self.assertTrue(url and url.startswith("http://localhost:"))
+        status, body = self.get(url, "/api/state")
+        self.assertEqual(status, 200)
+        app = json.loads(body)["sections"]["app"]
+        self.assertEqual((app["computer"], app["running"], app["restart_pending"]), (s.computer_name, True, False))
+        self.assertEqual(app["pause"], s.engine.pause_reason())
+        s.stop()
+        with self.assertRaises(OSError):
+            self.get(url, "/")
+
+    def test_no_free_port_still_runs(self):
+        import socket
+        sock = socket.socket()
+        self.addCleanup(sock.close)
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        s = self.build(serve=True, dashboard_ports=[sock.getsockname()[1]])
+        s.start()
+        self.assertIsNone(s.dashboard_url)
+        self.assertTrue(s.engine.running)
+
+
 if __name__ == "__main__":
     unittest.main()
