@@ -36,6 +36,7 @@ MAX_BODY = 1 << 20
 MAX_CONNECTIONS = 8
 PAGE = "dashboard.html"
 SOCKET_TIMEOUT_S = 15
+DRAIN_MAX = 1 << 16  #: a refused POST's body up to this size is read first; a larger one just ends the connection
 
 Reply = Tuple[int, Any]  #: (HTTP status, JSON-able body)
 GetRoute = Callable[[Dict[str, str]], Reply]
@@ -57,25 +58,39 @@ class StateTracker:
         self._version = 0
         self._text: Dict[str, str] = {}
         self._at: Dict[str, int] = {}
+        self._gone: Dict[str, int] = {}  # a section that went away -> the version at which it did (at most a few)
+
+    def refresh(self, provider: Callable[[], Dict[str, Any]]) -> None:
+        """Read the state and record it as one step, so two polls at once can't apply an older reading over a newer."""
+        with self._lock:
+            self._update(provider())
 
     def update(self, sections: Dict[str, Any]) -> None:
         with self._lock:
-            for name, value in sections.items():
-                text = json.dumps(value, separators=(",", ":"), sort_keys=True, default=str)
-                if self._text.get(name) != text:
-                    self._version += 1
-                    self._text[name] = text
-                    self._at[name] = self._version
-            for name in [n for n in self._text if n not in sections]:  # a section that went away
+            self._update(sections)
+
+    def _update(self, sections: Dict[str, Any]) -> None:
+        for name, value in sections.items():
+            text = json.dumps(value, separators=(",", ":"), sort_keys=True, default=str)
+            if self._text.get(name) != text:
                 self._version += 1
-                del self._text[name], self._at[name]
+                self._text[name] = text
+                self._at[name] = self._version
+                self._gone.pop(name, None)
+        for name in [n for n in self._text if n not in sections]:  # a section that went away
+            self._version += 1
+            del self._text[name], self._at[name]
+            self._gone[name] = self._version
+        while len(self._gone) > 32:  # kept small: only recent removals are remembered
+            del self._gone[next(iter(self._gone))]
 
     def since(self, version: int, epoch: Optional[str]) -> Dict[str, Any]:
         with self._lock:
             everything = epoch != self.epoch or version > self._version
-            return {"epoch": self.epoch, "version": self._version,
+            return {"epoch": self.epoch, "version": self._version, "full": everything,
                     "sections": {n: json.loads(t) for n, t in self._text.items()
-                                 if everything or self._at[n] > version}}
+                                 if everything or self._at[n] > version},
+                    "removed": [] if everything else [n for n, v in self._gone.items() if v > version]}
 
 
 class _Server(ThreadingHTTPServer):
@@ -91,6 +106,8 @@ class _Server(ThreadingHTTPServer):
     def process_request(self, request: socket.socket, client_address: Any) -> None:
         if not self._slots.acquire(blocking=False):  # too many at once: refuse this one, quickly and cheaply
             try:
+                request.settimeout(1)
+                request.recv(4096)  # read the request first: closing with it unread would reset the connection
                 request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Length: 0\r\n"
                                 b"Connection: close\r\n\r\n")
             except OSError:
@@ -115,13 +132,27 @@ class _Handler(BaseHTTPRequestHandler):
     server_version = "FlickrSync"
     sys_version = ""
     timeout = SOCKET_TIMEOUT_S
+    _body_read = False
 
     def log_message(self, format: str, *args: Any) -> None:  # the default writes every request to stderr
         _LOG.debug("dashboard %s", format % args)
 
     # ----------------------------------------------------------------------------------------------- the checks
 
+    def _drain(self) -> None:
+        """Read a small unread POST body before refusing, so closing the connection can't reset it under the reply."""
+        if self.command != "POST" or self._body_read:
+            return
+        self._body_read = True
+        try:
+            length = int(self.headers.get("Content-Length") or "0")
+            if 0 < length <= DRAIN_MAX:
+                self.rfile.read(length)
+        except (ValueError, OSError):
+            pass
+
     def _refuse(self, status: int, message: str) -> None:
+        self._drain()
         self._send_json(status, {"error": message})
 
     def _checked(self, post: bool) -> bool:
@@ -151,6 +182,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")  # one request per connection: no idle socket ever holds a slot
+        self.close_connection = True
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -185,7 +218,11 @@ class _Handler(BaseHTTPRequestHandler):
         if url.path in ("/", "/index.html"):
             self._send_page()
             return
-        query = {k: v[0] for k, v in parse_qs(url.query, max_num_fields=20).items()}
+        try:
+            query = {k: v[0] for k, v in parse_qs(url.query, max_num_fields=20).items()}
+        except ValueError:
+            self._refuse(400, "Too many query fields")
+            return
         route = dash.gets.get(url.path)
         if route is None:
             self._refuse(404, "Not found")
@@ -213,6 +250,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._refuse(413, "The request is too large")
             return
         raw = self.rfile.read(length) if length else b""
+        self._body_read = True
         try:
             body = json.loads(raw.decode("utf-8")) if raw else {}
         except (ValueError, UnicodeDecodeError):
@@ -270,7 +308,7 @@ class Dashboard:
         return self.page.read_bytes()
 
     def _state(self, query: Dict[str, str]) -> Reply:
-        self.tracker.update(self.state_provider())
+        self.tracker.refresh(self.state_provider)
         try:
             since = int(query.get("since", "-1"))
         except ValueError:
@@ -295,9 +333,15 @@ class Dashboard:
                 continue
             self._server = server
             self.port = server.server_address[1]  # a port of 0 (tests) is turned into the real one
-            self._thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.5},
-                                            name="dashboard", daemon=True)
-            self._thread.start()
+            thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.5},
+                                      name="dashboard", daemon=True)
+            try:
+                thread.start()
+            except BaseException:  # never leave the port bound without a thread to serve it
+                self._server, self.port = None, None
+                server.server_close()
+                raise
+            self._thread = thread
             return self.url
         _LOG.warning("no free port from %s to %s for the dashboard", self.ports[0] if self.ports else "?",
                      self.ports[-1] if self.ports else "?")

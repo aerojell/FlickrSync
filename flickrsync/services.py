@@ -373,7 +373,10 @@ class RealServices(Services):
             self.dashboard_url = self.dashboard.start()
         except Exception as exc:  # no dashboard is bad, but uploads must still work
             _LOG.error("the dashboard could not start: %s", exc)
+            if self.dashboard is not None:
+                self.dashboard.stop()
             self.dashboard = None
+            self.dashboard_url = None
         if self.dashboard_url is None:
             _LOG.warning("FlickrSync is running without a dashboard")
 

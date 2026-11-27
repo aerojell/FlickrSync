@@ -285,6 +285,15 @@ class TestDashboard(Base):
         with self.assertRaises(OSError):
             self.get(url, "/")
 
+    def test_a_dashboard_that_fails_to_start_leaves_nothing_bound(self):
+        from unittest import mock
+        s = self.build(serve=True, dashboard_ports=[0])
+        with mock.patch.object(S.server_mod.Dashboard, "start", side_effect=RuntimeError("boom")):
+            s.start()
+        self.assertIsNone(s.dashboard)
+        self.assertIsNone(s.dashboard_url)
+        self.assertTrue(s.engine.running)
+
     def test_no_free_port_still_runs(self):
         import socket
         sock = socket.socket()

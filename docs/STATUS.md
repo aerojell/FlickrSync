@@ -1,6 +1,6 @@
 # Status
 
-**As of 26 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is built** (8a to 8d committed; **8e and the 8d review fixes committed (decisions #96, #97)**); steps 9 and 10 are not started. **9a (the server core) is built, not committed (decision #101): review stop.** **1,233 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `8c29ad1`.
+**As of 26 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is built** (8a to 8d committed; **8e and the 8d review fixes committed (decisions #96, #97)**); steps 9 and 10 are not started. **9a (the server core) is built and committed (`6fab3ba`); its code review's six fixes (decision #101) are not committed yet.** **1,239 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `6fab3ba`.
 
 ## Next
 

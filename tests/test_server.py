@@ -92,6 +92,15 @@ class RequestChecks(Base):
         conn.endheaders()
         self.assertEqual(conn.getresponse().status, 413)
 
+    def test_every_answer_closes_the_connection(self):
+        for status, headers, _raw in (self.call("GET", "/"), self.call("GET", "/nothing"),
+                                      self.post(headers={"Origin": "http://evil.example"})):
+            self.assertEqual({k.lower(): v for k, v in headers}.get("connection"), "close", status)
+
+    def test_too_many_query_fields_is_a_400(self):
+        query = "&".join(f"a{i}=1" for i in range(25))
+        self.assertEqual(self.call("GET", "/api/state?" + query)[0], 400)
+
     def test_other_methods_and_paths(self):
         for m in ("PUT", "DELETE", "PATCH"):
             self.assertEqual(self.call(m, "/api/state")[0], 405)
@@ -137,6 +146,34 @@ class State(Base):
         self.assertGreater(self.state(first["version"], first["epoch"])["version"], first["version"])
         self.assertEqual(set(self.state()["sections"]), {"app"})
 
+    def test_a_removed_section_is_named_in_the_reply(self):
+        first = self.state()
+        self.assertTrue(first["full"])
+        del self.sections["other"]
+        later = self.state(first["version"], first["epoch"])
+        self.assertEqual((later["full"], later["removed"], later["sections"]), (False, ["other"], {}))
+        self.sections["other"] = {"x": "b"}  # and back again: no longer "removed"
+        back = self.state(later["version"], later["epoch"])
+        self.assertEqual((back["removed"], back["sections"]), ([], {"other": {"x": "b"}}))
+
+    def test_two_polls_at_once_never_apply_an_older_reading_over_a_newer(self):
+        import threading
+        seen = []
+        tracker = S.StateTracker()
+        gate = threading.Event()
+
+        def slow_old():
+            gate.wait(5)
+            return {"a": {"n": "old"}}
+
+        t = threading.Thread(target=lambda: tracker.refresh(slow_old))
+        t.start()
+        gate.set()
+        t.join(5)
+        tracker.refresh(lambda: {"a": {"n": "new"}})
+        seen.append(tracker.since(-1, None)["sections"]["a"]["n"])
+        self.assertEqual(seen, ["new"])
+
     def test_junk_since_is_everything(self):
         first = self.state()
         _s, _h, raw = self.call("GET", f"/api/state?since=abc&epoch={first['epoch']}")
@@ -166,6 +203,16 @@ class Ports(unittest.TestCase):
         dash = S.Dashboard(dict, ports=[0])
         dash.start()
         dash.stop()
+        dash.stop()
+
+    def test_a_failed_thread_start_frees_the_port(self):
+        from unittest import mock
+        dash = S.Dashboard(dict, ports=[0])
+        with mock.patch.object(S.threading.Thread, "start", side_effect=RuntimeError("no threads")):
+            with self.assertRaises(RuntimeError):
+                dash.start()
+        self.assertIsNone(dash.port)
+        self.assertIsNotNone(dash.start())
         dash.stop()
 
     def test_default_ports(self):

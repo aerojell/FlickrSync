@@ -1214,4 +1214,12 @@ The same documents were also saved to the Flickr Uploader project.
 
 *Decision #101*
 
-**Result:** New `server.py` (loopback only, Host, Origin, custom-header and JSON checks, 1 MB body cap, 8 requests at once, port 8765 to 8774, changed-only state), `views.py` (the `app` section) and a shell `dashboard.html`; `RealServices` starts it and publishes `dashboard_url`. 22 new tests (19 in `tests/test_server.py`, 3 in `tests/test_services.py`); 1,233 quick tests pass. Slow tests not run yet (run after 9f). Review stop: nothing of 9b started. Not committed.
+**Result:** New `server.py` (loopback only, Host, Origin, custom-header and JSON checks, 1 MB body cap, 8 requests at once, port 8765 to 8774, changed-only state), `views.py` (the `app` section) and a shell `dashboard.html`; `RealServices` starts it and publishes `dashboard_url`. 22 new tests (19 in `tests/test_server.py`, 3 in `tests/test_services.py`); 1,233 quick tests pass. Slow tests not run yet (run after 9f). Review stop: nothing of 9b started. Committed as `6fab3ba` and pushed.
+
+## R163 · Nov 26 · Code review of 9a: six findings fixed
+
+**You said:** "go" (after the review's six findings)
+
+*Decision #101 (review note)*
+
+**Result:** Connections close after each answer (no idle sockets holding slots), too many query fields answers 400, the state reply names removed sections, concurrent polls can't go backwards, and a failed start frees the port. 6 new tests. Not committed.

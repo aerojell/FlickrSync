@@ -924,7 +924,7 @@ Summary of the savings built into the design. Each item is described in full in 
   - **Running totals.** Totals are kept as counters, updated by database triggers in the same transaction as each file's status change (whatever code made it), so the dashboard never recounts 150k rows. **Each folder has its own counters** too (checked, uploaded, already on Flickr, skipped, in Review, problems), which drive the Folders tab's progress bars and the move to **Completed** without any counting query. All counters are rebuilt from scratch nightly to stay exact.
 - **Folders** also lists **Requested by other apps**: each request with its app, files, progress and **Cancel the rest**.
 - **Settings › Your other photo apps** also shows pairing requests (**Allow** / **Check only** / **Deny**) and paired apps with their permissions and **Revoke**.
-- **Security:** the dashboard listens on 127.0.0.1 only, checks the Host header, and requires a custom header on every POST, which blocks other websites and DNS rebinding. Details as built (9a, decision #101): the header is `X-FlickrSync-Dashboard`; any `Origin` must be the dashboard's own; POST bodies are JSON and at most 1 MB; at most 8 requests are handled at once (a ninth gets a 503); a failing route answers 500 with no details; the page's content-security policy allows only its own inline script and style.
+- **Security:** the dashboard listens on 127.0.0.1 only, checks the Host header, and requires a custom header on every POST, which blocks other websites and DNS rebinding. Details as built (9a, decision #101): the header is `X-FlickrSync-Dashboard`; any `Origin` must be the dashboard's own; POST bodies are JSON and at most 1 MB; at most 8 requests are handled at once (a ninth gets a 503), and every answer closes its connection so no idle socket holds a slot; a failing route answers 500 with no details; the page's content-security policy allows only its own inline script and style.
 
 ## Installing and updating
 
@@ -1070,7 +1070,7 @@ flickrsync/
   log.py          the rotating log file (INFO by default, `--debug` or `FLICKRSYNC_DEBUG=1` for more)
   views.py        the read-only data behind each dashboard tab (no HTTP), so it is tested on its own
   server.py       dashboard API (incl. skip-log CSV export, setup endpoints, estimate)
-                  (9a built: the loopback server, request checks, port 8765 to 8774, changed-only `/api/state`)
+                  (9a built: the loopback server, request checks, port 8765 to 8774, changed-only `/api/state`, which also names removed sections)
   localapi.py     FlickrSync's local API (/api/v1/): lookup, upload requests, cancel, change feed, on top of
                   cedarwoodcommon.localapi (pairing, hashed tokens, permissions, rate limits)
   dashboard.html  dashboard page
