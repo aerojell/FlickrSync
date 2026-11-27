@@ -17,6 +17,7 @@ fixed, and every API call is counted for the hourly budget.
 """
 from __future__ import annotations
 
+import threading
 from typing import Dict, List, Optional, Set
 
 from cedarwoodcommon import power, volumes
@@ -78,6 +79,8 @@ class Jobs:
         self.settings = services.settings
         self.catalog = services.catalog
         self.offline: Set[int] = set()  #: folders whose last scan found the drive missing
+        self.rescan_requests: Set[int] = set()  #: upload-once folders the user asked to rescan (the scan job does it)
+        self._rescan_lock = threading.Lock()  #: the dashboard thread adds requests, the scan job removes them
         self.pending_full: Set[int] = set()  #: folders whose drive came back: scanned in full soon
         self._tried: Dict[int, float] = {}  #: folder -> when we last tried to scan it (a missing drive isn't retried each tick)
         self._last_full: Dict[int, float] = {}  #: folder -> when it was last read in full (this run)
@@ -182,9 +185,16 @@ class Jobs:
             else self.settings.get("scan_min")
         return float(minutes) * 60
 
-    def _scan(self, fid: int, now: int, *, full: bool) -> Optional[scanner.ScanResult]:
+    def request_rescan(self, fid: int) -> None:
+        """"Rescan for new files" on an upload-once folder: done by the next run of the scan job."""
+        with self._rescan_lock:
+            self.rescan_requests.add(fid)
+        self._tried.pop(fid, None)  # the first try is at once; an offline drive is then tried at the usual interval
+        self.engine.make_due("scan")
+
+    def _scan(self, fid: int, now: int, *, full: bool, rescan: bool = False) -> Optional[scanner.ScanResult]:
         self._tried[fid] = now
-        res = scanner.scan_folder(self.db, fid, full=full, now=now, limits=self.limits(),
+        res = scanner.scan_folder(self.db, fid, full=full, now=now, limits=self.limits(), rescan=rescan,
                                   should_stop=self.stopping)
         was_offline = fid in self.offline
         if res.status == "offline":
@@ -220,12 +230,38 @@ class Jobs:
         for fid, path, mode, scan_t in self.db.con.execute("SELECT id, path, mode, scan_t FROM folders ORDER BY id").fetchall():
             if self.stopping():
                 break
+            with self._rescan_lock:
+                requested = fid in self.rescan_requests
+            if requested:
+                if mode != MODE.ONCE:
+                    self._drop_rescan(fid)
+                elif now - self._tried.get(fid, 0) >= self._interval(path) or fid not in self._tried:
+                    # nothing watches it, so look at every subfolder
+                    res = self._scan(fid, now, full=True, rescan=True)
+                    if res is not None and res.status == "ok":  # an offline drive or a stopped scan keeps the request
+                        self._drop_rescan(fid)
+                    continue
+                else:
+                    continue
             if scan_t is not None and mode == MODE.ONCE:
                 continue
             last = max(scan_t or 0, self._tried.get(fid, 0))  # a drive that isn't there is not tried every tick
             if last and now - last < self._interval(path):
                 continue
             self._scan(fid, now, full=False)
+        self.mark_completed(now)
+
+    def _drop_rescan(self, fid: int) -> None:
+        with self._rescan_lock:
+            self.rescan_requests.discard(fid)
+
+    def mark_completed(self, now: int) -> None:
+        """An upload-once folder that has been scanned and has nothing left to do or to review is *Completed*; the
+        date is kept (the Folders tab shows it, and the known-drives list shares it)."""
+        self.db.con.execute(
+            "UPDATE folders SET completed_t = ? WHERE mode = ? AND completed_t IS NULL AND scan_t IS NOT NULL "
+            "AND NOT EXISTS (SELECT 1 FROM files f JOIN dirs d ON d.id = f.dir_id WHERE d.folder_id = folders.id "
+            "AND (f.status <= ? OR f.status = ?))", (now, MODE.ONCE, WORKING_MAX, STATUS.REVIEW))
 
     def scan_full(self, now: int):
         """Full rescans of watched folders every 6 hours, and of a folder whose drive has just come back."""
@@ -432,6 +468,7 @@ class Jobs:
         self._pause("unreachable", None)
         peers, found = beats.read(now, key_fp, svc.computer_name)
         svc.peers = [p.budget_peer() for p in peers if p.id != svc.me]
+        svc.peer_info = list(peers)
         svc.peers_fresh = True
         svc.findings = found
         svc.setup_echo.observe(peers, now)

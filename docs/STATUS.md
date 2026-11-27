@@ -1,13 +1,13 @@
 # Status
 
-**As of 26 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is built** (8a to 8d committed; **8e and the 8d review fixes committed (decisions #96, #97)**); steps 9 and 10 are not started. **9a (the server core) is built and committed (`6fab3ba`); its code review's six fixes (decision #101) are not committed yet.** **1,239 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `6fab3ba`.
+**As of 26 Nov 2026.** Build steps 0 to 7 are done and committed; **step 8 is built** (8a to 8d committed; **8e and the 8d review fixes committed (decisions #96, #97)**); steps 9 and 10 are not started. **9a (server core) is committed (`6fab3ba`, review fixes `502e433`); 9b (Overview, Folders, Skipped; decision #102) is built, not committed: review stop. Still to do for 9b: `/code-review`, then look at the page in a browser (ask first; the user may check it by hand with `python run.py`).** **1,271 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Last commit: `502e433`.
 
 ## Next
 
 1. **8e and the 8d review fixes are done and committed** (25 Nov, `93e81c1`): `tests/test_e2e.py` and the six fixes of decision #97 in `services.py` and `jobs.py` (tests in `tests/test_jobs_hooks.py`). `tests/test_e2e.py`: Real engine threads and a clock 600 times faster, with the fake Flickr: start, scan, match, claim, upload, shut down in `__main__`'s order, start again, nothing uploaded twice and a new photo still uploads; a copy of an uploaded file is a local copy; a paused computer uploads nothing and then resumes; the heartbeat and snapshot reach the shared folder.
 2. **The real-service check pass** (list below; work so far is from decisions #98 and #99, committed 26 Nov as `329be0a`. Next: the read-only `drive` run on the real G: Drive, the `versions` observations, then Flickr groups 2 and 3), then the Step 9 plan for your approval.
 3. **Decision checkpoint before step 9 (answered 25 Nov, decision #95):** (a) code 9 stays a Problem until checked on the real service; (b) the real-service check pass comes before step 9, starting with how Google Drive marks online-only files; (c) a real Python 3.10 run before step 10, macOS and Linux after the Windows release. The original three questions were: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
-4. **Step 9 (plan saved 26 Nov, decision #100; 9a built, next 9b Overview, Skipped and Folders):** server, dashboard and local API in six parts (9a server core, 9b Overview, Skipped and Folders, 9c Review, Backups and Settings, 9d Setup, 9e the local API, 9f the final check), a review stop after each; see `PLAN.md` → *Build order*. **The real-service checks are postponed until just before step 10** (decision #100); item 2 above stays open. **Step 10** README, version, migrations.
+4. **Step 9 (plan saved 26 Nov, decision #100; 9a and 9b built, 9b review fixes in decision #103, next 9c Review, Backups and Settings):** server, dashboard and local API in six parts (9a server core, 9b Overview, Skipped and Folders, 9c Review, Backups and Settings, 9d Setup, 9e the local API, 9f the final check), a review stop after each; see `PLAN.md` → *Build order*. **The real-service checks are postponed until just before step 10** (decision #100); item 2 above stays open. **Step 10** README, version, migrations.
 
 8d-1 (`services.py`, the object graph and the `Services` methods) is committed as `5a1ee62`. Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: decision #83.
 
@@ -49,6 +49,10 @@ Marked ✱ are new from step 8a.
 - The "your apps" page shows the key and secret to its owner.
 
 ### Environment and test gaps
+- **Node.js 26.13.1 is installed** (26 Nov, `winget install OpenJS.NodeJS.LTS`); it is at `C:\Program Files
+odejs
+ode.exe` and may not be on PATH in an old terminal. Use it to syntax-check the dashboard's script (`node --check` on the text between `<script>` and `</script>`; passed for 9b). It is not a browser: it can't show whether the page renders. Nothing in the app needs Node.
+- **`dashboard.html` has never been opened in a browser** (9b). The 26 tests in `tests/test_views.py` cover the data and routes over real HTTP, not the page's JavaScript.
 - **Never run on a real Python 3.10** (only 3.14.10). Source scans check the syntax and the standard-library names, but a real 3.10 run is still worth doing once.
 - **Linux and macOS code is only tested with made-up system output.** WSL Debian here has no Python.
 - **Slow tests** (soak, footprint, full-scale estimate timing; `FLICKRSYNC_SLOW_TESTS=1`): all 1,201 passed on 25 Nov (692 s) after step 8e, with the engine fully wired (run them again after the review fixes of decision #97, before a release). The footprint test reached 328.9 MB locally after 70 simulated days (limit 600) and 78.1 MB per computer in Google Drive (limit 250). Run them again after step 9, before a release.

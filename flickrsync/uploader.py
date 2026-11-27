@@ -729,8 +729,8 @@ class Uploader:
             wait_s = self._retry[row.id][0] - now
         return UploadResult("retry", size=row.size, message=_short(err), throttled=throttled, wait_s=wait_s)
 
-    def _problem(self, row: _Row, now: int, message: str) -> UploadResult:
-        self._set(row.id, now, STATUS.PROBLEM)
+    def _problem(self, row: _Row, now: int, message: str, *, reason: Optional[int] = None) -> UploadResult:
+        self._set(row.id, now, STATUS.PROBLEM, reason=reason)
         self._event(now, LEVEL.ERROR, row.id, f"{row.rel_path}: {message}")
         self._ledger_fail(row, now, message)
         self._retry.pop(row.id, None)
@@ -782,7 +782,8 @@ class Uploader:
             return result
         for r in rows:
             if r.sha1 is None:  # hashed before every upload, so this shouldn't happen; treat as unknown
-                self._problem(r, now, "Upload was interrupted and its fingerprint is missing")
+                self._problem(r, now, "Upload was interrupted and its fingerprint is missing",
+                              reason=REASON.INTERRUPTED)
                 result.problems += 1
         rows = [r for r in rows if r.sha1 is not None]
 
@@ -816,7 +817,8 @@ class Uploader:
                 self._write_ledger(self._line("fail", r, now, err="interrupted"))
                 result.requeued += 1
             elif not result.refreshed and age >= give_up_s:
-                self._problem(r, now, "Upload was interrupted and couldn't be confirmed on Flickr")
+                self._problem(r, now, "Upload was interrupted and couldn't be confirmed on Flickr",
+                              reason=REASON.INTERRUPTED)
                 result.problems += 1
             else:
                 result.waiting += 1
@@ -836,5 +838,5 @@ class Uploader:
         if on_flickr:
             self._set(file_id, now, STATUS.SKIPPED, reason=REASON.ON_FLICKR)
         else:
-            self._set(file_id, now, STATUS.QUEUED)
+            self._set(file_id, now, STATUS.QUEUED, reason=None)
         return True

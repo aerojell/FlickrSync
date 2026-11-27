@@ -1223,3 +1223,19 @@ The same documents were also saved to the Flickr Uploader project.
 *Decision #101 (review note)*
 
 **Result:** Connections close after each answer (no idle sockets holding slots), too many query fields answers 400, the state reply names removed sections, concurrent polls can't go backwards, and a failed start frees the port. 6 new tests. Not committed.
+
+## R164 · Nov 26 · Step 9b built: Overview, Folders and Skipped
+
+**You said:** "go"
+
+*Decision #102*
+
+**Result:** The first three tabs work: the status bar with Pause and Scan now, the totals, the time estimate, the Computers card, the folders summary, recent uploads, Problems (with Retry) and Activity; Folders with Add (Watch or Upload once), Remove and Rescan for new files; Skipped with reason filters, folder filter, search, paging and the CSV download. New `views.py`, `api.py`, a rebuilt `dashboard.html`, small additions to `services.py`, `jobs.py` and `server.py`. 26 new tests; 1,265 quick tests pass. Left for later parts: the known-drives card (9d), requests from other apps (9e) and the per-file "Now uploading" progress. The page has not been looked at in a browser yet. Node.js was then installed here and the page's script passes `node --check`. Not committed.
+
+## R165 · Nov 26 · Code review of 9b: six findings handled
+
+**You said:** "fix all six findings"
+
+*Decision #103*
+
+**Result:** Fixed: Retry skips interrupted uploads; rescan requests survive an offline drive and are locked; CSV cells that look like formulas are made text; broken or over-long downloads end with an "EXPORT INCOMPLETE" line. Answered without a change: the completed date (the spec keeps the first date and the state is already derived) and the CSV paging (`t` is never NULL). 6 new tests. Not committed.

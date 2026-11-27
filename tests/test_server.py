@@ -45,6 +45,25 @@ class Base(unittest.TestCase):
         return self.call("POST", path, {} if body is None else body, h, **kw)
 
 
+class Downloads(Base):
+    def test_a_download_that_breaks_part_way_says_so(self):
+        def pieces():
+            yield b"a,b\r\n"
+            raise RuntimeError("database is busy")
+
+        self.dash.get("/api/broken.csv", lambda q: (200, S.Download(pieces(), "x.csv", failure_tail=b"INCOMPLETE\r\n")))
+        status, _h, raw = self.call("GET", "/api/broken.csv")
+        self.assertEqual(status, 200)
+        self.assertEqual(raw, b"a,b\r\nINCOMPLETE\r\n")
+
+    def test_a_download_that_runs_too_long_is_ended(self):
+        old = S.DOWNLOAD_MAX_S
+        S.DOWNLOAD_MAX_S = -1
+        self.addCleanup(setattr, S, "DOWNLOAD_MAX_S", old)
+        self.dash.get("/api/long.csv", lambda q: (200, S.Download(iter([b"1\r\n", b"2\r\n"]), "x.csv", failure_tail=b"END\r\n")))
+        self.assertEqual(self.call("GET", "/api/long.csv")[2], b"1\r\nEND\r\n")
+
+
 class RequestChecks(Base):
     def test_page_is_served_with_a_strict_policy(self):
         status, headers, raw = self.call("GET", "/")

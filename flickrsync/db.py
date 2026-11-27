@@ -90,6 +90,7 @@ REASON = Codes(
     DELETED=(9, "Deleted on Flickr"),
     POSSIBLE_MATCH=(10, "Possible match on Flickr"),
     TYPE_OFF=(11, "Photos or videos turned off in Settings"),
+    INTERRUPTED=(12, "Upload interrupted; the user decides"),  # on a Problem only: Retry never touches it
 )
 
 #: How a file was matched; the names are the ledger's ``how`` values.

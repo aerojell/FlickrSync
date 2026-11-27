@@ -1,0 +1,375 @@
+"""Step 9b: the dashboard's read-only data (views.py) and its routes (api.py), through real services and real HTTP."""
+import csv
+import http.client
+import io
+import json
+import os
+import time
+import unittest
+
+import support  # noqa: F401  (makes the repository importable)
+
+from test_services import Base, NOW, NSID
+
+from flickrsync import views
+from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS
+
+
+class Data(Base):
+    """Services with a few folders and files in the database."""
+
+    def setUp(self):
+        super().setUp()
+        self.svc = self.build()
+        self.con = self.svc.db.con
+        self.watched = self.folder("/w/photos", MODE.WATCHED, scan_t=NOW - 60)
+        self.once = self.folder("/o/archive", MODE.ONCE, scan_t=NOW - 100)
+        self.fresh = self.folder("/n/new", MODE.WATCHED, scan_t=None)
+
+    def folder(self, path, mode, scan_t):
+        cur = self.con.execute("INSERT INTO folders (path, vol, mode, added_t, scan_t) VALUES (?,?,?,?,?)",
+                               (path, None, mode, NOW - 1000, scan_t))
+        return cur.lastrowid
+
+    def file(self, folder, name, status, *, reason=None, how=None, flickr_id=None, peer=None, t=NOW, sub=""):
+        row = self.con.execute("SELECT id FROM dirs WHERE folder_id = ? AND path = ?", (folder, sub)).fetchone()
+        dir_id = row[0] if row else self.con.execute("INSERT INTO dirs (folder_id, path) VALUES (?,?)",
+                                                     (folder, sub)).lastrowid
+        return self.con.execute(
+            "INSERT INTO files (dir_id, name, size, mtime, status, status_t, reason, how, flickr_id, peer) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)", (dir_id, name, 1000, 1, status, t, reason, how, flickr_id, peer)).lastrowid
+
+
+class TestOverview(Data):
+    def test_totals_come_from_the_counters(self):
+        f = self.file
+        f(self.watched, "a.jpg", STATUS.UPLOADED)
+        f(self.watched, "b.jpg", STATUS.SKIPPED, reason=REASON.ON_FLICKR, how=HOW.exact)
+        f(self.watched, "c.jpg", STATUS.SKIPPED, reason=REASON.BY_OTHER, peer="x")
+        f(self.watched, "d.jpg", STATUS.SKIPPED, reason=REASON.EMPTY)
+        f(self.once, "e.jpg", STATUS.REVIEW)
+        f(self.once, "f.jpg", STATUS.QUEUED)
+        f(self.once, "g.jpg", STATUS.PROBLEM)
+        self.assertEqual(views.totals(self.svc),
+                         dict(uploaded=1, on_flickr=2, skipped=1, review=1, waiting=1, problems=1))
+
+    def test_status_follows_the_state_of_the_app(self):
+        self.assertEqual(views.status(self.svc)["kind"], "reading")  # logged in, library not read
+        self.svc.catalog.set_meta("full_read_t", NOW)
+        self.assertTrue(self.svc.catalog.ready)
+        self.assertEqual(views.status(self.svc)["text"], "Running · idle")
+        self.svc.set_user_pause(True)
+        st = views.status(self.svc)
+        self.assertEqual(st["kind"], "paused")
+        self.assertIn("paused", st["text"])
+        self.assertTrue(views.app_section(self.svc)["user_paused"])
+        self.svc.set_user_pause(False)
+        self.assertEqual(views.status(self.svc)["kind"], "running")
+
+    def test_setup_not_finished_without_a_login(self):
+        self.svc.close()
+        self.login = False
+        (self.data / "login.json").unlink()
+        self.svc = self.build()
+        self.assertEqual(views.status(self.svc), {"kind": "setup", "text": "Setup not finished"})
+
+    def test_overview_is_json_and_stable_between_polls(self):
+        a = views.overview_section(self.svc, NOW)
+        b = views.overview_section(self.svc, NOW + 30)
+        self.assertEqual(json.dumps(a, sort_keys=True), json.dumps(b, sort_keys=True))  # nothing but real changes
+        self.assertEqual(a["computers"][0]["me"], True)
+        self.assertEqual(a["folders_summary"]["watched"], 2)
+        self.assertEqual(a["folders_summary"]["once"], 1)
+
+    def test_other_computers_come_from_their_heartbeats(self):
+        from flickrcommon import exchange
+        from flickrsync.shared import PeerInfo
+        hb = exchange.Heartbeat("b" * 32, "Laptop", NOW - 30, "running", "9.9.9")
+        self.svc.peer_info = [PeerInfo(hb=hb, calls_hour=12, allowance=900, finish_t=NOW + 3600)]
+        rows = views.computers(self.svc, NOW)
+        self.assertEqual([r["name"] for r in rows][1:], ["Laptop"])
+        self.assertEqual((rows[1]["online"], rows[1]["calls_hour"], rows[1]["version"]), (True, 12, "9.9.9"))
+
+    def test_lists(self):
+        f = self.file(self.watched, "up.jpg", STATUS.UPLOADED, flickr_id=555, t=NOW - 5)
+        bad = self.file(self.watched, "bad.jpg", STATUS.PROBLEM, t=NOW - 9)
+        self.con.execute("INSERT INTO events (t, level, code, file_id, detail) VALUES (?,?,?,?,?)",
+                         (NOW, LEVEL.ERROR, EVENT.UPLOAD_PROBLEM, bad, "Flickr said no"))
+        self.con.execute("INSERT INTO events (t, level, code, file_id, detail) VALUES (?,?,?,?,?)",
+                         (NOW - 1, LEVEL.INFO, EVENT.MOVED_BY_APP, None, "Organizer: x"))
+        recent = views.recent_uploads(self.svc)
+        self.assertEqual(recent[0]["url"], f"https://www.flickr.com/photos/{NSID}/555")
+        probs = views.problem_list(self.svc)
+        self.assertEqual(probs["files"][0]["message"], "Flickr said no")
+        act = views.activity(self.svc)
+        self.assertEqual(act[1]["level"], "error")  # newest first
+        self.assertIn("Organizer: x", act[0]["text"])
+        self.assertTrue(f)
+
+    def test_lists_are_cached_for_fifteen_seconds(self):
+        cache = views.ListsCache(ttl=15)
+        first = cache.get(self.svc, 100)
+        self.file(self.watched, "new.jpg", STATUS.UPLOADED, flickr_id=1)
+        self.assertIs(cache.get(self.svc, 110), first)
+        self.assertIsNot(cache.get(self.svc, 116), first)
+
+
+class TestFolders(Data):
+    def test_states_and_counts(self):
+        self.file(self.once, "a.jpg", STATUS.UPLOADED)
+        self.file(self.once, "b.jpg", STATUS.QUEUED)
+        by = {f["path"]: f for f in views.folders_section(self.svc)}
+        self.assertEqual(by["/w/photos"]["state"], "online")
+        self.assertEqual(by["/n/new"]["state"], "scanning")
+        once = by["/o/archive"]
+        self.assertEqual((once["state"], once["files"], once["uploaded"], once["waiting"], once["percent"]),
+                         ("uploading", 2, 1, 1, 50))
+
+    def test_offline_review_and_completed(self):
+        self.file(self.once, "a.jpg", STATUS.REVIEW)
+        self.file(self.watched, "w.jpg", STATUS.UPLOADED)
+        self.svc.jobs.offline.add(self.watched)
+        by = {f["path"]: f for f in views.folders_section(self.svc)}
+        self.assertEqual(by["/o/archive"]["state"], "review")
+        self.assertEqual(by["/w/photos"]["state"], "offline")
+        self.con.execute("UPDATE files SET status = ? WHERE name = 'a.jpg'", (STATUS.UPLOADED,))
+        self.assertEqual({f["path"]: f for f in views.folders_section(self.svc)}["/o/archive"]["state"], "completed")
+
+    def test_completed_is_recorded_once(self):
+        self.file(self.once, "a.jpg", STATUS.QUEUED)
+        self.svc.jobs.mark_completed(NOW)
+        self.assertIsNone(self.con.execute("SELECT completed_t FROM folders WHERE id = ?", (self.once,)).fetchone()[0])
+        self.con.execute("UPDATE files SET status = ?", (STATUS.UPLOADED,))
+        self.svc.jobs.mark_completed(NOW + 5)
+        self.svc.jobs.mark_completed(NOW + 99)
+        self.assertEqual(self.con.execute("SELECT completed_t FROM folders WHERE id = ?", (self.once,)).fetchone()[0],
+                         NOW + 5)
+        # a watched folder, and a folder never scanned, are never "completed"
+        self.assertIsNone(self.con.execute("SELECT completed_t FROM folders WHERE id = ?", (self.watched,)).fetchone()[0])
+
+
+class TestSkipped(Data):
+    def setUp(self):
+        super().setUp()
+        for i in range(120):
+            self.file(self.watched, f"p{i:03}.jpg", STATUS.SKIPPED, reason=REASON.ON_FLICKR, how=HOW.exact,
+                      flickr_id=1000 + i, t=NOW - i, sub="2023/Hawaii" if i % 2 else "")
+        self.file(self.once, "x.mov", STATUS.SKIPPED, reason=REASON.TOO_LARGE, t=NOW + 5)
+        self.con.execute("INSERT INTO skip_archive (folder_id, path, size, reason, how, flickr_id, peer, t) "
+                         "VALUES (?,?,?,?,?,?,?,?)", (self.once, "gone/old.jpg", 5, REASON.EMPTY, None, None, None, NOW - 500))
+
+    def test_paging_counts_and_order(self):
+        p1 = views.skipped_page(self.svc)
+        self.assertEqual((p1["total"], p1["all"], len(p1["rows"])), (122, 122, views.PAGE_SIZE))
+        self.assertEqual(p1["rows"][0]["name"], "x.mov")  # newest first
+        p3 = views.skipped_page(self.svc, page=3)
+        self.assertEqual(len(p3["rows"]), 122 - 2 * views.PAGE_SIZE)
+        self.assertEqual([r["reason"] for r in p1["reasons"]][:3], [REASON.ON_FLICKR, REASON.TOO_LARGE, REASON.EMPTY])
+
+    def test_filters_and_search(self):
+        r = views.skipped_page(self.svc, reason=REASON.TOO_LARGE)
+        self.assertEqual((r["total"], [x["name"] for x in r["rows"]]), (1, ["x.mov"]))
+        self.assertEqual(views.skipped_page(self.svc, folder=self.once)["total"], 2)  # a live entry and an archived one
+        s = views.skipped_page(self.svc, search="p10")
+        self.assertEqual(s["total"], 10)
+        self.assertEqual(views.skipped_page(self.svc, search="hawaii")["total"], 60)  # the sub-folder is searched too
+        self.assertEqual(views.skipped_page(self.svc, search="100%")["total"], 0)  # LIKE wildcards are plain text
+
+    def test_the_archive_is_part_of_the_log(self):
+        row = next(x for x in views.skipped_page(self.svc, reason=REASON.EMPTY)["rows"])
+        self.assertEqual((row["name"], row["sub"], row["folder"]), ("old.jpg", "gone", "/o/archive"))
+
+    def test_paging_is_capped(self):
+        page = views.MAX_OFFSET // views.PAGE_SIZE + 1
+        r = views.skipped_page(self.svc, page=page)
+        self.assertTrue(r["capped"])
+        self.assertEqual(r["rows"], [])
+
+    def test_detail_and_link(self):
+        row = [x for x in views.skipped_page(self.svc, reason=REASON.ON_FLICKR)["rows"] if x["name"] == "p001.jpg"][0]
+        self.assertEqual(row["detail"], "matched by exact")
+        self.assertEqual(row["url"], f"https://www.flickr.com/photos/{NSID}/1001")
+
+    def test_csv_is_complete_and_in_pieces(self):
+        old = views.CSV_CHUNK
+        views.CSV_CHUNK = 50
+        self.addCleanup(setattr, views, "CSV_CHUNK", old)
+        chunks = list(views.skipped_csv(self.svc))
+        self.assertGreater(len(chunks), 3)
+        text = b"".join(chunks).decode("utf-8-sig")
+        rows = list(csv.reader(io.StringIO(text)))
+        self.assertEqual(rows[0][:4], ["File", "Folder", "Subfolder", "Reason"])
+        self.assertEqual(len(rows) - 1, 122)
+        self.assertEqual(len({r[0] + r[2] for r in rows[1:]}), 122)  # no row twice, none missing
+        only = list(csv.reader(io.StringIO(b"".join(views.skipped_csv(self.svc, reason=REASON.TOO_LARGE)).decode("utf-8-sig"))))
+        self.assertEqual(len(only), 2)
+
+
+class TestActions(Data):
+    def test_pause_and_resume(self):
+        self.assertIsNone(self.svc.engine.pause_reason())
+        self.svc.set_user_pause(True)
+        self.assertIn("paused", self.svc.engine.pause_reason())
+        self.svc.set_user_pause(False)
+        self.assertIsNone(self.svc.engine.pause_reason())
+
+    def test_retry_only_moves_problems_back_to_be_checked(self):
+        a = self.file(self.watched, "a.jpg", STATUS.PROBLEM)
+        b = self.file(self.watched, "b.jpg", STATUS.PROBLEM)
+        c = self.file(self.watched, "c.jpg", STATUS.UPLOADED)
+        self.assertEqual(self.svc.retry_problems(a), 1)
+        st = lambda i: self.con.execute("SELECT status FROM files WHERE id = ?", (i,)).fetchone()[0]  # noqa: E731
+        self.assertEqual((st(a), st(b), st(c)), (STATUS.PENDING, STATUS.PROBLEM, STATUS.UPLOADED))
+        self.assertEqual(self.svc.retry_problems(), 1)
+        self.assertEqual(st(b), STATUS.PENDING)
+
+    def test_retry_leaves_an_interrupted_upload_for_the_user_to_decide(self):
+        a = self.file(self.watched, "a.jpg", STATUS.PROBLEM, reason=REASON.INTERRUPTED)
+        b = self.file(self.watched, "b.jpg", STATUS.PROBLEM)
+        self.assertEqual(self.svc.retry_problems(), 1)
+        st = lambda i: self.con.execute("SELECT status FROM files WHERE id = ?", (i,)).fetchone()[0]  # noqa: E731
+        self.assertEqual((st(a), st(b)), (STATUS.PROBLEM, STATUS.PENDING))
+        self.assertEqual(self.svc.retry_problems(a), 0)  # not even when asked for by ID
+        self.assertEqual(st(a), STATUS.PROBLEM)
+
+    def test_csv_cells_that_look_like_formulas_are_made_text(self):
+        for name in ("=HYPERLINK(1).jpg", "@SUM.jpg", "+1.jpg", "-1.jpg", "ok.jpg"):
+            self.file(self.watched, name, STATUS.SKIPPED, reason=REASON.TOO_LARGE)
+        text = b"".join(views.skipped_csv(self.svc)).decode("utf-8-sig")
+        names = {r[0] for r in csv.reader(io.StringIO(text))}
+        self.assertTrue({"'=HYPERLINK(1).jpg", "'@SUM.jpg", "'+1.jpg", "'-1.jpg", "ok.jpg"} <= names)
+        self.assertEqual(views.csv_safe(None), "")
+
+    def test_a_rescan_that_finds_new_files_reopens_the_folder_but_keeps_the_first_completion_date(self):
+        folder = self.tmp / "pics"
+        folder.mkdir()
+        fid = self.svc.add_folder(str(folder), MODE.ONCE)
+        self.svc.jobs.scan(NOW)
+        state = lambda: next(f for f in views.folders_section(self.svc) if f["id"] == fid)  # noqa: E731
+        self.assertEqual((state()["state"], state()["completed_t"]), ("completed", NOW))
+        (folder / "new.jpg").write_bytes(b"\xff\xd8\xff\xd9")
+        self.svc.rescan_folder(fid)
+        self.svc.jobs.scan(NOW + 5)
+        self.assertEqual((state()["state"], state()["completed_t"]), ("uploading", NOW))  # the page shows the date only when completed
+
+    def test_a_rescan_request_survives_an_offline_drive(self):
+        folder = self.tmp / "pics"
+        folder.mkdir()
+        fid = self.svc.add_folder(str(folder), MODE.ONCE)
+        self.svc.jobs.scan(NOW)
+        folder.rename(self.tmp / "away")  # the drive is not there
+        self.svc.rescan_folder(fid)
+        self.svc.jobs.scan(NOW + 1)
+        self.assertIn(fid, self.svc.jobs.rescan_requests)  # still wanted
+        (self.tmp / "away").rename(folder)
+        (folder / "new.jpg").write_bytes(b"\xff\xd8\xff\xd9")
+        self.svc.jobs.scan(NOW + 1 + 24 * 3600)  # the drive is back and the retry interval has passed
+        self.assertNotIn(fid, self.svc.jobs.rescan_requests)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM files").fetchone()[0], 1)
+
+    def test_add_remove_and_rescan(self):
+        folder = self.tmp / "pics"
+        folder.mkdir()
+        fid = self.svc.add_folder(str(folder), MODE.ONCE)
+        self.assertTrue(self.svc.rescan_folder(fid))
+        self.assertIn(fid, self.svc.jobs.rescan_requests)
+        self.assertFalse(self.svc.rescan_folder(self.watched))  # only upload-once folders are rescanned
+        self.assertFalse(self.svc.rescan_folder(99999))
+        self.svc.remove_folder(fid)
+        self.assertIsNone(self.con.execute("SELECT 1 FROM folders WHERE id = ?", (fid,)).fetchone())
+
+    def test_a_rescan_request_is_done_by_the_scan_job(self):
+        folder = self.tmp / "pics"
+        folder.mkdir()
+        fid = self.svc.add_folder(str(folder), MODE.ONCE)
+        self.svc.jobs.scan(NOW)  # the first scan
+        (folder / "new.jpg").write_bytes(b"\xff\xd8\xff\xd9")
+        self.svc.jobs.scan(NOW + 1)  # an upload-once folder isn't scanned again by itself
+        self.assertEqual(self.con.execute("SELECT count(*) FROM files").fetchone()[0], 0)
+        self.svc.rescan_folder(fid)
+        self.svc.jobs.scan(NOW + 2)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM files").fetchone()[0], 1)
+        row = self.con.execute("SELECT rescan_t, rescan_new FROM folders WHERE id = ?", (fid,)).fetchone()
+        self.assertEqual(row, (NOW + 2, 1))
+
+
+class TestHTTP(Data):
+    def setUp(self):
+        super().setUp()
+        self.svc.close()
+        self.svc = self.build(serve=True, dashboard_ports=[0])
+        self.svc.start()
+        self.port = self.svc.dashboard.port
+
+    def call(self, method, path, body=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            h = {"Host": f"127.0.0.1:{self.port}"}
+            data = None
+            if method == "POST":
+                h.update({"X-FlickrSync-Dashboard": "1", "Content-Type": "application/json"})
+                data = json.dumps(body or {})
+            c.request(method, path, body=data, headers=h)
+            r = c.getresponse()
+            return r.status, dict(r.getheaders()), r.read()
+        finally:
+            c.close()
+
+    def test_state_has_every_section_and_nothing_twice(self):
+        status, _h, raw = self.call("GET", "/api/state")
+        d = json.loads(raw)
+        self.assertEqual(set(d["sections"]), {"app", "overview", "folders", "lists"})
+        quiet = 0
+        for _ in range(60):  # the engine's first jobs change a few figures; then an idle app sends nothing
+            _s, _h, raw2 = self.call("GET", f"/api/state?since={d['version']}&epoch={d['epoch']}")
+            d2 = json.loads(raw2)
+            d["version"] = d2["version"]
+            quiet = quiet + 1 if not d2["sections"] else 0
+            if quiet >= 3:
+                break
+            time.sleep(0.1)
+        self.assertGreaterEqual(quiet, 3)
+
+    def test_skipped_and_csv_over_http(self):
+        self.file(self.watched, "a.jpg", STATUS.SKIPPED, reason=REASON.EMPTY)
+        status, _h, raw = self.call("GET", "/api/skipped?reason=8")
+        self.assertEqual((status, json.loads(raw)["total"]), (200, 1))
+        status, headers, raw = self.call("GET", "/api/skipped.csv")
+        self.assertEqual(status, 200)
+        self.assertIn("attachment", headers["Content-Disposition"])
+        self.assertIn(b"a.jpg", raw)
+        self.assertEqual(self.call("GET", "/api/skipped?reason=junk&page=zzz")[0], 200)
+
+    def test_routes_validate_their_input(self):
+        for path, body in (("/api/pause", {}), ("/api/pause", {"on": "yes"}), ("/api/retry", {"id": "x"}),
+                           ("/api/retry", {"id": -1}), ("/api/folders/add", {}), ("/api/folders/add", {"path": "x", "mode": "bad"}),
+                           ("/api/folders/remove", {}), ("/api/folders/rescan", {"id": True})):
+            self.assertEqual(self.call("POST", path, body)[0], 400, (path, body))
+        status, _h, raw = self.call("POST", "/api/folders/add", {"path": str(self.tmp / "nope"), "mode": "once"})
+        self.assertEqual(status, 400)
+        self.assertIn("isn't a folder", json.loads(raw)["error"])
+
+    def test_folder_round_trip_over_http(self):
+        folder = self.tmp / "pics2"
+        folder.mkdir()
+        status, _h, raw = self.call("POST", "/api/folders/add", {"path": str(folder), "mode": "watched"})
+        self.assertEqual(status, 200)
+        fid = json.loads(raw)["id"]
+        self.assertEqual(self.call("POST", "/api/folders/add", {"path": str(folder), "mode": "once"})[0], 400)  # a repeat
+        self.assertEqual(self.call("POST", "/api/folders/remove", {"id": fid})[0], 200)
+        self.assertTrue(os.path.isdir(folder))  # nothing on disk is touched
+
+    def test_pause_over_http(self):
+        self.assertEqual(self.call("POST", "/api/pause", {"on": True})[0], 200)
+        self.assertTrue(views.app_section(self.svc)["user_paused"])
+        self.assertEqual(self.call("POST", "/api/pause", {"on": False})[0], 200)
+        self.assertFalse(views.app_section(self.svc)["user_paused"])
+
+    def test_no_route_can_reach_flickr_or_change_settings(self):
+        names = " ".join(sorted(self.svc.dashboard.gets) + sorted(self.svc.dashboard.posts))
+        for bad in ("delete", "settings", "replace", "flickr", "token", "login"):
+            self.assertNotIn(bad, names)
+
+
+if __name__ == "__main__":
+    unittest.main()

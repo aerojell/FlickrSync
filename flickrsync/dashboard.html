@@ -5,30 +5,73 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FlickrSync</title>
 <style>
-  :root { color-scheme: light dark; --bg:#f6f7f9; --card:#fff; --ink:#1c2330; --mute:#667085; --line:#d9dde4; --accent:#2563eb; --warn:#b54708; --warnbg:#fff4e5; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#14181f; --card:#1d232d; --ink:#e6e9ef; --mute:#98a2b3; --line:#323a47; --accent:#6ea0ff; --warn:#fdb35a; --warnbg:#3a2a12; } }
+  :root { color-scheme: light dark; --bg:#F6F7F9; --card:#fff; --ink:#14171C; --mute:#4A5260; --line:#E3E6EB; --accent:#1F5BD8;
+          --good:#16603C; --goodbg:#E7F5EE; --warn:#7A4A00; --warnbg:#FFF4E0; --bad:#B42318; --badbg:#FDECEA; --rev:#4A2A93; --revbg:#F1ECFC; --track:#E3E6EB; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14181f; --card:#1d232d; --ink:#e6e9ef; --mute:#9aa4b5; --line:#323a47; --accent:#6ea0ff;
+          --good:#6fd6a0; --goodbg:#16352a; --warn:#fdb35a; --warnbg:#3a2a12; --bad:#ff8a80; --badbg:#3d1b18; --rev:#c3a8ff; --revbg:#2c2347; --track:#323a47; } }
   * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
-  header { display:flex; align-items:baseline; gap:12px; padding:14px 24px 0; }
+  body { margin:0; font:15px/1.45 Inter, system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  h1, h2, h3, .num { font-family: "Space Grotesk", Inter, system-ui, sans-serif; }
+  h2 { font-size:17px; margin:0 0 4px; } h3 { font-size:15px; margin:0 0 6px; }
+  code, .path { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size:13px; word-break:break-all; }
+  header { display:flex; align-items:center; gap:12px; padding:12px 24px 0; flex-wrap:wrap; }
   header h1 { margin:0; font-size:20px; }
+  .status { display:flex; align-items:center; gap:8px; font-weight:600; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--mute); }
+  .dot.running { background:var(--good); } .dot.paused, .dot.setup, .dot.reading { background:var(--warn); }
   header .who { color:var(--mute); font-size:13px; }
-  nav { display:flex; gap:4px; padding:10px 24px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
-  nav button { background:none; border:0; border-bottom:3px solid transparent; padding:8px 12px; font:inherit; color:var(--mute); cursor:pointer; }
+  .spacer { flex:1; }
+  nav { display:flex; gap:2px; padding:10px 24px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  nav button { background:none; border:0; border-bottom:3px solid transparent; padding:10px 12px; min-height:44px; font:inherit; color:var(--mute); cursor:pointer; }
   nav button[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--accent); font-weight:600; }
-  main { padding:20px 24px; max-width:1100px; }
-  .banner { background:var(--warnbg); color:var(--warn); border:1px solid var(--warn); border-radius:8px; padding:10px 14px; margin:0 0 16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
-  .mute { color:var(--mute); }
+  .badge { display:inline-block; min-width:20px; padding:0 6px; margin-left:4px; border-radius:10px; background:var(--revbg); color:var(--rev); font-size:12px; text-align:center; }
+  main { padding:20px 24px 48px; max-width:1280px; margin:0 auto; }
+  .banner { border:1px solid; border-radius:10px; padding:10px 14px; margin:0 0 16px; }
+  .banner.warn { background:var(--warnbg); color:var(--warn); border-color:var(--warn); }
+  .banner.bad { background:var(--badbg); color:var(--bad); border-color:var(--bad); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin:0 0 16px; }
+  .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); }
+  .grid.wide { grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .tile .num { font-size:26px; font-weight:600; } .tile .lbl { color:var(--mute); font-size:13px; }
+  .mute { color:var(--mute); } .small { font-size:13px; }
+  .pill { display:inline-block; padding:1px 9px; border-radius:10px; font-size:12px; font-weight:600; background:var(--track); color:var(--mute); }
+  .pill.good { background:var(--goodbg); color:var(--good); } .pill.warn { background:var(--warnbg); color:var(--warn); }
+  .pill.bad { background:var(--badbg); color:var(--bad); } .pill.rev { background:var(--revbg); color:var(--rev); }
+  .bar { height:8px; border-radius:4px; background:var(--track); overflow:hidden; margin:6px 0; } .bar > i { display:block; height:100%; background:var(--accent); }
+  button, .btn, select, input[type=text], input[type=search] { font:inherit; color:var(--ink); }
+  button.act, a.btn { display:inline-block; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px; min-height:40px; cursor:pointer; text-decoration:none; }
+  button.act:hover, a.btn:hover { border-color:var(--accent); } button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  input[type=text], input[type=search], select { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-height:40px; }
+  .row { display:flex; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .row:first-child { border-top:0; } .row .grow { flex:1; min-width:220px; }
+  .tablewrap { overflow-x:auto; } table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:500; font-size:13px; border-top:0; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0; }
+  .chip { border:1px solid var(--line); background:var(--card); border-radius:16px; padding:6px 12px; min-height:36px; cursor:pointer; }
+  .chip[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .err { color:var(--bad); }
+  a { color:var(--accent); }
   [hidden] { display:none !important; }
 </style>
 </head>
 <body>
-<header><h1>FlickrSync</h1><span class="who" id="who"></span></header>
+<header>
+  <h1>FlickrSync</h1>
+  <div class="status"><span class="dot" id="dot"></span><span id="statustext">Connecting\u2026</span></div>
+  <span class="who" id="who"></span>
+  <span class="spacer"></span>
+  <button class="act" id="pausebtn" type="button">Pause uploads</button>
+  <button class="act" id="scanbtn" type="button">Scan now</button>
+</header>
 <nav id="tabs" role="tablist"></nav>
 <main>
-  <div class="banner" id="pause" hidden></div>
-  <div class="banner" id="offline" hidden>FlickrSync isn't answering. If it was closed, start it again; this page will reconnect by itself.</div>
-  <div class="card" id="panel"></div>
+  <div class="banner warn" id="pause" hidden></div>
+  <div class="banner bad" id="findings" hidden></div>
+  <div class="banner bad" id="offline" hidden>FlickrSync isn't answering. If it was closed, start it again; this page will reconnect by itself.</div>
+  <div id="panel"></div>
 </main>
 <script>
 "use strict";
@@ -36,64 +79,270 @@ const TABS = ["Overview", "Folders", "Review", "Skipped", "Backups", "Settings",
 const HEADER = "X-FlickrSync-Dashboard";
 const POLL_VISIBLE_MS = 3000, POLL_HIDDEN_MS = 30000;
 const state = { epoch: null, version: -1, sections: {}, tab: "Overview" };
+let view = null;   // the mounted tab: { update() }
+
+// ---- helpers (everything is built with textContent: a file name can never become markup)
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "onclick") e.onclick = v; else if (k === "onchange") e.onchange = v;
+    else if (k === "oninput") e.oninput = v; else if (k === "text") e.textContent = v; else if (v === true) e.setAttribute(k, ""); else e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+}
+const n0 = v => Number(v || 0).toLocaleString();
+function ago(t) {
+  if (!t) return "never";
+  const s = Math.max(0, Date.now() / 1000 - t);
+  if (s < 90) return "just now";
+  if (s < 3600) return Math.round(s / 60) + " min ago";
+  if (s < 86400) return Math.round(s / 3600) + " h ago";
+  return Math.round(s / 86400) + " days ago";
+}
+function dur(s) {
+  s = Math.round(s);
+  if (s < 90) return "under a minute";
+  const d = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+  if (d) return d + (d === 1 ? " day " : " days ") + hh + " h";
+  if (hh) return hh + " h " + m + " min";
+  return m + " min";
+}
+const when = t => t ? new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "\u2014";
+const day = t => t ? new Date(t * 1000).toLocaleDateString([], { dateStyle: "medium" }) : "\u2014";
+const sec = name => state.sections[name];
+function pill(text, kind) { return h("span", { class: "pill " + (kind || "") }, text); }
+function bar(pct) { return h("div", { class: "bar" }, h("i", { style: "width:" + Math.max(0, Math.min(100, pct)) + "%" })); }
 
 // Every change goes through here: a POST always carries the custom header and a JSON body.
 async function post(path, body) {
-  const r = await fetch(path, { method: "POST", headers: { [HEADER]: "1", "Content-Type": "application/json" },
-                                body: JSON.stringify(body || {}) });
-  return { status: r.status, body: await r.json().catch(() => ({})) };
+  const r = await fetch(path, { method: "POST", headers: { [HEADER]: "1", "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  return { ok: r.ok, status: r.status, body: await r.json().catch(() => ({})) };
+}
+async function getJSON(path) {
+  const r = await fetch(path, { cache: "no-store" });
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+}
+async function act(path, body, after) {
+  const r = await post(path, body);
+  if (!r.ok) alert(r.body.error || "That didn't work (" + r.status + ")");
+  if (after) after(r);
+  poll();
+  return r;
 }
 
-function text(id, value) { document.getElementById(id).textContent = value; }
-
-function render() {
-  const app = state.sections.app || {};
-  text("who", app.computer ? app.computer + " · version " + app.version : "");
+// ---- header and banners
+function renderHeader() {
+  const app = sec("app") || {}, ov = sec("overview") || {};
+  const st = ov.status || { kind: "", text: "Connecting\u2026" };
+  document.getElementById("dot").className = "dot " + st.kind;
+  document.getElementById("statustext").textContent = st.text;
+  document.getElementById("who").textContent = app.computer ? app.computer + " \u00b7 version " + app.version : "";
+  const pb = document.getElementById("pausebtn");
+  pb.textContent = app.user_paused ? "Resume uploads" : "Pause uploads";
   const pause = document.getElementById("pause");
-  pause.hidden = !app.pause;
-  pause.textContent = app.pause ? "Uploads are paused: " + app.pause : "";
-  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
-  const panel = document.getElementById("panel");
-  panel.textContent = "";
-  const p = document.createElement("p");
-  p.className = "mute";
-  p.textContent = state.tab + " isn't built yet.";
-  panel.appendChild(p);
+  const other = app.pause && !app.user_paused;
+  pause.hidden = !other;
+  pause.textContent = other ? "Uploads are paused: " + app.pause : "";
+  const f = (ov.findings || {}), msgs = [];
+  if (f.clone) msgs.push("Another computer is using this computer's ID (a copied FlickrSync data folder). Close one of them.");
+  if (f.key_mismatch) msgs.push(f.key_mismatch + " other computer(s) use a different Flickr API key. All computers must use the same key.");
+  if (f.duplicate_names) msgs.push("Two computers have the same name. Rename one in Settings.");
+  if (f.crowded) msgs.push("More than 10 computers are online; uploads share the API allowance thinly.");
+  if (app.restart_pending) msgs.push("FlickrSync is restarting itself to free memory.");
+  const fb = document.getElementById("findings");
+  fb.hidden = !msgs.length; fb.textContent = msgs.join(" ");
+  const review = ((ov.totals || {}).review) || 0;
+  document.querySelectorAll("#tabs button").forEach(b => {
+    b.setAttribute("aria-selected", String(b.dataset.tab === state.tab));
+    const badge = b.querySelector(".badge");
+    if (b.dataset.tab === "Review") { if (badge) badge.remove(); if (review) b.append(h("span", { class: "badge" }, n0(review))); }
+  });
 }
 
+// ---- Overview
+const TILES = [["uploaded", "Uploaded"], ["on_flickr", "Already on Flickr"], ["skipped", "Skipped"], ["review", "In Review"], ["waiting", "Waiting"], ["problems", "Problems"]];
+function estimateCard(e) {
+  const card = h("div", { class: "card" }, h("h2", {}, "Estimated time to finish on this computer"));
+  if (!e) return card.append(h("p", { class: "mute" }, "Not worked out yet.")), card;
+  if (e.state === "nothing_left") return card.append(h("p", {}, "Nothing is left to upload.")), card;
+  const days = Math.round(e.history_s / 86400 * 10) / 10;
+  card.append(h("p", { class: "mute small" }, "Based on " + days + " days of history, " + n0(e.uploads_7d) + " uploads in the last 7 days."));
+  if (e.state === "estimating") card.append(h("p", {}, "Not enough history yet for a good figure" + (e.wall_s ? ": roughly " + dur(e.wall_s) + "." : ".")));
+  else {
+    card.append(h("div", { class: "num", style: "font-size:24px" }, "About " + dur(e.wall_s)));
+    if (e.finish_t) card.append(h("p", {}, "Done around " + when(e.finish_t) + (e.range_s ? " (likely between " + when(e.finish_t - e.wall_s + e.range_s[0]) + " and " + when(e.finish_t - e.wall_s + e.range_s[1]) + ")" : "")));
+  }
+  card.append(h("p", { class: "small" }, n0(e.uploaded_total) + " uploaded so far, about " + n0(Math.round(e.expected_uploads)) + " more expected from " + n0(e.left_n) + " files left to check."));
+  if (e.api_limited) card.append(h("p", { class: "small" }, "Uploads are limited by the hourly Flickr call allowance."));
+  for (const o of e.offline || []) card.append(h("p", { class: "small mute" }, n0(o.left_n) + " files on ", h("span", { class: "path" }, o.path), " (unplugged) are not counted."));
+  if (e.review_n) card.append(h("p", { class: "small mute" }, n0(e.review_n) + " files are waiting for you in Review."));
+  return card;
+}
+function computersCard(ov) {
+  const card = h("div", { class: "card" }, h("h2", {}, "Computers"));
+  const sh = ov.shared || {};
+  card.append(h("p", { class: "small " + (sh.reachable ? "mute" : "err") }, sh.reachable ? "Shared folder reachable: " : "Shared folder not reachable. ", sh.path ? h("span", { class: "path" }, sh.path) : ""));
+  const cs = ov.computers || [];
+  const mk = c => h("div", { class: "tile" },
+    h("div", {}, h("strong", {}, c.name), " ", c.me ? pill("This computer", "rev") : "", " ", pill(c.online ? c.status : "offline", c.online ? (c.status === "running" ? "good" : "") : "warn")),
+    h("div", { class: "small mute" }, c.me ? "" : "Last seen " + ago(c.last_seen_t) + " \u00b7 "), h("div", { class: "small mute" }, "Version " + c.version + (c.version !== (sec("app") || {}).version ? " (different)" : "")),
+    h("div", { class: "small" }, "API calls this hour: " + n0(c.calls_hour) + " of " + n0(c.allowance)),
+    c.finish_t ? h("div", { class: "small" }, "Finish about " + when(c.finish_t)) : "");
+  if (cs.length <= 4) card.append(h("div", { class: "grid wide" }, cs.map(mk)));
+  else card.append(h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Computer", "Status", "Last seen", "API calls", "Version", "Finish"].map(x => h("th", {}, x)))),
+    h("tbody", {}, cs.map(c => h("tr", {}, h("td", {}, c.name + (c.me ? " (this one)" : "")), h("td", {}, c.online ? c.status : "offline"), h("td", {}, c.me ? "now" : ago(c.last_seen_t)),
+      h("td", {}, n0(c.calls_hour) + " / " + n0(c.allowance)), h("td", {}, c.version), h("td", {}, c.finish_t ? when(c.finish_t) : "\u2014")))))));
+  return card;
+}
+function listCard(title, kids, extra) { return h("div", { class: "card" }, h("div", { class: "toolbar" }, h("h2", { style: "margin:0" }, title), h("span", { class: "spacer" }), extra || ""), kids.length ? kids : h("p", { class: "mute" }, "Nothing yet.")); }
+function mountOverview(panel) {
+  const root = h("div"); panel.append(root);
+  return () => {
+    const ov = sec("overview"), lists = sec("lists") || {}; if (!ov) return;
+    const lib = ov.library || {}, t = ov.totals || {};
+    const kids = [];
+    kids.push(h("div", { class: "card" }, h("strong", {}, lib.ready ? "Flickr library: " + n0(lib.photos) + " photos and videos indexed" : "Flickr library: not read yet"),
+      h("div", { class: "small mute" }, lib.ready ? "Last change " + ago(lib.changed_t) + " \u00b7 full re-read " + ago(lib.full_read_t) + " \u00b7 used for duplicate checks, no API calls per file" : "FlickrSync reads your whole library once, then keeps it up to date."),
+      h("div", { class: "small" }, "Existing items on Flickr are never changed.")));
+    kids.push(h("div", { class: "grid" }, TILES.map(([k, l]) => h("div", { class: "tile" }, h("div", { class: "num" }, n0(t[k])), h("div", { class: "lbl" }, l)))));
+    kids.push(h("p"));
+    kids.push(estimateCard(ov.estimate));
+    kids.push(computersCard(ov));
+    const fs = ov.folders_summary || {};
+    kids.push(h("div", { class: "card" }, h("strong", {}, fs.watched + " watched folder" + (fs.watched === 1 ? "" : "s") + " \u00b7 " + fs.once + " upload-once folder" + (fs.once === 1 ? "" : "s")),
+      (fs.attention || []).map(a => h("div", { class: "small" }, h("span", { class: "path" }, a.path), " is " + (a.state === "uploading" ? "uploading (" + a.percent + "%)" : a.state === "review" ? "waiting for Review" : a.state))),
+      h("div", {}, h("button", { class: "act", type: "button", onclick: () => setTab("Folders") }, "Manage folders"))));
+    kids.push(listCard("Recent uploads", (lists.recent || []).map(r => h("div", { class: "row" }, h("div", { class: "grow" }, h("div", {}, r.name), h("div", { class: "small mute path" }, r.folder)), h("span", { class: "small mute" }, ago(r.t)), r.url ? h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View on Flickr") : ""))));
+    const pr = lists.problems || { files: [], jobs: [] };
+    const pkids = pr.files.map(p => h("div", { class: "row" }, h("div", { class: "grow" }, h("div", {}, p.name), h("div", { class: "small mute path" }, p.folder), h("div", { class: "small err" }, p.message || "Couldn't be uploaded")),
+      h("button", { class: "act", type: "button", onclick: () => act("/api/retry", { id: p.id }) }, "Retry")))
+      .concat(pr.jobs.map(j => h("div", { class: "row" }, h("div", { class: "grow" }, h("div", {}, "Background job: " + j.name), h("div", { class: "small err" }, j.message)))));
+    kids.push(listCard("Problems", pkids, pr.files.length ? h("button", { class: "act", type: "button", onclick: () => act("/api/retry", {}) }, "Retry all") : ""));
+    kids.push(listCard("Activity", (lists.activity || []).map(a => h("div", { class: "row small" }, h("span", { class: "mute" }, when(a.t)), h("span", { class: a.level === "error" ? "err" : "" }, a.text)))));
+    root.replaceChildren(...kids);
+  };
+}
+
+// ---- Folders
+const FSTATE = { online: ["Online", "good"], scanning: ["Scanning", "warn"], offline: ["Offline", "bad"], uploading: ["Uploading", ""], review: ["Waiting for Review", "rev"], completed: ["Completed", "good"] };
+function mountFolders(panel) {
+  const path = h("input", { type: "text", placeholder: "Folder or drive path, for example E:\\Photos", style: "flex:1;min-width:260px", "aria-label": "Folder path" });
+  const mode = h("select", { "aria-label": "How" }, h("option", { value: "watched" }, "Watch"), h("option", { value: "once" }, "Upload once"));
+  const msg = h("span", { class: "err small" });
+  const add = h("button", { class: "act primary", type: "button", onclick: async () => {
+    msg.textContent = ""; add.disabled = true;
+    const r = await post("/api/folders/add", { path: path.value, mode: mode.value });
+    add.disabled = false;
+    if (r.ok) { path.value = ""; poll(); } else msg.textContent = r.body.error || "That folder couldn't be added.";
+  } }, "Add folder");
+  path.onkeydown = e => { if (e.key === "Enter") add.click(); };
+  const lists = h("div");
+  panel.append(h("div", { class: "card" }, h("h2", {}, "Folders"),
+    h("p", { class: "mute small" }, "Watched folders are checked continuously. Upload-once folders are uploaded a single time and then left alone, which suits archives and old backups."),
+    h("div", { class: "toolbar" }, path, mode, add), msg), lists,
+    h("p", { class: "mute small" }, "Removing a folder only stops FlickrSync looking at it. Nothing on your computer or on Flickr is deleted."));
+  const remove = f => { if (confirm("Stop looking at " + f.path + "?\nNothing on your computer or on Flickr is deleted.")) act("/api/folders/remove", { id: f.id }); };
+  return () => {
+    const fs = sec("folders"); if (!fs) return;
+    const detail = f => n0(f.files) + " files \u00b7 " + n0(f.uploaded) + " uploaded \u00b7 " + n0(f.on_flickr) + " already on Flickr \u00b7 " + n0(f.skipped) + " skipped" + (f.review ? " \u00b7 " + n0(f.review) + " in Review" : "") + (f.problems ? " \u00b7 " + n0(f.problems) + " problems" : "");
+    const rowOf = f => {
+      const [txt, kind] = FSTATE[f.state] || [f.state, ""];
+      const once = f.mode === "once";
+      return h("div", { class: "row" }, h("div", { class: "grow" }, h("div", {}, h("span", { class: "path" }, f.path), " ", pill(txt, kind)),
+        h("div", { class: "small mute" }, detail(f)),
+        once && f.state === "uploading" ? bar(f.percent) : "",
+        h("div", { class: "small mute" }, once ? (f.state === "completed" ? "Completed " + day(f.completed_t) + " \u00b7 " : "") + (f.rescan_t ? "Last rescan " + day(f.rescan_t) + ", " + n0(f.rescan_new) + " new file(s)" : "Never rescanned") : "Last scan " + ago(f.scan_t))),
+        once ? h("button", { class: "act", type: "button", disabled: f.state === "offline" || f.state === "scanning", onclick: () => act("/api/folders/rescan", { id: f.id }) }, "Rescan for new files") : "",
+        f.review ? h("button", { class: "act", type: "button", onclick: () => setTab("Review") }, "Open Review") : "",
+        h("button", { class: "act", type: "button", onclick: () => remove(f) }, "Remove"));
+    };
+    const sect = (title, sub, items) => h("div", { class: "card" }, h("h2", {}, title), h("p", { class: "mute small" }, sub), items.length ? items.map(rowOf) : h("p", { class: "mute" }, "None yet."));
+    lists.replaceChildren(
+      sect("Watched", "Checked continuously. New files upload automatically.", fs.filter(f => f.mode === "watched")),
+      sect("Upload once", "Uploaded a single time, then left alone. Use Rescan to pick up anything added later.", fs.filter(f => f.mode === "once")));
+  };
+}
+
+// ---- Skipped
+function mountSkipped(panel) {
+  const q = { reason: 0, folder: 0, q: "", page: 1 };
+  const chips = h("div", { class: "chips" }), body = h("tbody"), pager = h("div", { class: "toolbar" }), info = h("p", { class: "mute small" });
+  const search = h("input", { type: "search", placeholder: "Search by file name or folder", "aria-label": "Search", style: "min-width:240px" });
+  const folder = h("select", { "aria-label": "Folder" });
+  const csv = h("a", { class: "btn", href: "#", text: "Download CSV" });
+  let timer = null, seq = 0;
+  const qs = () => { const p = new URLSearchParams(); if (q.reason) p.set("reason", q.reason); if (q.folder) p.set("folder", q.folder); if (q.q) p.set("q", q.q); return p; };
+  async function load() {
+    const my = ++seq;
+    csv.href = "/api/skipped.csv?" + qs();
+    const p = qs(); p.set("page", q.page);
+    let d; try { d = await getJSON("/api/skipped?" + p); } catch (e) { info.textContent = "Couldn't read the skip log."; return; }
+    if (my !== seq) return;
+    chips.replaceChildren(h("button", { class: "chip", type: "button", "aria-pressed": String(!q.reason), onclick: () => { q.reason = 0; q.page = 1; load(); } }, "All \u00b7 " + n0(d.all)),
+      d.reasons.map(r => h("button", { class: "chip", type: "button", "aria-pressed": String(q.reason === r.reason), onclick: () => { q.reason = r.reason; q.page = 1; load(); } }, r.text + " \u00b7 " + n0(r.count))));
+    folder.replaceChildren(h("option", { value: 0 }, "All folders"), d.folders.map(f => h("option", { value: f.id, selected: f.id === q.folder }, f.path)));
+    body.replaceChildren(...d.rows.map(r => h("tr", {}, h("td", {}, r.name, r.sub ? h("div", { class: "small mute path" }, r.sub) : ""), h("td", { class: "path" }, r.folder), h("td", {}, r.reason_text), h("td", { class: "small" }, r.detail),
+      h("td", {}, r.url ? h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View") : "\u2014"), h("td", { class: "small" }, when(r.t)))));
+    const from = d.total ? (q.page - 1) * d.page_size + 1 : 0, to = Math.min(d.total, q.page * d.page_size);
+    info.textContent = d.capped ? "Paging stops after " + n0(d.max_rows) + " entries. Narrow the filter, search, or download the CSV to see the rest." : d.total ? "Showing " + n0(from) + "\u2013" + n0(to) + " of " + n0(d.total) : "Nothing skipped matches.";
+    const last = Math.min(Math.ceil(d.total / d.page_size), Math.ceil(d.max_rows / d.page_size));
+    pager.replaceChildren(h("button", { class: "act", type: "button", disabled: q.page <= 1, onclick: () => { q.page--; load(); } }, "Previous"),
+      h("span", { class: "small mute" }, "Page " + q.page + (last ? " of " + n0(last) : "")),
+      h("button", { class: "act", type: "button", disabled: q.page >= last, onclick: () => { q.page++; load(); } }, "Next"));
+  }
+  search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { q.q = search.value.trim(); q.page = 1; load(); }, 300); };
+  folder.onchange = () => { q.folder = Number(folder.value); q.page = 1; load(); };
+  panel.append(h("div", { class: "card" }, h("div", { class: "toolbar" }, h("div", { class: "grow" }, h("h2", {}, "Skipped files"), h("div", { class: "mute small" }, "Every photo and video FlickrSync decided not to upload, and why. This log is kept permanently.")), csv),
+    chips, h("div", { class: "toolbar" }, search, folder), info,
+    h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["File", "Folder", "Reason", "Detail", "On Flickr", "When"].map(x => h("th", {}, x)))), body)), pager));
+  load();
+  return () => {};
+}
+
+// ---- tabs
+const MOUNTS = { Overview: mountOverview, Folders: mountFolders, Skipped: mountSkipped };
+function setTab(name) {
+  state.tab = name;
+  const panel = document.getElementById("panel");
+  panel.replaceChildren();
+  const mount = MOUNTS[name];
+  view = mount ? mount(panel) : (panel.append(h("div", { class: "card" }, h("p", { class: "mute" }, name + " isn't built yet."))), () => {});
+  render();
+}
+function render() { renderHeader(); if (view) view();
+}
 function buildTabs() {
   const nav = document.getElementById("tabs");
-  for (const name of TABS) {
-    const b = document.createElement("button");
-    b.type = "button"; b.setAttribute("role", "tab"); b.dataset.tab = name; b.textContent = name;
-    b.onclick = () => { state.tab = name; render(); };
-    nav.appendChild(b);
-  }
+  for (const name of TABS) nav.append(h("button", { type: "button", role: "tab", "data-tab": name, onclick: () => setTab(name) }, name));
 }
 
+// ---- polling: one chain, 3 s while visible, 30 s while hidden
 let timer = null;
 async function poll() {
-  clearTimeout(timer);   // one chain of polls only, even when the tab becomes visible again
-  let delay = document.hidden ? POLL_HIDDEN_MS : POLL_VISIBLE_MS;
+  clearTimeout(timer);
+  const delay = document.hidden ? POLL_HIDDEN_MS : POLL_VISIBLE_MS;
   try {
     const q = state.epoch === null ? "" : "?since=" + state.version + "&epoch=" + state.epoch;
-    const r = await fetch("/api/state" + q, { cache: "no-store" });
-    if (!r.ok) throw new Error(String(r.status));
-    const data = await r.json();
-    if (data.full) state.sections = {};   // a first read, or FlickrSync started again: take everything it sends
+    const data = await getJSON("/api/state" + q);
+    if (data.full) state.sections = {};
     state.epoch = data.epoch; state.version = data.version;
     Object.assign(state.sections, data.sections);
     for (const name of data.removed || []) delete state.sections[name];
     document.getElementById("offline").hidden = true;
-    render();
+    if (Object.keys(data.sections).length || data.full) render();
   } catch (e) {
     document.getElementById("offline").hidden = false;
   }
   timer = setTimeout(poll, delay);
 }
 
+document.getElementById("pausebtn").onclick = () => act("/api/pause", { on: !(sec("app") || {}).user_paused });
+document.getElementById("scanbtn").onclick = () => act("/api/scan-now", {});
 buildTabs();
-render();
+setTab("Overview");
 poll();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 </script>

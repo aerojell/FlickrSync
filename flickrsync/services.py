@@ -24,12 +24,13 @@ from typing import Any, Callable, List, Optional, Sequence
 
 from cedarwoodcommon import apps, memory, power, volumes
 from flickrcommon import exchange
-from flickrsync import budget, config, flickr, log, setupcheck, stats, transfer
+from flickrsync import budget, config, flickr, log, scanner, setupcheck, stats, transfer
 from flickrsync import catalog as catalog_mod
 from flickrsync import drivebackup, drivespace, engine as engine_mod, jobs as jobs_mod
 from flickrsync import matcher as matcher_mod
-from flickrsync import otherapps, parallel, server as server_mod, shared as shared_mod, snapshots, views
+from flickrsync import api, otherapps, parallel, server as server_mod, shared as shared_mod, snapshots, views
 from flickrsync import uploader as uploader_mod
+from flickrsync.db import MODE, REASON, STATUS
 from flickrsync.__main__ import Context, Services, StartupError
 from flickrsync.memwatch import MemoryWatch
 
@@ -45,6 +46,7 @@ NO_SHARED = "The shared Google Drive folder isn't there yet (finish Setup, or wa
 NEWER_FORMAT = "Another computer runs a newer FlickrSync. Update this copy (git pull and restart) before uploading."
 NO_SPACE = "Google Drive is full: FlickrSync can't share its work with your other computers until there is room."
 SERVE_DASHBOARD = True  #: tests turn it off (tests/support.py) so they never bind the real ports
+USER_PAUSE = "You paused uploads."
 NO_LOGIN = "Connect FlickrSync to your Flickr account in Setup before uploading."
 
 
@@ -123,6 +125,9 @@ class RealServices(Services):
         self.counter = budget.CallCounter()
         self._counter_lock = threading.Lock()
         self.peers: List[budget.Peer] = []  # the other computers' last heartbeats (the shared job keeps it fresh)
+        self.user_paused = False
+        self.lists: Any = None  # the dashboard's cached lists (views.lists_cache)
+        self.peer_info: List[Any] = []  # the other computers' (and our own) last heartbeats, for the Computers card
         self.peers_fresh = False  # until a heartbeat read has happened, assume everyone is busy
         self.backups = ctx.backups
         self.recovery = ctx.recovery
@@ -342,6 +347,52 @@ class RealServices(Services):
         info = self.volume_for(root)  # remembered for ten minutes: asking the system can wake a sleeping drive
         return bool(info is not None and getattr(info, "removable", False))
 
+    # ------------------------------------------------------------------------------- what the dashboard asks for
+
+    def set_user_pause(self, on: bool) -> None:
+        """"Pause uploads" / "Resume". Kept only while FlickrSync runs: a restart resumes."""
+        self.user_paused = bool(on)
+        self.engine.set_pause("user", USER_PAUSE if on else None)
+
+    def scan_now(self) -> None:
+        for name in ("scan", "scan-full"):
+            self.engine.make_due(name)
+
+    def retry_problems(self, file_id: Optional[int] = None) -> int:
+        """Put files that had a Problem back in the queue to be checked again. Never touches Flickr itself.
+        An interrupted upload (Flickr's answer was lost) is left alone: only the user's "It's on Flickr" or
+        "Upload again" settles it (``Uploader.resolve_interrupted``), because a blind retry could upload it twice."""
+        now = int(self.clock())
+        sql = "UPDATE files SET status = ?, status_t = ?, reason = NULL WHERE status = ? AND (reason IS NULL OR reason != ?)"
+        args: list = [STATUS.PENDING, now, STATUS.PROBLEM, REASON.INTERRUPTED]
+        if file_id is not None:
+            sql += " AND id = ?"
+            args.append(int(file_id))
+        n = self.db.con.execute(sql, args).rowcount
+        if n:
+            self.engine.wake("uploader")
+        return n
+
+    def add_folder(self, path: str, mode: int) -> int:
+        """Add a watched or upload-once folder (``scanner.FolderError`` says why not). Its first scan starts at once."""
+        fid = scanner.add_folder(self.db, path, mode, int(self.clock()))
+        self.engine.make_due("scan")
+        return fid
+
+    def remove_folder(self, folder_id: int) -> None:
+        scanner.remove_folder(self.db, int(folder_id), int(self.clock()))
+        if self.jobs is not None:
+            self.jobs.offline.discard(int(folder_id))
+        self.engine.make_due("estimate")
+
+    def rescan_folder(self, folder_id: int) -> bool:
+        """"Rescan for new files" on an upload-once folder."""
+        row = self.db.con.execute("SELECT mode FROM folders WHERE id = ?", (int(folder_id),)).fetchone()
+        if row is None or row[0] != MODE.ONCE or self.jobs is None:
+            return False
+        self.jobs.request_rescan(int(folder_id))
+        return True
+
     # ------------------------------------------------------------------------------------ the Services contract
 
     def start(self) -> None:
@@ -369,7 +420,9 @@ class RealServices(Services):
         if not self._serve:
             return
         try:
-            self.dashboard = server_mod.Dashboard(lambda: views.all_sections(self), ports=self._ports)
+            self.dashboard = server_mod.Dashboard(lambda: views.all_sections(self), ports=self._ports,
+                                                  cleanup=self.db.close_thread)
+            api.register(self.dashboard, self)
             self.dashboard_url = self.dashboard.start()
         except Exception as exc:  # no dashboard is bad, but uploads must still work
             _LOG.error("the dashboard could not start: %s", exc)

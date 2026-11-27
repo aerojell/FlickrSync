@@ -1,11 +1,36 @@
 """Read-only data for the dashboard, one function per section (PLAN.md -> *Build order* 9, decision #100).
 
 Nothing here changes anything, calls Flickr or touches a file; it only reads what the services already know, so it is
-tested without HTTP. Each function returns small, JSON-able data. 9a has the ``app`` section; 9b to 9d add the tabs'.
+tested without HTTP. Each function returns small, JSON-able data (times are Unix seconds; the page words them).
+
+Sections of ``/api/state``: ``app``, ``overview`` and ``folders`` are cheap (counters and a few rows) and are read on
+every poll. The lists (recent uploads, problems, activity) are read at most every :data:`LISTS_TTL_S` seconds. The
+skip log is not a section: it is paged through :func:`skipped_page` and :func:`skipped_csv`.
 """
 from __future__ import annotations
 
-from typing import Any, Dict
+import dataclasses
+import threading
+from typing import Any, Dict, Iterator, List, Optional, Tuple
+
+from flickrsync import db as db_mod
+from flickrsync import stats
+from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS, WORKING_MAX
+
+LISTS_TTL_S = 15
+RECENT_N = 10
+PROBLEMS_N = 20
+ACTIVITY_N = 25
+PAGE_SIZE = 50
+MAX_OFFSET = 10_000  #: paging stops here; filters, search and the CSV reach the rest
+CSV_CHUNK = 1000
+FLICKR_WAIT_REASONS = (REASON.ON_FLICKR, REASON.BY_OTHER)  # shown as "already on Flickr"
+SKIP_REASON_ORDER = [REASON.ON_FLICKR, REASON.BY_OTHER, REASON.CLAIMED_BY_OTHER, REASON.LOCAL_COPY, REASON.MARKED_SAME,
+                     REASON.POSSIBLE_MATCH, REASON.DELETED, REASON.UNSUPPORTED, REASON.TOO_LARGE, REASON.EMPTY,
+                     REASON.TYPE_OFF]
+
+
+# ------------------------------------------------------------------------------------------------------- app
 
 
 def app_section(services: Any) -> Dict[str, Any]:
@@ -16,9 +41,362 @@ def app_section(services: Any) -> Dict[str, Any]:
         "computer": services.computer_name,
         "running": bool(engine.running),
         "pause": engine.pause_reason(),
+        "user_paused": services.user_paused,
         "restart_pending": services.restart_ready.is_set(),
+        "nsid": services.nsid,
     }
 
 
-def all_sections(services: Any) -> Dict[str, Any]:
-    return {"app": app_section(services)}
+def status(services: Any) -> Dict[str, str]:
+    """The status bar: one of setup, reading, paused, running (PLAN.md -> *Dashboard*)."""
+    if services.client is None or services.drive_folder is None:
+        return {"kind": "setup", "text": "Setup not finished"}
+    if not services.catalog.ready:
+        return {"kind": "reading", "text": "Reading your Flickr library"}
+    reason = services.engine.pause_reason()
+    if reason:
+        return {"kind": "paused", "text": f"Paused: {reason}"}
+    n = services.engine.busy_workers()
+    if n:
+        return {"kind": "running", "text": f"Running · uploading {n} file{'s' if n != 1 else ''}"}
+    return {"kind": "running", "text": "Running · idle"}
+
+
+# ---------------------------------------------------------------------------------------------------- overview
+
+
+def totals(services: Any) -> Dict[str, int]:
+    """The six totals, from the running counters (no counting query)."""
+    t = db_mod.folder_totals(services.db)
+    out = dict(uploaded=0, on_flickr=0, skipped=0, review=0, waiting=0, problems=0)
+    for (st, reason), (n, _b) in t.items():
+        if st == STATUS.UPLOADED:
+            out["uploaded"] += n
+        elif st == STATUS.SKIPPED:
+            out["on_flickr" if reason in FLICKR_WAIT_REASONS else "skipped"] += n
+        elif st == STATUS.REVIEW:
+            out["review"] += n
+        elif st == STATUS.PROBLEM:
+            out["problems"] += n
+        else:
+            out["waiting"] += n
+    return out
+
+
+def estimate_section(est: Optional[stats.Estimate]) -> Optional[Dict[str, Any]]:
+    if est is None:
+        return None
+    d = dataclasses.asdict(est)
+    if est.range_s is not None:
+        d["range_s"] = list(est.range_s)
+    return d
+
+
+def computers(services: Any, now: int) -> List[Dict[str, Any]]:
+    """This computer first, then the others from their last heartbeats (newest seen first)."""
+    me = services.me
+    own = {"id": me, "name": services.computer_name, "me": True, "online": True, "version": services.version,
+           "status": status(services)["kind"], "last_seen_t": None, "calls_hour": services.calls_hour(now),
+           "allowance": services.allowance(now, True),
+           "finish_t": services.estimate.finish_t if services.estimate is not None else None}
+    rows = [own]
+    for p in sorted(services.peer_info, key=lambda p: -p.hb.last_seen_t):
+        if p.id == me:
+            continue
+        rows.append({"id": p.id, "name": p.hb.name, "me": False, "online": p.hb.online(now),
+                     "version": p.hb.app_version, "status": p.hb.status, "last_seen_t": p.hb.last_seen_t,
+                     "calls_hour": p.calls_hour, "allowance": p.allowance, "finish_t": p.finish_t})
+    return rows
+
+
+def overview_section(services: Any, now: int) -> Dict[str, Any]:
+    cat = services.catalog
+    ready = bool(cat.ready)
+    folders = folders_section(services)
+    wanted = [f for f in folders if f["state"] in ("offline", "uploading", "review", "scanning")]
+    return {
+        "status": status(services),
+        "totals": totals(services),
+        "library": {"ready": ready, "photos": cat.counts()["photos"] if ready else 0,
+                    "changed_t": cat.changed_t() if ready else 0, "full_read_t": cat.full_read_t if ready else 0},
+        "estimate": estimate_section(services.estimate),
+        "computers": computers(services, now),
+        "shared": {"reachable": services.shared is not None, "path": str(services.shared) if services.shared else None},
+        "folders_summary": {"watched": sum(1 for f in folders if f["mode"] == "watched"),
+                            "once": sum(1 for f in folders if f["mode"] == "once"),
+                            "attention": [{"path": f["path"], "state": f["state"], "percent": f["percent"]}
+                                          for f in wanted][:6]},
+        "findings": findings(services),
+    }
+
+
+def findings(services: Any) -> Dict[str, Any]:
+    f = services.findings
+    if f is None:
+        return {}
+    return {"clone": f.clone, "key_mismatch": len(f.key_mismatch), "duplicate_names": len(f.duplicate_names),
+            "crowded": f.crowded}
+
+
+# ---------------------------------------------------------------------------------------------------- folders
+
+
+def folders_section(services: Any) -> List[Dict[str, Any]]:
+    db = services.db
+    offline = services.jobs.offline if services.jobs is not None else set()
+    rows = db.con.execute(
+        "SELECT id, path, mode, added_t, scan_t, completed_t, rescan_t, rescan_new FROM folders ORDER BY mode, path"
+    ).fetchall()
+    per: Dict[int, Dict[Tuple[int, int], int]] = {}
+    for fid, st, reason, n in db.con.execute("SELECT folder_id, status, reason, sum(n) FROM totals GROUP BY 1,2,3"):
+        per.setdefault(fid, {})[(st, reason)] = n
+    out = []
+    for fid, path, mode, added_t, scan_t, completed_t, rescan_t, rescan_new in rows:
+        c = per.get(fid, {})
+        uploaded = sum(n for (st, _r), n in c.items() if st == STATUS.UPLOADED)
+        on_flickr = sum(n for (st, r), n in c.items() if st == STATUS.SKIPPED and r in FLICKR_WAIT_REASONS)
+        skipped = sum(n for (st, r), n in c.items() if st == STATUS.SKIPPED) - on_flickr
+        review = sum(n for (st, _r), n in c.items() if st == STATUS.REVIEW)
+        problems = sum(n for (st, _r), n in c.items() if st == STATUS.PROBLEM)
+        waiting = sum(n for (st, _r), n in c.items() if st < STATUS.PROBLEM)
+        total = uploaded + on_flickr + skipped + review + problems + waiting
+        done = uploaded + on_flickr + skipped
+        if fid in offline:
+            state = "offline"
+        elif scan_t is None:
+            state = "scanning"
+        elif mode == MODE.WATCHED:
+            state = "online"
+        elif waiting or problems:
+            state = "uploading"
+        elif review:
+            state = "review"
+        else:
+            state = "completed"
+        out.append({"id": fid, "path": path, "mode": "watched" if mode == MODE.WATCHED else "once", "state": state,
+                    "files": total, "uploaded": uploaded, "on_flickr": on_flickr, "skipped": skipped,
+                    "review": review, "problems": problems, "waiting": waiting,
+                    "percent": round(100 * done / total) if total else 0, "scan_t": scan_t,
+                    "completed_t": completed_t, "rescan_t": rescan_t, "rescan_new": rescan_new})
+    return out
+
+
+# ------------------------------------------------------------------------------------------------------ lists
+
+
+def _flickr_url(nsid: Optional[str], flickr_id: Optional[int]) -> Optional[str]:
+    if not flickr_id:
+        return None
+    return f"https://www.flickr.com/photos/{nsid or 'me'}/{int(flickr_id)}"
+
+
+def recent_uploads(services: Any) -> List[Dict[str, Any]]:
+    out = []
+    for fid, name, folder, when, flickr_id in services.db.con.execute(
+            "SELECT f.id, f.name, fo.path, f.status_t, f.flickr_id FROM files f JOIN dirs d ON d.id = f.dir_id "
+            "JOIN folders fo ON fo.id = d.folder_id WHERE f.status = ? ORDER BY f.status_t DESC LIMIT ?",
+            (STATUS.UPLOADED, RECENT_N)):
+        out.append({"id": fid, "name": name, "folder": folder, "t": when, "url": _flickr_url(services.nsid, flickr_id)})
+    return out
+
+
+def problem_list(services: Any) -> Dict[str, Any]:
+    con = services.db.con
+    files = []
+    for fid, name, folder, when in con.execute(
+            "SELECT f.id, f.name, fo.path, f.status_t FROM files f JOIN dirs d ON d.id = f.dir_id "
+            "JOIN folders fo ON fo.id = d.folder_id WHERE f.status = ? ORDER BY f.status_t DESC LIMIT ?",
+            (STATUS.PROBLEM, PROBLEMS_N)):
+        row = con.execute("SELECT detail FROM events WHERE file_id = ? ORDER BY id DESC LIMIT 1", (fid,)).fetchone()
+        files.append({"id": fid, "name": name, "folder": folder, "t": when, "message": (row[0] if row else None) or ""})
+    jobs = [{"name": k, "message": v} for k, v in services.engine.problems().items()]
+    return {"files": files, "jobs": jobs}
+
+
+def activity(services: Any) -> List[Dict[str, Any]]:
+    out = []
+    for t, level, code, detail in services.db.con.execute(
+            "SELECT t, level, code, detail FROM events ORDER BY id DESC LIMIT ?", (ACTIVITY_N,)):
+        label = EVENT.label(code) or "Event"
+        out.append({"t": t, "level": LEVEL.label(level).lower(), "text": f"{label}: {detail}" if detail else label})
+    return out
+
+
+class ListsCache:
+    """The three lists, read at most every ``ttl`` seconds however many tabs ask."""
+
+    def __init__(self, ttl: float = LISTS_TTL_S):
+        self.ttl = ttl
+        self._lock = threading.Lock()
+        self._at: Optional[float] = None
+        self._value: Dict[str, Any] = {}
+
+    def get(self, services: Any, now: float) -> Dict[str, Any]:
+        with self._lock:
+            if self._at is None or now - self._at >= self.ttl:
+                self._value = {"recent": recent_uploads(services), "problems": problem_list(services),
+                               "activity": activity(services)}
+                self._at = now
+            return self._value
+
+    def expire(self) -> None:
+        with self._lock:
+            self._at = None
+
+
+# ------------------------------------------------------------------------------------------------ skipped
+
+
+_SKIP_UNION = (
+    "SELECT f.id AS id, d.folder_id AS folder_id, CASE WHEN d.path = '' THEN f.name ELSE d.path || '/' || f.name END "
+    "AS path, f.reason AS reason, f.how AS how, f.flickr_id AS flickr_id, f.peer AS peer, f.status_t AS t "
+    "FROM files f JOIN dirs d ON d.id = f.dir_id WHERE f.status = %d AND f.reason IS NOT NULL "
+    "UNION ALL SELECT -a.id, a.folder_id, a.path, a.reason, a.how, a.flickr_id, a.peer, a.t FROM skip_archive a"
+) % STATUS.SKIPPED
+
+
+def _skip_where(reason: Optional[int], folder: Optional[int], search: str) -> Tuple[str, list]:
+    parts, args = [], []
+    if reason:
+        parts.append("s.reason = ?")
+        args.append(reason)
+    if folder:
+        parts.append("s.folder_id = ?")
+        args.append(folder)
+    if search:
+        like = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        parts.append("(s.path LIKE ? ESCAPE '\\' OR fo.path LIKE ? ESCAPE '\\')")
+        args += [like, like]
+    return (" WHERE " + " AND ".join(parts)) if parts else "", args
+
+
+_SKIP_FROM = f"FROM ({_SKIP_UNION}) s LEFT JOIN folders fo ON fo.id = s.folder_id"
+
+
+def skip_counts(services: Any, folder: Optional[int] = None) -> Dict[int, int]:
+    """Entries per reason, from the running counters and the archive (no scan of the file index)."""
+    con = services.db.con
+    counts: Dict[int, int] = {}
+    q = "SELECT reason, sum(n) FROM totals WHERE status = ?" + (" AND folder_id = ?" if folder else "") + " GROUP BY 1"
+    for reason, n in con.execute(q, (STATUS.SKIPPED,) + ((folder,) if folder else ())):
+        if reason:
+            counts[reason] = counts.get(reason, 0) + n
+    q = "SELECT reason, count(*) FROM skip_archive" + (" WHERE folder_id = ?" if folder else "") + " GROUP BY 1"
+    for reason, n in con.execute(q, (folder,) if folder else ()):
+        counts[reason] = counts.get(reason, 0) + n
+    return counts
+
+
+def _detail(services: Any, reason: int, how: Optional[int], peer: Optional[str]) -> str:
+    if reason in (REASON.BY_OTHER, REASON.CLAIMED_BY_OTHER) and peer:
+        name = next((p.hb.name for p in services.peer_info if p.id == peer), None)
+        return name or "another computer"
+    if reason == REASON.ON_FLICKR and how:
+        return f"matched by {HOW.label(how)}"
+    return ""
+
+
+def _rows(services: Any, rows: List[tuple], folders: Dict[int, str]) -> List[Dict[str, Any]]:
+    out = []
+    for _id, folder_id, path, reason, how, flickr_id, peer, t in rows:
+        name = path.rsplit("/", 1)[-1]
+        out.append({"name": name, "folder": folders.get(folder_id, ""), "sub": path[:-len(name)].rstrip("/"),
+                    "reason": reason, "reason_text": REASON.label(reason), "detail": _detail(services, reason, how, peer),
+                    "url": _flickr_url(services.nsid, flickr_id), "t": t})
+    return out
+
+
+def _folder_names(services: Any) -> Dict[int, str]:
+    return {fid: path for fid, path in services.db.con.execute("SELECT id, path FROM folders")}
+
+
+def skipped_page(services: Any, *, reason: Optional[int] = None, folder: Optional[int] = None, search: str = "",
+                 page: int = 1) -> Dict[str, Any]:
+    """One page of the skip log, newest first. Paging stops at :data:`MAX_OFFSET` rows; narrow the filter or
+    download the CSV to see further."""
+    search = search.strip()[:100]
+    page = max(1, page)
+    offset = (page - 1) * PAGE_SIZE
+    counts = skip_counts(services, folder)
+    all_total = sum(counts.values())
+    if search:
+        where, args = _skip_where(reason, folder, search)
+        total = services.db.con.execute(f"SELECT count(*) {_SKIP_FROM}{where}", args).fetchone()[0]
+    else:
+        total = counts.get(reason, 0) if reason else all_total
+    capped = offset >= MAX_OFFSET
+    rows: List[tuple] = []
+    if not capped:
+        where, args = _skip_where(reason, folder, search)
+        rows = services.db.con.execute(
+            f"SELECT s.id, s.folder_id, s.path, s.reason, s.how, s.flickr_id, s.peer, s.t {_SKIP_FROM}{where} "
+            "ORDER BY s.t DESC, s.id DESC LIMIT ? OFFSET ?", args + [PAGE_SIZE, offset]).fetchall()
+    reasons = [{"reason": r, "text": REASON.label(r), "count": counts[r]} for r in SKIP_REASON_ORDER if counts.get(r)]
+    return {"total": total, "all": all_total, "page": page, "page_size": PAGE_SIZE, "max_rows": MAX_OFFSET,
+            "capped": capped, "reasons": reasons, "rows": _rows(services, rows, _folder_names(services)),
+            "folders": [{"id": fid, "path": p} for fid, p in sorted(_folder_names(services).items(), key=lambda x: x[1])]}
+
+
+#: Written last if the export stops with an error, so a cut-short file can't be taken for a whole one.
+CSV_FAILURE_TAIL = "\r\n*** EXPORT INCOMPLETE: FlickrSync stopped part-way. Export again. ***\r\n".encode("utf-8")
+
+
+def csv_safe(cell: Any) -> str:
+    """A cell for a spreadsheet: text that starts like a formula (``=``, ``+``, ``-``, ``@``, tab or return) gets a
+    leading ``'`` so Excel and others show it as text instead of running it (file names are not ours to trust)."""
+    text = "" if cell is None else str(cell)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+def skipped_csv(services: Any, *, reason: Optional[int] = None, folder: Optional[int] = None, search: str = ""
+                ) -> Iterator[bytes]:
+    """The skip log as CSV in pieces of ``CSV_CHUNK`` rows (never the whole log in memory)."""
+    import csv
+    import io
+    import time
+
+    def fmt(t: Optional[int]) -> str:
+        return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t)) if t else ""
+
+    def encode(rows: List[List[str]]) -> bytes:
+        buf = io.StringIO()
+        csv.writer(buf, lineterminator="\r\n").writerows([[csv_safe(c) for c in row] for row in rows])
+        return buf.getvalue().encode("utf-8")
+
+    yield b"\xef\xbb\xbf" + encode([["File", "Folder", "Subfolder", "Reason", "Detail", "On Flickr", "When"]])
+    folders = _folder_names(services)
+    where, args = _skip_where(reason, folder, search.strip()[:100])
+    last: Optional[Tuple[int, int]] = None
+    while True:  # keyset paging: stable and cheap however long the log is (``t`` is NOT NULL in both tables)
+        extra = ""
+        a = list(args)
+        if last is not None:
+            extra = (" AND " if where else " WHERE ") + "(s.t < ? OR (s.t = ? AND s.id < ?))"
+            a += [last[0], last[0], last[1]]
+        rows = services.db.con.execute(
+            f"SELECT s.id, s.folder_id, s.path, s.reason, s.how, s.flickr_id, s.peer, s.t {_SKIP_FROM}{where}{extra} "
+            "ORDER BY s.t DESC, s.id DESC LIMIT ?", a + [CSV_CHUNK]).fetchall()
+        if not rows:
+            return
+        out = []
+        for r in _rows(services, rows, folders):
+            out.append([r["name"], r["folder"], r["sub"], r["reason_text"], r["detail"], r["url"] or "", fmt(r["t"])])
+        yield encode(out)
+        last = (rows[-1][7], rows[-1][0])
+
+
+# --------------------------------------------------------------------------------------------------- all
+
+
+def lists_cache(services: Any) -> ListsCache:
+    cache = getattr(services, "lists", None)
+    if cache is None:
+        cache = services.lists = ListsCache()
+    return cache
+
+
+
+def all_sections(services: Any, now: Optional[float] = None) -> Dict[str, Any]:
+    t = services.clock() if now is None else now
+    return {"app": app_section(services), "overview": overview_section(services, int(t)),
+            "folders": folders_section(services), "lists": lists_cache(services).get(services, t)}

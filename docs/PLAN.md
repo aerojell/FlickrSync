@@ -647,7 +647,7 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 - Other files (documents, sidecars like `.AAE`/`.XMP`, system files) are not logged; they aren't photos or videos.
 - Files Flickr rejects during upload are **Problems**, not skips. They have their own list with Retry.
 
-**On the dashboard:** a **Skipped** tab with counts per reason, a reason filter, a path search, and a **Download CSV** button that exports the full log.
+**On the dashboard:** a **Skipped** tab with counts per reason, a reason filter, a path search, and a **Download CSV** button that exports the full log. Cells that start like a spreadsheet formula (`=`, `+`, `-`, `@`) are prefixed with `'`. A download that stops with an error, or runs over 10 minutes, ends with an "EXPORT INCOMPLETE" line.
 
 ## HEIC conversion
 
@@ -692,8 +692,8 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 5. **Rescan for new files:**
    - A **quick rescan** of just that folder: only subfolders whose modification time changed since the last scan are listed again, so a 50,000-file archive with a few new files is rescanned in seconds. Only new or changed files are queued.
    - FAT32 drives get a full rescan, because they don't update folder times reliably. A **Full rescan** link next to the button also re-reads everything, for photos edited in place.
-   - When it finishes, the folder shows "last rescan Nov 18, 2026 (no new files)" or "(12 new files uploaded)". The original completion date is kept.
-   - If the folder's drive isn't plugged in, the button is disabled with "plug in drive H: to rescan".
+   - When it finishes, the folder shows "last rescan Nov 18, 2026 (no new files)" or "(12 new files uploaded)". The original completion date is kept. The folder shows as Uploading again, without the date, while the new files are processed.
+   - If the folder's drive isn't plugged in, the button is disabled with "plug in drive H: to rescan". A request made anyway is kept until a scan finishes, and is retried at the usual interval.
 6. **Unplugged mid-upload:** an upload-once folder on a drive that's unplugged before it completes waits, like a watched folder, and carries on when the drive returns.
 
 **Removing a folder** of either kind only stops FlickrSync from looking at it. Nothing on the computer or on Flickr is deleted, and its skip-log entries are kept.
@@ -723,7 +723,7 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
   1. **Our own history:** a `done` line for its fingerprint means it finished (no API call).
   2. **The library list:** the catalog is refreshed (the usual shared 5-minute refresh) and searched for the fingerprint tag. An item uploaded from this computer means it arrived: the file is marked uploaded and the missing `done` line is written. An item another computer uploaded means the file is skipped as already on Flickr.
   3. **Not there:** 30 minutes after the upload began (long enough for it to show in the library list; to be measured, see *Assumptions to verify*), the file goes back to waiting to upload through every normal check again, and a `fail` line ("interrupted") tells the other computers to stop waiting for it. Sooner, it stays *Uploading*.
-  4. **Can't tell:** if the library list couldn't be read for 6 hours, the file becomes a Problem ("Upload was interrupted and couldn't be confirmed on Flickr") with two buttons: **It's on Flickr** (skip it) or **Upload again**. FlickrSync never guesses, because a wrong guess is a duplicate in a very large library.
+  4. **Can't tell:** if the library list couldn't be read for 6 hours, the file becomes a Problem ("Upload was interrupted and couldn't be confirmed on Flickr") with two buttons: **It's on Flickr** (skip it) or **Upload again**. FlickrSync never guesses, because a wrong guess is a duplicate in a very large library. The dashboard's **Retry** never touches these (they are marked with their own reason code); only the two buttons settle them.
 - Retries use exponential backoff.
 - If Flickr rejects the login, the account is full, the shared folder is unreachable, a cloned computer ID is detected, setup isn't finished or a recovery is in progress, uploads pause and a banner explains why.
 - When this computer's API allowance for the hour is used up, it waits rather than failing, and the dashboard shows when it resumes.
@@ -1193,7 +1193,7 @@ tests/            quick tests run by default (`python -m unittest discover -s te
    - **8e (decision #96):** `tests/test_e2e.py`, an end-to-end test with the fake Flickr on real engine threads and a clock 600 times faster than the wall clock (start, scan, match, claim, upload, shut down in `__main__`'s order, restart, no re-upload; a copy becomes a local copy; pause and resume; heartbeat and snapshot written), and a run of the safety, size-budget, footprint and soak tests with `FLICKRSYNC_SLOW_TESTS=1`
 9. Server + dashboard + local API (decision #100), in six parts with a review stop after each. All seven tabs (Overview, Folders, Review, Skipped, Backups, Settings, Setup), the Computers card and the estimate card; each screen is checked against `docs/mockup/`:
    - **9a, server core:** `server.py` (the standard library's threaded server, bound to 127.0.0.1, a cap on simultaneous requests so memory stays flat, the Host check, the custom header and a JSON content type on every POST), the port choice (8765 first, then the next free port up to 8774, published in `instance.json` and as `dashboard_url`, so the second-launch rule and the browser opening work), `dashboard.html` served as one plain HTML, CSS and JavaScript file with no framework, no build step and no outside files, and a state endpoint that sends only the sections that changed (the page polls every few seconds, and only while its tab is visible).
-   - **9b, Overview, Skipped, Folders:** the three tabs and the banners. Overview has the estimate card, the Computers card and the recovery banner; Skipped has capped paging and the CSV download.
+   - **9b, Overview, Skipped, Folders (built; decision #102):** the three tabs and the banners. Moved out: the known-drives card to 9d, *Requested by other apps* to 9e, per-file *Now uploading* progress to a later step. Overview has the estimate card, the Computers card and the recovery banner; Skipped has capped paging and the CSV download.
    - **9c, Review, Backups, Settings:** the three tabs. Backups has the options, Restore and the Drive card (built on the current Drive-space logic; revisit after the real-Drive check, decision #100). Settings has the Startup switch with the "next sign-in" wording and the **Fix** button.
    - **9d, Setup:** the ten steps and every setup endpoint. "Install for me" ignores any request body (safety rule 7). Also "Restore this computer from a backup".
    - **9e, the local API (`localapi.py`):** `/api/v1` pairing, status, lookup, uploads, cancel and the change feed, plus the pairing approval card. It must follow the batch D answers: only the lookup handler holds the `LookupCache` (with a test that an upload request right after a lookup sees fresh data); cache hits and already-known files cost no rate-limit budget, and `split_unknown` gets only the cache misses; a per-app, per-call `RateLimiter` sits in front of every endpoint; an ended change-feed call answers 200 with `{"cursor": <the cursor it sent>, "changes": []}`.

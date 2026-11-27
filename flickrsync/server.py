@@ -20,9 +20,10 @@ import os
 import random
 import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 from urllib.parse import parse_qs, urlsplit
 
 from . import config, log
@@ -36,12 +37,24 @@ MAX_BODY = 1 << 20
 MAX_CONNECTIONS = 8
 PAGE = "dashboard.html"
 SOCKET_TIMEOUT_S = 15
+DOWNLOAD_MAX_S = 600  #: a download that is still going after this long is ended
 DRAIN_MAX = 1 << 16  #: a refused POST's body up to this size is read first; a larger one just ends the connection
 
 Reply = Tuple[int, Any]  #: (HTTP status, JSON-able body)
 GetRoute = Callable[[Dict[str, str]], Reply]
 PostRoute = Callable[[Any], Reply]
 StateProvider = Callable[[], Dict[str, Any]]
+
+
+class Download:
+    """A route's answer that is a file to save, sent in pieces so nothing large is held in memory."""
+
+    def __init__(self, chunks: Iterable[bytes], filename: str, ctype: str = "text/csv; charset=utf-8",
+                 failure_tail: bytes = b""):
+        self.chunks = chunks
+        self.failure_tail = failure_tail  #: written last if the pieces stop with an error, so a cut-short file says so
+        self.filename = "".join(c for c in filename if c.isalnum() or c in "-_.") or "download"
+        self.ctype = ctype
 
 
 class StateTracker:
@@ -121,6 +134,10 @@ class _Server(ThreadingHTTPServer):
             super().process_request_thread(request, client_address)
         finally:
             self._slots.release()
+            try:
+                self.dash.cleanup()  # e.g. close the database connection this request's thread opened
+            except Exception:
+                _LOG.debug("dashboard clean-up failed", exc_info=True)
 
     def handle_error(self, request: Any, client_address: Any) -> None:  # a dropped connection is not news
         _LOG.debug("dashboard connection error", exc_info=True)
@@ -192,6 +209,34 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
+
+    def _send_download(self, d: Download) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", d.ctype)
+        self.send_header("Content-Disposition", f'attachment; filename="{d.filename}"')
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Connection", "close")  # no length is known: the end of the connection ends the file
+        self.close_connection = True
+        self.end_headers()
+        # A slow reader is cut off by the socket timeout (each write waits at most SOCKET_TIMEOUT_S); this limit
+        # stops a reader that takes a piece now and then from holding one of the few connections for ever.
+        deadline = time.monotonic() + DOWNLOAD_MAX_S
+        chunks = iter(d.chunks)
+        while True:
+            try:
+                chunk = next(chunks)
+            except StopIteration:
+                return
+            except Exception:  # the pieces broke part-way (for example the database was busy): don't pass it off as whole
+                _LOG.exception("dashboard download stopped part-way: %s", self.path)
+                self.wfile.write(d.failure_tail)
+                return
+            self.wfile.write(chunk)
+            if time.monotonic() > deadline:
+                _LOG.warning("dashboard download took too long and was ended: %s", self.path)
+                self.wfile.write(d.failure_tail)
+                return
 
     def _send_json(self, status: int, obj: Any) -> None:
         self._send(status, json.dumps(obj, separators=(",", ":"), default=str).encode("utf-8"),
@@ -265,6 +310,15 @@ class _Handler(BaseHTTPRequestHandler):
             _LOG.exception("dashboard route failed: %s", self.path)
             self._refuse(500, "Something went wrong; see FlickrSync's log")
             return
+        if isinstance(obj, Download):
+            try:
+                self._send_download(obj)
+            except OSError:  # the browser went away
+                self.close_connection = True
+            except Exception:
+                _LOG.exception("dashboard download failed: %s", self.path)
+                self.close_connection = True
+            return
         self._send_json(status, obj)
 
     def _unsupported(self) -> None:
@@ -282,8 +336,10 @@ CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline
 class Dashboard:
     """The server plus its routes. ``start()`` binds the first free port; ``url`` is then the dashboard's address."""
 
-    def __init__(self, state: StateProvider, *, ports: Sequence[int] = PORTS, page: Optional[Path] = None):
+    def __init__(self, state: StateProvider, *, ports: Sequence[int] = PORTS, page: Optional[Path] = None,
+                 cleanup: Callable[[], None] = lambda: None):
         self.state_provider = state
+        self.cleanup = cleanup
         self.tracker = StateTracker()
         self.ports = tuple(ports)
         self.page = Path(page) if page is not None else config.CODE_DIR / "flickrsync" / PAGE
