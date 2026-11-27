@@ -1239,3 +1239,11 @@ The same documents were also saved to the Flickr Uploader project.
 *Decision #103*
 
 **Result:** Fixed: Retry skips interrupted uploads; rescan requests survive an offline drive and are locked; CSV cells that look like formulas are made text; broken or over-long downloads end with an "EXPORT INCOMPLETE" line. Answered without a change: the completed date (the spec keeps the first date and the state is already derived) and the CSV paging (`t` is never NULL). 6 new tests. Not committed.
+
+## R166 · Nov 27 · Folder picker: Browse opens the system's folder window
+
+**You said:** "in the folders tab, instead of typing the folder path, could we select the folder similar to File Explorer in Windows?", then "let's go with option A", then "please update the documentation with option A including updating the setup check and tab to look for python3-tk"
+
+*Decision #104 · Docs only*
+
+**Result:** Documented, not built. Browse opens the system's folder dialog through a child process; `python3-tk` is an optional Ubuntu/Debian package checked on Setup step 1 (found, or Browse hidden with the apt command and Check again); FlickrSync never installs it. Updated `PLAN.md`, `CLAUDE.md`'s module list, the Folders, Setup and Setup-first mockups and `MOCKUP.md`. The published mockup canvas was refreshed the same day. Not committed.

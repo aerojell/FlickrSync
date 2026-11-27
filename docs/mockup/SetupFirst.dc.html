@@ -65,6 +65,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s1" style="margin: 0; font-size: 16px; font-weight: 600">1. Python</h2><span style="padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 12px; font-weight: 600">Done</span></div>
         <div style="color: #4A5260">Python 3.12.4 found at C:\Users\you\AppData\Local\Programs\Python\Python312. FlickrSync needs <strong>Python 3.10 or newer</strong> (the HEIC support package requires it).</div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #4A5260"><span style="padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 12px; font-weight: 600">Found</span><span><strong>Folder picker</strong> (optional). The Browse button on the Folders tab uses your computer's own folder window. If it can't be shown, Browse is hidden and you type the path instead. On Ubuntu or Debian: <code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 2px 6px; border-radius: 4px">sudo apt install python3-tk</code>, then <strong>Check again</strong>.</span></div>
         <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
           <div style="font-size: 13px; font-weight: 600; color: #3D4552">Don't have Python yet?</div>
           <div style="color: #4A5260; font-size: 13px">This page needs Python to open, so on a computer without it, FlickrSync's start-up file shows these same steps first. On Windows it offers to run the install command for you.</div>
@@ -81,8 +82,8 @@ a{color:#1F5BD8}a:hover{color:#163F99}
             </div>
             <div style="display: flex; flex-direction: column; gap: 6px">
               <strong>Linux</strong>
-              <span style="color: #4A5260">Usually already installed. On Ubuntu or Debian also add the environment tool:</span>
-              <span><code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 2px 6px; border-radius: 4px">sudo apt install python3 python3-venv</code></span>
+              <span style="color: #4A5260">Usually already installed. On Ubuntu or Debian also add the environment tool and, for the Browse button, the folder-picker package (optional):</span>
+              <span><code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 2px 6px; border-radius: 4px">sudo apt install python3 python3-venv python3-tk</code></span>
             </div>
           </div>
           <div style="color: #5B6472; font-size: 12px">Then double-click <strong>Start FlickrSync</strong> again.</div>
@@ -258,7 +259,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         <li><strong>Python 3.10 or newer</strong> (step 1)</li>
         <li><strong>Google Drive for desktop</strong> (step 3)</li>
         <li>A web browser, for this dashboard</li>
-        <li>Ubuntu/Debian only: <code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 2px 6px; border-radius: 4px">python3-venv</code></li>
+        <li>Ubuntu/Debian only: <code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 2px 6px; border-radius: 4px">python3-venv</code>, and optionally <code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 2px 6px; border-radius: 4px">python3-tk</code> for the Browse button</li>
       </ul>
       <div style="font-size: 12px; font-weight: 600; color: #5B6472; text-transform: uppercase; letter-spacing: 0.04em">Installed by Setup</div>
       <ul style="margin: 0; padding-left: 18px; font-size: 13px"><li>HEIC support: pillow and pillow-heif (step 2)</li></ul>
@@ -271,7 +272,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <sc-for list="{{required}}" as="r" hint-placeholder-count="6">
         <div style="display: flex; gap: 8px; font-size: 13px"><span style="font-weight: 700; color: {{r.color}}">{{r.icon}}</span><span>{{r.label}}</span></div>
       </sc-for>
-      <div style="color: #5B6472; font-size: 12px; border-top: 1px solid #EEF0F3; padding-top: 10px">HEIC support, start at login and the final check are recommended but don't block uploads.</div>
+      <div style="color: #5B6472; font-size: 12px; border-top: 1px solid #EEF0F3; padding-top: 10px">HEIC support, the folder picker, start at login and the final check are recommended but don't block uploads.</div>
     </div>
     <div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px">
       <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 16px; font-weight: 600">Adding a computer later</h2>
