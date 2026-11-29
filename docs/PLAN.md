@@ -37,7 +37,7 @@ A background app for native Windows (it also works on macOS and Linux). It watch
 | Backups | Database and settings backed up every 4 hours (adjustable) plus on shutdown, before updates and before imports; verified after each backup; a weekly copy without the Flickr login goes to the shared Google Drive folder. A damaged database is restored automatically at start-up without re-uploading anything |
 | Database footprint | Two compact SQLite files: `state.db` (what only this computer knows) and `catalog.db` (the rebuildable Flickr library list). Numeric IDs and codes, relative paths, binary fingerprints, partial indexes, a skip log derived from the file index, automatic space reclaim. About 57 MB per computer at today's scale, enforced by size-budget tests |
 | Efficiency | Quick rescans, sleeping external drives, catalog refresh every 5 minutes instead of per upload, reused and compressed connections, parallel size checks, adaptive parallel photo uploads (automatic, up to 4), change-driven heartbeats, one shared library snapshot, lean dashboard polling (see *Efficiency*) |
-| Dependencies | **Install yourself:** Python 3.10+, Google Drive for desktop, a web browser (Ubuntu/Debian also `python3-venv`, and `python3-tk` for the optional Browse button), and Git if you install with `git clone` (a zip download needs no Git). **Installed by Setup:** `pillow` + `pillow-heif`, into FlickrSync's own Python environment in its data folder. Without them, HEIC files are listed under Problems. Nothing else is needed |
+| Dependencies | **Install yourself:** Python 3.10+, Google Drive for desktop, a web browser (Ubuntu/Debian also `python3-venv`, and `python3-tk` for the Browse buttons, which are the only way to choose a folder), and Git if you install with `git clone` (a zip download needs no Git). **Installed by Setup:** `pillow` + `pillow-heif`, into FlickrSync's own Python environment in its data folder. Without them, HEIC files are listed under Problems. Nothing else is needed |
 
 ## Safety guarantees (enforced in code)
 
@@ -557,7 +557,7 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 
 | # | Step | First computer | Adding another computer | Required |
 |---|---|---|---|---|
-| 1 | Python | Shows the version and location found; Python 3.10+ is required. Includes install instructions for reference (see *Getting Python*). A second line, **Folder picker (optional)**, shows whether the Browse button's folder window is available (`tkinter` imports and, on Linux, a screen is set). If not, it says Browse is hidden and gives the fix, `sudo apt install python3-tk` on Ubuntu/Debian, with a copy button and **Check again**. It never blocks anything | Same | Yes for Python; the folder picker is optional |
+| 1 | Python | Shows the version and location found; Python 3.10+ is required. Includes install instructions for reference (see *Getting Python*). A second line, **Folder picker**, shows whether the Browse buttons' folder window is available (`tkinter` imports and, on Linux, a screen is set). If not, it says folders can't be chosen yet and gives the fix, `sudo apt install python3-tk` on Ubuntu/Debian, with a copy button and **Check again**. It never stops anything already running | Same | Yes for Python; the folder picker is needed only to add or change a folder (Ubuntu/Debian) |
 | 2 | HEIC support | "Install for me" (below) | Same | No: HEIC files wait under Problems without it |
 | 3 | Google Drive folders | Install Google Drive for desktop and sign in. **Choose a location** in Google Drive; **Create folders** makes `FlickrSync` and its subfolders there. Set `FlickrSync/shared` to available offline and tick the box saying so. Then **Test access**; the cross-computer check is skipped | Sign in with the **same Google account**, **choose the same location** (the existing `FlickrSync` folder is found and reused), set `shared` to available offline and tick the box, **Test access**, including the cross-computer echo (below) | Yes |
 | 4 | Flickr API key | **Create** the app: link to Flickr's *Create an App* → non-commercial key, named FlickrSync; paste the key and secret | **Copy** the key and secret from Flickr's "your apps" page. Warns if the key doesn't match the other computers' | Yes |
@@ -573,7 +573,7 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
   - Python 3.10 or newer
   - Google Drive for desktop
   - A web browser
-  - On Ubuntu/Debian only, the `python3-venv` package, and (optional) `python3-tk`, which gives the **Browse** button on the Folders tab its folder window. Without it Browse is hidden and you type the path. Windows and macOS need nothing extra (the usual Python installers include it)
+  - On Ubuntu/Debian only, the `python3-venv` package, and `python3-tk`, which gives the **Browse** buttons (Folders tab, Google Drive location) their folder window. There is no path text box anywhere, so without it no folder can be added or changed until it is installed; uploads from folders already added keep running. Windows and macOS need nothing extra (the usual Python installers include it)
 - **Installed by Setup:** HEIC support (`pillow`, `pillow-heif`). The HEIC library is bundled with `pillow-heif` on Windows, macOS and Linux (x86-64 and ARM64), so nothing else is needed for it.
 - **Accounts:** the same Flickr account and the same Google account on every computer.
 - **Git:** required to install and update with `git clone` / `git pull`. Downloading the repository as a zip instead needs no Git.
@@ -582,7 +582,7 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 **Getting Python** (shown by the start-up file when Python is missing, and in step 1 for reference):
 - **Windows:** in PowerShell, `winget install Python.Python.3.14`. Or download the installer from python.org and tick **"Add python.exe to PATH"**.
 - **macOS:** the installer from python.org, or `brew install python` with Homebrew.
-- **Linux:** usually already installed. On Ubuntu/Debian, `sudo apt install python3 python3-venv python3-tk` (`python3-tk` is optional: it is only for the Browse button).
+- **Linux:** usually already installed. On Ubuntu/Debian, `sudo apt install python3 python3-venv python3-tk` (`python3-tk` is only for the Browse buttons, but they are the only way to choose a folder).
 - The Setup tab itself needs Python to open, so the **start-up file** is what helps on a computer without it:
   - `Start FlickrSync.cmd` on Windows, `Start FlickrSync.command` on macOS, `start-flickrsync.sh` on Linux.
   - It checks for Python 3.10+ before starting anything. **If FlickrSync's own environment exists, it uses that Python directly** and skips searching for a system Python, so normal starts (including at login) are quick.
@@ -660,10 +660,10 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 
 ## Folders and drives
 
-- Add folders by typing the path or with **Browse…**, which opens the computer's own folder window (on Windows, the same "Select Folder" window File Explorer uses; decision #104).
+- Add folders only with **Browse…** (there is no path text box; decision #105), which opens the computer's own folder window (on Windows, the same "Select Folder" window File Explorer uses; decision #104).
   - **How it works.** The button sends a POST with no body to the dashboard. The server starts a short-lived child process (`python -m flickrsync.pickfolder`) that opens the system's folder dialog in front of the browser and prints the chosen path. A child process is used so the dialog's toolkit (`tkinter`, standard library) is never loaded into the main process (memory stays flat) and so the dialog always runs on its own main thread (required on macOS). Only one dialog at a time; it is closed after 5 minutes if nobody answers.
-  - **It only selects.** The answer is the folder's path as text (or "cancelled"). The path then fills the box; you still choose **Watch** or **Upload once** and press **Add folder**, and the usual checks apply (exists, is a folder, not inside the code or data folder, not already added). The dialog lists and changes nothing, and FlickrSync reads no folder contents for it. The dialog runs on the computer where FlickrSync runs, which is the only computer that can reach the dashboard.
-  - **When it isn't available.** Browse is shown only if the picker check passes: `tkinter` can be imported and, on Linux, a screen is available (`DISPLAY` or `WAYLAND_DISPLAY`). Otherwise Browse is hidden and the path box works as before. The result is cached for the session and re-run by Setup's **Check again**. On Ubuntu/Debian the fix is `sudo apt install python3-tk`; FlickrSync does **not** install it, because it is a system package and "Install for me" is limited to FlickrSync's own environment (safety rule 7).
+  - **It only selects.** The answer is the folder's path as text (or "cancelled"). The chosen path is shown as plain text; you still choose **Watch** or **Upload once** and press **Add folder**, and the usual checks apply (exists, is a folder, not inside the code or data folder, not already added). The dialog lists and changes nothing, and FlickrSync reads no folder contents for it. The dialog runs on the computer where FlickrSync runs, which is the only computer that can reach the dashboard.
+  - **When it isn't available.** Browse is shown only if the picker check passes: `tkinter` can be imported and, on Linux, a screen is available (`DISPLAY` or `WAYLAND_DISPLAY`). Otherwise Browse is replaced by a note with the fix (`sudo apt install python3-tk`) and a **Check again** button; there is no path box to fall back on (decision #105). The result is cached for the session and re-run by Setup's **Check again**. On Ubuntu/Debian the fix is `sudo apt install python3-tk`; FlickrSync does **not** install it, because it is a system package and "Install for me" is limited to FlickrSync's own environment (safety rule 7).
 - Every 15 seconds the app checks which **drives** are reachable: one check per drive or volume, however many watched and upload-once folders are on it. Folders follow their drive's state, and folders on an unplugged drive aren't checked at all:
   - Unplugged → *Offline*, and its queue waits.
   - Plugged back in → rescanned within seconds.
@@ -897,7 +897,7 @@ Summary of the savings built into the design. Each item is described in full in 
     - Up to four computers show as cards; more switch to a compact table. Inactive computers are collapsed.
   - Catalog sync progress
   - Recent uploads linking to Flickr
-- **Folders:** known drives from your other computers (when any are suggested), an Add-a-folder bar (type a path or press **Browse…** for the system's folder window, then **Watch** or **Upload once**), and two sections:
+- **Folders:** known drives from your other computers (when any are suggested), an Add-a-folder bar (press **Browse…** for the system's folder window, which shows the chosen path as plain text, then **Watch** or **Upload once**), and two sections:
   - **Watched:** each folder with its Online / Scanning / Offline badge, file counts, last scan, and Remove.
   - **Upload once:** each folder with its status (Scanning, Uploading with a progress bar, Waiting for Review with an Open Review link, Completed with the date). It also shows the last rescan's date and result, **Rescan for new files** (disabled while the drive is unplugged), and Remove.
 - **Review:** local file (JPEG thumbnail, including for HEIC) next to the candidate Flickr thumbnails. Actions: "Same, skip" and "Upload anyway", one at a time or in bulk.

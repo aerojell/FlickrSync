@@ -72,8 +72,11 @@ a{color:#1F5BD8}a:hover{color:#163F99}
   <section aria-label="Add a folder" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px">
     <form style="display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding-top: 4px">
       <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 4px">
-        <label for="newFolder" style="font-size: 13px; font-weight: 500; color: #3D4552">Add a folder or drive</label>
-        <input id="newFolder" type="text" placeholder="e.g. D:\Camera Uploads" style="font: inherit; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+        <span style="font-size: 13px; font-weight: 500; color: #3D4552">Add a folder or drive</span>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+          <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Browse…</button>
+          <span style="color: #5B6472; font-size: 13px; word-break: break-all">D:\Camera Uploads <span style="color: #8A93A1">(chosen; press Browse to change)</span></span>
+        </div>
       </div>
       <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 4px">
         <legend style="font-size: 13px; font-weight: 500; color: #3D4552; padding: 0; margin-bottom: 4px">How</legend>
@@ -82,10 +85,9 @@ a{color:#1F5BD8}a:hover{color:#163F99}
           <label style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; min-height: 36px; box-sizing: border-box; border-radius: 8px; font-size: 13px; font-weight: 600; color: #4A5260; cursor: pointer"><input type="radio" name="addMode" style="accent-color: #1F5BD8">Upload once</label>
         </div>
       </fieldset>
-      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Browse…</button>
       <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Add folder</button>
     </form>
-    <div style="color: #5B6472; font-size: 12px; padding-top: 8px">Browse opens your computer's own folder window. It only fills in the path: you still choose Watch or Upload once and press Add folder. If your computer can't show it, the button is hidden and you type the path.</div>
+    <div style="color: #5B6472; font-size: 12px; padding-top: 8px">Browse opens your computer's own folder window. It only picks the folder: you still choose Watch or Upload once and press Add folder. If your computer can't show the window (Ubuntu or Debian without python3-tk), Browse is replaced by a note with the fix, sudo apt install python3-tk, and a Check again button.</div>
   </section>
   <section aria-labelledby="watchedH" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px">

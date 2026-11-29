@@ -1247,3 +1247,11 @@ The same documents were also saved to the Flickr Uploader project.
 *Decision #104 · Docs only*
 
 **Result:** Documented, not built. Browse opens the system's folder dialog through a child process; `python3-tk` is an optional Ubuntu/Debian package checked on Setup step 1 (found, or Browse hidden with the apt command and Check again); FlickrSync never installs it. Updated `PLAN.md`, `CLAUDE.md`'s module list, the Folders, Setup and Setup-first mockups and `MOCKUP.md`. The published mockup canvas was refreshed the same day. Not committed.
+
+## R167 · Nov 29 · Folders tab: remove the path box, Browse only
+
+**You said:** "on the folders tab, could we remove the text box to type in the folder path and just have the browse button?", then (my three questions) "for question 1, let's go with your recommendation. question 2, remove the path box and only have the browse button and for question 3, let's go with your recommendation"
+
+*Decision #105 · Docs only*
+
+**Result:** Documented, not built. Removed the path text box on the Folders tab, Setup step 3 and Settings' Google Drive location (the chosen path shows as plain text beside Browse). Without `python3-tk` on Ubuntu/Debian, Browse is replaced by a note with the apt command and Check again; the Setup check is no longer "optional". Updated `PLAN.md`, the Folders, Settings, Setup and Setup-first mockups and `MOCKUP.md`. Canvas refresh and commit pending.
