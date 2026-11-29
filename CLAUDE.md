@@ -14,6 +14,12 @@ FlickrSync is a background app that uploads photos and videos from local folders
 ## How this user likes to work
 
 - **Plan before code.** For any new feature or significant change, first propose the changes to `docs/PLAN.md` (and the mockup if the UI changes) and wait for approval. Don't write code until the user says to go ahead.
+- **The user reviews the user interface closely.** They look at the mockup and often ask for small changes (a button, a text box, wording).
+  - Show the mockup (open the published canvas) when asked, and show it again after changes.
+  - Change the mockup and its docs first, and build the screen only after they say "go".
+  - Make a UI change in every place it applies (for example, every path box), and say which screens you changed.
+  - When a UI change leaves a case with no way forward (for example, no folder picker on Linux), raise it with a recommended default.
+  - Don't skip the screen-by-screen check against the mockup in step 9f.
 - **Stop immediately** when asked to pause. Report what's done and what isn't.
 - **Ask about real decisions,** and offer a recommended default for each so the user can just say "go".
 - **Keep the docs in step.** After any agreed change, update `PLAN.md`, add an entry to `DECISIONS.md` (with the date and reason), update `STATUS.md`, and add the request and its result to `docs/REVISIONS.md`.
