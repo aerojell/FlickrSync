@@ -1263,3 +1263,11 @@ The same documents were also saved to the Flickr Uploader project.
 *Decisions #104 and #105 · Code*
 
 **Result:** Built the Browse-only folder picker. `flickrsync/pickfolder.py` (availability check, one-dialog-at-a-time `Picker`, the child process that shows the system's folder window); routes `POST /api/folders/browse` and `/api/folders/picker-check`; `picker` in the dashboard's `app` section; the Folders tab now has Browse, the chosen path as plain text, Watch / Upload once and Add folder, or the `python3-tk` note with Check again. 17 new tests with the dialog faked; all 1,288 quick tests pass. Not yet tried in a browser. Not committed.
+
+## R169 · Nov 30 · Settings and Setup: Browse under the "Google Drive location" label
+
+**You said:** "for the settings and setup tabs, could you move the browse button to the left side. please do it and show me the updated mockup", then "the browse button should be under the 'Google Drive location' text", then "in the setup tab, the \"test access\" button should be vertically aligned with the \"browse\" button"
+
+*Mockup only*
+
+**Result:** On Settings (Google Drive location) and both Setup boards (step 3), **Browse…** now sits directly under the "Google Drive location" label, with the chosen path beside it and the hint below; **Test access** (Setup only) is on the same line as Browse, to the right of the path. The Folders tab was not changed. The published canvas was refreshed. Not built (those screens are 9c and 9d). Not committed.
