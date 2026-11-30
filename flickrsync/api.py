@@ -61,7 +61,7 @@ def register(dash: server.Dashboard, services: Any) -> None:
             return 400, {"error": "Not a request"}
         path, mode = body.get("path"), body.get("mode")
         if not isinstance(path, str) or not path.strip() or len(path) > MAX_PATH:
-            return 400, {"error": "Enter the folder's path"}
+            return 400, {"error": "Choose a folder with Browse"}
         if mode not in ("watched", "once"):
             return 400, {"error": "Choose Watch or Upload once"}
         try:
@@ -76,6 +76,8 @@ def register(dash: server.Dashboard, services: Any) -> None:
             return 200, {"path": value}
         if kind == pickfolder.CANCELLED:
             return 200, {"cancelled": True}
+        if kind == pickfolder.TIMED_OUT:
+            return 408, {"error": "The folder window timed out because nobody answered. Press Browse to try again."}
         if kind == pickfolder.BUSY:
             return 409, {"error": "A folder window is already open. Look behind the browser."}
         if kind == pickfolder.UNAVAILABLE:

@@ -242,7 +242,8 @@ function mountFolders(panel) {
   const browse = h("button", { class: "act", type: "button", onclick: async () => {
     msg.textContent = ""; browse.disabled = true; browse.textContent = "Waiting for the folder window…";
     let r;
-    try { r = await post("/api/folders/browse"); } finally { browse.disabled = false; browse.textContent = "Browse…"; }
+    try { r = await post("/api/folders/browse"); } catch (e) { r = { ok: false, body: { error: "FlickrSync didn't answer. Check that it is still running, then press Browse again." } }; }
+    browse.disabled = false; browse.textContent = "Browse…";
     if (r.ok && r.body.path) { chosen = r.body.path; shown.textContent = chosen; shown.className = "path"; add.disabled = false; }
     else if (!r.ok) msg.textContent = r.body.error || "The folder window couldn't be opened.";
   } }, "Browse…");

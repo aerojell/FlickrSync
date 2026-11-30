@@ -1271,3 +1271,11 @@ The same documents were also saved to the Flickr Uploader project.
 *Mockup only*
 
 **Result:** On Settings (Google Drive location) and both Setup boards (step 3), **Browse…** now sits directly under the "Google Drive location" label, with the chosen path beside it and the hint below; **Test access** (Setup only) is on the same line as Browse, to the right of the path. The Folders tab was not changed. The published canvas was refreshed. Not built (those screens are 9c and 9d). Not committed.
+
+## R170 · Nov 30 · Code review of the folder picker: five findings fixed
+
+**You said:** "have we done a code review after 9b?", "yes" (review `37dd40d`), then "go, fix all five"
+
+*Decision #106 · Code*
+
+**Result:** Fixed the five findings: a window that can't use `tkinter` turns the note on, a timeout says so (408), the Browse button catches a failed request, the add-folder error no longer asks for a typed path, and the dialog is now a standalone script (`folderwindow.py`, `python -I`). Tests added for each. Not committed.

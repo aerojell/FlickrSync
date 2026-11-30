@@ -385,9 +385,26 @@ class TestHTTP(Data):
         self.assertTrue(views.app_section(self.svc)["picker"])
         self.assertEqual(self.call("POST", "/api/folders/browse")[0], 200)
 
+    def test_browse_that_nobody_answered(self):
+        import subprocess
+        from flickrsync import pickfolder
+
+        def slow():
+            raise subprocess.TimeoutExpired("x", 1)
+
+        self.svc.picker = pickfolder.Picker(runner=slow, check=lambda: True)
+        status, _h, raw = self.call("POST", "/api/folders/browse")
+        self.assertEqual(status, 408)
+        self.assertIn("timed out", json.loads(raw)["error"])
+
+    def test_adding_without_a_path_says_to_use_browse(self):
+        status, _h, raw = self.call("POST", "/api/folders/add", {"mode": "once"})
+        self.assertEqual(status, 400)
+        self.assertIn("Browse", json.loads(raw)["error"])
+
     def test_browse_that_fails(self):
         from flickrsync import pickfolder
-        self.svc.picker = pickfolder.Picker(runner=lambda: (2, ""), check=lambda: True)
+        self.svc.picker = pickfolder.Picker(runner=lambda: (1, ""), check=lambda: True)
         self.assertEqual(self.call("POST", "/api/folders/browse")[0], 500)
 
     def test_pause_over_http(self):

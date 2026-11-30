@@ -4,9 +4,10 @@ The dashboard has no path text box, so **Browse** is the only way to choose a fo
 folder dialog (``tkinter``, standard library) for a folder and gets back its path as text. Nothing is listed, read,
 created or changed by it (safety rule 4); the path then goes through the usual folder checks.
 
-The dialog runs in a **child process** (``python -m flickrsync.pickfolder``) so ``tkinter`` is never loaded into
-the main process (memory stays flat) and the dialog has its own main thread (macOS needs that). One dialog at a time;
-a dialog nobody answers is closed after :data:`TIMEOUT_S`.
+The dialog runs in a **child process** (``folderwindow.py``, run with ``python -I`` so it imports nothing from
+FlickrSync and reads no ``PYTHON*`` settings) so ``tkinter`` is never loaded into the main process (memory stays flat)
+and the dialog has its own main thread (macOS needs that). One dialog at a time; a dialog nobody answers is closed
+after :data:`TIMEOUT_S`.
 
 FlickrSync never installs ``python3-tk``: it is a system package, and "Install for me" is limited to FlickrSync's own
 environment (safety rule 7).
@@ -18,6 +19,7 @@ import os
 import subprocess
 import sys
 import threading
+from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Tuple
 
 from flickrsync import config, log
@@ -29,7 +31,9 @@ MAX_PATH = 1024
 FIX = "sudo apt install python3-tk"  #: the fix shown on Ubuntu and Debian
 
 #: the answers of :meth:`Picker.choose`: (kind, value)
-PATH, CANCELLED, BUSY, UNAVAILABLE, FAILED = "path", "cancelled", "busy", "unavailable", "failed"
+PATH, CANCELLED, TIMED_OUT, BUSY, UNAVAILABLE, FAILED = "path", "cancelled", "timed_out", "busy", "unavailable", "failed"
+EXIT_NO_TK = 2  #: the child could not use tkinter (the same number as ``folderwindow.EXIT_NO_TK``)
+CHILD = Path(__file__).resolve().with_name("folderwindow.py")
 Answer = Tuple[str, str]
 Runner = Callable[[], Tuple[int, str]]  #: runs the dialog; returns (exit code, what it printed)
 
@@ -51,10 +55,9 @@ def available(platform: Optional[str] = None, environ: Optional[Mapping[str, str
 
 def _run_child() -> Tuple[int, str]:
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=str(config.CODE_DIR))
-    done = subprocess.run([sys.executable, "-m", "flickrsync.pickfolder"], stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=TIMEOUT_S,
-                          cwd=str(config.CODE_DIR), env=env, creationflags=flags)  # a timeout kills the child
+    done = subprocess.run([sys.executable, "-I", str(CHILD)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          stdin=subprocess.DEVNULL, timeout=TIMEOUT_S, cwd=str(config.CODE_DIR),
+                          creationflags=flags)  # a timeout kills the child
     return done.returncode, done.stdout.decode("utf-8", errors="replace")
 
 
@@ -79,8 +82,9 @@ class Picker:
         return self._available
 
     def choose(self) -> Answer:
-        """Show the window and wait. ``(PATH, path)``, ``(CANCELLED, "")``, ``(BUSY, "")`` when one is already
-        showing, ``(UNAVAILABLE, "")``, or ``(FAILED, why)``."""
+        """Show the window and wait. ``(PATH, path)``, ``(CANCELLED, "")``, ``(TIMED_OUT, "")`` when nobody
+        answered, ``(BUSY, "")`` when one is already showing, ``(UNAVAILABLE, "")`` (also when the window itself
+        found it can't use ``tkinter``: the note is shown from then on), or ``(FAILED, why)``."""
         if not self.available:
             return UNAVAILABLE, ""
         if not self._open.acquire(blocking=False):
@@ -89,12 +93,15 @@ class Picker:
             try:
                 code, out = self._runner()
             except subprocess.TimeoutExpired:
-                return CANCELLED, ""
+                return TIMED_OUT, ""
             except OSError as exc:
                 _LOG.warning("the folder window could not be started: %s", exc)
                 return FAILED, str(exc)
         finally:
             self._open.release()
+        if code == EXIT_NO_TK:  # the check passed but the real import or screen failed: say so from now on
+            self._available = False
+            return UNAVAILABLE, ""
         if code != 0:
             _LOG.warning("the folder window ended with code %s", code)
             return FAILED, "The folder window closed unexpectedly"
@@ -106,27 +113,3 @@ class Picker:
             return FAILED, "The folder window gave an answer that isn't a folder path"
         return PATH, os.path.normpath(path)
 
-
-def main() -> int:
-    """The child process: show the dialog in front of the browser and print the chosen path (nothing if cancelled)."""
-    try:
-        import tkinter
-        from tkinter import filedialog
-    except ImportError:
-        return 2
-    root = tkinter.Tk()
-    try:
-        root.withdraw()
-        root.attributes("-topmost", True)  # in front of the browser
-        root.update()
-        chosen = filedialog.askdirectory(parent=root, mustexist=True, title="Choose a folder for FlickrSync")
-    finally:
-        root.destroy()
-    if chosen:  # an empty answer (or an empty tuple, on some systems) means the window was cancelled
-        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
-        print(os.path.normpath(str(chosen)), flush=True)
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

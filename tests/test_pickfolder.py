@@ -10,6 +10,7 @@ from unittest import mock
 
 import support  # noqa: F401  (makes the repository importable)
 
+from flickrsync import folderwindow as W
 from flickrsync import pickfolder as P
 
 ABS = os.path.abspath(os.sep + "photos")
@@ -55,14 +56,36 @@ class TestPicker(unittest.TestCase):
         self.assertEqual(self.picker(ABS, ok=False).choose(), (P.UNAVAILABLE, ""))
 
     def test_a_dialog_that_failed_or_answered_nonsense(self):
-        self.assertEqual(self.picker("", code=2).choose()[0], P.FAILED)
+        self.assertEqual(self.picker("", code=1).choose()[0], P.FAILED)
         self.assertEqual(self.picker("relative/folder").choose()[0], P.FAILED)
         self.assertEqual(self.picker(ABS + "x" * 2000).choose()[0], P.FAILED)
 
-    def test_a_dialog_nobody_answered_counts_as_cancelled(self):
+    def test_a_dialog_nobody_answered_is_told_apart_from_cancel(self):
         def slow():
             raise subprocess.TimeoutExpired("x", 1)
-        self.assertEqual(P.Picker(runner=slow, check=lambda: True).choose(), (P.CANCELLED, ""))
+        self.assertEqual(P.Picker(runner=slow, check=lambda: True).choose(), (P.TIMED_OUT, ""))
+
+    def test_a_window_that_cannot_use_tkinter_turns_the_note_on(self):
+        picker = P.Picker(runner=lambda: (P.EXIT_NO_TK, ""), check=lambda: True)
+        self.assertTrue(picker.available)  # the quick check passed
+        self.assertEqual(picker.choose(), (P.UNAVAILABLE, ""))
+        self.assertFalse(picker.available)  # from now on the note is shown, until Check again says otherwise
+        self.assertEqual(P.EXIT_NO_TK, W.EXIT_NO_TK)
+
+    def test_the_child_is_a_standalone_script_run_isolated(self):
+        seen = {}
+
+        def fake_run(argv, **kw):
+            seen.update(argv=argv, kw=kw)
+            return types.SimpleNamespace(returncode=0, stdout=ABS.encode())
+
+        with mock.patch.object(subprocess, "run", fake_run):
+            self.assertEqual(P._run_child(), (0, ABS))
+        self.assertEqual(seen["argv"], [sys.executable, "-I", str(P.CHILD)])
+        self.assertTrue(P.CHILD.is_file())
+        self.assertNotIn("env", seen["kw"])  # no PYTHONPATH of ours is passed in
+        text = P.CHILD.read_text(encoding="utf-8")
+        self.assertNotIn("flickrsync", text.replace("FlickrSync", ""))  # it imports nothing from the app
 
     def test_a_child_that_cannot_start(self):
         def bad():
@@ -117,7 +140,7 @@ class TestChildProcess(unittest.TestCase):
         out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
         with mock.patch.dict(sys.modules, {"tkinter": tk, "tkinter.filedialog": fd}), \
                 mock.patch.object(sys, "stdout", out):
-            code = P.main()
+            code = W.main()
             out.flush()
             text = out.buffer.getvalue().decode("utf-8")
         return code, text, calls
@@ -135,7 +158,19 @@ class TestChildProcess(unittest.TestCase):
 
     def test_no_tkinter_is_exit_code_2(self):
         with mock.patch.dict(sys.modules, {"tkinter": None}):
-            self.assertEqual(P.main(), 2)
+            self.assertEqual(W.main(), W.EXIT_NO_TK)
+
+    def test_no_screen_is_exit_code_2_as_well(self):
+        class TclError(Exception):
+            pass
+
+        tk = types.ModuleType("tkinter")
+        tk.TclError = TclError
+        tk.Tk = lambda: (_ for _ in ()).throw(TclError("no display"))
+        fd = types.ModuleType("tkinter.filedialog")
+        tk.filedialog = fd
+        with mock.patch.dict(sys.modules, {"tkinter": tk, "tkinter.filedialog": fd}):
+            self.assertEqual(W.main(), W.EXIT_NO_TK)
 
 
 if __name__ == "__main__":

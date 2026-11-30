@@ -808,3 +808,11 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Linux without `python3-tk`:** Browse is replaced by a note with the fix (`sudo apt install python3-tk`) and a **Check again** button, as on Setup step 1. The Setup **Folder picker** line is no longer "optional": it is needed only to add or change a folder, and it never stops anything already running. Windows and macOS are unaffected.
 - **Safety:** unchanged. The route still only returns a chosen path, which then goes through the normal folder checks (safety rule 4). Not built yet: `dashboard.html` and the picker code come later.
 - **Documents changed:** `PLAN.md` (dependencies, *What you need*, *Getting Python*, *Folders and drives*, Setup step 1, the Folders tab), the Folders, Settings, Setup and Setup-first mockups, `MOCKUP.md`.
+
+**106. Folder picker: code review fixes** (30 Nov 2026; `/code-review` of `37dd40d` found one real issue and four small ones; the user said "go, fix all five").
+- **A window that can't use `tkinter` turns the note on.** The quick check can pass (`find_spec`) while the real import or screen fails. The child now exits with code 2 in that case, and the picker treats it as *unavailable*: the page shows the `python3-tk` note and Check again, instead of a 500 "closed unexpectedly" on every press.
+- **A timeout is not a cancel.** A window nobody answered in 5 minutes now answers 408 "The folder window timed out…" and the page shows it.
+- **The Browse button catches a failed request** (for example the server restarting) and says so.
+- **The add-folder error** now says "Choose a folder with Browse" (there is no path box).
+- **The child is a standalone script,** `flickrsync/folderwindow.py`, run with `python -I`: it imports only `tkinter`, so nothing in FlickrSync (config, log) runs in a second process, and our `PYTHONPATH` no longer replaces the user's. A test checks the command and that the script mentions no FlickrSync import.
+- **Documents changed:** `PLAN.md` (Folders and drives, Files list), `CLAUDE.md` (module list).
