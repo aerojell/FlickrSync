@@ -526,7 +526,7 @@ class DecisionReader(FolderReader):
 
 SNAPSHOT_USER_VERSION = 1
 #: The snapshot's minor format, written to ``meta.format_minor``.
-SNAPSHOT_FORMAT_MINOR = 5
+SNAPSHOT_FORMAT_MINOR = 6  #: 6: photos.secret (spec v1.7, decision #108)
 SNAPSHOT_META_KEYS = ("account_nsid", "written_by", "written_t", "watermark_t", "full_read_t", "format_minor")
 
 #: The snapshot tables, exactly as in spec/v1/schemas/snapshot.sql (a contract test compares them).
@@ -534,7 +534,7 @@ SNAPSHOT_SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE photos (
   id INTEGER PRIMARY KEY, media INTEGER NOT NULL, taken INTEGER, taken_gran INTEGER, uploaded INTEGER NOT NULL,
-  width INTEGER, height INTEGER, format TEXT, title TEXT, server TEXT, osecret TEXT, sha1 BLOB, by TEXT
+  width INTEGER, height INTEGER, format TEXT, title TEXT, server TEXT, osecret TEXT, sha1 BLOB, by TEXT, secret TEXT
 );
 CREATE TABLE tombstones (
   id INTEGER PRIMARY KEY, deleted_t INTEGER NOT NULL, source TEXT NOT NULL,
@@ -544,7 +544,7 @@ CREATE TABLE aliases (id INTEGER NOT NULL, taken INTEGER, title TEXT, seen_t INT
 """
 
 PHOTO_COLUMNS = ("id", "media", "taken", "taken_gran", "uploaded", "width", "height", "format", "title",
-                 "server", "osecret", "sha1", "by")
+                 "server", "osecret", "sha1", "by", "secret")
 TOMBSTONE_COLUMNS = ("id", "deleted_t", "source", "media", "taken", "width", "height", "format", "title", "size", "sha1")
 ALIAS_COLUMNS = ("id", "taken", "title", "seen_t")
 
@@ -709,7 +709,9 @@ def iter_rows(con: sqlite3.Connection, table: str, columns: Sequence[str], page:
     if table not in ("photos", "tombstones", "aliases"):
         raise ValueError(table)
     order = "id, seen_t" if table == "aliases" else "id"
-    cur = con.execute(f"SELECT {','.join(columns)} FROM {table} ORDER BY {order}")
+    have = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}  # an older snapshot lacks newer columns
+    select = ",".join(c if c in have else "NULL" for c in columns)
+    cur = con.execute(f"SELECT {select} FROM {table} ORDER BY {order}")
     try:
         while True:
             rows = cur.fetchmany(page)

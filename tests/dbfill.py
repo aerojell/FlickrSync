@@ -52,11 +52,12 @@ def fill(database: "D.Database", scale: dict = SCALE) -> None:
     n_cat = scale["catalog"]
     with database.transaction():
         con.executemany(
-            "INSERT INTO cat.photos VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO cat.photos VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             ((40_000_000_000 + i * 37, int(r.random() < 0.08), T0 + i * 3000 + r.randint(0, 2999), 0,
               1_300_000_000 + i * 2000, *r.choice(_DIMS), r.choice(("jpg", "jpg", "jpg", "png", "mov")),
               _title(r, i), str(r.choice((65535, 4567, 7890, 31337))), f"{r.getrandbits(40):010x}",
-              _sha1(i) if i > n_cat * 0.85 else None, "LAPTOP" if i > n_cat * 0.85 else None)
+              _sha1(i) if i > n_cat * 0.85 else None, "LAPTOP" if i > n_cat * 0.85 else None,
+              f"{r.getrandbits(40):010x}")  # secret (decision #108): every photo has one
              for i in range(n_cat)))
         con.executemany(
             "INSERT INTO cat.tombstones VALUES (?,?,?,?,?,?,?,?,?,?,?)",

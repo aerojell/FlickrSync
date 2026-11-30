@@ -204,12 +204,13 @@ def recent_uploads(services: Any) -> List[Dict[str, Any]]:
 def problem_list(services: Any) -> Dict[str, Any]:
     con = services.db.con
     files = []
-    for fid, name, folder, when in con.execute(
-            "SELECT f.id, f.name, fo.path, f.status_t FROM files f JOIN dirs d ON d.id = f.dir_id "
+    for fid, name, folder, when, reason in con.execute(
+            "SELECT f.id, f.name, fo.path, f.status_t, f.reason FROM files f JOIN dirs d ON d.id = f.dir_id "
             "JOIN folders fo ON fo.id = d.folder_id WHERE f.status = ? ORDER BY f.status_t DESC LIMIT ?",
             (STATUS.PROBLEM, PROBLEMS_N)):
         row = con.execute("SELECT detail FROM events WHERE file_id = ? ORDER BY id DESC LIMIT 1", (fid,)).fetchone()
-        files.append({"id": fid, "name": name, "folder": folder, "t": when, "message": (row[0] if row else None) or ""})
+        files.append({"id": fid, "name": name, "folder": folder, "t": when, "message": (row[0] if row else None) or "",
+                      "interrupted": reason == REASON.INTERRUPTED})
     jobs = [{"name": k, "message": v} for k, v in services.engine.problems().items()]
     return {"files": files, "jobs": jobs}
 

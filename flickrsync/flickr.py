@@ -89,6 +89,7 @@ def parse_item(raw: Mapping[str, object]) -> Optional[dict]:
         "taken_gran": _int(raw.get("datetakengranularity")),
         "server": str(raw.get("server") or ""),
         "osecret": str(raw.get("originalsecret") or ""),
+        "secret": str(raw.get("secret") or ""),
         "uploaded": _int(raw.get("dateupload")),
         "width": _int(raw.get("o_width")),
         "height": _int(raw.get("o_height")),

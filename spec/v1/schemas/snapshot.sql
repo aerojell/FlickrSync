@@ -19,7 +19,8 @@ CREATE TABLE photos (
   server    TEXT,                  -- for building the original's URL
   osecret   TEXT,                  -- original secret, for building the original's URL
   sha1      BLOB,                  -- 20 bytes, from the flickrsync:sha1= tag; NULL if none
-  by        TEXT                   -- from the flickrsync:by= tag; NULL if none
+  by        TEXT,                  -- from the flickrsync:by= tag; NULL if none
+  secret    TEXT                   -- the photo's ordinary secret, for building preview URLs (v1.7); NULL until read
 );
 
 CREATE TABLE tombstones (

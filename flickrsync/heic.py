@@ -98,6 +98,16 @@ def _to_rgb(img):
     return img if img.mode == "RGB" else img.convert("RGB")
 
 
+def _upright(img):
+    """The picture turned the way its EXIF says (the same picture if there is nothing to turn)."""
+    try:
+        from PIL import ImageOps
+        turned = ImageOps.exif_transpose(img)
+    except Exception:
+        return img
+    return turned if turned is not None else img
+
+
 def convert_to_jpeg(path: "os.PathLike[str] | str", *, quality: int = QUALITY) -> Converted:
     """Decode a HEIC and return a quality-95 JPEG in memory, keeping EXIF (date taken)
     and the colour profile. The title is the original stem (set by the caller from
@@ -139,10 +149,15 @@ def thumbnail_jpeg(path: "os.PathLike[str] | str", max_side: int = 240) -> bytes
     try:
         rgb = _to_rgb(img)
         try:
-            rgb.thumbnail((max_side, max_side))
-            out = io.BytesIO()
-            rgb.save(out, format="JPEG", quality=THUMB_QUALITY)
-            return out.getvalue()
+            upright = _upright(rgb)  # a JPEG's EXIF rotation; a HEIC is already upright
+            try:
+                upright.thumbnail((max_side, max_side))
+                out = io.BytesIO()
+                upright.save(out, format="JPEG", quality=THUMB_QUALITY)
+                return out.getvalue()
+            finally:
+                if upright is not rgb:
+                    upright.close()
         finally:
             if rgb is not img:
                 rgb.close()

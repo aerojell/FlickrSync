@@ -195,6 +195,30 @@ class TestCatalog(JobsBase):
         self.assertGreater(s.catalog.full_read_t, late)
         self.assertEqual(s.catalog.counts()["photos"], 4)
 
+    def test_an_upgraded_catalog_is_read_again_at_once_for_the_secrets(self):
+        s = self.build()
+        self.tick("catalog")
+        self.assertIsNone(s.jobs._claim_t)
+        s.catalog.set_meta("secrets_pending", 1)  # what the catalog's migration leaves behind (decision #108)
+        late = NOW + 600
+        t = self.later("catalog", late)  # a read only minutes ago, yet the re-read claims
+        self.assertIsNotNone(s.jobs._claim_t)
+        self.later("catalog", t + CLAIM_WAIT + 1)
+        self.assertGreater(s.catalog.full_read_t, NOW)
+        self.assertFalse(s.catalog.secrets_pending)
+
+    def test_a_failed_read_for_the_secrets_is_not_retried_every_tick(self):
+        s = self.build()
+        self.tick("catalog")
+        s.catalog.set_meta("secrets_pending", 1)
+        t = self.later("catalog", NOW + 600)  # claims
+        with mock.patch.object(s.catalog, "read_all", return_value=mock.Mock(complete=False, suspicious=False)) as read:
+            t = self.later("catalog", t + CLAIM_WAIT + 1)
+            self.later("catalog", t + 60)
+            self.later("catalog", t + 120)
+        self.assertEqual(read.call_count, 1)  # the hold after a failed read applies to this re-read too
+        self.assertTrue(s.catalog.secrets_pending)
+
     def test_an_unwon_claim_waits_for_the_other_computers_snapshot(self):
         s = self.build()
         self.tick("catalog")

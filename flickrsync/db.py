@@ -35,7 +35,7 @@ CATALOG_FILE = "catalog.db"
 CATALOG = "cat"  #: schema name of the attached catalog
 APPLICATION_ID = 0x464C5359  #: "FLSY"
 STATE_VERSION = 5
-CATALOG_VERSION = 1
+CATALOG_VERSION = 2  #: 2: photos.secret (decision #108)
 JOURNAL_LIMIT = 64 << 20
 
 
@@ -331,8 +331,15 @@ def _state_5(con: sqlite3.Connection, schema: str) -> None:
             con.execute(statement)
 
 
+def _catalog_2(con: sqlite3.Connection, schema: str) -> None:
+    """Format 2: each photo's ordinary secret, for Review previews (decision #108). It is filled in by the next full
+    read of the library, which ``secrets_pending`` asks for."""
+    con.execute(f"ALTER TABLE {schema}.photos ADD COLUMN secret TEXT")
+    con.execute(f"INSERT OR REPLACE INTO {schema}.meta (key, value) VALUES ('secrets_pending', '1')")
+
+
 MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2, 3: _state_3, 4: _state_4, 5: _state_5},
-                                               "catalog": {}}
+                                               "catalog": {2: _catalog_2}}
 
 
 # --------------------------------------------------------------------------- errors

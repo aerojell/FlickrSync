@@ -165,6 +165,25 @@ class ImportTest(Base):
         self.assertEqual((b.ids(), b.ids("tombstones")), ([1, 2, 4, 5], [3]))
         self.assertEqual(b.cat.full_read_t, NOW - DAY)  # b needn't re-read for another week
 
+    def test_a_snapshot_without_secrets_does_not_end_the_wait_for_them(self):
+        a, b = self.pair()
+        for i in range(1, 6):
+            a.put(i)  # an upgraded computer that hasn't re-read the library: snapshot minor 6, no secrets
+            b.put(i)
+        b.read_done(NOW - 10 * DAY)
+        a.read_done(NOW - DAY)
+        b.cat.set_meta("secrets_pending", 1)
+        self.share(a)
+        b.snaps.import_newest(NSID, NOW)
+        self.assertEqual(b.cat.full_read_t, NOW - DAY)
+        self.assertTrue(b.cat.secrets_pending)  # still needs a read that carries them
+        for i in range(1, 6):
+            a.put(i, now=NOW + DAY, secret="sec%07d" % i)
+        a.cat.set_meta("full_read_t", NOW - 10)
+        self.share(a, NOW + 8 * DAY)  # the next snapshot, once it is due
+        b.snaps.import_newest(NSID, NOW + 8 * DAY + 10)
+        self.assertFalse(b.cat.secrets_pending)
+
     def test_items_uploaded_after_the_newer_read_are_kept(self):
         a, b = self.pair()
         a.put(1)

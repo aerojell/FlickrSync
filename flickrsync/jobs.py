@@ -306,14 +306,18 @@ class Jobs:
         others import the snapshot it writes."""
         svc = self.svc
         interval = int(self.settings.get("reread_days")) * SECONDS_PER_DAY
-        if now - self.catalog.full_read_t < interval:
+
+        def current() -> bool:  # read lately, and every photo's secret is known (decision #108)
+            return now - self.catalog.full_read_t < interval and not self.catalog.secrets_pending
+
+        if current():
             self._claim_t = None
             return
         if now < self._hold_until or svc.client is None:
             return
         if svc.snapshots is not None and svc.nsid:
             self._import_snapshot(now)  # another computer may have done it already
-            if now - self.catalog.full_read_t < interval:
+            if current():
                 return
         claims = svc.claims
         if claims is not None:

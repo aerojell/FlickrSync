@@ -374,6 +374,13 @@ class RealServices(Services):
             self.engine.wake("uploader")
         return n
 
+    def resolve_interrupted(self, file_id: int, on_flickr: bool) -> bool:
+        """The user's answer for an upload that was interrupted: "It's on Flickr" or "Upload again"."""
+        done = self.uploader.resolve_interrupted(int(file_id), bool(on_flickr), int(self.clock()))
+        if done and not on_flickr:
+            self.engine.wake("uploader")
+        return done
+
     def add_folder(self, path: str, mode: int) -> int:
         """Add a watched or upload-once folder (``scanner.FolderError`` says why not). Its first scan starts at once."""
         fid = scanner.add_folder(self.db, path, mode, int(self.clock()))

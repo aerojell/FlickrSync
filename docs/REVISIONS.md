@@ -1287,3 +1287,51 @@ The same documents were also saved to the Flickr Uploader project.
 *Decision #107 · Docs only*
 
 **Result:** Recorded the 9c plan: three parts (Review, Backups, Settings), each with a `/code-review`; Settings saved with a Save button; confirmation in the page for Disconnect and Restore; the interrupted-upload buttons go in 9c-1. Updated `PLAN.md` (*Build order*), `DECISIONS.md` and `STATUS.md`. Nothing built yet.
+
+## R172 · Nov 30 · Step 9c-1 built: the Review tab
+
+**You said:** "go ahead with 9c-1", then (the thumbnail question) "go with option 3"
+
+*Decisions #107 and #108 · Code*
+
+**Result:** Built the Review tab: `flickrsync/review.py`; routes `GET /api/review`, `GET /api/review/preview`, `POST /api/review/same`, `upload`, `same-all`, `upload-all`; the interrupted-upload buttons (`POST /api/problems/interrupted`). Option 3 for the Flickr previews: each photo's secret is now kept in the catalog (format 2) and the shared snapshot (spec v1.7, minor 6), and the first start after the upgrade asks for one full re-read. 32 new tests; all 1,330 quick tests pass. Not yet tried in a browser. The `/code-review` for 9c-1 comes next.
+
+## R173 · Nov 30 · Code review of 9c-1: six fixes
+
+**You said:** "yes" (run the code review), then "go" (fix 1 to 6)
+
+*Decision #109 · Code*
+
+**Result:** Fixed the six findings (see decision #109) with a test for each; a seventh finding (retry every tick) was a false alarm and has a test that shows the hold works. Full quick suite passes.
+
+## R174 · Nov 30 · Review tab: clearer "Your file" and "On Flickr" headings
+
+**You said:** make "Your file" and "On Flickr" more prominent, and put "On Flickr" above the "Something on Flickr looks like this..." text
+
+*Mockup (`Review.dc.html`) and dashboard*
+
+**Result:** Both headings are now bold 14 px capitals in the main text colour with a blue underline. "On Flickr" now comes first in the right-hand column, above the reason. A follow-up added a 14 px gap between the reason text and the first candidate (dashboard only: the mockup already had a 12 px gap there). Changed on the Review screen only. The user looked at it on demo data and said "this looks good".
+
+## R175 · Nov 30 · Review tab: more prominent buttons
+
+**You said:** "make the buttons a little more prominent"
+
+*Mockup (`Review.dc.html`) and dashboard*
+
+**Result:** On the Review screen, **Same file, skip** and **Mark all as already on Flickr** are now green (green border and tint, bold, 44 px tall); **Not a duplicate, upload it** and **Upload all N anyway** are now solid blue with bold text. Changed in both the mockup and the dashboard.
+
+## R176 · Nov 30 · Review tab: gap under the file path
+
+**You said:** "in the your file column, please put a gap between the file path and the date taken and resolution texts"
+
+*Mockup (`Review.dc.html`) and dashboard*
+
+**Result:** A gap of about 10 px under the file path in the **Your file** column, before the date taken, resolution and size line. Review screen only.
+
+## R177 · Nov 30 · FOR-OTHER-APPS: title and status line brought up to date
+
+**You said:** "please update the status line in the for-other-apps document. it sounds outdated to me"
+
+*Docs only (no format change)*
+
+**Result:** The title said v1.6 and the status line said "v1.6 draft, 23 Nov 2026, written before either app is built". Both now say v1.7, 30 Nov 2026, and state what is true: FlickrSync reads and writes the files as specified and contract tests check them, the local API (section 12) is not built yet, and no other app has been checked against the spec. Changed in `docs/FOR-OTHER-APPS.md` and its copy `spec/v1/FOR-OTHER-APPS.md` (identical).

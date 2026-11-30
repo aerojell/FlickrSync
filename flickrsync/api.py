@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, Tuple
 
-from flickrsync import pickfolder, scanner, server, views
+from flickrsync import pickfolder, review, scanner, server, views
 from flickrsync.db import MODE
 
 Reply = Tuple[int, Any]
@@ -87,6 +87,49 @@ def register(dash: server.Dashboard, services: Any) -> None:
     def picker_check(_body: Any) -> Reply:
         return 200, {"available": services.picker.recheck()}
 
+    def review_page(query: Dict[str, str]) -> Reply:
+        kind = query.get("kind")
+        return 200, review.page(services, kind=kind if kind in ("photo", "video") else None,
+                                page=_query_int(query, "page") or 1)
+
+    def review_preview(query: Dict[str, str]) -> Reply:
+        fid = _query_int(query, "id")
+        got = review.preview(services, fid) if fid else None
+        return (200, server.Binary(*got)) if got else (404, {"error": "No preview"})
+
+    def review_one(same: bool) -> Any:
+        def run(body: Any) -> Reply:
+            fid = _int(body.get("id")) if isinstance(body, dict) else None
+            if not fid:
+                return 400, {"error": "Not a file"}
+            flickr_id = _int(body.get("flickr_id")) if same else None
+            if same and not flickr_id:
+                return 400, {"error": "Choose one of the photos shown for this file."}
+            status, answer = review.decide(services, fid, same=same, flickr_id=flickr_id)
+            if status == 200:
+                views.lists_cache(services).expire()
+            return status, answer
+        return run
+
+    def review_all(same: bool) -> Any:
+        def run(body: Any) -> Reply:
+            kind = body.get("kind") if isinstance(body, dict) else None
+            if kind not in (None, "photo", "video"):
+                return 400, {"error": "Not a kind of file"}
+            answer = review.bulk(services, same=same, kind=kind)
+            views.lists_cache(services).expire()
+            return 200, answer
+        return run
+
+    def interrupted(body: Any) -> Reply:
+        fid = _int(body.get("id")) if isinstance(body, dict) else None
+        if not fid or not isinstance(body.get("on_flickr"), bool):
+            return 400, {"error": "Say which file, and whether it is on Flickr (on_flickr: true or false)"}
+        if not services.resolve_interrupted(fid, body["on_flickr"]):
+            return 409, {"error": "That file isn't waiting for an answer any more."}
+        views.lists_cache(services).expire()
+        return 200, {"ok": True}
+
     def folder_action(fn: Any) -> Any:
         def run(body: Any) -> Reply:
             fid = _int(body.get("id")) if isinstance(body, dict) else None
@@ -97,6 +140,13 @@ def register(dash: server.Dashboard, services: Any) -> None:
 
     dash.get("/api/skipped", skipped)
     dash.get("/api/skipped.csv", skipped_csv)
+    dash.get("/api/review", review_page)
+    dash.get("/api/review/preview", review_preview)
+    dash.post("/api/review/same", review_one(True))
+    dash.post("/api/review/upload", review_one(False))
+    dash.post("/api/review/same-all", review_all(True))
+    dash.post("/api/review/upload-all", review_all(False))
+    dash.post("/api/problems/interrupted", interrupted)
     dash.post("/api/pause", pause)
     dash.post("/api/scan-now", scan_now)
     dash.post("/api/retry", retry)

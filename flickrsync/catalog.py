@@ -153,6 +153,10 @@ def _pages(rows: Iterable[tuple], size: int = 2000) -> Iterable[List[tuple]]:
 # --------------------------------------------------------------------------- the catalog
 
 
+#: A snapshot counts as carrying the secrets when at most this share of photos lacks one (items uploaded since the read).
+SECRETS_MISSING_SHARE = 0.01
+
+
 class Catalog:
     """Reads and writes the ``cat`` schema of an open :class:`flickrsync.db.Database`."""
 
@@ -194,6 +198,11 @@ class Catalog:
 
     def full_read_due(self, now: int) -> bool:
         return now - self.full_read_t >= FULL_READ_INTERVAL
+
+    @property
+    def secrets_pending(self) -> bool:
+        """The catalog was upgraded (decision #108) and no full read has filled in the photos' secrets yet."""
+        return self.meta("secrets_pending") == "1"
 
     def refresh_due(self, now: int) -> bool:
         return now - self._meta_int("refresh_t") >= REFRESH_INTERVAL
@@ -240,10 +249,14 @@ class Catalog:
         taken = parse_taken(item.get("taken"))
         title = str(item.get("title") or "")
         sha1, by = parse_machine_tags(item.get("machine_tags"))
-        row = con.execute("SELECT taken, title, sha1, by FROM cat.photos WHERE id = ?", (fid,)).fetchone()
+        secret = str(item.get("secret") or "") or None
+        row = con.execute("SELECT taken, title, sha1, by, secret FROM cat.photos WHERE id = ?", (fid,)).fetchone()
         outcome = "new"
+        secret_filled = False
         if row is not None:
-            old_taken, old_title, old_sha1, old_by = row
+            old_taken, old_title, old_sha1, old_by, old_secret = row
+            secret_filled = secret is not None and secret != old_secret
+            secret = secret if secret is not None else old_secret
             sha1 = sha1 if sha1 is not None else old_sha1  # a removed tag doesn't forget the fingerprint
             by = by if by is not None else old_by
             moved_date = old_taken is not None and taken is not None and old_taken != taken
@@ -255,14 +268,14 @@ class Catalog:
                 outcome = "changed"
         con.execute(
             "INSERT OR REPLACE INTO cat.photos "
-            "(id, media, taken, taken_gran, uploaded, width, height, format, title, server, osecret, sha1, by) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "(id, media, taken, taken_gran, uploaded, width, height, format, title, server, osecret, sha1, by, secret) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (fid, _media(item.get("media")), taken, int(item.get("taken_gran") or 0) or 0,
              int(item.get("uploaded") or 0), int(item.get("width") or 0) or None, int(item.get("height") or 0) or None,
              _norm_format(item.get("format")), title or None, str(item.get("server") or "") or None,
-             str(item.get("osecret") or "") or None, sha1, by))
+             str(item.get("osecret") or "") or None, sha1, by, secret))
         con.execute("DELETE FROM cat.tombstones WHERE id = ?", (fid,))
-        if outcome != "same":
+        if outcome != "same" or secret_filled:  # a newly learned secret makes the shared snapshot worth rewriting
             self._changed(now)
         return outcome
 
@@ -394,6 +407,7 @@ class Catalog:
             if not result.suspicious:
                 self.set_meta("full_read_t", now)
                 self.set_meta("refresh_t", now)
+                self.set_meta("secrets_pending", 0)  # every item was read again, so every secret is known
         finally:
             self._seen_on = False
             con.execute("DELETE FROM temp.seen")
@@ -481,6 +495,8 @@ class Catalog:
                         result.missing += self.tombstone(fid, now, "reread")
             if result.newer_read and not result.suspicious:
                 self.set_meta("full_read_t", snap_full)
+                if int(meta.get("format_minor") or 0) >= 6 and self._secrets_known():
+                    self.set_meta("secrets_pending", 0)  # a full read that really carries the secrets
             if snap_wm > self.watermark:
                 self.set_meta("watermark_t", snap_wm)
         finally:
@@ -489,20 +505,29 @@ class Catalog:
             self._changed(now)
         return result
 
+    def _secrets_known(self) -> bool:
+        """True when nearly every photo has its secret (a computer that upgraded but hasn't re-read the library yet
+        writes snapshots stamped minor 6 whose secrets are empty; those must not end the wait)."""
+        total, missing = self.db.con.execute(
+            "SELECT COUNT(*), COALESCE(SUM(secret IS NULL), 0) FROM cat.photos").fetchone()
+        return missing <= total * SECRETS_MISSING_SHARE
+
     def _merge_photo(self, row: tuple, now: int, cols: str, marks: str) -> int:
         """Add or update one photo row from a snapshot, keeping earlier values as aliases. 1 if it changed anything."""
         con = self.db.con
-        fid, taken, title, sha1, by = row[0], row[2], row[8], row[11], row[12]
-        old = con.execute("SELECT taken, title, sha1, by FROM cat.photos WHERE id = ?", (fid,)).fetchone()
+        fid, taken, title, sha1, by, secret = row[0], row[2], row[8], row[11], row[12], row[13]
+        old = con.execute("SELECT taken, title, sha1, by, secret FROM cat.photos WHERE id = ?", (fid,)).fetchone()
         if old is not None:
-            otaken, otitle, osha1, oby = old
-            if (otaken, otitle, osha1, oby) == (taken, title, sha1, by):
+            otaken, otitle, osha1, oby, osecret = old
+            if secret is None:
+                secret = osecret  # a snapshot from before v1.7 never takes a known secret away
+            if (otaken, otitle, osha1, oby, osecret) == (taken, title, sha1, by, secret):
                 return 0
             if otaken is not None and taken is not None and otaken != taken:
                 self.add_alias(fid, now, taken=otaken)
             if otitle and title != otitle:
                 self.add_alias(fid, now, title=otitle)
-            row = row[:11] + (sha1 if sha1 is not None else osha1, by if by is not None else oby)
+            row = row[:11] + (sha1 if sha1 is not None else osha1, by if by is not None else oby, secret)
         con.execute(f"INSERT OR REPLACE INTO cat.photos ({cols}) VALUES ({marks})", row)
         con.execute("DELETE FROM cat.tombstones WHERE id = ?", (fid,))
         return 1

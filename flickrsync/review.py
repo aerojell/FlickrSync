@@ -1,0 +1,293 @@
+"""The Review tab: what to show for a file waiting for the user, the previews, and the user's decisions
+(PLAN.md -> *Build order* 9c-1, decisions #107 and #108).
+
+Reading is separate from changing. :func:`page` only reads. :func:`decide` and :func:`bulk` record the user's own
+choice, "Same, skip" or "Upload anyway", through the same two calls the shared decisions already use
+(``Decisions.record`` and ``Matcher.decide_same`` / ``decide_upload``), so the choice reaches the other computers and
+still goes through every normal check. **Nothing here calls Flickr or changes a file** (safety rules 1, 4 and 14); the
+only outside read is the local file's own preview, made in memory and never saved.
+"""
+from __future__ import annotations
+
+import os
+import threading
+import time
+from collections import OrderedDict
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+from flickrsync import heic, log
+from flickrsync.db import DECISION, FORMAT, KIND, STATUS, WHY, unpack_ids
+
+_LOG = log.get("review")
+
+PAGE_SIZE = 10  #: files per page: each shows a preview, and the previews are made on demand
+MAX_PAGE = 1000
+THUMB_CACHE_MAX = 50  #: previews kept in memory (PLAN.md -> *Memory*); never saved to disk
+RAW_PREVIEW_MAX = 4 << 20  #: without Pillow, a plain JPEG, PNG or GIF this small is sent as it is
+BULK_MAX = 500  #: decisions made in one bulk request
+BULK_SECONDS = 20  #: ... or this long, whichever is first; the answer says how many are left
+_RAW_TYPES = {FORMAT.jpg: "image/jpeg", FORMAT.png: "image/png", FORMAT.gif: "image/gif"}
+THUMB_URL = "https://live.staticflickr.com/{server}/{id}_{secret}_q.jpg"  #: 150 px square (spec v1.7)
+FLICKR_PAGE = "https://www.flickr.com/photos/{nsid}/{id}"
+
+_decoding = threading.BoundedSemaphore(2)  # at most two pictures are read or decoded at once, so memory stays flat
+_deciding = threading.Lock()  # one decision at a time on this computer: check, share, apply
+
+
+class Thumbs:
+    """The last few previews, so a page that is shown again doesn't decode its pictures again."""
+
+    def __init__(self, limit: int = THUMB_CACHE_MAX):
+        self.limit = limit
+        self._items: "OrderedDict[tuple, Tuple[bytes, str]]" = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: tuple) -> Optional[Tuple[bytes, str]]:
+        with self._lock:
+            hit = self._items.get(key)
+            if hit is not None:
+                self._items.move_to_end(key)
+            return hit
+
+    def put(self, key: tuple, value: Tuple[bytes, str]) -> None:
+        with self._lock:
+            self._items[key] = value
+            self._items.move_to_end(key)
+            while len(self._items) > self.limit:
+                self._items.popitem(last=False)
+
+
+def thumbs(services: Any) -> Thumbs:
+    cache = getattr(services, "thumbs", None)
+    if cache is None:
+        cache = services.thumbs = Thumbs()
+    return cache
+
+
+# ----------------------------------------------------------------------------------------------------- reading
+
+
+def counts(services: Any) -> Dict[str, int]:
+    """Files waiting in Review, by kind. Uses the small ``review`` table, so it never scans the file index."""
+    out = {"all": 0, "photo": 0, "video": 0}
+    for kind, n in services.db.con.execute(
+            "SELECT f.kind, count(*) FROM review r JOIN files f ON f.id = r.file_id WHERE f.status = ? GROUP BY f.kind",
+            (STATUS.REVIEW,)):
+        out["video" if kind == KIND.video else "photo"] += n
+        out["all"] += n
+    return out
+
+
+def _why(why: int, live: int, total: int) -> str:
+    if why == WHY.TOMBSTONE:
+        return "This looks like something that was deleted from Flickr, so FlickrSync can't be sure it is a duplicate."
+    if why == WHY.SEVERAL:
+        return (f"{live} items on Flickr look like this file, so FlickrSync can't tell which one (if any) it is."
+                if live > 1 else "Several items on Flickr look like this file, so FlickrSync can't tell which one it is.")
+    return ("Something on Flickr looks like this file, but FlickrSync couldn't confirm it "
+            "(for example the file size or the time taken doesn't match exactly).")
+
+
+def _candidates(services: Any, ids: Sequence[int]) -> List[Dict[str, Any]]:
+    """The library items (and deleted items) with these IDs, with a preview address when the secret is known."""
+    con = services.db.con
+    nsid = services.nsid
+    out = []
+    for fid in ids:
+        row = con.execute("SELECT media, taken, width, height, format, title, uploaded, server, secret "
+                          "FROM cat.photos WHERE id = ?", (fid,)).fetchone()
+        if row is not None:
+            media, taken, w, h, fmt, title, uploaded, server, secret = row
+            thumb = THUMB_URL.format(server=server, id=fid, secret=secret) if server and secret else None
+            out.append({"id": fid, "title": title or "", "media": "video" if media == 1 else "photo", "taken": taken,
+                        "width": w, "height": h, "format": fmt, "uploaded": uploaded, "size": None, "deleted": False,
+                        "thumb": thumb, "url": FLICKR_PAGE.format(nsid=nsid, id=fid) if nsid else None})
+            continue
+        row = con.execute("SELECT media, taken, width, height, format, title, size, deleted_t "
+                          "FROM cat.tombstones WHERE id = ?", (fid,)).fetchone()
+        if row is not None:
+            media, taken, w, h, fmt, title, size, deleted_t = row
+            out.append({"id": fid, "title": title or "", "media": "video" if media == 1 else "photo", "taken": taken,
+                        "width": w, "height": h, "format": fmt, "uploaded": None, "size": size, "deleted": True,
+                        "deleted_t": deleted_t, "thumb": None, "url": None})
+    return out
+
+
+def page(services: Any, *, kind: Optional[str] = None, page: int = 1) -> Dict[str, Any]:
+    """One page of the Review tab: the files, each with its Flickr candidates. ``kind`` is ``photo`` or ``video``."""
+    c = counts(services)
+    total = c.get(kind or "all", 0) if kind in (None, "photo", "video") else c["all"]
+    page = max(1, min(int(page), MAX_PAGE))
+    where, args = "", [STATUS.REVIEW]
+    if kind in ("photo", "video"):
+        where, args = " AND f.kind = ?", [STATUS.REVIEW, getattr(KIND, kind)]
+    rows = services.db.con.execute(
+        "SELECT f.id, f.name, f.size, f.taken, f.width, f.height, f.kind, f.fmt, d.path, o.path, r.why, r.cands, r.t "
+        "FROM review r JOIN files f ON f.id = r.file_id JOIN dirs d ON d.id = f.dir_id "
+        "JOIN folders o ON o.id = d.folder_id WHERE f.status = ?" + where +
+        " ORDER BY r.t, f.id LIMIT ? OFFSET ?", args + [PAGE_SIZE, (page - 1) * PAGE_SIZE]).fetchall()
+    items = []
+    for fid, name, size, taken, w, h, k, fmt, sub, root, why, blob, t in rows:
+        cands = _candidates(services, unpack_ids(blob))
+        live = sum(1 for x in cands if not x["deleted"])
+        items.append({"id": fid, "name": name, "folder": root, "sub": sub, "size": size, "taken": taken, "width": w,
+                      "height": h, "media": "video" if k == KIND.video else "photo", "since": t,
+                      "reason": _why(why, live, len(cands)), "candidates": cands,
+                      "can_same": len(cands) == 1 and live == 1})
+    return {"counts": c, "total": total, "page": page, "page_size": PAGE_SIZE, "rows": items}
+
+
+# --------------------------------------------------------------------------------------------------- previews
+
+
+def _path(root: str, rel: str, name: str) -> str:
+    return os.path.join(root, *rel.split("/"), name) if rel else os.path.join(root, name)
+
+
+def preview(services: Any, file_id: int) -> Optional[Tuple[bytes, str]]:
+    """``(bytes, content type)`` for a picture waiting in Review, or ``None`` (a video, a file that has changed or
+    can't be reached, or nothing that can be shown). Only files in Review are served, and only by their ID."""
+    row = services.db.con.execute(
+        "SELECT f.name, f.size, f.mtime, f.kind, f.fmt, d.path, o.path FROM files f JOIN dirs d ON d.id = f.dir_id "
+        "JOIN folders o ON o.id = d.folder_id WHERE f.id = ? AND f.status = ?", (file_id, STATUS.REVIEW)).fetchone()
+    if row is None:
+        return None
+    name, size, mtime, kind, fmt, rel, root = row
+    if kind == KIND.video:
+        return None
+    path = _path(root, rel, name)
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None  # the drive is unplugged or the file is gone
+    if st.st_size != size or int(st.st_mtime) != mtime:
+        return None  # it changed since it was indexed: the preview would show something else
+    key = (file_id, size, mtime)
+    cache = thumbs(services)
+    hit = cache.get(key)
+    if hit is not None:
+        return hit
+    with _decoding:
+        try:
+            made = (heic.thumbnail_jpeg(path), "image/jpeg")
+        except (heic.HeicUnavailable, heic.HeicError) as exc:
+            _LOG.debug("no preview from Pillow for %s: %s", path, exc)
+            made = None
+        except OSError:
+            return None
+        except Exception as exc:  # whatever else Pillow raises for a damaged or odd file: no preview, not an error page
+            _LOG.debug("no preview for %s: %r", path, exc)
+            return None
+    if made is not None:
+        cache.put(key, made)
+        return made
+    ctype = _RAW_TYPES.get(fmt)
+    if ctype is None or size > RAW_PREVIEW_MAX:
+        return None
+    with _decoding:
+        try:
+            with open(path, "rb") as f:
+                return f.read(RAW_PREVIEW_MAX + 1), ctype  # not cached: it can be several megabytes
+        except OSError:
+            return None
+
+
+# -------------------------------------------------------------------------------------------------- deciding
+
+
+def _fingerprint(services: Any, file_id: int, name: str, size: int, mtime: int, sha1: Optional[bytes],
+                 rel: str, root: str) -> Optional[bytes]:
+    """The file's SHA-1, which keys the decision. Files on external drives are not fingerprinted in the background
+    (so the drive can sleep), so the first decision reads it now."""
+    if sha1 is not None:
+        return sha1
+    from flickrsync.uploader import sha1_of
+    path = _path(root, rel, name)
+    try:
+        st = os.stat(path)
+        if st.st_size != size or int(st.st_mtime) != mtime:
+            return None
+        digest = sha1_of(path)
+    except OSError:
+        return None
+    if digest is None:
+        return None
+    with services.db.transaction() as con:
+        con.execute("UPDATE files SET sha1 = ? WHERE id = ? AND status = ? AND sha1 IS NULL",
+                    (digest, file_id, STATUS.REVIEW))
+    return digest
+
+
+def decide(services: Any, file_id: int, *, same: bool, flickr_id: Optional[int] = None) -> Tuple[int, Dict[str, Any]]:
+    """The user's choice for one file. Returns ``(HTTP status, body)``."""
+    con = services.db.con
+    row = con.execute(
+        "SELECT f.status, f.name, f.size, f.mtime, f.sha1, d.path, o.path FROM files f JOIN dirs d ON d.id = f.dir_id "
+        "JOIN folders o ON o.id = d.folder_id WHERE f.id = ?", (file_id,)).fetchone()
+    if row is None or row[0] != STATUS.REVIEW:
+        return 409, {"error": "That file isn't waiting in Review any more."}
+    _status, name, size, mtime, sha1, rel, root = row
+    if same:
+        blob = con.execute("SELECT cands FROM review WHERE file_id = ?", (file_id,)).fetchone()
+        if flickr_id is None or blob is None or flickr_id not in unpack_ids(blob[0]):
+            return 400, {"error": "Choose one of the photos shown for this file."}
+        if con.execute("SELECT 1 FROM cat.photos WHERE id = ?", (flickr_id,)).fetchone() is None:
+            return 400, {"error": "That photo has been deleted from Flickr, so the file can't be marked as it."}
+    digest = _fingerprint(services, file_id, name, size, mtime, sha1, rel, root)
+    if digest is None:
+        return 409, {"error": "FlickrSync couldn't read that file just now (is its drive plugged in, or did the file "
+                              "change?). Try again in a moment."}
+    now = int(services.clock())
+    decisions = services.decisions
+    with _deciding:
+        now_row = con.execute("SELECT status FROM files WHERE id = ?", (file_id,)).fetchone()
+        if now_row is None or now_row[0] != STATUS.REVIEW:  # settled while the file was being read: tell no one
+            return 409, {"error": "That file isn't waiting in Review any more."}
+        try:
+            if decisions is not None:
+                decisions.record(digest, DECISION.SAME if same else DECISION.UPLOAD, flickr_id if same else None, now)
+        except OSError as exc:  # the shared folder: telling the other computers is part of the choice
+            _LOG.warning("a Review decision could not be shared: %s", exc)
+            return 503, {"error": "The shared Google Drive folder can't be written right now, so the other computers "
+                                  "couldn't be told. Try again when it is back."}
+        done = (services.matcher.decide_same(file_id, flickr_id, now) if same
+                else services.matcher.decide_upload(file_id, now))
+    if not done:
+        return 409, {"error": "That file isn't waiting in Review any more."}
+    if not same:
+        services.engine.wake("uploader")
+    return 200, {"ok": True}
+
+
+def bulk(services: Any, *, same: bool, kind: Optional[str] = None) -> Dict[str, Any]:
+    """The same choice for every file waiting (of one kind, or all). "Same, skip" is applied only where exactly one
+    item on Flickr is the candidate; files with several or a deleted candidate are left for the user to decide one
+    by one. Stops after :data:`BULK_MAX` files or :data:`BULK_SECONDS`; ``left`` says how many are still waiting."""
+    where, args = "", [STATUS.REVIEW]
+    if kind in ("photo", "video"):
+        where, args = " AND f.kind = ?", [STATUS.REVIEW, getattr(KIND, kind)]
+    rows = services.db.con.execute(
+        "SELECT f.id, r.cands, r.why FROM review r JOIN files f ON f.id = r.file_id WHERE f.status = ?" + where +
+        " ORDER BY r.t, f.id", args).fetchall()
+    done = skipped = failed = 0
+    started = time.monotonic()
+    for k, (fid, blob, why) in enumerate(rows):
+        if done >= BULK_MAX or time.monotonic() - started > BULK_SECONDS:
+            break
+        ids = unpack_ids(blob)
+        if same:
+            if len(ids) != 1 or why == WHY.TOMBSTONE:
+                skipped += 1
+                continue
+            status, _body = decide(services, fid, same=True, flickr_id=ids[0])
+        else:
+            status, _body = decide(services, fid, same=False)
+        if status == 200:
+            done += 1
+        elif status == 503:
+            failed += 1
+            break  # the shared folder is not writable; every further file would fail the same way
+        else:
+            failed += 1
+    return {"ok": True, "done": done, "left_for_you": skipped, "failed": failed,
+            "left": max(0, len(rows) - done - skipped - failed)}

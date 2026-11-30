@@ -1,6 +1,6 @@
-# FlickrSync data exchange: specification v1.6
+# FlickrSync data exchange: specification v1.7
 
-**Status:** v1.6 draft, 23 Nov 2026, written before either app is built. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
+**Status:** v1.7, 30 Nov 2026 (see *Versions* for what changed since v1.0). FlickrSync reads and writes these files as specified, and contract tests check its files against the schemas and samples here. The local API in section 12 is specified but not built yet. FlickrOrganizer and the local photo app are not built yet, so no other app has been checked against this spec. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
 
 **Who it's for:** your other photo apps:
 - **FlickrOrganizer**, which organises (and may delete) items on Flickr
@@ -168,7 +168,8 @@ CREATE TABLE photos (
   server    TEXT,                  -- for building the original's URL
   osecret   TEXT,                  -- original secret, for building the original's URL
   sha1      BLOB,                  -- 20 bytes, from the flickrsync:sha1= tag; NULL if none
-  by        TEXT                   -- from the flickrsync:by= tag; NULL if none
+  by        TEXT,                  -- from the flickrsync:by= tag; NULL if none
+  secret    TEXT                   -- the photo's ordinary secret, for building preview URLs (v1.7); NULL until read
 );
 
 CREATE TABLE tombstones (
@@ -190,6 +191,7 @@ CREATE TABLE aliases (            -- earlier values of edited items, so old loca
 
 - **Tags:** only FlickrSync's own machine tags are kept, parsed into `sha1` and `by`. Other tags, descriptions, albums and privacy aren't in the snapshot; read them from Flickr if your app needs them.
 - **Original's URL:** `https://live.staticflickr.com/<server>/<id>_<osecret>_o.<format>`
+- **Preview URL (v1.7):** `https://live.staticflickr.com/<server>/<id>_<secret>_<size>.jpg`, for example size `q` (150 px square) or `m` (240 px). `secret` is NULL until FlickrSync has read the item again, so build the URL only when it is set. Flickr may not serve a preview of a private photo to a browser that isn't signed in to Flickr; show nothing then.
 - **Freshness:** the snapshot covers uploads up to `watermark_t`. To catch up, ask Flickr for items with `min_upload_date` = `watermark_t` + 1.
 
 ## 5. What other apps publish
@@ -573,3 +575,4 @@ If your app is built first, there's no snapshot or ledger yet. Read the library 
 - **v1.5 (21 Nov 2026):** a lookup can answer `skipped` with the reason `possible_match` and the candidates in `flickr_ids`, for users who chose to skip uncertain matches instead of reviewing them (12.4). Additive, so `v` stays 1.
 - **v1.6 (23 Nov 2026):** efficiency changes found in a whole-project review (decision #77). Guidance and limits only; no file format changes, so `v` and `meta.format_minor` stay as they are. The ledger's `done`, `fail` and `match` lines may be written up to about 10 seconds late (4.2). The library snapshot (4.4) and each drive file list (11.7) are written at most once a week instead of once a day. FlickrSync skips unchanged app files (6). Retention guidance for `moved` and `deleted-local` (11.3, 11.4). Local API: at most 200 unknown files checked per call, a 30-second cache that uploads never use, lookups at low priority, one waiting change-feed call per app (12.4, 12.7).
 - **v1.6 (24 Nov 2026, clarification):** 11.6 now says people-tag removal also applies to PNG and TIFF uploads (the XMP is replaced in place at the same size), which FlickrSync does since decision #84, and that IPTC keywords naming a person found in the XMP are blanked at the same size (decision #89). No file format or API changed, so `v`, `user_version` and `meta.format_minor` stay as they are.
+- **v1.7 (30 Nov 2026):** `photos.secret` (the photo's ordinary secret) so a preview image can be shown, for the Review tab (decision #108). Additive: `meta.format_minor` becomes 6, `v` and `user_version` stay 1. A reader that doesn't know the column ignores it; a snapshot written before v1.7 simply has no `secret` column.

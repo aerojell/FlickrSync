@@ -57,6 +57,14 @@ class Download:
         self.ctype = ctype
 
 
+class Binary:
+    """A route's answer that is a small file shown in the page (a preview picture), sent whole."""
+
+    def __init__(self, body: bytes, ctype: str):
+        self.body = body
+        self.ctype = ctype
+
+
 class StateTracker:
     """Numbers the sections of the dashboard's state so a poll can be answered with only what changed.
 
@@ -310,6 +318,9 @@ class _Handler(BaseHTTPRequestHandler):
             _LOG.exception("dashboard route failed: %s", self.path)
             self._refuse(500, "Something went wrong; see FlickrSync's log")
             return
+        if isinstance(obj, Binary):
+            self._send(200, obj.body, obj.ctype)
+            return
         if isinstance(obj, Download):
             try:
                 self._send_download(obj)
@@ -328,9 +339,10 @@ class _Handler(BaseHTTPRequestHandler):
     do_PUT = do_DELETE = do_PATCH = do_OPTIONS = _unsupported
 
 
-#: One inline script and one inline style, nothing from outside, no framing, no forms.
+#: One inline script and one inline style, no framing, no forms. The one outside address is Flickr's image server,
+#: for the Review tab's previews of photos that are already on Flickr (decision #108).
 CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; "
-       "img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+       "img-src 'self' data: https://live.staticflickr.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
 class Dashboard:

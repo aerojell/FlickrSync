@@ -185,7 +185,7 @@ META = {"account_nsid": "12345678@N00", "written_by": "c7f3a1", "written_t": 176
 def photo_rows(n):
     for i in range(1, n + 1):
         yield (i, 0, 1_500_000_000 + i, 0, 1_600_000_000 + i, 4032, 3024, "jpg", f"IMG_{i}", "65535", "abc",
-               SHA if i == 1 else None, "LAPTOP" if i == 1 else None)
+               SHA if i == 1 else None, "LAPTOP" if i == 1 else None, "0123456789")
 
 
 class SnapshotTest(TmpTest):
