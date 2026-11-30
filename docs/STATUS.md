@@ -3,13 +3,13 @@
 **As of 29 Nov 2026 (user on a break).** Build steps 0 to 8 are done and committed; **step 9 is under way: 9a (server core) and 9b (Overview, Folders, Skipped; decisions #102, #103) are committed and pushed, and 9b was checked by hand in a browser on 27 Nov.** Steps 9c to 9f and step 10 are not started.
 
 **Where we stopped (29 Nov):**
-- **Pushed (`d38e5c9`):** decisions #104 and #105 (docs only), the mockup changes, and the `CLAUDE.md` note that the user reviews the UI closely. The published mockup canvas matches the files in `docs/mockup/`.
-- **Built but NOT committed:** the folder picker (decisions #104, #105). `flickrsync/pickfolder.py`; routes `POST /api/folders/browse` and `/api/folders/picker-check`; `picker` in the dashboard's `app` section; the Folders tab with Browse only (no path box) and, when no folder window can be shown, a note with `sudo apt install python3-tk` and Check again. Tests: `tests/test_pickfolder.py` (14) and three in `tests/test_views.py`, with the dialog faked. **1,288 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Also uncommitted: `PLAN.md`, `REVISIONS.md` (R168) and this file.
+- **Pushed (`d38e5c9`, on `origin/main`):** decisions #104 and #105 (docs only), the mockup changes, and the `CLAUDE.md` note that the user reviews the UI closely. The published mockup canvas matches the files in `docs/mockup/`.
+- **Built and committed and pushed (`37dd40d`):** the folder picker (decisions #104, #105). `flickrsync/pickfolder.py`; routes `POST /api/folders/browse` and `/api/folders/picker-check`; `picker` in the dashboard's `app` section; the Folders tab with Browse only (no path box) and, when no folder window can be shown, a note with `sudo apt install python3-tk` and Check again. Tests: `tests/test_pickfolder.py` (14) and three in `tests/test_views.py`, with the dialog faked. **1,288 quick tests pass** (Windows, Python 3.14.10; 3 skipped). The docs for it (`PLAN.md`, `REVISIONS.md` R168, this file) are in the same commit.
 - **Not checked:** the real Windows folder window has never been opened (it pops up in front of the browser; the user is to try it, or ask Claude to launch the dashboard).
 - **Decisions (#105):** no path text box anywhere (Folders, Setup step 3, Settings' Google Drive location). Browse is the only way. The Setup step 1 *Folder picker* line is no longer optional.
 - **Not built, belongs to later parts:** Browse for Setup step 3 and the Setup step 1 Folder picker line (9d); Browse for Settings' Google Drive location (9c); the interrupted-upload buttons "It's on Flickr" / "Upload again" (9c).
 
-**Next, in order:** (1) the user says "commit" (and "push") for the folder picker and these docs; (2) check Browse in a browser; (3) the user may still want more mockup changes (ask); (4) draft the **9c plan** (Review, Backups, Settings) for approval, as `CLAUDE.md` asks. Nothing is waiting except these.
+**Next, in order:** (1) nothing is waiting to be pushed (`37dd40d` and the status fix are pushed); (2) check Browse in a browser; (3) the user may still want more mockup changes (ask); (4) draft the **9c plan** (Review, Backups, Settings) for approval, as `CLAUDE.md` asks. Nothing is waiting except these.
 
 ## Next
 
