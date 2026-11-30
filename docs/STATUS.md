@@ -5,11 +5,11 @@
 **Where we stopped (29 Nov):**
 - **Pushed (`d38e5c9`, on `origin/main`):** decisions #104 and #105 (docs only), the mockup changes, and the `CLAUDE.md` note that the user reviews the UI closely. The published mockup canvas matches the files in `docs/mockup/`.
 - **Built and committed and pushed (`37dd40d`):** the folder picker (decisions #104, #105). `flickrsync/pickfolder.py`; routes `POST /api/folders/browse` and `/api/folders/picker-check`; `picker` in the dashboard's `app` section; the Folders tab with Browse only (no path box) and, when no folder window can be shown, a note with `sudo apt install python3-tk` and Check again. Tests: `tests/test_pickfolder.py` (14) and three in `tests/test_views.py`, with the dialog faked. **1,288 quick tests pass** (Windows, Python 3.14.10; 3 skipped). The docs for it (`PLAN.md`, `REVISIONS.md` R168, this file) are in the same commit.
-- **Not checked:** the real Windows folder window has never been opened (it pops up in front of the browser; the user is to try it, or ask Claude to launch the dashboard).
+- **Checked by hand (30 Nov):** the user pressed Browse on the Folders tab and it works (real Windows folder window). The first try failed only because the old FlickrSync process from 27 Nov was still running; **after a code change, close the running FlickrSync (Task Manager, `python run.py`) and start it again, because a second launch only reopens the old copy's dashboard.**
 - **Decisions (#105):** no path text box anywhere (Folders, Setup step 3, Settings' Google Drive location). Browse is the only way. The Setup step 1 *Folder picker* line is no longer optional.
 - **Not built, belongs to later parts:** Browse for Setup step 3 and the Setup step 1 Folder picker line (9d); Browse for Settings' Google Drive location (9c); the interrupted-upload buttons "It's on Flickr" / "Upload again" (9c).
 
-**Next, in order:** (1) nothing is waiting to be pushed (`37dd40d` and the status fix are pushed); (2) check Browse in a browser; (3) the user may still want more mockup changes (ask); (4) draft the **9c plan** (Review, Backups, Settings) for approval, as `CLAUDE.md` asks. Nothing is waiting except these.
+**The 9c plan (30 Nov) was shown and awaits the user's "go"** (split into 9c-1 Review, 9c-2 Backups, 9c-3 Settings with a `/code-review` after each; Settings saved with a Save button; confirmation in the page for Disconnect and Restore). No more mockup changes wanted. **Next, in order:** (1) the user's "go" (or changes) on the 9c plan, then record it in `PLAN.md` → *Build order* and add a decision; (2) build 9c-1 (Review). Nothing is waiting except these.
 
 ## Next
 
