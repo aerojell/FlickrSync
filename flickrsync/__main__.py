@@ -26,7 +26,7 @@ from typing import Any, Callable, Iterator, Optional, Sequence
 from cedarwoodcommon import files
 
 from . import autostart as autostart_mod
-from . import backup, config, db, footprint, log, recovery, setupcheck
+from . import backup, backuptab, config, db, footprint, log, recovery, setupcheck
 from .instance import Instance, PROBE_WAIT_S, RESTART_WAIT_S
 
 PROG = "FlickrSync"
@@ -353,6 +353,9 @@ def run_app(data: Path, args: argparse.Namespace, hooks: Hooks) -> int:
     try:
         hooks.lower_priority()
         hooks.install_signals(stop)  # from here a SIGTERM runs the shutdown order
+        done = backuptab.apply_pending_restore(data, int(hooks.clock()), relaunched=args.after_restart)  # a restore asked for on the Backups tab
+        if done:
+            _LOG.info("%s", done)
         with opened(data, args, hooks, repair=True) as ctx:
             try:
                 services = hooks.factory(ctx)
@@ -374,12 +377,15 @@ def run_app(data: Path, args: argparse.Namespace, hooks: Hooks) -> int:
                     _guard("close the activity clock", services.close)
     finally:
         inst.release()
+    if not again:
+        backuptab.cancel_request(data)  # closed for good: nobody is coming back to carry out a restore
     if again:
         extra = ["--debug"] if args.debug else []
         try:
             hooks.relaunch(extra)
         except OSError as exc:
             _LOG.error("could not start FlickrSync again: %s", exc)
+            backuptab.cancel_request(data)
             hooks.out(f"FlickrSync closed to free memory but could not start again ({exc}). Start it again by hand.")
     return 0
 

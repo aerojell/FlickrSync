@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, Tuple
 
-from flickrsync import pickfolder, review, scanner, server, views
+from flickrsync import backuptab, pickfolder, review, scanner, server, views
 from flickrsync.db import MODE
 
 Reply = Tuple[int, Any]
@@ -130,6 +130,53 @@ def register(dash: server.Dashboard, services: Any) -> None:
         views.lists_cache(services).expire()
         return 200, {"ok": True}
 
+    def backups_page(query: Dict[str, str]) -> Reply:
+        return 200, backuptab.page(services, int(services.clock()))
+
+    def backups_now(body: Any) -> Reply:
+        answer = backuptab.back_up_now(services, int(services.clock()))
+        if answer["status"] == "failed":
+            return 500, {"error": "The backup didn't work: " + (answer["why"] or "unknown error")}
+        return 200, answer
+
+    def backups_settings(body: Any) -> Reply:
+        body = body if isinstance(body, dict) else {}
+        hours, to_drive = body.get("hours"), body.get("to_drive")
+        if hours is not None and (isinstance(hours, bool) or not isinstance(hours, int)):
+            return 400, {"error": "Choose one of the listed intervals"}
+        if to_drive is not None and not isinstance(to_drive, bool):
+            return 400, {"error": "to_drive must be true or false"}
+        if hours is None and to_drive is None:
+            return 400, {"error": "Nothing to change"}
+        try:
+            backuptab.set_schedule(services, int(services.clock()), hours=hours, to_drive=to_drive)
+        except ValueError:
+            return 400, {"error": "Choose one of the listed intervals"}
+        return 200, {"ok": True}
+
+    def backups_space(body: Any) -> Reply:
+        card = backuptab.check_space(services, int(services.clock()))
+        if card is None:
+            return 409, {"error": "Google Drive isn't set up yet."}
+        return 200, card
+
+    def backups_open(body: Any) -> Reply:
+        if not backuptab.open_folder(services):
+            return 500, {"error": "Couldn't open the folder. It is " + str(services.backups.folder)}
+        return 200, {"ok": True}
+
+    def backups_restore(body: Any) -> Reply:
+        name = body.get("backup") if isinstance(body, dict) else None
+        if not isinstance(name, str) or not name:
+            return 400, {"error": "Choose a backup"}
+        error = backuptab.request_restore(services, name, int(services.clock()))
+        return (409, {"error": error}) if error else (200, {"ok": True, "restarting": True})
+
+    def backups_dismiss(body: Any) -> Reply:
+        if services.recovery is not None:
+            services.recovery.dismiss()
+        return 200, {"ok": True}
+
     def folder_action(fn: Any) -> Any:
         def run(body: Any) -> Reply:
             fid = _int(body.get("id")) if isinstance(body, dict) else None
@@ -140,6 +187,13 @@ def register(dash: server.Dashboard, services: Any) -> None:
 
     dash.get("/api/skipped", skipped)
     dash.get("/api/skipped.csv", skipped_csv)
+    dash.get("/api/backups", backups_page)
+    dash.post("/api/backups/now", backups_now)
+    dash.post("/api/backups/settings", backups_settings)
+    dash.post("/api/backups/space-check", backups_space)
+    dash.post("/api/backups/open-folder", backups_open)
+    dash.post("/api/backups/restore", backups_restore)
+    dash.post("/api/backups/dismiss-recovery", backups_dismiss)
     dash.get("/api/review", review_page)
     dash.get("/api/review/preview", review_preview)
     dash.post("/api/review/same", review_one(True))

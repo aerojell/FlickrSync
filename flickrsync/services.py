@@ -409,6 +409,7 @@ class RealServices(Services):
             raise RuntimeError("already started")
         self._started = True
         now = int(self.clock())
+        self.started_t = now  # the Backups tab's "last start-up check"
         try:
             self.backups.clean_temp()
         except OSError as exc:

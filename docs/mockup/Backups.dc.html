@@ -47,72 +47,60 @@ a{color:#1F5BD8}a:hover{color:#163F99}
     <p style="margin: 0; color: #4A5260">FlickrSync backs up its databases and settings so it can recover by itself from a crash, a damaged file or a failed disk. Your photos and videos aren't part of this; they're never changed.</p>
   </div>
 
-  <section aria-labelledby="backups" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
-      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
-        <h2 id="backups" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Backups</h2>
-        <span style="display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 13px; font-weight: 500">
-          <span style="width: 8px; height: 8px; border-radius: 50%; background: #1E8A55"></span>Last backup 2:00 PM · verified
-        </span>
-        <span style="color: #5B6472; font-size: 13px">Next at 6:00 PM · copy on Google Drive from 3:00 AM today</span>
+  <section aria-labelledby="backups" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px">
+      <h2 id="backups" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Backups</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button type="button" style="font: inherit; font-weight: 600; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Back up now</button>
+        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Open backups folder</button>
       </div>
-      <div style="color: #4A5260; font-size: 13px">Backs up the database (file index, Flickr library, Review decisions, skip log, statistics) and settings. If the database is ever damaged, FlickrSync restores the newest good backup by itself when it starts. It then replays its upload ledger, so nothing is uploaded twice.</div>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
-        <div style="display: flex; flex-direction: column; gap: 4px">
-          <label for="bkInterval" style="font-size: 13px; font-weight: 500; color: #3D4552">Back up every</label>
-          <select id="bkInterval" style="font: inherit; padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
-            <option>1 hour</option>
-            <option>3 hours</option>
-            <option selected>4 hours</option>
-            <option>6 hours</option>
-            <option>12 hours</option>
-            <option>24 hours</option>
-          </select>
-          <span style="color: #5B6472; font-size: 12px">Skipped when nothing has changed. On battery, waits until plugged in unless the last backup is over 6 hours old. Always runs on shutdown, before updates and before an import.</span>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 4px">
-          <span style="font-size: 13px; font-weight: 500; color: #3D4552">Keep</span>
-          <span style="padding: 10px 0; min-height: 44px; box-sizing: border-box">8 recent · 7 daily · 4 weekly</span>
-          <span style="color: #5B6472; font-size: 12px">Using 246 MB of the 2 GB limit. Only the 2 newest daily backups include the library list. The two newest good backups are never removed.</span>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 12px">
+      <div style="flex: 1 1 200px; border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #5B6472">Last backup</span>
+        <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 24px; font-weight: 600; line-height: 1.2">2:00 PM</span>
+        <span style="font-size: 13px; color: #4A5260; color: #16603C; font-weight: 500">&#10003; Verified &middot; today</span>
+      </div>
+      <div style="flex: 1 1 200px; border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #5B6472">Next backup</span>
+        <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 24px; font-weight: 600; line-height: 1.2">6:00 PM</span>
+        <span style="font-size: 13px; color: #4A5260">Every 4 hours, only if something changed</span>
+      </div>
+      <div style="flex: 1 1 200px; border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #5B6472">Backups stored</span>
+        <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 24px; font-weight: 600; line-height: 1.2">246 MB</span>
+        <span style="font-size: 13px; color: #4A5260">of your 2 GB limit</span>
+        <div role="img" aria-label="246 MB of 2 GB used" style="height: 8px; border-radius: 999px; background: #E9ECF0; overflow: hidden; min-width: 120px"><div style="width: 12%; height: 100%; background: #1F5BD8"></div></div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px 40px; align-items: flex-start">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 13px; font-weight: 600; color: #3D4552" id="bkEvery">Back up every</span>
+        <div role="group" aria-labelledby="bkEvery" style="display: flex; flex-wrap: wrap; gap: 6px">
+          <button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 14px; min-height: 40px; border-radius: 999px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">1 hour</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 14px; min-height: 40px; border-radius: 999px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">3 hours</button><button type="button" aria-pressed="true" style="font: inherit; font-size: 13px; font-weight: 600; padding: 8px 14px; min-height: 40px; border-radius: 999px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">4 hours</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 14px; min-height: 40px; border-radius: 999px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">6 hours</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 14px; min-height: 40px; border-radius: 999px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">12 hours</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 14px; min-height: 40px; border-radius: 999px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">24 hours</button>
         </div>
       </div>
-      <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid #E3E6EB; border-radius: 10px">
-        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 13px">
-          <span><strong>Databases: 57 MB</strong> <span style="color: #5B6472">· 3% free space · tidied 1:12 PM</span></span>
-          <span style="color: #5B6472">%APPDATA%\FlickrSync</span>
-        </div>
-        <div role="img" aria-label="Database size: state.db 32 MB (file index 27, skip archive 2, statistics and other 3); catalog.db 25 MB" style="display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: #E3E6EB">
-          <div style="width: 47%; background: #6E95E8"></div>
-          <div style="width: 4%; background: #B26B00"></div>
-          <div style="width: 5%; background: #8A9099"></div>
-          <div style="width: 44%; background: #1F5BD8"></div>
-        </div>
-        <div style="display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: #3D4552">
-          <span><strong>state.db 32 MB:</strong></span>
-          <span><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #6E95E8; margin-right: 6px"></span>File index 27 MB</span>
-          <span><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #B26B00; margin-right: 6px"></span>Skip archive 2 MB</span>
-          <span><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #8A9099; margin-right: 6px"></span>Statistics, review, other 3 MB</span>
-          <span><strong>catalog.db 25 MB:</strong></span>
-          <span><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: #1F5BD8; margin-right: 6px"></span>Flickr library 25 MB</span>
-        </div>
-        <div style="border-top: 1px solid #EEF0F3; padding-top: 8px; font-size: 13px; color: #3D4552"><strong>On this computer: 380 MB</strong> <span style="color: #5B6472">· backups 246 MB · databases 57 MB · HEIC support 45 MB · logs 9 MB · other 23 MB · within the 600 MB budget</span></div>
-      </div>
-      <label style="display: flex; align-items: flex-start; gap: 12px; min-height: 44px; cursor: pointer">
+      <label style="display: flex; align-items: flex-start; gap: 12px; min-height: 44px; cursor: pointer; max-width: 360px">
         <input type="checkbox" checked style="width: 20px; height: 20px; margin-top: 2px; accent-color: #1F5BD8">
-        <span>Also keep a daily copy in the Google Drive backup folder<br><span style="color: #5B6472; font-size: 12px">Protects against a failed disk or a lost computer. Your Flickr login is left out of this copy; you reconnect in Setup after restoring.</span></span>
+        <span style="font-weight: 600; color: #3D4552">Weekly copy to Google Drive<br><span style="color: #5B6472; font-size: 12px; font-weight: 400">Last copy Sunday 3:00 AM &middot; 4 kept</span></span>
       </label>
-      <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow-x: auto">
-        <table style="width: 100%; min-width: 620px; border-collapse: collapse; font-size: 13px">
-          <thead>
-            <tr style="background: #F6F7F9; text-align: left; color: #3D4552">
-              <th scope="col" style="padding: 10px 14px; font-weight: 600">Taken</th>
-              <th scope="col" style="padding: 10px 14px; font-weight: 600">Kind</th>
-              <th scope="col" style="padding: 10px 14px; font-weight: 600">Where</th>
-              <th scope="col" style="padding: 10px 14px; font-weight: 600; text-align: right">Size</th>
-              <th scope="col" style="padding: 10px 14px; font-weight: 600">Check</th>
-              <th scope="col" style="padding: 10px 14px; font-weight: 600"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
+    </div>
+
+    <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow-x: auto">
+      <table style="width: 100%; min-width: 620px; border-collapse: collapse; font-size: 13px">
+        <thead>
+          <tr style="background: #F6F7F9; text-align: left; color: #3D4552">
+            <th scope="col" style="padding: 10px 14px; font-weight: 600">Taken</th>
+            <th scope="col" style="padding: 10px 14px; font-weight: 600">Kind</th>
+            <th scope="col" style="padding: 10px 14px; font-weight: 600">Where</th>
+            <th scope="col" style="padding: 10px 14px; font-weight: 600; text-align: right">Size</th>
+            <th scope="col" style="padding: 10px 14px; font-weight: 600">Check</th>
+            <th scope="col" style="padding: 10px 14px; font-weight: 600"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
             <sc-for list="{{backups}}" as="b" hint-placeholder-count="5">
               <tr style="border-top: 1px solid #EEF0F3">
                 <td style="padding: 10px 14px; white-space: nowrap">{{b.when}}</td>
@@ -123,15 +111,60 @@ a{color:#1F5BD8}a:hover{color:#163F99}
                 <td style="padding: 6px 14px; text-align: right"><sc-if value="{{b.restorable}}" hint-placeholder-val="{{true}}"><button type="button" style="font: inherit; font-size: 13px; font-weight: 500; padding: 6px 12px; min-height: 36px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Restore…</button></sc-if></td>
               </tr>
             </sc-for>
-          </tbody>
-        </table>
-      </div>
-      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
-        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Back up now</button>
-        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Open backups folder</button>
-        <span style="color: #5B6472; font-size: 12px">Restoring keeps the current database aside, never deletes it. Last test restore passed Sunday.</span>
-      </div>
-    </section>
+        </tbody>
+      </table>
+    </div>
+
+    <details style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 10px 14px">
+      <summary style="cursor: pointer; font-weight: 600; color: #3D4552; min-height: 28px">How backups work</summary>
+      <ul style="margin: 10px 0 0; padding-left: 20px; color: #4A5260; font-size: 13px; display: flex; flex-direction: column; gap: 6px">
+        <li>Each backup holds the database (file index, Flickr library, Review decisions, skip log, statistics) and your settings. Photos and videos are never part of it or changed.</li>
+        <li>If the database is ever damaged, FlickrSync restores the newest good backup by itself when it starts, then replays its upload ledger so nothing is uploaded twice.</li>
+        <li>It keeps 8 recent, 7 daily and 4 weekly backups. Only the 2 newest include the library list. The 2 newest good ones are never removed.</li>
+        <li>A backup is skipped when nothing has changed. On battery it waits until plugged in, unless the last one is over 6 hours old. It always runs on shutdown, before updates and before an import.</li>
+        <li>The Google Drive copy leaves out your Flickr login; you reconnect in Setup after restoring from it.</li>
+        <li>Restoring keeps the current database aside, never deletes it. A test restore runs about once a week (last one passed Sunday).</li>
+      </ul>
+    </details>
+  </section>
+
+  <section aria-labelledby="storage" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px">
+      <h2 id="storage" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Storage on this computer</h2>
+      <span style="color: #5B6472; font-size: 13px; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">%APPDATA%\FlickrSync</span>
+    </div>
+    <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow-x: auto">
+      <table style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 13px">
+        <thead>
+          <tr style="background: #F6F7F9; text-align: left; color: #3D4552">
+            <th scope="col" style="padding: 10px 14px; font-weight: 600">What</th>
+            <th scope="col" style="padding: 10px 14px; font-weight: 600; text-align: right">Size now</th>
+            <th scope="col" style="padding: 10px 14px; font-weight: 600; text-align: right">Budget</th>
+            <th scope="col" style="padding: 10px 14px; font-weight: 600">Share of budget</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="border-top: 1px solid #EEF0F3"><th scope="row" style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: left; font-weight: 600">state.db<div style="font-size: 12px; font-weight: 400; color: #5B6472">Everything only this computer knows</div></th><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; font-weight: 600">32 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; color: #4A5260">45 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"><div role="img" aria-label="state.db uses 71% of its budget" style="height: 8px; border-radius: 999px; background: #E9ECF0; overflow: hidden; min-width: 120px"><div style="width: 71%; height: 100%; background: #1F5BD8"></div></div></td></tr>
+          <tr style="border-top: 1px solid #F3F4F6; color: #4A5260"><th scope="row" style="padding: 9px 14px; font-variant-numeric: tabular-nums; padding-left: 34px; text-align: left; font-weight: 400">File index</th><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right">about 27 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"></td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"></td></tr>
+          <tr style="border-top: 1px solid #F3F4F6; color: #4A5260"><th scope="row" style="padding: 9px 14px; font-variant-numeric: tabular-nums; padding-left: 34px; text-align: left; font-weight: 400">Skip archive</th><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right">about 2 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"></td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"></td></tr>
+          <tr style="border-top: 1px solid #F3F4F6; color: #4A5260"><th scope="row" style="padding: 9px 14px; font-variant-numeric: tabular-nums; padding-left: 34px; text-align: left; font-weight: 400">Statistics, review, other</th><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right">about 3 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"></td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"></td></tr>
+          <tr style="border-top: 1px solid #EEF0F3"><th scope="row" style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: left; font-weight: 600">catalog.db<div style="font-size: 12px; font-weight: 400; color: #5B6472">The Flickr library list; can be rebuilt</div></th><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; font-weight: 600">25 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; color: #4A5260">35 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"><div role="img" aria-label="catalog.db uses 71% of its budget" style="height: 8px; border-radius: 999px; background: #E9ECF0; overflow: hidden; min-width: 120px"><div style="width: 71%; height: 100%; background: #1F5BD8"></div></div></td></tr>
+          <tr style="border-top: 1px solid #F3F4F6; color: #4A5260"><th scope="row" style="padding: 9px 14px; font-variant-numeric: tabular-nums; padding-left: 34px; text-align: left; font-weight: 400">Flickr library</th><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right">about 25 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"></td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"></td></tr>
+          <tr style="border-top: 1px solid #EEF0F3"><th scope="row" style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: left; font-weight: 600">Backups<div style="font-size: 12px; font-weight: 400; color: #5B6472">Your limit, set in Settings</div></th><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; font-weight: 600">246 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; color: #4A5260">2 GB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"><div role="img" aria-label="Backups uses 12% of its budget" style="height: 8px; border-radius: 999px; background: #E9ECF0; overflow: hidden; min-width: 120px"><div style="width: 12%; height: 100%; background: #1F5BD8"></div></div></td></tr>
+          <tr style="border-top: 1px solid #EEF0F3"><th scope="row" style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: left; font-weight: 600">HEIC support</th><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; font-weight: 600">45 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; color: #8A9099">no limit</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"></td></tr>
+          <tr style="border-top: 1px solid #EEF0F3"><th scope="row" style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: left; font-weight: 600">Logs</th><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; font-weight: 600">9 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; color: #8A9099">no limit</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"></td></tr>
+          <tr style="border-top: 1px solid #EEF0F3"><th scope="row" style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: left; font-weight: 600">Everything else</th><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; font-weight: 600">23 MB</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; color: #8A9099">no limit</td><td style="padding: 9px 14px; font-variant-numeric: tabular-nums"></td></tr>
+          <tr style="border-top: 2px solid #CDD2DA; background: #F6F7F9">
+            <th scope="row" style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: left; font-weight: 700">Total</th>
+            <td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; font-weight: 700">380 MB</td>
+            <td style="padding: 9px 14px; font-variant-numeric: tabular-nums; text-align: right; font-weight: 700">600 MB</td>
+            <td style="padding: 9px 14px; font-variant-numeric: tabular-nums"><div role="img" aria-label="380 MB of 600 MB used" style="height: 8px; border-radius: 999px; background: #E9ECF0; overflow: hidden; min-width: 120px"><div style="width: 63%; height: 100%; background: #1F5BD8"></div></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin: 0; color: #5B6472; font-size: 12px">Budgets are FlickrSync's own design limits for its files; its tests fail if they are exceeded. Sizes marked "about" are estimates. About 3% of state.db and 1% of catalog.db is free space inside the file.</p>
+  </section>
 
   <section aria-labelledby="gdrive" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px">
@@ -144,7 +177,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <span aria-hidden="true" style="font-weight: 700">!</span>
       <div>
         <div style="font-weight: 600">3.8 GB free in your Google account (under 5 GB)</div>
-        <div>Backups still fit: the next daily copy is about 12 MB. Most of the space is used by other things in your Google account (Gmail, Google Photos, other files), not FlickrSync. If free space drops under 1 GB, FlickrSync pauses its daily Google Drive copy and keeps backing up on this computer.</div>
+        <div>Backups still fit: the next weekly copy is about 12 MB. Most of the space is used by other things in your Google account (Gmail, Google Photos, other files), not FlickrSync. If free space drops under 1 GB, FlickrSync pauses its weekly Google Drive copy and keeps backing up on this computer.</div>
       </div>
     </div>
 
@@ -181,20 +214,20 @@ a{color:#1F5BD8}a:hover{color:#163F99}
 
     <div style="color: #4A5260; font-size: 13px">FlickrSync's use is capped by backup retention: it grows only about <strong>20 MB a week</strong> (upload history), so at this rate its own growth would take years to use the free space.</div>
 
-    <div style="font-size: 13px; color: #4A5260; border-top: 1px solid #EEF0F3; padding-top: 12px">
-      <div style="font-weight: 600; color: #14171C">What the warnings mean</div>
-      <ul style="margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px">
+    <details style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: #4A5260">
+      <summary style="cursor: pointer; font-weight: 600; color: #3D4552; min-height: 28px">What the warnings mean</summary>
+      <ul style="margin: 10px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px">
         <li><strong style="color: #16603C">OK</strong>: at least 5 GB and 10% of your storage free.</li>
         <li><strong style="color: #7A4A00">Getting low</strong>: under 5 GB or 10% free. Shown here and as a note on Overview.</li>
-        <li><strong style="color: #A3261B">Almost full</strong>: under 1 GB free. The daily Google Drive copy and new-computer packages pause; backups on this computer continue. A banner appears on every tab.</li>
+        <li><strong style="color: #A3261B">Almost full</strong>: under 1 GB free. The weekly Google Drive copy and new-computer packages pause; backups on this computer continue. A banner appears on every tab.</li>
         <li><strong style="color: #A3261B">Full</strong>: Google Drive can't save FlickrSync's shared files, so uploads pause (as when the shared folder is unreachable) until space is freed.</li>
       </ul>
-    </div>
+    </details>
 
     <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
-      <a href="https://one.google.com/storage" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center">Manage Google storage</a>
-      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Check now</button>
-      <span style="color: #5B6472; font-size: 12px">FlickrSync never deletes anything to make room, apart from its own old backups under the retention rules above.</span>
+      <a href="https://one.google.com/storage" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 210px">Manage Google storage</a>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer; box-sizing: border-box; width: 210px">Check now</button>
+      <span style="color: #5B6472; font-size: 12px">FlickrSync never deletes anything to make room, apart from its own old backups under its retention rules.</span>
     </div>
   </section>
 

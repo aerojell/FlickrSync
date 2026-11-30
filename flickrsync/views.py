@@ -13,6 +13,7 @@ import dataclasses
 import threading
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
+from flickrsync import backuptab
 from flickrsync import db as db_mod
 from flickrsync import stats
 from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS, WORKING_MAX
@@ -43,6 +44,7 @@ def app_section(services: Any) -> Dict[str, Any]:
         "pause": engine.pause_reason(),
         "user_paused": services.user_paused,
         "restart_pending": services.restart_ready.is_set(),
+        "restoring": services.restart_ready.is_set() and bool(getattr(services, "restore_requested", None)),
         "nsid": services.nsid,
         "picker": services.picker.available,  # can Browse show the computer's folder window? (decisions #104, #105)
     }

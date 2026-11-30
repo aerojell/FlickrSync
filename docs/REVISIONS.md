@@ -1335,3 +1335,47 @@ The same documents were also saved to the Flickr Uploader project.
 *Docs only (no format change)*
 
 **Result:** The title said v1.6 and the status line said "v1.6 draft, 23 Nov 2026, written before either app is built". Both now say v1.7, 30 Nov 2026, and state what is true: FlickrSync reads and writes the files as specified and contract tests check them, the local API (section 12) is not built yet, and no other app has been checked against the spec. Changed in `docs/FOR-OTHER-APPS.md` and its copy `spec/v1/FOR-OTHER-APPS.md` (identical).
+
+## R178 · Nov 30 · Step 9c-2 built: the Backups tab
+
+**You said:** "start 9c-2"
+
+*Decision #110 · Code, mockup wording*
+
+**Result:** Built the Backups tab (`flickrsync/backuptab.py`, routes `/api/backups*`, `mountBackups` in the dashboard): schedule, list with Restore…, Back up now, Open backups folder, database sizes, Google Drive space card with Check now, and the Recovery card. Restore is carried out at the next start. Three differences from the mockup, all in decision #110: the Drive copy is **weekly** (the mockup said daily), table sizes are marked **about**, and the "tidied" time is dropped. 20 new tests; the quick suite passes.
+
+## R179 · Nov 30 · Backups: a quicker-to-scan card and a clearer storage table (mockup only, waiting for "go")
+
+**You said:** "could you redo or reorganize the backup card... also, please redo the database table. it's not clear which of the numbers are the actual sizes and budgets."
+
+*Mockup (`Backups.dc.html`) only; the page is not changed yet*
+
+**Result:** The Backups card now has three tiles (Last backup, Next backup, Backups stored), the interval as buttons, the Drive-copy switch, the list, and a collapsed "How backups work" section. The database numbers moved to a new card, **Storage on this computer**, a table with *Size now*, *Budget* and a bar per row (state.db 32 of 45 MB, catalog.db 25 of 35 MB, backups 246 MB of the 2 GB limit, total 380 of 600 MB); per-table lines are indented and marked "about". Built in the page after the user says "go".
+
+## R180 · Nov 30 · Backups: the two Google Drive card buttons are the same size
+
+**You said:** "for the google drive card, could you make the manage google storage and check now buttons the same size"
+
+*Mockup (`Backups.dc.html`) and dashboard*
+
+**Result:** **Manage Google storage** and **Check now** are both 210 px wide and 44 px tall, with the text centred.
+
+**Then you said:** "could you also fold away the 'what the warnings mean' section?"
+
+**Result:** The explanation of OK / Getting low / Almost full / Full is now a collapsed **What the warnings mean** section on the Google Drive space card (mockup and dashboard). It stays open or closed as you left it when the tab refreshes.
+
+## R181 · Nov 30 · Backups redesign built in the page
+
+**You said:** "go" (build the R179 redesign)
+
+*Decision #110 · Code*
+
+**Result:** Built the new Backups card (tiles, interval buttons, Drive-copy switch, list, folded "How backups work"), the **Storage on this computer** table with size, budget and a bar per row, and the folded Drive-warnings section. The server now sends each database's budget (45 MB and 35 MB) and the backup cap.
+
+## R182 · Nov 30 · Code review of 9c-2: seven fixes
+
+**You said:** "go" (fix the review findings)
+
+*Decision #110 · Code*
+
+**Result:** (1) database sizes are sampled, not read whole; (2) a restore request is carried out only by the copy started for it, expires after 2 minutes, and is removed if the app closes without restarting; (3) any error during a restore becomes a Recovery note and the app still starts; (4) the header reads the pending restore from memory, not the file; (5) **Check now** runs in the background; (6) the guard tests now require exactly one settings route (`/api/backups/settings`); (7) the page redraws right after a restore is accepted.

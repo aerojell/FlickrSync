@@ -29,6 +29,8 @@ _ROWS: List[Tuple[str, "re.Pattern[str]"]] = [
 ]
 
 LOCAL_LIMIT = 600 * 1024 * 1024  #: the footprint test's limit for the data folder
+STATE_LIMIT = 45 * 1024 * 1024  #: the size-budget test's limit for state.db
+CATALOG_LIMIT = 35 * 1024 * 1024  #: ... and for catalog.db
 DRIVE_LIMIT_PER_COMPUTER = 250 * 1024 * 1024
 
 
