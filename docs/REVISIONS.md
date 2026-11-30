@@ -1279,3 +1279,11 @@ The same documents were also saved to the Flickr Uploader project.
 *Decision #106 · Code*
 
 **Result:** Fixed the five findings: a window that can't use `tkinter` turns the note on, a timeout says so (408), the Browse button catches a failed request, the add-folder error no longer asks for a typed path, and the dialog is now a standalone script (`folderwindow.py`, `python -I`). Tests added for each. Not committed.
+
+## R171 · Nov 30 · Step 9c plan approved
+
+**You said:** "approve on the 9c plan as it's written. please update the documentation"
+
+*Decision #107 · Docs only*
+
+**Result:** Recorded the 9c plan: three parts (Review, Backups, Settings), each with a `/code-review`; Settings saved with a Save button; confirmation in the page for Disconnect and Restore; the interrupted-upload buttons go in 9c-1. Updated `PLAN.md` (*Build order*), `DECISIONS.md` and `STATUS.md`. Nothing built yet.

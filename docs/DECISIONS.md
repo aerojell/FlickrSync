@@ -816,3 +816,11 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **The add-folder error** now says "Choose a folder with Browse" (there is no path box).
 - **The child is a standalone script,** `flickrsync/folderwindow.py`, run with `python -I`: it imports only `tkinter`, so nothing in FlickrSync (config, log) runs in a second process, and our `PYTHONPATH` no longer replaces the user's. A test checks the command and that the script mentions no FlickrSync import.
 - **Documents changed:** `PLAN.md` (Folders and drives, Files list), `CLAUDE.md` (module list).
+
+**107. Step 9c plan: three parts, Review then Backups then Settings** (30 Nov 2026; the user approved the plan as written).
+- **Chosen:** 9c is split into **9c-1 Review, 9c-2 Backups, 9c-3 Settings**, each with a review stop and a `/code-review` (the same habit as 9a and 9b). **Rejected:** one review stop for all of 9c (too much to review at once).
+- **Order:** Review first (the tab the user will use most), Settings last (the biggest).
+- **Settings are saved with a Save button,** not the moment a value changes, so there is a clear "saved" state. **Rejected:** applying each setting as it is changed.
+- **Disconnect and Restore ask for confirmation in the page.** Disconnect only removes this computer's saved Flickr login; it never touches Flickr. Restore restarts FlickrSync the way `--restore` does.
+- **Also in 9c-1:** the interrupted-upload buttons "It's on Flickr" and "Upload again". **Left to later parts:** Browse on Setup step 3 and the Setup *Folder picker* line (9d), the pairing card for other apps (9e).
+- **Documents changed:** `PLAN.md` (*Build order*).
