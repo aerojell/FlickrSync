@@ -23,6 +23,8 @@ FlickrSync is a background app that uploads photos and videos from local folders
 - **Stop immediately** when asked to pause. Report what's done and what isn't.
 - **Ask about real decisions,** and offer a recommended default for each so the user can just say "go".
 - **Keep the docs in step.** After any agreed change, update `PLAN.md`, add an entry to `DECISIONS.md` (with the date and reason), update `STATUS.md`, and add the request and its result to `docs/REVISIONS.md`.
+  - **Write `STATUS.md` as it will read after the commit, and commit it with the work,** so it is never stale once the user says "commit". Say "done" or "committed", never "not committed" or "waiting to be pushed", and don't write the commit's own hash or push state (`git log` and `git status` show those). Keep "Waiting on you" to real decisions.
+  - Before committing, re-read `STATUS.md`'s top section and fix anything the commit makes untrue.
 - The user is a software developer and prefers Ubuntu for their own work. The app's main target is **native Windows** (not WSL).
 
 ## Non-negotiable safety rules
