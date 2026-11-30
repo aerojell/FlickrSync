@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, Tuple
 
-from flickrsync import scanner, server, views
+from flickrsync import pickfolder, scanner, server, views
 from flickrsync.db import MODE
 
 Reply = Tuple[int, Any]
@@ -70,6 +70,21 @@ def register(dash: server.Dashboard, services: Any) -> None:
             return 400, {"error": str(exc)}
         return 200, {"ok": True, "id": fid}
 
+    def browse(_body: Any) -> Reply:  # no body is read: the window only picks a folder (decisions #104, #105)
+        kind, value = services.picker.choose()
+        if kind == pickfolder.PATH:
+            return 200, {"path": value}
+        if kind == pickfolder.CANCELLED:
+            return 200, {"cancelled": True}
+        if kind == pickfolder.BUSY:
+            return 409, {"error": "A folder window is already open. Look behind the browser."}
+        if kind == pickfolder.UNAVAILABLE:
+            return 503, {"error": "This computer can't show a folder window (see the note on this page)."}
+        return 500, {"error": value or "The folder window couldn't be opened."}
+
+    def picker_check(_body: Any) -> Reply:
+        return 200, {"available": services.picker.recheck()}
+
     def folder_action(fn: Any) -> Any:
         def run(body: Any) -> Reply:
             fid = _int(body.get("id")) if isinstance(body, dict) else None
@@ -84,5 +99,7 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/scan-now", scan_now)
     dash.post("/api/retry", retry)
     dash.post("/api/folders/add", add_folder)
+    dash.post("/api/folders/browse", browse)
+    dash.post("/api/folders/picker-check", picker_check)
     dash.post("/api/folders/remove", folder_action(services.remove_folder))
     dash.post("/api/folders/rescan", folder_action(services.rescan_folder))

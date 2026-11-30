@@ -44,6 +44,7 @@ def app_section(services: Any) -> Dict[str, Any]:
         "user_paused": services.user_paused,
         "restart_pending": services.restart_ready.is_set(),
         "nsid": services.nsid,
+        "picker": services.picker.available,  # can Browse show the computer's folder window? (decisions #104, #105)
     }
 
 

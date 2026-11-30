@@ -359,6 +359,37 @@ class TestHTTP(Data):
         self.assertEqual(self.call("POST", "/api/folders/remove", {"id": fid})[0], 200)
         self.assertTrue(os.path.isdir(folder))  # nothing on disk is touched
 
+    def test_browse_gives_a_path_and_adds_nothing(self):
+        from flickrsync import pickfolder
+        folder = self.tmp / "picked"
+        folder.mkdir()
+        self.svc.picker = pickfolder.Picker(runner=lambda: (0, str(folder)), check=lambda: True)
+        count = lambda: self.svc.db.con.execute("SELECT COUNT(*) FROM folders").fetchone()[0]
+        before = count()
+        status, _h, raw = self.call("POST", "/api/folders/browse", {"path": "ignored", "mode": "once"})
+        self.assertEqual((status, json.loads(raw)), (200, {"path": os.path.normpath(str(folder))}))
+        self.assertEqual(count(), before)  # it only selects
+        self.svc.picker = pickfolder.Picker(runner=lambda: (0, ""), check=lambda: True)
+        self.assertEqual(json.loads(self.call("POST", "/api/folders/browse")[2]), {"cancelled": True})
+
+    def test_browse_when_the_window_cannot_be_shown_and_check_again(self):
+        from flickrsync import pickfolder
+        state = {"ok": False}
+        self.svc.picker = pickfolder.Picker(runner=lambda: (0, str(self.tmp)), check=lambda: state["ok"])
+        self.assertFalse(views.app_section(self.svc)["picker"])
+        self.assertEqual(self.call("POST", "/api/folders/browse")[0], 503)
+        state["ok"] = True  # python3-tk was installed
+        self.assertFalse(views.app_section(self.svc)["picker"])  # kept until asked again
+        status, _h, raw = self.call("POST", "/api/folders/picker-check")
+        self.assertEqual((status, json.loads(raw)), (200, {"available": True}))
+        self.assertTrue(views.app_section(self.svc)["picker"])
+        self.assertEqual(self.call("POST", "/api/folders/browse")[0], 200)
+
+    def test_browse_that_fails(self):
+        from flickrsync import pickfolder
+        self.svc.picker = pickfolder.Picker(runner=lambda: (2, ""), check=lambda: True)
+        self.assertEqual(self.call("POST", "/api/folders/browse")[0], 500)
+
     def test_pause_over_http(self):
         self.assertEqual(self.call("POST", "/api/pause", {"on": True})[0], 200)
         self.assertTrue(views.app_section(self.svc)["user_paused"])

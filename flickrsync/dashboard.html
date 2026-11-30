@@ -229,24 +229,37 @@ function mountOverview(panel) {
 // ---- Folders
 const FSTATE = { online: ["Online", "good"], scanning: ["Scanning", "warn"], offline: ["Offline", "bad"], uploading: ["Uploading", ""], review: ["Waiting for Review", "rev"], completed: ["Completed", "good"] };
 function mountFolders(panel) {
-  const path = h("input", { type: "text", placeholder: "Folder or drive path, for example E:\\Photos", style: "flex:1;min-width:260px", "aria-label": "Folder path" });
+  // There is no path text box: Browse opens the computer's own folder window (decisions #104 and #105).
+  let chosen = "";
+  const shown = h("span", { class: "path mute" }, "No folder chosen yet");
   const mode = h("select", { "aria-label": "How" }, h("option", { value: "watched" }, "Watch"), h("option", { value: "once" }, "Upload once"));
   const msg = h("span", { class: "err small" });
-  const add = h("button", { class: "act primary", type: "button", onclick: async () => {
+  const add = h("button", { class: "act primary", type: "button", disabled: true, onclick: async () => {
     msg.textContent = ""; add.disabled = true;
-    const r = await post("/api/folders/add", { path: path.value, mode: mode.value });
-    add.disabled = false;
-    if (r.ok) { path.value = ""; poll(); } else msg.textContent = r.body.error || "That folder couldn't be added.";
+    const r = await post("/api/folders/add", { path: chosen, mode: mode.value });
+    if (r.ok) { chosen = ""; shown.textContent = "No folder chosen yet"; shown.className = "path mute"; poll(); } else { add.disabled = false; msg.textContent = r.body.error || "That folder couldn't be added."; }
   } }, "Add folder");
-  path.onkeydown = e => { if (e.key === "Enter") add.click(); };
+  const browse = h("button", { class: "act", type: "button", onclick: async () => {
+    msg.textContent = ""; browse.disabled = true; browse.textContent = "Waiting for the folder window…";
+    let r;
+    try { r = await post("/api/folders/browse"); } finally { browse.disabled = false; browse.textContent = "Browse…"; }
+    if (r.ok && r.body.path) { chosen = r.body.path; shown.textContent = chosen; shown.className = "path"; add.disabled = false; }
+    else if (!r.ok) msg.textContent = r.body.error || "The folder window couldn't be opened.";
+  } }, "Browse…");
+  const recheck = h("button", { class: "act", type: "button", onclick: async () => { await post("/api/folders/picker-check"); poll(); } }, "Check again");
+  const note = h("div", { class: "small" }, "FlickrSync can't show a folder window on this computer, so folders can't be added yet. On Ubuntu or Debian, run ",
+    h("code", {}, "sudo apt install python3-tk"), ", then press ", recheck, ". Folders already added keep uploading.");
+  const picker = h("div", { class: "toolbar" });
   const lists = h("div");
   panel.append(h("div", { class: "card" }, h("h2", {}, "Folders"),
     h("p", { class: "mute small" }, "Watched folders are checked continuously. Upload-once folders are uploaded a single time and then left alone, which suits archives and old backups."),
-    h("div", { class: "toolbar" }, path, mode, add), msg), lists,
+    picker, msg), lists,
     h("p", { class: "mute small" }, "Removing a folder only stops FlickrSync looking at it. Nothing on your computer or on Flickr is deleted."));
   const remove = f => { if (confirm("Stop looking at " + f.path + "?\nNothing on your computer or on Flickr is deleted.")) act("/api/folders/remove", { id: f.id }); };
   return () => {
     const fs = sec("folders"); if (!fs) return;
+    const ok = !sec("app") || sec("app").picker !== false;
+    picker.replaceChildren(...(ok ? [h("span", { class: "small" }, "Add a folder or drive:"), browse, shown, mode, add] : [note]));
     const detail = f => n0(f.files) + " files \u00b7 " + n0(f.uploaded) + " uploaded \u00b7 " + n0(f.on_flickr) + " already on Flickr \u00b7 " + n0(f.skipped) + " skipped" + (f.review ? " \u00b7 " + n0(f.review) + " in Review" : "") + (f.problems ? " \u00b7 " + n0(f.problems) + " problems" : "");
     const rowOf = f => {
       const [txt, kind] = FSTATE[f.state] || [f.state, ""];

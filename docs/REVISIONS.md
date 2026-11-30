@@ -1255,3 +1255,11 @@ The same documents were also saved to the Flickr Uploader project.
 *Decision #105 · Docs only*
 
 **Result:** Documented, not built. Removed the path text box on the Folders tab, Setup step 3 and Settings' Google Drive location (the chosen path shows as plain text beside Browse). Without `python3-tk` on Ubuntu/Debian, Browse is replaced by a note with the apt command and Check again; the Setup check is no longer "optional". Updated `PLAN.md`, the Folders, Settings, Setup and Setup-first mockups and `MOCKUP.md`. Canvas refresh and commit pending.
+
+## R168 · Nov 29 · Folder picker built
+
+**You said:** "go"
+
+*Decisions #104 and #105 · Code*
+
+**Result:** Built the Browse-only folder picker. `flickrsync/pickfolder.py` (availability check, one-dialog-at-a-time `Picker`, the child process that shows the system's folder window); routes `POST /api/folders/browse` and `/api/folders/picker-check`; `picker` in the dashboard's `app` section; the Folders tab now has Browse, the chosen path as plain text, Watch / Upload once and Add folder, or the `python3-tk` note with Check again. 17 new tests with the dialog faked; all 1,288 quick tests pass. Not yet tried in a browser. Not committed.

@@ -28,7 +28,7 @@ from flickrsync import budget, config, flickr, log, scanner, setupcheck, stats, 
 from flickrsync import catalog as catalog_mod
 from flickrsync import drivebackup, drivespace, engine as engine_mod, jobs as jobs_mod
 from flickrsync import matcher as matcher_mod
-from flickrsync import api, otherapps, parallel, server as server_mod, shared as shared_mod, snapshots, views
+from flickrsync import api, otherapps, parallel, pickfolder, server as server_mod, shared as shared_mod, snapshots, views
 from flickrsync import uploader as uploader_mod
 from flickrsync.db import MODE, REASON, STATUS
 from flickrsync.__main__ import Context, Services, StartupError
@@ -127,6 +127,7 @@ class RealServices(Services):
         self.peers: List[budget.Peer] = []  # the other computers' last heartbeats (the shared job keeps it fresh)
         self.user_paused = False
         self.lists: Any = None  # the dashboard's cached lists (views.lists_cache)
+        self.picker = pickfolder.Picker()  # the Browse button's folder window (decision #104)
         self.peer_info: List[Any] = []  # the other computers' (and our own) last heartbeats, for the Computers card
         self.peers_fresh = False  # until a heartbeat read has happened, assume everyone is busy
         self.backups = ctx.backups
