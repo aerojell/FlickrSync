@@ -1,36 +1,106 @@
-# FlickrSync: project handoff kit
+# FlickrSync
 
-Everything needed to pick this project up again with Claude: the specification, the reasons behind every decision, the current status, and the dashboard design. No application code exists yet. The user manual is a separate private doc: https://claude.ai/artifact/EbbmNzDArivLriVREy6Xij
+FlickrSync is a quiet background app that uploads the photos and videos from your local folders and external drives to one Flickr account. It skips anything already on Flickr, can run on several computers at once without duplicating uploads, and shows what it is doing in a dashboard in your browser.
 
-## What's inside
+> **Status: work in progress.** The app is partly built and not ready for general use. The screenshots below are the dashboard **design mockup** with sample data, not the finished app. This README will be updated when the app is complete.
+
+## Safety first
+
+FlickrSync is built so it cannot harm your library:
+
+- **Nothing already on Flickr is ever changed.** No edits, tags, titles, moves, deletes, replacements or album changes. The code may call only three Flickr endpoints (check login, list photos, upload), and a test fails the build if any other appears.
+- **Upload permission only.** It asks Flickr for `write` access, never `delete`.
+- **Your local files are read-only.** FlickrSync writes only to its own data folder.
+- **Unsure matches are never uploaded on their own.** Possible duplicates wait in a Review tab for your decision.
+- **Your people data stays home.** Face regions and person names are stripped from uploaded copies, in memory only.
+
+## Features
+
+**Uploading**
+- Watches folders and external drives and uploads new photos and videos automatically.
+- "Upload once" folders for archives and old backups: uploaded one time, then left alone, with optional tags for those uploads.
+- Skips what is already on Flickr using a local index of your library, so duplicate checks need no per-file API calls.
+- Converts HEIC photos to JPEG on upload (optional `pillow` + `pillow-heif`, installed only into FlickrSync's own folder).
+- Up to 4 parallel uploads that back off automatically on errors, speed limits and Flickr's API allowance.
+- Handles external drives that come and go: files wait while the drive is unplugged and upload when it returns.
+
+**Duplicate protection**
+- Possible duplicates go to a **Review** tab where you choose to upload or skip, with previews.
+- A **Skipped** list explains every file that was not uploaded and why.
+
+**Several computers**
+- Computers coordinate through a shared Google Drive folder, share one API budget (under 2,500 calls an hour) and never upload the same file twice.
+- Known drives and upload-once folder tags are shared between your computers.
+- A guided **Setup** flow for the first computer and for adding another.
+
+**Dashboard (local browser page)**
+- Overview with live progress, speed, estimated finish time, recent uploads and problems.
+- Folders, Review, Skipped, Backups, Settings and Setup tabs.
+- Light and dark themes. Served on your own computer only (127.0.0.1).
+
+**Backups and recovery**
+- Automatic backups of FlickrSync's own data, with restore at next start.
+- Databases migrate forward only, with a backup before every migration.
+
+**Light on your computer**
+- Below-normal priority, flat memory use (about 150 MB), compact databases, header-only metadata reads and streaming uploads. Photos are never copied.
+
+**Works with your other photo apps**
+- A documented data-exchange format and a local API let companion apps (such as a Flickr organizer) tell FlickrSync what to skip. Other apps can only reduce uploads; they can never trigger one.
+
+## Screenshots
+
+Design mockup with sample data.
+
+### Overview
+![Overview](docs/screenshots/overview.png)
+
+### Folders
+![Folders](docs/screenshots/folders.png)
+
+### Review
+![Review](docs/screenshots/review.png)
+
+### Skipped
+![Skipped](docs/screenshots/skipped.png)
+
+### Backups
+![Backups](docs/screenshots/backups.png)
+
+### Settings
+![Settings](docs/screenshots/settings.png)
+
+### Setup (first computer)
+![Setup](docs/screenshots/setup.png)
+
+## Requirements
+
+- Python 3.10 or newer (standard library only)
+- Windows is the main target; macOS and Linux are also supported
+- A Flickr account and API key
+- Google Drive for desktop, only if you want to use more than one computer
+
+## Installing
+
+Not ready yet. When released, you will install with `git clone` (or a zip) and update with `git pull` and a restart. The start-up files are `Start FlickrSync.cmd` (Windows), `Start FlickrSync.command` (macOS) and `start-flickrsync.sh` (Linux).
+
+## Project documents
 
 | File | Purpose |
 |---|---|
-| `CLAUDE.md` | Instructions for Claude: how to work on this project, the safety rules, the technical constraints. Claude Code reads it automatically. |
+| `CLAUDE.md` | Instructions for Claude: how to work on this project, the safety rules, the technical constraints |
 | `docs/STATUS.md` | Where things stand and the next step |
 | `docs/PLAN.md` | The full specification (source of truth) |
 | `docs/DECISIONS.md` | Every decision, with its reason and rejected alternatives |
-| `docs/REVISIONS.md` | Every request from the original prompt onward, and what changed as a result |
-| `docs/RESUME_PROMPTS.md` | Ready-to-paste prompts: continue building, fix a bug, add a feature, review safety |
-| `docs/FOR-OTHER-APPS.md` | v1.6 spec for sharing data with your other photo apps (FlickrOrganizer and the local photo app), including the local API; give it to Claude when building those apps |
+| `docs/REVISIONS.md` | Every request and what changed as a result |
+| `docs/FOR-OTHER-APPS.md` | Data-exchange spec and local API for the companion apps |
 | `docs/mockup/` | Dashboard design: nine screens plus `MOCKUP.md` |
-| `.gitignore` | Keeps secrets, databases, logs and Python build files out of git |
+| `docs/screenshots/` | Images used in this README |
 
-## How to use it
+## Tests
 
-**Claude Code** (recommended once there's code):
-1. Unzip this into the root of your project folder or git repo, so `CLAUDE.md` sits at the top.
-2. Start Claude Code in that folder.
-3. Paste a prompt from `docs/RESUME_PROMPTS.md`.
+```
+python -m unittest discover -s tests
+```
 
-**Claude app, in a Project:**
-1. Add `CLAUDE.md` and the files in `docs/` to the Project's knowledge.
-2. Start a chat in that Project and paste a prompt from `docs/RESUME_PROMPTS.md`.
-
-**Claude app, in a plain chat:**
-1. Attach the zip (or the files).
-2. Say: "Read CLAUDE.md first, then follow the prompt below", then paste one from `docs/RESUME_PROMPTS.md`.
-
-## Keeping it current
-
-Each time a feature is added or changed, ask Claude to update `PLAN.md`, `DECISIONS.md`, `STATUS.md` and `REVISIONS.md`. `CLAUDE.md` asks for this too, so the kit stays a reliable starting point. Once there's code, keep these files in the repo next to it.
+Tests never call the real Flickr API.
