@@ -338,8 +338,9 @@ class TestRoutes(Reviewing):
 
     def test_no_review_route_can_reach_flickr_or_change_settings(self):
         names = " ".join(sorted(self.svc.dashboard.gets) + sorted(self.svc.dashboard.posts))
-        self.assertEqual([n for n in names.split() if "settings" in n], ["/api/backups/settings"])  # the Backups schedule only
-        names = names.replace("/api/backups/settings", "")
+        for n in names.split():  # the Backups schedule and the Settings tab are not Review routes
+            if n.startswith("/api/settings") or n == "/api/backups/settings":
+                names = names.replace(n, "")
         for bad in ("delete", "settings", "replace", "token", "login"):
             self.assertNotIn(bad, names)
 

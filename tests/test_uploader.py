@@ -67,7 +67,7 @@ class UploaderBase(MatcherBase):
         self.client = FakeClient()
         self.claims = shared.Claims(self.shared, ME, self.db)
         self.ledger = FailingLedger(self.shared, ME)
-        self.settings = {"privacy": "private", "tags": ["holiday"], "strip_people": True,
+        self.settings = {"privacy": "private", "strip_people": True,
                          "claim_wait_min": WAIT // 60, "upload_order": "oldest"}
         self.pause = None
         self.budget = 0
@@ -106,6 +106,7 @@ class UploaderBase(MatcherBase):
 class FullRun(UploaderBase):
     def test_one_file_goes_through_every_step(self):
         p = self.add("a.jpg")
+        self.db.con.execute("UPDATE folders SET tags = ?", ('["holiday", "family trip"]',))  # the folder's own tags
         data = p.read_bytes()
         r = self.up.claim_next(NOW)
         self.assertEqual((r.claimed, r.skipped), (1, 0))
@@ -127,7 +128,7 @@ class FullRun(UploaderBase):
         self.assertEqual(call["filename"], "a.jpg")
         self.assertEqual(call["ctype"], "image/jpeg")
         tags = call["params"]["tags"]
-        self.assertIn("holiday", tags)
+        self.assertIn('holiday "family trip"', tags)  # the folder's tags, before the hidden ones
         self.assertIn(f"flickrsync:sha1={sha}", tags)
         self.assertIn("flickrsync:by=Desk", tags)
         self.assertEqual(call["params"]["is_public"], 0)

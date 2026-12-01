@@ -102,7 +102,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         </div>
         <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
           <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Install for me</button>
-          <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Check again</button>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Check again</button>
         </div>
         <div style="color: #5B6472; font-size: 12px">Installs them into FlickrSync's own Python environment in its data folder, so nothing else on the computer is affected (and it works on Ubuntu, where pip refuses system-wide installs). Output is shown here. To do it yourself instead: <code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 2px 6px; border-radius: 4px">py run.py --install-heic</code></div>
       </div>
@@ -123,7 +123,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
           <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 4px">
             <span style="font-size: 13px; font-weight: 500; color: #3D4552">Google Drive location</span>
             <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
-              <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Browse…</button>
+              <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Browse…</button>
               <span style="flex: 1 1 auto; font-weight: 600; word-break: break-all">G:\My Drive\Apps</span>
               <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Test access</button>
             </div>
@@ -208,7 +208,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
             </sc-for>
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
-            <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Choose another…</button>
+            <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Choose another…</button>
             <span style="color: #5B6472; font-size: 12px">Importing merges into this computer's data and never replaces it. Only packages from your Flickr account are accepted. After a successful import the package is deleted from Google Drive.</span>
           </div>
         </fieldset>
@@ -238,7 +238,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
           <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
             <sc-if value="{{os.isOther}}" hint-placeholder-val="{{false}}">
               <code style="flex: 1 1 320px; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 13px; background: #14171C; color: #E8EAED; padding: 12px 14px; border-radius: 8px">{{os.cmd}}</code>
-              <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Copy command</button>
+              <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Copy command</button>
             </sc-if>
             <sc-if value="{{os.isThis}}" hint-placeholder-val="{{true}}">
               <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Turn on</button>
@@ -266,7 +266,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s10" style="margin: 0; font-size: 16px; font-weight: 600">10. Final check</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 600">Not run yet</span></div>
 
         <div style="color: #4A5260">Checks everything together without uploading anything: safety allowlist, Flickr login, Flickr image server, shared folder, free memory for HEIC conversion, and one dry-run match against your library.</div>
-        <div><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Run final check</button></div>
+        <div><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Run final check</button></div>
       </div>
     </section>
   </div>

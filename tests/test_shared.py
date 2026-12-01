@@ -285,13 +285,13 @@ class SettingsSyncTest(TmpTest):
     def test_a_change_passes_on_through_a_third_computer(self):
         sa, sb, sc = (self.settings(c) for c in ("aaaaaa", "bbbbbb", "cccccc"))
         ya, yb, yc = (S.SettingsSync(self.shared, c) for c in ("aaaaaa", "bbbbbb", "cccccc"))
-        sa.set("tags", ["family"], NOW)
+        sa.set("upload_order", "newest", NOW)
         ya.publish(sa)
         yb.adopt(sb)
         yb.publish(sb)
         (self.shared / "settings" / "aaaaaa.json").unlink()  # the original is gone; the copy carries it
-        self.assertEqual(yc.adopt(sc), [("tags", "aaaaaa")])
-        self.assertEqual(sc.get("tags"), ["family"])
+        self.assertEqual(yc.adopt(sc), [("upload_order", "aaaaaa")])
+        self.assertEqual(sc.get("upload_order"), "newest")
 
     def test_publish_writes_only_when_changed(self):
         sa = self.settings("aaaaaa")

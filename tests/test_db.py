@@ -172,6 +172,8 @@ class VersionTest(TmpTest):
         con.execute("DROP TABLE head_sizes")
         con.execute("DROP TABLE peer_claims")
         con.execute("DROP INDEX files_uploaded")
+        for column in ("tags", "tags_t", "tags_news"):
+            con.execute(f"ALTER TABLE folders DROP COLUMN {column}")
         con.execute("PRAGMA user_version = 1")
         con.close()
         calls = []
@@ -182,6 +184,8 @@ class VersionTest(TmpTest):
         d.con.execute("INSERT INTO decisions VALUES (x'00', 1, 5, 1, 'bbbbbb')")
         self.assertEqual(d.con.execute("PRAGMA main.user_version").fetchone()[0], D.STATE_VERSION)
         self.assertIn("peer_ledger_open", [r[0] for r in d.con.execute("SELECT name FROM main.sqlite_master")])
+        cols = [r[1] for r in d.con.execute("PRAGMA main.table_info(folders)")]
+        self.assertEqual(cols[-3:], ["tags", "tags_t", "tags_news"])  # format 6 (decision #112)
         self.assertIn("files_uploaded", [r[0] for r in d.con.execute("SELECT name FROM main.sqlite_master")])
         d.con.execute("INSERT INTO head_sizes VALUES (7, 1234, 5)")
         d.con.execute("INSERT INTO peer_claims VALUES (x'00', 'aaaaaa', 5)")

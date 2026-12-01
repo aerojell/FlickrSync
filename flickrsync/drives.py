@@ -25,6 +25,7 @@ from typing import Dict, Iterable, Iterator, List, Optional, Tuple
 
 from cedarwoodcommon import files
 from flickrcommon.exchange import valid_computer_id
+from flickrsync import config
 from flickrsync.db import MODE, STATUS, Database
 from flickrsync.scanner import Limits, classify
 
@@ -76,6 +77,9 @@ class KnownFolder:
     rescan_t: Optional[int] = None
     rescan_new: Optional[int] = None
     computers: List[str] = field(default_factory=list)
+    tags: List[str] = field(default_factory=list)  #: upload once: tags for new uploads (decision #112)
+    tags_t: Optional[int] = None  #: when they were last changed
+    tags_by: Optional[str] = None  #: the computer whose tags these are, once several files are merged
 
 
 @dataclass
@@ -103,9 +107,12 @@ def _fold(records: Iterable[dict]) -> Dict[str, KnownDrive]:
             continue
         if e == "folder" and r.get("mode") in _MODE_CODES:
             old = drive.folders.get(path)
+            tags, tags_t = (list(old.tags), old.tags_t) if old else ([], None)
+            if _uint(r.get("tags_t")) is not None and config.valid_tags(r.get("tags")):
+                tags, tags_t = list(r["tags"]), r["tags_t"]
             drive.folders[path] = KnownFolder(path, _MODE_CODES[r["mode"]],
                                               old.completed_t if old else None, old.rescan_t if old else None,
-                                              old.rescan_new if old else None)
+                                              old.rescan_new if old else None, tags=tags, tags_t=tags_t)
         elif e == "gone":
             drive.folders.pop(path, None)
         elif e == "done" and path in drive.folders:
@@ -123,7 +130,10 @@ def _state_lines(state: Dict[str, KnownDrive], t: int) -> List[dict]:
         out.append({"v": 1, "t": t, "e": "drive", "vol": vol, "label": d.label})
         for path in sorted(d.folders):
             f = d.folders[path]
-            out.append({"v": 1, "t": t, "e": "folder", "vol": vol, "path": path, "mode": MODE_NAMES[f.mode]})
+            line = {"v": 1, "t": t, "e": "folder", "vol": vol, "path": path, "mode": MODE_NAMES[f.mode]}
+            if f.tags_t is not None:
+                line["tags"], line["tags_t"] = f.tags, f.tags_t
+            out.append(line)
             if f.completed_t or f.rescan_t is not None:
                 rec = {"v": 1, "t": t, "e": "done", "vol": vol, "path": path}
                 if f.completed_t:
@@ -134,6 +144,12 @@ def _state_lines(state: Dict[str, KnownDrive], t: int) -> List[dict]:
                     rec["rescan_new"] = f.rescan_new
                 out.append(rec)
     return out
+
+
+def _take_tags(into: KnownFolder, f: KnownFolder, who: str) -> None:
+    """Keep the tags that were changed last; a tie goes to the higher computer ID, so every computer agrees."""
+    if f.tags_t is not None and (f.tags_t, who) > (into.tags_t or 0, into.tags_by or ""):
+        into.tags, into.tags_t, into.tags_by = list(f.tags), f.tags_t, who
 
 
 class KnownDrives:
@@ -161,14 +177,23 @@ class KnownDrives:
         files.append_jsonl(self.path, {"v": 1, "t": now, "e": "drive", "vol": vol, "label": label[:100]})
         return True
 
-    def add_folder(self, vol: str, path: str, mode: int, now: int) -> bool:
+    def add_folder(self, vol: str, path: str, mode: int, now: int, tags: Optional[List[str]] = None,
+                   tags_t: Optional[int] = None) -> bool:
+        """Note a folder, its mode and (upload once) its tags with the time they were last changed. Nothing is
+        written when nothing changed."""
         if not _valid_vol(vol) or not _valid_path(path) or mode not in MODE_NAMES:
             raise ValueError("bad folder")
+        tags = list(tags or [])
+        if tags_t is not None and not config.valid_tags(tags):
+            raise ValueError("bad tags")
         known = self.mine().get(vol)
-        if known and path in known.folders and known.folders[path].mode == mode:
+        have = known.folders.get(path) if known else None
+        if have is not None and have.mode == mode and (tags_t is None or (have.tags_t == tags_t and have.tags == tags)):
             return False
-        files.append_jsonl(self.path, {"v": 1, "t": now, "e": "folder", "vol": vol, "path": path,
-                                       "mode": MODE_NAMES[mode]})
+        line = {"v": 1, "t": now, "e": "folder", "vol": vol, "path": path, "mode": MODE_NAMES[mode]}
+        if tags_t is not None:
+            line["tags"], line["tags_t"] = tags, int(tags_t)
+        files.append_jsonl(self.path, line)
         return True
 
     def remove_folder(self, vol: str, path: str, now: int) -> bool:
@@ -217,9 +242,12 @@ class KnownDrives:
                 for path, f in d.folders.items():
                     cur = m.folders.get(path)
                     if cur is None:
-                        m.folders[path] = KnownFolder(path, f.mode, f.completed_t, f.rescan_t, f.rescan_new, [p.stem])
+                        cur = m.folders[path] = KnownFolder(path, f.mode, f.completed_t, f.rescan_t, f.rescan_new,
+                                                            [p.stem])
+                        _take_tags(cur, f, p.stem)
                         continue
                     cur.computers.append(p.stem)
+                    _take_tags(cur, f, p.stem)
                     if (f.completed_t or 0) > (cur.completed_t or 0):
                         cur.completed_t, cur.rescan_t, cur.rescan_new, cur.mode = (
                             f.completed_t, f.rescan_t, f.rescan_new, f.mode)

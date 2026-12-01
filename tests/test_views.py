@@ -415,8 +415,14 @@ class TestHTTP(Data):
 
     def test_no_route_can_reach_flickr_or_change_settings(self):
         names = " ".join(sorted(self.svc.dashboard.gets) + sorted(self.svc.dashboard.posts))
-        # the only route that changes settings: the Backups tab's schedule (9c-2); the Settings tab comes in 9c-3
-        self.assertEqual([n for n in names.split() if "settings" in n], ["/api/backups/settings"])
+        # the only routes that touch settings: the Backups schedule (9c-2) and the Settings tab (9c-3: its page, Save,
+        # and the actions that need no Save). Nothing else may.
+        self.assertEqual(sorted(n for n in names.split() if "settings" in n),
+                         ["/api/backups/settings", "/api/settings", "/api/settings/disconnect", "/api/settings/fix-startup",
+                          "/api/settings/make-package", "/api/settings/remove-package", "/api/settings/save"])
+        for n in names.split():
+            if n.startswith("/api/settings"):
+                names = names.replace(n, "")
         names = names.replace("/api/backups/settings", "")
         for bad in ("delete", "settings", "replace", "flickr", "token", "login"):
             self.assertNotIn(bad, names)

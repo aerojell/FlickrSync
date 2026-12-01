@@ -34,7 +34,7 @@ STATE_FILE = "state.db"
 CATALOG_FILE = "catalog.db"
 CATALOG = "cat"  #: schema name of the attached catalog
 APPLICATION_ID = 0x464C5359  #: "FLSY"
-STATE_VERSION = 5
+STATE_VERSION = 6  #: 6: folders.tags, tags_t, tags_news (decision #112)
 CATALOG_VERSION = 2  #: 2: photos.secret (decision #108)
 JOURNAL_LIMIT = 64 << 20
 
@@ -195,7 +195,10 @@ CREATE TABLE folders (
   scan_t      INTEGER,                   -- last finished scan
   completed_t INTEGER,                   -- upload once: first completed
   rescan_t    INTEGER,                   -- upload once: last "Rescan for new files"
-  rescan_new  INTEGER                    -- ... and how many new files it found
+  rescan_new  INTEGER,                   -- ... and how many new files it found
+  tags        TEXT,                      -- upload once: JSON list of tags for its new uploads (NULL: none)
+  tags_t      INTEGER,                   -- when they were last changed, on any computer
+  tags_news   TEXT                       -- JSON: the tags last seen, who changed them, when (a change made elsewhere)
 );
 CREATE TABLE dirs (
   id        INTEGER PRIMARY KEY,
@@ -338,7 +341,14 @@ def _catalog_2(con: sqlite3.Connection, schema: str) -> None:
     con.execute(f"INSERT OR REPLACE INTO {schema}.meta (key, value) VALUES ('secrets_pending', '1')")
 
 
-MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2, 3: _state_3, 4: _state_4, 5: _state_5},
+def _state_6(con: sqlite3.Connection, schema: str) -> None:
+    """Format 6: tags for upload-once folders, kept in step between computers (decision #112)."""
+    for column in ("tags TEXT", "tags_t INTEGER", "tags_news TEXT"):
+        con.execute(f"ALTER TABLE folders ADD COLUMN {column}")
+
+
+MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2, 3: _state_3, 4: _state_4, 5: _state_5,
+                                                         6: _state_6},
                                                "catalog": {2: _catalog_2}}
 
 

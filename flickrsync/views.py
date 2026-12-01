@@ -15,6 +15,7 @@ from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from flickrsync import backuptab
 from flickrsync import db as db_mod
+from flickrsync import scanner as scanner_mod
 from flickrsync import stats
 from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS, WORKING_MAX
 
@@ -148,13 +149,16 @@ def folders_section(services: Any) -> List[Dict[str, Any]]:
     db = services.db
     offline = services.jobs.offline if services.jobs is not None else set()
     rows = db.con.execute(
-        "SELECT id, path, mode, added_t, scan_t, completed_t, rescan_t, rescan_new FROM folders ORDER BY mode, path"
+        "SELECT id, path, mode, added_t, scan_t, completed_t, rescan_t, rescan_new, tags, tags_news FROM folders "
+        "ORDER BY mode, path"
     ).fetchall()
+    now = int(services.clock())
+    jobs = services.jobs
     per: Dict[int, Dict[Tuple[int, int], int]] = {}
     for fid, st, reason, n in db.con.execute("SELECT folder_id, status, reason, sum(n) FROM totals GROUP BY 1,2,3"):
         per.setdefault(fid, {})[(st, reason)] = n
     out = []
-    for fid, path, mode, added_t, scan_t, completed_t, rescan_t, rescan_new in rows:
+    for fid, path, mode, added_t, scan_t, completed_t, rescan_t, rescan_new, tags_raw, news_raw in rows:
         c = per.get(fid, {})
         uploaded = sum(n for (st, _r), n in c.items() if st == STATUS.UPLOADED)
         on_flickr = sum(n for (st, r), n in c.items() if st == STATUS.SKIPPED and r in FLICKR_WAIT_REASONS)
@@ -180,8 +184,25 @@ def folders_section(services: Any) -> List[Dict[str, Any]]:
                     "files": total, "uploaded": uploaded, "on_flickr": on_flickr, "skipped": skipped,
                     "review": review, "problems": problems, "waiting": waiting,
                     "percent": round(100 * done / total) if total else 0, "scan_t": scan_t,
-                    "completed_t": completed_t, "rescan_t": rescan_t, "rescan_new": rescan_new})
+                    "completed_t": completed_t, "rescan_t": rescan_t, "rescan_new": rescan_new,
+                    "tags": scanner_mod.folder_tags(tags_raw) if mode == MODE.ONCE else [],
+                    "tags_shared": bool(mode == MODE.ONCE and jobs is not None and jobs.tags_are_shared(fid)),
+                    "tags_news": _tags_news(scanner_mod.folder_tags(tags_raw), news_raw, now)})
     return out
+
+
+def _tags_news(tags: List[str], raw: Optional[str], now: int) -> Optional[Dict[str, Any]]:
+    """What another computer did to a folder's tags, for the marks on the Folders tab: the tags it added, the ones it
+    removed (still shown, struck through), who and when. ``None`` when nothing is marked or the marks are old."""
+    news = scanner_mod.read_news(raw)
+    if news is None or now - news["t"] >= scanner_mod.TAGS_NEWS_DAYS * 86400:
+        return None
+    seen = news["seen"]
+    added = [t for t in tags if t not in seen]
+    removed = [t for t in seen if t not in tags]
+    if not added and not removed:
+        return None
+    return {"by": news.get("by") or "another computer", "t": news["t"], "added": added, "removed": removed}
 
 
 # ------------------------------------------------------------------------------------------------------ lists

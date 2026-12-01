@@ -26,7 +26,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <span style="width: 8px; height: 8px; border-radius: 50%; background: #1E8A55"></span>Running · uploading 1 file
     </span>
     <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px">
-      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Pause uploads</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Pause uploads</button>
       <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Scan now</button>
     </div>
     <nav aria-label="Sections" style="flex-basis: 100%; display: flex; gap: 4px; overflow-x: auto">
@@ -60,34 +60,41 @@ a{color:#1F5BD8}a:hover{color:#163F99}
           <div style="color: #4A5260; font-size: 13px">{{g.detail}}</div>
         </div>
         <sc-if value="{{g.connected}}" hint-placeholder-val="{{true}}">
-          <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Add as {{g.mode}}</button>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Add as {{g.mode}}</button>
         </sc-if>
         <sc-if value="{{g.waiting}}" hint-placeholder-val="{{false}}">
           <span style="color: #7A4A00; font-size: 13px; font-weight: 500">Offered when the drive is plugged in</span>
         </sc-if>
-        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Dismiss</button>
+        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Dismiss</button>
       </div>
     </sc-for>
   </section>
   <section aria-label="Add a folder" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px">
     <form style="display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding-top: 4px">
       <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 4px">
-        <span style="font-size: 13px; font-weight: 500; color: #3D4552">Add a folder or drive</span>
+        <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Add a folder or drive</h2>
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
-          <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Browse…</button>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Browse…</button>
           <span style="color: #5B6472; font-size: 13px; word-break: break-all">D:\Camera Uploads <span style="color: #8A93A1">(chosen; press Browse to change)</span></span>
         </div>
       </div>
       <fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 4px">
         <legend style="font-size: 13px; font-weight: 500; color: #3D4552; padding: 0; margin-bottom: 4px">How</legend>
         <div style="display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: #EEF0F3">
-          <label style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; min-height: 36px; box-sizing: border-box; border-radius: 8px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(20,23,28,0.12); font-size: 13px; font-weight: 600; cursor: pointer"><input type="radio" name="addMode" checked style="accent-color: #1F5BD8">Watch</label>
-          <label style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; min-height: 36px; box-sizing: border-box; border-radius: 8px; font-size: 13px; font-weight: 600; color: #4A5260; cursor: pointer"><input type="radio" name="addMode" style="accent-color: #1F5BD8">Upload once</label>
+          <label style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; min-height: 36px; box-sizing: border-box; border-radius: 8px; font-size: 13px; font-weight: 600; color: #4A5260; cursor: pointer"><input type="radio" name="addMode" style="accent-color: #1F5BD8">Watch</label>
+          <label style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; min-height: 36px; box-sizing: border-box; border-radius: 8px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(20,23,28,0.12); font-size: 13px; font-weight: 600; cursor: pointer"><input type="radio" name="addMode" checked style="accent-color: #1F5BD8">Upload once</label>
         </div>
       </fieldset>
-      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Add folder</button>
     </form>
     <div style="color: #5B6472; font-size: 12px; padding-top: 8px">Browse opens your computer's own folder window. It only picks the folder: you still choose Watch or Upload once and press Add folder. If your computer can't show the window (Ubuntu or Debian without python3-tk), Browse is replaced by a note with the fix, sudo apt install python3-tk, and a Check again button.</div>
+    <div style="display: flex; flex-direction: column; gap: 4px; max-width: 520px; padding-top: 12px">
+      <label for="addTags" style="font-size: 13px; font-weight: 500; color: #3D4552">Tags for this folder's uploads <span style="color: #5B6472; font-weight: 400">(optional)</span></label>
+      <input id="addTags" type="text" placeholder="e.g. wedding, 2016" style="font: inherit; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+      <span style="color: #5B6472; font-size: 12px">This box appears only while Upload once is chosen; with Watch chosen it is hidden, and Add folder moves up beside the choice. Comma separated. For a folder on an external drive, your other computers get the same tags.</span>
+    </div>
+    <div style="padding-top: 12px">
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Add folder</button>
+    </div>
   </section>
   <section aria-labelledby="watchedH" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px">
@@ -108,7 +115,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
             <div style="color: #5B6472; font-size: 13px">{{f.detail}}</div>
           </div>
           <div style="color: #5B6472; font-size: 13px; min-width: 150px">{{f.when}}</div>
-          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Remove</button>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Remove</button>
         </div>
       </sc-for>
     </div>
@@ -134,6 +141,31 @@ a{color:#1F5BD8}a:hover{color:#163F99}
             </sc-if>
             <div style="color: #3D4552; font-size: 13px">{{o.detail}}</div>
             <div style="color: #5B6472; font-size: 12px">{{o.dates}}</div>
+            <sc-if value="{{o.showTags}}" hint-placeholder-val="{{true}}">
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: #3D4552">
+                <span>Tags for new uploads:</span>
+                <sc-for list="{{o.tagList}}" as="t" hint-placeholder-count="2">
+                  <span style="padding: 1px 8px; border-radius: 999px; background: {{t.bg}}; color: {{t.fg}}; font-weight: {{t.weight}}; text-decoration: {{t.deco}}">{{t.text}}</span>
+                </sc-for>
+                <span style="color: #5B6472; font-size: 12px">{{o.tagNote}}</span>
+                <button type="button" style="font: inherit; font-size: 13px; padding: 4px 4px; min-height: 32px; border: none; background: none; color: #1F5BD8; text-decoration: underline; cursor: pointer">Edit tags</button>
+              </div>
+              <sc-if value="{{o.hasNews}}" hint-placeholder-val="{{false}}">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: #3D4552">
+                  <span>{{o.news}}</span>
+                  <button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 4px 10px; min-height: 32px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Got it</button>
+                </div>
+              </sc-if>
+            </sc-if>
+            <sc-if value="{{o.editingTags}}" hint-placeholder-val="{{false}}">
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 4px">
+                <label for="editTags" style="font-size: 13px; font-weight: 500; color: #3D4552">Tags</label>
+                <input id="editTags" type="text" value="old phone, 2014" style="font: inherit; flex: 1 1 240px; padding: 8px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
+                <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Save tags</button>
+                <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Cancel</button>
+              </div>
+              <div style="color: #5B6472; font-size: 12px">Applies to files uploaded from now on. Files already uploaded keep the tags they have. On an external drive, a change here reaches your other computers' copy of this folder within a few minutes (the newest change wins).</div>
+            </sc-if>
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: 8px">
             <sc-if value="{{o.canRescan}}" hint-placeholder-val="{{true}}">
@@ -146,12 +178,12 @@ a{color:#1F5BD8}a:hover{color:#163F99}
             <sc-if value="{{o.needsReview}}" hint-placeholder-val="{{false}}">
               <a href="Review.dc.html" style="font-weight: 500; padding: 8px 14px; min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; border-radius: 8px; border: 1px solid #6B3FC9; color: #4A2A93; text-decoration: none">Open Review</a>
             </sc-if>
-            <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Remove</button>
+            <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Remove</button>
           </div>
         </div>
       </sc-for>
     </div>
-    <div style="color: #5B6472; font-size: 12px">Removing a folder from either list only stops FlickrSync looking at it. Nothing on your computer or on Flickr is deleted.</div>
+    <div style="color: #5B6472; font-size: 12px">Removing a folder from either list only stops FlickrSync looking at it. Nothing on your computer or on Flickr is deleted. Tags are added only to files uploaded from now on; photos already on Flickr are never changed.</div>
   </section>
   <section aria-labelledby="reqH" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px">
@@ -167,7 +199,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
           <th scope="col" style="padding: 8px 12px; font-weight: 600"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th>
         </tr></thead>
         <tbody>
-          <tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 12px"><strong>Local photo app</strong> · today 3:12 PM<br><span style="color: #5B6472">“Selected in Local photo app” · C:\Users\you\Downloads</span></td><td style="padding: 8px 12px">24</td><td style="padding: 8px 12px">9 uploaded · 2 already on Flickr · 13 queued</td><td style="padding: 8px 12px"><button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Cancel the rest</button></td></tr>
+          <tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 12px"><strong>Local photo app</strong> · today 3:12 PM<br><span style="color: #5B6472">“Selected in Local photo app” · C:\Users\you\Downloads</span></td><td style="padding: 8px 12px">24</td><td style="padding: 8px 12px">9 uploaded · 2 already on Flickr · 13 queued</td><td style="padding: 8px 12px"><button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Cancel the rest</button></td></tr>
           <tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 12px"><strong>Local photo app</strong> · Nov 20<br><span style="color: #5B6472">H:\Old phone</span></td><td style="padding: 8px 12px">6</td><td style="padding: 8px 12px; color: #16603C">✓ Done · 5 uploaded · 1 in Review</td><td style="padding: 8px 12px"></td></tr>
         </tbody>
       </table>
@@ -190,25 +222,29 @@ class Component extends DCLogic {
       ],
       suggestions: [
         { path: 'E:\\Photos Archive (drive ARCHIVE-4TB)', detail: 'Watched on LAPTOP · its file index is shared, so the first scan here is quick', mode: 'watched', connected: true, waiting: false },
-        { path: 'Wedding 2016 (drive WEDDING-2TB)', detail: 'Upload once · completed Nov 15, 2026 on LAPTOP · stays Completed here', mode: 'upload once', connected: false, waiting: true }
+        { path: 'Wedding 2016 (drive WEDDING-2TB)', detail: 'Upload once · completed Nov 15, 2026 on LAPTOP · stays Completed here · tags: wedding, 2016 (change them later with Edit tags)', mode: 'upload once', connected: false, waiting: true }
       ],
       once: [
         { path: 'D:\\Scans\\Family Albums 1980-1999', state: 'Completed', pillBg: '#E7F5EE', pillFg: '#16603C',
           detail: '3,412 files: 2,980 uploaded · 401 already on Flickr · 31 skipped',
           dates: 'Uploaded Nov 12, 2026 · last rescan Nov 18, 2026 (no new files)',
-          showBar: false, pct: 100, width: '100%', canRescan: true, rescanBlocked: false, needsReview: false },
-        { path: 'H:\\Wedding 2016', state: 'Completed · drive not connected', pillBg: '#FFF4E0', pillFg: '#7A4A00',
+          showBar: false, pct: 100, width: '100%', canRescan: true, rescanBlocked: false, needsReview: false,
+          showTags: true, tagList: [{ text: 'family', bg: '#EEF0F3', fg: '#3D4552', weight: '400', deco: 'none' }, { text: 'scans', bg: '#EEF0F3', fg: '#3D4552', weight: '400', deco: 'none' }], tagNote: 'This computer only (not on an external drive)', hasNews: false, news: '', editingTags: false },
+        { path: 'H:\\Wedding 2016', state: 'Completed', pillBg: '#E7F5EE', pillFg: '#16603C',
           detail: '1,108 files: 1,064 uploaded · 44 already on Flickr',
-          dates: 'Uploaded Nov 15, 2026 · plug in drive H: to rescan',
-          showBar: false, pct: 100, width: '100%', canRescan: false, rescanBlocked: true, needsReview: false },
+          dates: 'Uploaded Nov 15, 2026 · last rescan Nov 28, 2026 (no new files)',
+          showBar: false, pct: 100, width: '100%', canRescan: true, rescanBlocked: false, needsReview: false,
+          showTags: true, tagList: [{ text: 'wedding', bg: '#EEF0F3', fg: '#3D4552', weight: '400', deco: 'none' }, { text: '2016', bg: '#E7F5EE', fg: '#16603C', weight: '700', deco: 'none' }, { text: 'honeymoon', bg: '#FDECEA', fg: '#B42318', weight: '400', deco: 'line-through' }], tagNote: '', hasNews: true, news: 'Changed on LAPTOP, Nov 28: 2016 added (green), honeymoon removed (struck through). Shown for 7 days or until you press Got it.', editingTags: false },
         { path: 'C:\\Users\\you\\Downloads\\Grandma photos', state: 'Waiting for Review', pillBg: '#F1ECFC', pillFg: '#4A2A93',
           detail: '214 files: 198 uploaded · 13 already on Flickr · 3 waiting on the Review tab',
           dates: 'Completes when you decide on the 3 files in Review',
-          showBar: false, pct: 99, width: '99%', canRescan: false, rescanBlocked: false, needsReview: true },
+          showBar: false, pct: 99, width: '99%', canRescan: false, rescanBlocked: false, needsReview: true,
+          showTags: true, tagList: [], tagNote: 'None', hasNews: false, news: '', editingTags: false },
         { path: 'E:\\Old Phone Backup 2014', state: 'Uploading · 62%', pillBg: '#EAF0FC', pillFg: '#163F99',
           detail: '1,204 of 1,940 files checked · 512 uploaded · 690 already on Flickr · 2 skipped',
           dates: 'Added today 9:14 AM · about 3 hours left at the current speed',
-          showBar: true, pct: 62, width: '62%', canRescan: false, rescanBlocked: false, needsReview: false }
+          showBar: true, pct: 62, width: '62%', canRescan: false, rescanBlocked: false, needsReview: false,
+          showTags: false, tagList: [], tagNote: '', hasNews: false, news: '', editingTags: true }
       ],
     };
   }

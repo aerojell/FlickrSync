@@ -135,6 +135,7 @@ class _Row:
     rel: str
     root: str
     vol: Optional[str]
+    tags: Optional[str] = None  #: the folder's own tags (JSON), upload once only
 
     @property
     def path(self) -> str:
@@ -145,8 +146,8 @@ class _Row:
         return f"{self.rel}/{self.name}" if self.rel else self.name
 
 
-_SELECT = ("SELECT f.id, f.name, f.size, f.mtime, f.kind, f.fmt, f.sha1, f.status, d.folder_id, d.path, o.path, o.vol "
-           "FROM files f JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id ")
+_SELECT = ("SELECT f.id, f.name, f.size, f.mtime, f.kind, f.fmt, f.sha1, f.status, d.folder_id, d.path, o.path, o.vol, "
+           "o.tags FROM files f JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id ")
 
 
 def sha1_of(path: str, stop: Optional[Callable[[], bool]] = None) -> Optional[bytes]:
@@ -630,7 +631,7 @@ class Uploader:
                 stream = strip.open_for_upload(row.path, bool(self.setting("strip_people")))
                 fileobj, size, filename, title = stream, stream.size, row.name, None
                 ctype = _CONTENT_TYPE.get(_FORMAT_NAME.get(row.fmt, ""), "application/octet-stream")
-            params = flickr.upload_params(privacy=self.setting("privacy"), tags=self.setting("tags"),
+            params = flickr.upload_params(privacy=self.setting("privacy"), tags=scanner.folder_tags(row.tags),
                                           sha1_hex=sha1_hex, computer_name=self.name, title=title)
             if self._limiter is not None:
                 fileobj = Throttled(fileobj, self._limiter)

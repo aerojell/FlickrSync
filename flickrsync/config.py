@@ -106,8 +106,8 @@ def _bool(v: Any) -> bool:
 _TAG_RE = re.compile(r"^[^\x00-\x1f\"]{1,64}$")
 
 
-def _tags(v: Any) -> bool:
-    """Tags for new uploads: at most 20, each 1-64 characters, no quotes or
+def valid_tags(v: Any) -> bool:
+    """The tags of an upload-once folder (decision #112): at most 20, each 1-64 characters, no quotes or
     control characters, and none of FlickrSync's own hidden tags."""
     return (isinstance(v, list) and len(v) <= 20 and len(set(v)) == len(v)
             and all(isinstance(t, str) and _TAG_RE.match(t) and t.strip() == t
@@ -132,7 +132,6 @@ def default_computer_name() -> str:
 SPECS: Tuple[Spec, ...] = (
     Spec("privacy", SHARED, "private", _one_of("private", "friends", "family", "friends_family", "public"),
          "Privacy for new uploads"),
-    Spec("tags", SHARED, [], _tags, "Tags for new uploads"),
     Spec("upload_order", SHARED, "oldest", _one_of("oldest", "newest"), "Upload order"),
     Spec("upload_photos", SHARED, True, _bool, "Upload photos"),
     Spec("upload_videos", SHARED, True, _bool, "Upload videos"),

@@ -400,8 +400,9 @@ class Jobs:
         known = drives_mod.KnownDrives(svc.shared, svc.me)
         indexes = drives_mod.DriveIndexes(svc.drive_folder, svc.me, svc.work)
         rows = self.db.con.execute(
-            "SELECT id, path, vol, mode, completed_t, rescan_t, rescan_new FROM folders WHERE vol IS NOT NULL").fetchall()
-        for fid, path, vol, mode, completed_t, rescan_t, rescan_new in rows:
+            "SELECT id, path, vol, mode, completed_t, rescan_t, rescan_new, tags, tags_t FROM folders "
+            "WHERE vol IS NOT NULL").fetchall()
+        for fid, path, vol, mode, completed_t, rescan_t, rescan_new, _tags, _tags_t in rows:
             if not svc.is_removable(path):
                 continue
             if fid not in self.offline:  # only a drive that is there is asked (an asleep one is left alone)
@@ -412,18 +413,31 @@ class Jobs:
                     except ValueError:
                         pass
         by_vol: Dict[str, Dict[int, tuple]] = {}
-        for fid, path, vol, mode, completed_t, rescan_t, rescan_new in rows:
+        for fid, path, vol, mode, completed_t, rescan_t, rescan_new, tags, tags_t in rows:
             cached = self._drive_cache.get(fid)
             if cached is None or cached[0] != vol:
                 continue
-            by_vol.setdefault(vol, {})[fid] = (cached[1], cached[2], mode, completed_t, rescan_t, rescan_new)
+            by_vol.setdefault(vol, {})[fid] = (cached[1], cached[2], mode, completed_t, rescan_t, rescan_new, tags,
+                                               tags_t)
         for vol, folders in by_vol.items():
             try:
                 label = next(iter(folders.values()))[0]
                 known.note_drive(vol, label, now)
                 mine = known.mine().get(vol)
-                for label_, rel, mode, completed_t, rescan_t, rescan_new in folders.values():
-                    known.add_folder(vol, rel, mode, now)
+                theirs_here = known.others().get(vol)
+                for fid, (label_, rel, mode, completed_t, rescan_t, rescan_new, tags_raw, tags_t) in folders.items():
+                    once = mode == MODE.ONCE
+                    tags = scanner.folder_tags(tags_raw) if once else []
+                    theirs = theirs_here.folders.get(rel) if (theirs_here is not None and once) else None
+                    if (theirs is not None and theirs.tags_t is not None
+                            and (theirs.tags_t, theirs.tags_by or "") > (tags_t or 0, svc.me)
+                            and (theirs.tags != tags or theirs.tags_t != tags_t)):
+                        # another computer changed this folder's tags later: take them (decision #112)
+                        names = {p.id: p.hb.name for p in svc.peer_info}
+                        if scanner.apply_remote_tags(self.db, fid, theirs.tags, theirs.tags_t,
+                                                     names.get(theirs.tags_by, theirs.tags_by), now):
+                            tags, tags_t = list(theirs.tags), theirs.tags_t
+                    known.add_folder(vol, rel, mode, now, tags if once else None, tags_t if once else None)
                     have = mine.folders.get(rel) if mine is not None else None
                     if (completed_t or rescan_t) and (have is None or have.completed_t != completed_t
                                                       or have.rescan_t != rescan_t):
@@ -438,6 +452,11 @@ class Jobs:
             except ValueError as exc:  # a volume ID or path the files can't hold: leave this drive out
                 _LOG.info("drive %s is not shared: %s", vol, exc)
         known.compact(now)
+
+    def tags_are_shared(self, folder_id: int) -> bool:
+        """Whether this folder's tags are kept in step with other computers: only a folder on an external drive that
+        the drives job has seen is (decision #112)."""
+        return int(folder_id) in self._drive_cache
 
     def pause_check(self, now: int):
         self.svc._refresh_pauses()
@@ -590,6 +609,7 @@ class Jobs:
         if now - last < HOUSEKEEPING_GAP_S:
             return
         db_mod.nightly_housekeeping(self.db, now, self.svc._utc_offset())
+        scanner.expire_tags_news(self.db, now)
         self.db.set_state(HOUSEKEEPING_KEY, str(now))
 
     def idle_housekeeping(self, now: int):

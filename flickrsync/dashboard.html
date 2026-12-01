@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FlickrSync</title>
 <style>
-  :root { color-scheme: light dark; --bg:#F6F7F9; --card:#fff; --ink:#14171C; --mute:#4A5260; --line:#E3E6EB; --accent:#1F5BD8;
+  :root { color-scheme: light dark; --bg:#F6F7F9; --card:#fff; --ink:#14171C; --mute:#4A5260; --line:#E3E6EB; --accent:#1F5BD8; --fill:#1F5BD8; --edge:#C3CAD5; --tint:#EEF2FB; --shadow:rgba(20,23,28,.10);
           --good:#16603C; --goodbg:#E7F5EE; --warn:#7A4A00; --warnbg:#FFF4E0; --bad:#B42318; --badbg:#FDECEA; --rev:#4A2A93; --revbg:#F1ECFC; --track:#E3E6EB; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#14181f; --card:#1d232d; --ink:#e6e9ef; --mute:#9aa4b5; --line:#323a47; --accent:#6ea0ff;
+  @media (prefers-color-scheme: dark) { :root { --bg:#14181f; --card:#1d232d; --ink:#e6e9ef; --mute:#9aa4b5; --line:#323a47; --accent:#6ea0ff; --fill:#2F6AE0; --edge:#4a5463; --tint:#26324a; --shadow:rgba(0,0,0,.5);
           --good:#6fd6a0; --goodbg:#16352a; --warn:#fdb35a; --warnbg:#3a2a12; --bad:#ff8a80; --badbg:#3d1b18; --rev:#c3a8ff; --revbg:#2c2347; --track:#323a47; } }
   * { box-sizing: border-box; }
   body { margin:0; font:15px/1.45 Inter, system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
@@ -39,11 +39,14 @@
   .pill.good { background:var(--goodbg); color:var(--good); } .pill.warn { background:var(--warnbg); color:var(--warn); }
   .pill.bad { background:var(--badbg); color:var(--bad); } .pill.rev { background:var(--revbg); color:var(--rev); }
   .bar { height:8px; border-radius:4px; background:var(--track); overflow:hidden; margin:6px 0; } .bar > i { display:block; height:100%; background:var(--accent); }
-  button, .btn, select, input[type=text], input[type=search] { font:inherit; color:var(--ink); }
-  button.act, a.btn { display:inline-block; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px; min-height:40px; cursor:pointer; text-decoration:none; }
-  button.act:hover, a.btn:hover { border-color:var(--accent); } button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  button:disabled { opacity:.5; cursor:default; }
-  input[type=text], input[type=search], select { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-height:40px; }
+  button, .btn, select, input[type=text], input[type=search], input[type=number] { font:inherit; color:var(--ink); }
+  button.act, a.btn { display:inline-block; background:var(--card); border:1px solid var(--edge); border-radius:8px; padding:8px 14px; min-height:40px; cursor:pointer; text-decoration:none; font-weight:500; box-shadow:0 1px 2px var(--shadow); transition:background .12s, border-color .12s, box-shadow .12s; }
+  button.act:hover:not(:disabled), a.btn:hover { border-color:var(--accent); background:var(--tint); }
+  button.act:active:not(:disabled), a.btn:active { box-shadow:none; transform:translateY(1px); }
+  button.primary, button.act.primary:hover:not(:disabled) { background:var(--fill); border-color:var(--fill); color:#fff; }
+  button.act.primary:hover:not(:disabled) { filter:brightness(1.1); }
+  button:disabled { opacity:.5; cursor:default; box-shadow:none; }
+  input[type=text], input[type=search], input[type=number], select { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-height:40px; }
   .row { display:flex; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
   .row:first-child { border-top:0; } .row .grow { flex:1; min-width:220px; }
   .tablewrap { overflow-x:auto; } table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; }
@@ -61,6 +64,12 @@
   .opts { display:flex; flex-wrap:wrap; gap:16px 40px; align-items:flex-start; margin:0 0 16px; } .opts .chips { margin:6px 0 0; } label.check { display:flex; align-items:flex-start; gap:12px; min-height:44px; cursor:pointer; max-width:360px; } label.check input { width:20px; height:20px; margin-top:2px; }
   .strong { font-weight:600; } td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; } tr.sub th { padding-left:34px; font-weight:400; color:var(--mute); } tr.sub td { color:var(--mute); } tr.total { border-top:2px solid var(--line); background:var(--bg); } th[scope=row] { font-weight:600; }
   .meter { height:8px; min-width:120px; border-radius:999px; background:var(--track); overflow:hidden; margin:6px 0; } .meter i { display:block; height:100%; background:var(--accent); } .meter i.hot { background:var(--bad); }
+  .below { margin-top:12px; }
+  .linkbtn { background:none; border:0; padding:4px; min-height:32px; font:inherit; color:var(--accent); text-decoration:underline; cursor:pointer; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--track); font-size:13px; margin:0 2px; }
+  .tag.add { background:var(--goodbg); color:var(--good); font-weight:700; } .tag.gone { background:var(--badbg); color:var(--bad); text-decoration:line-through; }
+  .savebar { position:sticky; bottom:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin:0 0 16px; box-shadow:0 -2px 8px rgba(0,0,0,.08); }
+  .savebar .grow { flex:1; min-width:240px; } .field { margin:0 0 16px; } .fieldhead { margin:0 0 4px; } input.num { width:140px; } input.wide { width:100%; max-width:520px; } .tree { margin:8px 0 12px; display:flex; flex-direction:column; gap:2px; }
   .stack { display:flex; height:12px; border-radius:6px; overflow:hidden; background:var(--track); margin:6px 0; }
   .stack i { display:block; height:100%; } .stack .other { background:var(--mute); } .stack .mine { background:var(--accent); } .stack .free { background:var(--goodbg); }
   .sidehead { font-size:14px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--ink); border-bottom:2px solid var(--accent); padding-bottom:4px; margin-bottom:8px; }
@@ -72,7 +81,7 @@
   @media (max-width:760px) { .review { grid-template-columns:1fr; } }
   .chips { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0; }
   .chip { border:1px solid var(--line); background:var(--card); border-radius:16px; padding:6px 12px; min-height:36px; cursor:pointer; }
-  .chip[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .chip[aria-pressed="true"] { background:var(--fill); border-color:var(--fill); color:#fff; }
   .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:8px 0; }
   .err { color:var(--bad); }
   a { color:var(--accent); }
@@ -255,14 +264,26 @@ function mountOverview(panel) {
 const FSTATE = { online: ["Online", "good"], scanning: ["Scanning", "warn"], offline: ["Offline", "bad"], uploading: ["Uploading", ""], review: ["Waiting for Review", "rev"], completed: ["Completed", "good"] };
 function mountFolders(panel) {
   // There is no path text box: Browse opens the computer's own folder window (decisions #104 and #105).
-  let chosen = "";
+  let chosen = "", latest = null;
+  const editing = new Map();  // folder id -> its open "Edit tags" text box (rows are redrawn every few seconds)
   const shown = h("span", { class: "path mute" }, "No folder chosen yet");
-  const mode = h("select", { "aria-label": "How" }, h("option", { value: "watched" }, "Watch"), h("option", { value: "once" }, "Upload once"));
   const msg = h("span", { class: "err small" });
+  const mode = h("select", { "aria-label": "How", onchange: () => place() }, h("option", { value: "watched" }, "Watch"), h("option", { value: "once" }, "Upload once"));
+  const tagsIn = h("input", { type: "text", id: "addTags", class: "wide", placeholder: "e.g. wedding, 2016" });
+  const parseTags = text => { const out = []; for (const t of String(text).split(",").map(x => x.trim()).filter(x => x)) if (!out.includes(t)) out.push(t); return out; };
+  const beside = h("span"), below = h("div", { class: "below" });
+  const tagsBox = h("div", { hidden: true, style: "margin-top:12px" }, h("label", { for: "addTags", class: "strong" }, "Tags for this folder's uploads ", h("span", { class: "mute" }, "(optional)")), h("div", {}, tagsIn),
+    h("div", { class: "small mute" }, "Comma separated. For a folder on an external drive, your other computers get the same tags."));
+  function place() {  // Upload once: the tags box under the Browse note, then Add folder below it; Watch: Add folder beside the choice
+    const once = mode.value === "once";
+    tagsBox.hidden = !once; below.replaceChildren(); beside.replaceChildren();
+    (once ? below : beside).append(add);
+  }
   const add = h("button", { class: "act primary", type: "button", disabled: true, onclick: async () => {
     msg.textContent = ""; add.disabled = true;
-    const r = await post("/api/folders/add", { path: chosen, mode: mode.value });
-    if (r.ok) { chosen = ""; shown.textContent = "No folder chosen yet"; shown.className = "path mute"; poll(); } else { add.disabled = false; msg.textContent = r.body.error || "That folder couldn't be added."; }
+    const once = mode.value === "once";
+    const r = await post("/api/folders/add", { path: chosen, mode: mode.value, tags: once ? parseTags(tagsIn.value) : [] });
+    if (r.ok) { chosen = ""; tagsIn.value = ""; shown.textContent = "No folder chosen yet"; shown.className = "path mute"; poll(); } else { add.disabled = false; msg.textContent = r.body.error || "That folder couldn't be added."; }
   } }, "Add folder");
   const browse = h("button", { class: "act", type: "button", onclick: async () => {
     msg.textContent = ""; browse.disabled = true; browse.textContent = "Waiting for the folder window…";
@@ -275,25 +296,53 @@ function mountFolders(panel) {
   const recheck = h("button", { class: "act", type: "button", onclick: async () => { await post("/api/folders/picker-check"); poll(); } }, "Check again");
   const note = h("div", { class: "small" }, "FlickrSync can't show a folder window on this computer, so folders can't be added yet. On Ubuntu or Debian, run ",
     h("code", {}, "sudo apt install python3-tk"), ", then press ", recheck, ". Folders already added keep uploading.");
-  const picker = h("div", { class: "toolbar" });
+  const picker = h("div");
   const lists = h("div");
+  const bar = h("div", { class: "toolbar" });
+  const browseNote = h("div", { class: "small mute" }, "Browse opens your computer's own folder window. It only picks the folder: you still choose Watch or Upload once and press Add folder.");
   panel.append(h("div", { class: "card" }, h("h2", {}, "Folders"),
     h("p", { class: "mute small" }, "Watched folders are checked continuously. Upload-once folders are uploaded a single time and then left alone, which suits archives and old backups."),
     picker, msg), lists,
-    h("p", { class: "mute small" }, "Removing a folder only stops FlickrSync looking at it. Nothing on your computer or on Flickr is deleted."));
+    h("p", { class: "mute small" }, "Removing a folder only stops FlickrSync looking at it. Nothing on your computer or on Flickr is deleted. Tags are added only to files uploaded from now on; photos already on Flickr are never changed."));
   const remove = f => { if (confirm("Stop looking at " + f.path + "?\nNothing on your computer or on Flickr is deleted.")) act("/api/folders/remove", { id: f.id }); };
-  return () => {
-    const fs = sec("folders"); if (!fs) return;
+  const draw = force => {
+    const fs = latest; if (!fs) return;
+    if (editing.size && !force) return;  // never redraw under a text box someone is typing in
     const ok = !sec("app") || sec("app").picker !== false;
-    picker.replaceChildren(...(ok ? [h("span", { class: "small" }, "Add a folder or drive:"), browse, shown, mode, add] : [note]));
+    bar.replaceChildren(h("span", { class: "small" }, "Add a folder or drive:"), browse, shown, mode, beside);
+    picker.replaceChildren(...(ok ? [bar, browseNote, tagsBox, below] : [note]));
+    place();
     const detail = f => n0(f.files) + " files \u00b7 " + n0(f.uploaded) + " uploaded \u00b7 " + n0(f.on_flickr) + " already on Flickr \u00b7 " + n0(f.skipped) + " skipped" + (f.review ? " \u00b7 " + n0(f.review) + " in Review" : "") + (f.problems ? " \u00b7 " + n0(f.problems) + " problems" : "");
+    // a tag another computer added is green and bold; one it removed stays in the list, struck through (decision #112)
+    const tagLine = f => {
+      const news = f.tags_news, added = news ? news.added : [];
+      const chips = f.tags.map(t => h("span", { class: "tag" + (added.includes(t) ? " add" : "") }, t)).concat(news ? news.removed.map(t => h("span", { class: "tag gone" }, t)) : []);
+      const open = editing.get(f.id);
+      return h("div", { class: "small" }, "Tags for new uploads: ", chips.length ? chips : h("span", { class: "mute" }, "none"), " ",
+        h("button", { class: "linkbtn", type: "button", onclick: () => { editing.set(f.id, h("input", { type: "text", class: "wide", "aria-label": "Tags for " + f.path, value: f.tags.join(", ") })); draw(true); } }, "Edit tags"),
+        f.tags_shared ? "" : h("span", { class: "mute" }, " \u00b7 Not shared: only folders on a plugged-in external drive are"),
+        news ? h("div", { class: "small" }, "Changed on " + news.by + ", " + day(news.t) + ": " + [news.added.length ? news.added.join(", ") + " added" : "", news.removed.length ? news.removed.join(", ") + " removed (struck through)" : ""].filter(Boolean).join(", ") + ". Shown for 7 days or until you press ",
+          h("button", { class: "act", type: "button", onclick: () => act("/api/folders/tags-seen", { id: f.id }) }, "Got it")) : "",
+        open ? editBox(f, open) : "");
+    };
+    const editBox = (f, input) => {
+      const err = h("span", { class: "err small" });
+      return h("div", { class: "toolbar" }, h("span", { class: "strong" }, "Tags"), input,
+        h("button", { class: "act primary", type: "button", onclick: async () => {
+          const r = await post("/api/folders/tags", { id: f.id, tags: parseTags(input.value) });
+          if (r.ok) { editing.delete(f.id); poll(); draw(true); } else err.textContent = r.body.error || "The tags couldn't be saved.";
+        } }, "Save tags"),
+        h("button", { class: "act", type: "button", onclick: () => { editing.delete(f.id); draw(true); } }, "Cancel"), err,
+        h("div", { class: "small mute", style: "flex-basis:100%" }, "Applies to files uploaded from now on. Files already uploaded keep the tags they have. On an external drive, a change here reaches your other computers' copy of this folder within a few minutes (the newest change wins)."));
+    };
     const rowOf = f => {
       const [txt, kind] = FSTATE[f.state] || [f.state, ""];
       const once = f.mode === "once";
       return h("div", { class: "row" }, h("div", { class: "grow" }, h("div", {}, h("span", { class: "path" }, f.path), " ", pill(txt, kind)),
         h("div", { class: "small mute" }, detail(f)),
         once && f.state === "uploading" ? bar(f.percent) : "",
-        h("div", { class: "small mute" }, once ? (f.state === "completed" ? "Completed " + day(f.completed_t) + " \u00b7 " : "") + (f.rescan_t ? "Last rescan " + day(f.rescan_t) + ", " + n0(f.rescan_new) + " new file(s)" : "Never rescanned") : "Last scan " + ago(f.scan_t))),
+        h("div", { class: "small mute" }, once ? (f.state === "completed" ? "Completed " + day(f.completed_t) + " \u00b7 " : "") + (f.rescan_t ? "Last rescan " + day(f.rescan_t) + ", " + n0(f.rescan_new) + " new file(s)" : "Never rescanned") : "Last scan " + ago(f.scan_t)),
+        once ? tagLine(f) : ""),
         once ? h("button", { class: "act", type: "button", disabled: f.state === "offline" || f.state === "scanning", onclick: () => act("/api/folders/rescan", { id: f.id }) }, "Rescan for new files") : "",
         f.review ? h("button", { class: "act", type: "button", onclick: () => setTab("Review") }, "Open Review") : "",
         h("button", { class: "act", type: "button", onclick: () => remove(f) }, "Remove"));
@@ -303,6 +352,7 @@ function mountFolders(panel) {
       sect("Watched", "Checked continuously. New files upload automatically.", fs.filter(f => f.mode === "watched")),
       sect("Upload once", "Uploaded a single time, then left alone. Use Rescan to pick up anything added later.", fs.filter(f => f.mode === "once")));
   };
+  return () => { latest = sec("folders"); draw(false); };
 }
 
 // ---- Skipped
@@ -567,8 +617,190 @@ function mountBackups(panel) {
   return () => { if (!document.hidden && !busy && Date.now() - loadedAt > (data && data.space && data.space.checking ? 2000 : 20000)) load(); };
 }
 
-const MOUNTS = { Overview: mountOverview, Folders: mountFolders, Review: mountReview, Backups: mountBackups, Skipped: mountSkipped };
+// ---- Settings (decision #111): one Save button; Disconnect, Fix and the package buttons act at once
+const PRIVACY = [["private", "Only me (private)"], ["friends", "Friends"], ["family", "Family"], ["friends_family", "Friends and family"], ["public", "Everyone (public)"]];
+const STARTUP_WORDS = { win32: ["sign-in", "Start FlickrSync in the background when I sign in to Windows", "Runs without a window at below-normal priority. Also listed in Task Manager › Startup apps."],
+  darwin: ["log-in", "Start FlickrSync in the background when I log in to this Mac", "Runs as a background LaunchAgent with low-priority disk access."],
+  linux: ["log-in", "Start FlickrSync automatically", "Runs at low priority (nice 10)."] };
+function mountSettings(panel) {
+  const msg = h("div", { class: "small" });
+  const body = h("div");
+  const bar = h("div", { class: "savebar" });
+  panel.append(body, bar);
+  let data = null, base = null, draft = null, loadedAt = 0, busy = false, saved = "", errText = "", confirming = null, notes = [];
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const dirty = () => !!draft && JSON.stringify(draft) !== JSON.stringify(base);
+  const load = async () => {
+    try {
+      data = await getJSON("/api/settings"); loadedAt = Date.now();
+      const st = data.startup;
+      base = Object.assign(clone(data.values), { start_at_login: st.state === "on" || st.state === "out_of_date", startup_kind: st.kind || st.default_kind || null });
+      draft = clone(base); draw();
+    } catch (e) { body.replaceChildren(h("div", { class: "card err" }, "Couldn't read the settings.")); }
+  };
+  const set = (k, v) => { draft[k] = v; errText = ""; saved = ""; drawBar(); };
+  const tag = k => pill(data.scopes[k] === "shared" ? "Shared" : "This computer", data.scopes[k] === "shared" ? "rev" : "");
+  const labelOf = (text, k, hint) => h("div", { class: "fieldhead" }, h("span", { class: "strong small", id: "f_" + k }, text), " ", tag(k), hint ? h("div", { class: "small mute" }, hint) : "");
+  const chips = (k, options, label) => h("div", { class: "chips", role: "group", "aria-labelledby": "f_" + k },
+    ...options.map(([v, text]) => { const b = h("button", { class: "chip", type: "button", "aria-pressed": String(draft[k] === v), onclick: () => { set(k, v); for (const x of b.parentNode.children) x.setAttribute("aria-pressed", String(x === b)); } }, text); return b; }));
+  const number = (k, text, hint, unit) => { const [lo, hi] = data.ranges[k] || []; return h("div", { class: "field" }, labelOf(text, k, hint),
+    h("div", {}, h("input", { type: "number", class: "num", "aria-labelledby": "f_" + k, min: lo, max: hi, value: String(draft[k]), oninput: ev => set(k, ev.target.value === "" ? null : Number(ev.target.value)) }), unit ? " " + unit : "")); };
+  const check = (k, text, hint, onoff) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!draft[k], onchange: ev => { set(k, ev.target.checked); if (k === "start_at_login") draw(); } }),
+    h("span", {}, h("span", { class: "strong" }, text), " ", k in data.scopes ? tag(k) : "", hint ? h("br") : "", hint ? h("span", { class: "mute small" }, hint) : ""));
+  const run = async (path, b, okText) => {
+    if (busy) return null;
+    busy = true; errText = ""; drawBar();
+    const r = await post(path, b || {});
+    busy = false;
+    if (!r.ok) errText = r.body.error || "That didn't work (" + r.status + ")"; else if (okText) saved = okText;
+    drawBar();
+    return r;
+  };
+  const save = async () => {
+    const values = {}; for (const k of Object.keys(draft)) if (k !== "startup_kind" && JSON.stringify(draft[k]) !== JSON.stringify(base[k])) values[k] = draft[k];
+    if (draft.start_at_login && draft.startup_kind !== base.startup_kind) values.start_at_login = true;
+    const r = await run("/api/settings/save", { values, startup_kind: draft.start_at_login ? draft.startup_kind : null });
+    confirming = null;
+    if (r && r.ok) {
+      notes = r.body.problems || [];
+      await load();
+      saved = "Saved ✓ " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); drawBar();
+    }
+  };
+  const doSave = () => {
+    if (draft.drive_location !== base.drive_location && base.drive_location) { confirming = "location"; drawBar(); } else save();
+  };
+  function drawBar() {
+    const d = dirty();
+    const ask = confirming === "location";
+    bar.replaceChildren(
+      h("h2", { style: "flex-basis:100%; margin:0" }, "Save settings"),
+      ask ? h("div", { class: "grow" }, h("strong", {}, "Change the Google Drive location?"), " FlickrSync will use the FlickrSync folder at ", h("span", { class: "path" }, draft.drive_location),
+        " from now on (and make it there if it isn't). Uploads pause on this computer until the new folder is reachable. Nothing is moved or deleted in the old place.")
+      : h("div", { class: "grow small" }, errText ? h("span", { class: "err" }, errText) : saved ? h("span", { class: "okc" }, saved) : d ? h("strong", {}, "You have unsaved changes") : h("span", { class: "mute" }, "No unsaved changes"),
+        notes.length ? h("div", { class: "err" }, notes.join(" ")) : ""),
+      ask ? h("button", { class: "act primary", type: "button", disabled: busy, onclick: save }, "Change location and save") : "",
+      ask ? h("button", { class: "act", type: "button", onclick: () => { confirming = null; drawBar(); } }, "Back") : "",
+      ask ? "" : h("button", { class: "act", type: "button", disabled: !d || busy, onclick: () => { draft = clone(base); errText = ""; draw(); } }, "Discard changes"),
+      ask ? "" : h("button", { class: "act primary", type: "button", disabled: !d || busy, onclick: doSave }, "Save settings"));
+  }
+  const accountCard = () => {
+    const a = data.account;
+    const ask = confirming === "disconnect";
+    return h("div", { class: "card" }, h("h2", {}, "Flickr account"),
+      a.connected ? h("p", {}, "Connected as ", h("strong", { class: "path" }, a.nsid || "your Flickr account"), ". Access: ", h("strong", {}, "upload only"), ". FlickrSync can add new photos and videos. It cannot edit, tag, move or delete anything.")
+        : h("p", { class: "mute" }, a.has_key ? "Not connected. Connect on the Setup tab (step 5)." : "Not connected. Enter your API key and connect on the Setup tab (steps 4 and 5)."),
+      a.connected ? (ask ? h("div", { class: "banner warn" }, h("p", { style: "margin:0 0 8px" }, h("strong", {}, "Remove this computer's Flickr login?"), " Uploads stop here until you connect again on the Setup tab. Nothing on Flickr changes, and your photos and Review decisions are kept. To take back FlickrSync's access completely, also remove it in your Flickr account settings."),
+        h("button", { class: "act primary", type: "button", onclick: async () => { confirming = null; const r = await run("/api/settings/disconnect", {}); if (r && r.ok) { await load(); saved = "Disconnected."; drawBar(); } } }, "Disconnect"), " ",
+        h("button", { class: "act", type: "button", onclick: () => { confirming = null; draw(); } }, "Cancel"))
+        : h("button", { class: "act", type: "button", onclick: () => { confirming = "disconnect"; draw(); } }, "Disconnect…")) : "",
+      h("p", { class: "small mute" }, "The API key and connection are set up on the Setup tab (steps 4 and 5)."));
+  };
+  const uploadsCard = () => h("div", { class: "card" }, h("h2", {}, "New uploads"),
+    h("div", { class: "field" }, labelOf("Who can see them", "privacy", "Applies to future uploads only."), chips("privacy", PRIVACY)),
+    h("div", { class: "field" }, labelOf("Upload order", "upload_order"), chips("upload_order", [["oldest", "Oldest first"], ["newest", "Newest first"]])),
+    number("speed_cap_kbs", "Upload speed limit (KB/s)", "0 = no limit.", "KB/s"),
+    h("div", { class: "small mute" }, "HEIC: converted to JPEG on upload · ", data.heic === "ready" ? "HEIC support installed ✓" : data.heic === "restart" ? "HEIC support installed; restart FlickrSync to use it" : "HEIC support not installed (Setup, step 2)"),
+    check("strip_people", "Remove people tags from uploads", "Names and face areas stored inside a photo (by Lightroom, digiKam, Windows Photos, your photo app…) are removed from the copy sent to Flickr. Your files aren't changed."),
+    h("div", { class: "field" }, labelOf("Uploads at the same time", "parallel", "Automatic starts at 2 and adds a third or fourth only while it makes uploads faster and there's room in your connection and API allowance. It drops back for large videos, the speed limit, errors or Flickr asking to slow down, and stays at 2 or fewer for files on external hard drives."),
+      chips("parallel", [["auto", "Automatic (up to 4)"], [1, "1"], [2, "2"], [3, "3"], [4, "4"]])));
+  const scanCard = () => h("div", { class: "card" }, h("h2", {}, "Scanning and duplicates"),
+    number("scan_min", "Rescan folders every (minutes)", "Quick rescan of changed folders. A full rescan runs every 6 hours and whenever a drive is plugged in.", "minutes"),
+    h("div", { class: "field" }, labelOf("Rescan external drives every", "external_rescan_min", "Drives are checked every 15 seconds, so plugging one in still starts a scan right away. Use Scan now to pick up new files sooner."),
+      chips("external_rescan_min", [[360, "6 hours (lets drives sleep)"], [15, "15 minutes"]])),
+    number("reread_days", "Re-read whole Flickr library every (days)", "New items are picked up every rescan. A full re-read notices deletions.", "days"),
+    h("div", { class: "field" }, labelOf("Uncertain matches", "uncertain", "Either way they are never uploaded automatically."), chips("uncertain", [["review", "Hold for Review"], ["skip", "Skip as a possible match"]])));
+  const treeRow = (name, ok, text) => h("div", { class: "small path" }, (ok ? "✓ " : "– ") + name + "\\", h("span", { class: "mute" }, " " + text));
+  const driveCard = () => {
+    const dr = data.drive;
+    const notes = { shared: "available offline · heartbeats, upload history, claims, decisions, settings, drives", backups: "online-only · weekly Google Drive backup copies", export: "online-only · one-time new-computer packages", "drive-index": "online-only · file lists of external drives" };
+    const shown = h("span", { class: "path" }, draft.drive_location || "Not chosen yet");
+    const browse = h("button", { class: "act", type: "button", onclick: async () => {
+      browse.disabled = true; browse.textContent = "Waiting for the folder window…";
+      let r; try { r = await post("/api/folders/browse"); } catch (e) { r = { ok: false, body: { error: "FlickrSync didn't answer. Check that it is still running." } }; }
+      browse.disabled = false; browse.textContent = "Browse…";
+      if (r.ok && r.body.path) { set("drive_location", r.body.path); shown.textContent = r.body.path; } else if (!r.ok) { errText = r.body.error || "The folder window couldn't be opened."; drawBar(); }
+    } }, "Browse…");
+    return h("div", { class: "card" }, h("h2", {}, "Multiple computers"),
+      h("div", { class: "field" }, labelOf("This computer's name", "name", "Shown on the dashboard and tagged on new uploads."),
+        h("input", { type: "text", "aria-labelledby": "f_name", value: draft.name, maxlength: 64, oninput: ev => set("name", ev.target.value) }),
+        dr.duplicate_name ? h("div", { class: "small err" }, "Another computer has the same name. Pick a different one.") : ""),
+      number("claim_wait_min", "Claim wait before upload (minutes)", "Gives Google Drive time to tell the other computer.", "minutes"),
+      h("div", { class: "field" }, labelOf("Google Drive location", "drive_location", "FlickrSync keeps everything in its own FlickrSync folder here. The drive letter or path can differ per computer."), h("div", { class: "toolbar" }, shown, browse)),
+      dr.folder ? h("div", { class: "tree" }, h("div", { class: "small path" }, dr.folder + "\\", h("span", { class: "mute" }, "  in use")),
+        ...["shared", "backups", "export", "drive-index"].map(s => treeRow(s, dr.subfolders[s], notes[s])),
+        h("div", { class: "small " + (dr.reachable ? "okc" : "err") }, dr.reachable ? "✓ Reachable" + (dr.others.length ? " · " + dr.others.length + " other computer" + (dr.others.length === 1 ? "" : "s") + " (" + dr.others.join(", ") + "), last heard from " + ago(dr.seen_t) : " · no other computers yet") : "The shared folder can't be reached, so uploads are paused on this computer until it is.")) : h("p", { class: "small mute" }, "No Google Drive location is set yet. Browse to choose one, or set it up on the Setup tab."),
+      h("p", { class: "small mute" }, "API budget: 2,500 calls an hour across all computers, split automatically between the ones online. Idle computers' spare share can be borrowed."),
+      folded("Shared automatically with your other computers", h("p", { class: "small mute" }, "Through the Google Drive folders, all the time. Nothing to do."),
+        h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "What"), h("th", {}, "Why"), h("th", {}, "Last update from this computer"))),
+          h("tbody", {}, ...dr.shares.map(x => h("tr", {}, h("th", { scope: "row" }, x.what), h("td", {}, x.why), h("td", {}, x.t ? when(x.t) : "—")))))),
+        h("p", { class: "small mute" }, "Settings marked ", pill("Shared", "rev"), " apply to every computer; the most recent change wins. Settings marked ", pill("This computer", ""), " stay here, because they depend on its hardware or connection.")));
+  };
+  const opened = {};
+  const folded = (title, ...k) => {
+    const d = h("details", { class: "fold" }, h("summary", {}, title), ...k);
+    d.open = !!opened[title];
+    d.addEventListener("toggle", () => { opened[title] = d.open; });
+    return d;
+  };
+  const appsCard = () => h("div", { class: "card" }, h("h2", {}, "Your other photo apps"),
+    h("p", { class: "small mute" }, "Apps you build can read FlickrSync's library list and upload history (read-only), and tell FlickrSync what they deleted, edited or moved. Their information can only make FlickrSync upload less or work less; it never makes it upload more. FlickrSync never writes to their folders and stays upload-only."),
+    data.apps.length ? h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "App"), h("th", {}, "Where"), h("th", {}, "What FlickrSync used"), h("th", {}, "Last checked"))),
+      h("tbody", {}, ...data.apps.map(a => h("tr", {}, h("th", { scope: "row" }, a.name, a.version ? " " + a.version : "", a.url ? [" · ", h("a", { href: a.url, target: "_blank", rel: "noopener noreferrer" }, "Open")] : ""),
+        h("td", {}, a.where), h("td", {}, a.problem ? h("span", { class: "err" }, "Not used: " + a.problem) : (a.used || "Nothing yet")), h("td", {}, ago(a.checked_t)))))))
+      : h("p", { class: "small mute" }, "No other apps found yet."));
+  const packageCard = () => {
+    const p = data.package;
+    const ask = confirming === "package";
+    const when2 = t => t ? when(t) : "";
+    return h("div", { class: "card" }, h("h2", {}, "Prepare a new computer"),
+      h("p", { class: "small mute" }, "A one-time package that lets a new computer start in minutes instead of re-reading your whole Flickr library. It's only for adding a computer: it's deleted from Google Drive as soon as it has been imported, or after 7 days if nobody uses it. Everyday sharing between computers happens automatically."),
+      p.state === "ready" ? h("p", {}, pill("Package ready", "good"), " Created " + when2(p.created_t) + " · " + sz(p.size) + " · expires " + day(p.expires_t) + " if not used. Saved to ", h("span", { class: "path" }, p.folder || "")) : "",
+      p.state === "imported" ? h("p", { class: "small mute" }, "Last package: imported by " + (p.imported_by || "another computer") + " on " + when2(p.imported_t) + ", then deleted.") : "",
+      p.state === "expired" ? h("p", { class: "small mute" }, "The last package expired and will be deleted.") : "",
+      p.available ? "" : h("p", { class: "small err" }, p.why || "Not available right now."),
+      h("div", { class: "toolbar" },
+        h("button", { class: "act primary", type: "button", disabled: !p.available || busy, onclick: async () => { const r = await run("/api/settings/make-package", {}, "Package made."); await load(); if (r && !r.ok) drawBar(); } }, p.state === "ready" ? "Replace the package" : "Create a new package"),
+        p.state === "ready" ? (ask ? [h("span", { class: "small" }, "Delete it from Google Drive? "), h("button", { class: "act primary", type: "button", onclick: async () => { confirming = null; await run("/api/settings/remove-package", {}, "Package deleted."); await load(); } }, "Delete package"), h("button", { class: "act", type: "button", onclick: () => { confirming = null; draw(); } }, "Cancel")]
+          : h("button", { class: "act", type: "button", onclick: () => { confirming = "package"; draw(); } }, "Delete package…")) : ""),
+      h("p", { class: "small mute" }, "Only one package is kept per computer; creating another replaces it. It never includes your Flickr API key, secret or login."));
+  };
+  const startupCard = () => {
+    const st = data.startup, words = STARTUP_WORDS[st.platform] || STARTUP_WORDS.linux;
+    const sysName = { win32: "Windows", darwin: "macOS" }[st.platform] || "Linux";
+    if (st.state === "unsupported") return h("div", { class: "card" }, h("h2", {}, "Startup"), h("p", { class: "mute" }, st.reason));
+    const status = st.state === "on" ? "On · from your next " + words[0] : st.state === "off" ? "Off" : st.state === "blocked" ? "Blocked: " + st.reason : "Out of date: " + st.reason;
+    return h("div", { class: "card" }, h("h2", {}, "Startup"), h("p", { class: "small mute" }, "This computer: " + sysName),
+      check("start_at_login", words[1], words[2]),
+      draft.start_at_login && st.kinds.length > 1 ? h("div", { class: "field" }, h("span", { class: "strong small", id: "f_kind" }, "How to start"),
+        h("div", { class: "chips", role: "group", "aria-labelledby": "f_kind" }, ...st.kinds.map(k => { const b = h("button", { class: "chip", type: "button", "aria-pressed": String(draft.startup_kind === k), onclick: () => { set("startup_kind", k); for (const x of b.parentNode.children) x.setAttribute("aria-pressed", String(x === b)); } }, k === "systemd" ? "As a background service, even when nobody is logged in" : "When I log in to my desktop"); return b; }))) : "",
+      h("p", { class: "small" }, "Status: ", h("strong", {}, status), st.state === "out_of_date" ? [" ", h("button", { class: "act", type: "button", disabled: busy, onclick: async () => { await run("/api/settings/fix-startup", {}, "Start-up entry fixed."); await load(); } }, "Fix")] : ""),
+      st.path ? h("p", { class: "small mute" }, "Installed at ", h("span", { class: "path" }, st.path)) : "",
+      h("p", { class: "small mute" }, "Settings, database, logs: ", h("span", { class: "path" }, st.data)),
+      h("p", { class: "small mute" }, "FlickrSync is already running now, so turning this on doesn't open a second copy. Turning it off keeps FlickrSync running until you close it. If you move the FlickrSync folder, this shows Out of date with a Fix button."));
+  };
+  const SAFETY = ["Existing photos and videos on Flickr are never edited, tagged, retitled, moved or deleted.", "No albums are created and existing albums are never changed.", "Flickr access is upload-only. Delete permission is never requested.",
+    "Files on your computer and drives are only read, never changed or moved.", "Possible duplicates wait for you on the Review tab.", "Each computer writes only its own files in the shared folders; the databases never live on Google Drive.",
+    "No upload starts unless the shared folder is reachable.", "API use stays under 2,500 calls an hour across all computers, well below Flickr’s limit."];
+  function draw() {
+    body.replaceChildren(
+      data.problems.length ? h("div", { class: "banner warn" }, data.problems.join(" ")) : "",
+      accountCard(), uploadsCard(), scanCard(), driveCard(), appsCard(), packageCard(),
+      h("div", { class: "card" }, h("h2", {}, "Backups"), h("p", { class: "small mute" }, "Backup schedule, restore and database size are on their own tab."), h("button", { class: "act", type: "button", onclick: () => setTab("Backups") }, "Open Backups")),
+      startupCard(),
+      h("div", { class: "card" }, h("h2", {}, "Safety guarantees"), h("p", { class: "small mute" }, "Built into the app. There are no settings to turn these off."), h("ul", { class: "small" }, ...SAFETY.map(t => h("li", {}, t)))),
+      h("p", { class: "small mute" }, "FlickrSync version " + data.version));
+    drawBar();
+  }
+  load();
+  const update = () => { if (!document.hidden && !busy && !dirty() && !confirming && Date.now() - loadedAt > 20000) load(); };
+  update.dirty = dirty;
+  return update;
+}
+
+const MOUNTS = { Overview: mountOverview, Folders: mountFolders, Review: mountReview, Backups: mountBackups, Skipped: mountSkipped, Settings: mountSettings };
 function setTab(name) {
+  if (view && view.dirty && view.dirty() && !confirm("You have unsaved changes on Settings. Leave without saving them?")) return;
   state.tab = name;
   const panel = document.getElementById("panel");
   panel.replaceChildren();

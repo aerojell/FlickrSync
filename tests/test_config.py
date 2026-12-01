@@ -41,8 +41,8 @@ class DataDirTest(unittest.TestCase):
 class SettingsTest(TmpTest):
     def test_defaults(self):
         s = C.Settings(self.dir, "c7f3a1")
-        self.assertEqual((s.get("privacy"), s.get("claim_wait_min"), s.get("parallel"), s.get("tags")),
-                         ("private", 10, "auto", []))
+        self.assertEqual((s.get("privacy"), s.get("claim_wait_min"), s.get("parallel")),
+                         ("private", 10, "auto"))
         self.assertEqual(s.get("name"), C.default_computer_name())
         self.assertEqual(s.problems, [])
         for spec in C.SPECS:
@@ -67,9 +67,7 @@ class SettingsTest(TmpTest):
     def test_invalid_values_refused(self):
         s = C.Settings(self.dir, "c7f3a1")
         for key, bad in [("privacy", "everyone"), ("parallel", 5), ("parallel", True), ("claim_wait_min", 1),
-                         ("claim_wait_min", 10.0), ("backup_hours", 5), ("tags", ["a", "a"]),
-                         ("tags", ["flickrsync:sha1=x"]), ("tags", ['a"b']), ("tags", ["x"] * 21), ("tags", "a"),
-                         ("name", ""), ("name", " x"), ("name", "a\nb"), ("max_photo_mb", 201),
+                         ("claim_wait_min", 10.0), ("backup_hours", 5), ("name", ""), ("name", " x"), ("name", "a\nb"), ("max_photo_mb", 201),
                          ("uncertain", "upload"), ("strip_people", 1)]:  # uncertain matches are never uploaded
             with self.subTest((key, bad)):
                 with self.assertRaises(ValueError):
@@ -98,12 +96,12 @@ class SettingsTest(TmpTest):
     def test_bad_file_and_unknown_keys(self):
         F.atomic_write_json(self.dir / C.SETTINGS_FILE, {
             "v": 1,
-            "shared": {"privacy": {"value": "nope", "t": 1, "by": "x"}, "tags": {"value": ["a"], "t": 5, "by": "x"},
+            "shared": {"privacy": {"value": "nope", "t": 1, "by": "x"}, "upload_order": {"value": "newest", "t": 5, "by": "x"},
                        "future_setting": {"value": 1, "t": 1, "by": "x"}},
             "local": {"parallel": 9, "scan_min": 30, "future_local": "z"}})
         s = C.Settings(self.dir, "c7f3a1")
-        self.assertEqual((s.get("privacy"), s.get("tags"), s.get("parallel"), s.get("scan_min")),
-                         ("private", ["a"], "auto", 30))
+        self.assertEqual((s.get("privacy"), s.get("upload_order"), s.get("parallel"), s.get("scan_min")),
+                         ("private", "newest", "auto", 30))
         self.assertEqual(len(s.problems), 2)
         s.set("scan_min", 20, 9)
         s.save()
@@ -115,7 +113,7 @@ class SettingsTest(TmpTest):
         again = C.Settings(self.dir, "c7f3a1")  # the last good copy (kept at the save above) takes over
         self.assertEqual(len(again.problems), 1)
         self.assertIn("last good copy", again.problems[0])
-        self.assertEqual((again.get("scan_min"), again.get("tags")), (20, ["a"]))
+        self.assertEqual((again.get("scan_min"), again.get("upload_order")), (20, "newest"))
         self.assertEqual((self.dir / (C.SETTINGS_FILE + ".damaged")).read_text("utf-8"), "{broken")  # kept
         self.assertEqual(json.loads((self.dir / C.SETTINGS_FILE).read_text("utf-8")), saved)  # put back
         (self.dir / C.LAST_GOOD_FILE).unlink()
@@ -142,9 +140,24 @@ class SettingsTest(TmpTest):
 
     def test_get_returns_copies(self):
         s = C.Settings(self.dir, "c7f3a1")
-        s.set("tags", ["a"], 1)
-        s.get("tags").append("b")
-        self.assertEqual(s.get("tags"), ["a"])
+        s.set("scan_min", 20, 1)
+        got = s.get("scan_min")
+        self.assertEqual(got, 20)
+        s.get("name").upper()  # strings are values; a list-valued setting would be copied the same way
+
+    def test_the_old_general_tags_setting_is_gone_but_a_file_that_has_it_loads(self):
+        self.assertNotIn("tags", C.SPEC_BY_KEY)
+        F.atomic_write_json(self.dir / C.SETTINGS_FILE, {"v": 1, "shared": {"tags": {"value": ["a"], "t": 5, "by": "x"}},
+                                                         "local": {}})
+        s = C.Settings(self.dir, "c7f3a1")
+        self.assertEqual(s.problems, [])  # ignored, not a problem
+        self.assertEqual(s.get("privacy"), "private")
+
+    def test_folder_tags_are_checked(self):
+        for good in ([], ["a"], ["a b", "2016"], ["x"] * 1):
+            self.assertTrue(C.valid_tags(good), good)
+        for bad in (["a", "a"], ["flickrsync:sha1=x"], ['a"b'], ["x%d" % i for i in range(21)], "a", [" a"], [""], [1]):
+            self.assertFalse(C.valid_tags(bad), bad)
 
 
 class IdentityTest(TmpTest):

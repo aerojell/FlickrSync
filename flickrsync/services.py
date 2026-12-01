@@ -381,11 +381,25 @@ class RealServices(Services):
             self.engine.wake("uploader")
         return done
 
-    def add_folder(self, path: str, mode: int) -> int:
-        """Add a watched or upload-once folder (``scanner.FolderError`` says why not). Its first scan starts at once."""
-        fid = scanner.add_folder(self.db, path, mode, int(self.clock()))
+    def add_folder(self, path: str, mode: int, tags: Optional[List[str]] = None) -> int:
+        """Add a watched or upload-once folder (``scanner.FolderError`` says why not). Its first scan starts at once.
+        An upload-once folder may carry tags for its new uploads (decision #112)."""
+        fid = scanner.add_folder(self.db, path, mode, int(self.clock()), tags)
         self.engine.make_due("scan")
+        if tags:
+            self.engine.make_due("drives")
         return fid
+
+    def set_folder_tags(self, folder_id: int, tags: List[str]) -> bool:
+        """The user changed an upload-once folder's tags (``scanner.FolderError`` says why not). Other computers hear of
+        it through the drives job."""
+        changed = scanner.set_folder_tags(self.db, int(folder_id), tags, int(self.clock()))
+        if changed:
+            self.engine.make_due("drives")
+        return changed
+
+    def dismiss_folder_tags_news(self, folder_id: int) -> None:
+        scanner.dismiss_tags_news(self.db, int(folder_id))
 
     def remove_folder(self, folder_id: int) -> None:
         scanner.remove_folder(self.db, int(folder_id), int(self.clock()))

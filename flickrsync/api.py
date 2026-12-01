@@ -2,14 +2,16 @@
 
 ``register(dashboard, services)`` adds them. Reads come from :mod:`views`; the few changes go through the
 ``services`` methods that already exist for them. **No route here can delete or change anything on Flickr, edit a
-file, or change a setting** (safety rules 1, 4 and 14); the folder routes only change FlickrSync's own list of
-folders, and "Remove" only stops looking at one.
+file** (safety rules 1, 4 and 14); the folder routes only change FlickrSync's own list of folders, and "Remove"
+only stops looking at one. The only routes that change a setting are ``/api/backups/settings`` (the backup schedule)
+and ``/api/settings/save`` (the Save button on Settings, which checks every value the setting itself allows); no
+route can change anything a setting doesn't allow, and none can turn a safety rule off.
 """
 from __future__ import annotations
 
 from typing import Any, Dict, Optional, Tuple
 
-from flickrsync import backuptab, pickfolder, review, scanner, server, views
+from flickrsync import backuptab, pickfolder, review, scanner, server, settingstab, views
 from flickrsync.db import MODE
 
 Reply = Tuple[int, Any]
@@ -64,11 +66,25 @@ def register(dash: server.Dashboard, services: Any) -> None:
             return 400, {"error": "Choose a folder with Browse"}
         if mode not in ("watched", "once"):
             return 400, {"error": "Choose Watch or Upload once"}
+        tags = body.get("tags", [])
+        if not isinstance(tags, list):
+            return 400, {"error": "Not a list of tags"}
         try:
-            fid = services.add_folder(path.strip().strip('"'), MODE.WATCHED if mode == "watched" else MODE.ONCE)
+            fid = services.add_folder(path.strip().strip('"'), MODE.WATCHED if mode == "watched" else MODE.ONCE, tags)
         except scanner.FolderError as exc:
             return 400, {"error": str(exc)}
         return 200, {"ok": True, "id": fid}
+
+    def folder_tags(body: Any) -> Reply:
+        fid = _int(body.get("id")) if isinstance(body, dict) else None
+        tags = body.get("tags") if isinstance(body, dict) else None
+        if fid is None or not isinstance(tags, list):
+            return 400, {"error": "Not a folder and its tags"}
+        try:
+            changed = services.set_folder_tags(fid, tags)
+        except scanner.FolderError as exc:
+            return 400, {"error": str(exc)}
+        return 200, {"ok": True, "changed": changed}
 
     def browse(_body: Any) -> Reply:  # no body is read: the window only picks a folder (decisions #104, #105)
         kind, value = services.picker.choose()
@@ -154,6 +170,38 @@ def register(dash: server.Dashboard, services: Any) -> None:
             return 400, {"error": "Choose one of the listed intervals"}
         return 200, {"ok": True}
 
+    def settings_page(query: Dict[str, str]) -> Reply:
+        return 200, settingstab.page(services, int(services.clock()))
+
+    def settings_save(body: Any) -> Reply:
+        if not isinstance(body, dict) or not isinstance(body.get("values"), dict):
+            return 400, {"error": "Nothing to save."}
+        kind = body.get("startup_kind")
+        if kind is not None and not isinstance(kind, str):
+            return 400, {"error": "Not a start-up choice."}
+        try:
+            return 200, dict(settingstab.save(services, body["values"], int(services.clock()), kind), ok=True)
+        except settingstab.SettingsError as exc:
+            return 400, {"error": str(exc)}
+
+    def settings_disconnect(body: Any) -> Reply:
+        if not settingstab.disconnect(services):
+            return 409, {"error": "There is no saved Flickr login on this computer."}
+        return 200, {"ok": True}
+
+    def settings_fix_startup(body: Any) -> Reply:
+        res = settingstab.fix_startup(services)
+        return (200, {"ok": True, "message": res.message}) if res.ok else (500, {"error": res.message})
+
+    def settings_make_package(body: Any) -> Reply:
+        got = settingstab.create_package(services)
+        return (200, got) if got["ok"] else (409, {"error": got["message"]})
+
+    def settings_remove_package(body: Any) -> Reply:
+        if not settingstab.delete_package(services):
+            return 409, {"error": "There is no package to remove."}
+        return 200, {"ok": True}
+
     def backups_space(body: Any) -> Reply:
         card = backuptab.check_space(services, int(services.clock()))
         if card is None:
@@ -194,6 +242,12 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/backups/open-folder", backups_open)
     dash.post("/api/backups/restore", backups_restore)
     dash.post("/api/backups/dismiss-recovery", backups_dismiss)
+    dash.get("/api/settings", settings_page)
+    dash.post("/api/settings/save", settings_save)
+    dash.post("/api/settings/disconnect", settings_disconnect)
+    dash.post("/api/settings/fix-startup", settings_fix_startup)
+    dash.post("/api/settings/make-package", settings_make_package)
+    dash.post("/api/settings/remove-package", settings_remove_package)
     dash.get("/api/review", review_page)
     dash.get("/api/review/preview", review_preview)
     dash.post("/api/review/same", review_one(True))
@@ -209,3 +263,5 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/folders/picker-check", picker_check)
     dash.post("/api/folders/remove", folder_action(services.remove_folder))
     dash.post("/api/folders/rescan", folder_action(services.rescan_folder))
+    dash.post("/api/folders/tags", folder_tags)
+    dash.post("/api/folders/tags-seen", folder_action(services.dismiss_folder_tags_news))

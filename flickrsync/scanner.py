@@ -23,6 +23,7 @@ Standard library only; Python 3.10+.
 """
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import stat
@@ -33,8 +34,10 @@ from typing import Callable, Deque, Dict, List, Optional, Sequence, Tuple
 
 from cedarwoodcommon import volumes
 
+from . import config
 from .db import KIND, MODE, REASON, STATUS, Database
 
+TAGS_NEWS_DAYS = 7  #: how long a tag change made on another computer stays marked (decision #112)
 RECENT_SECONDS = 120  #: files newer than this wait for the next scan
 PHOTO_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff", ".heic", ".heif"})
 VIDEO_EXTENSIONS = frozenset({".mp4", ".mov", ".m4v", ".avi", ".wmv", ".mpg", ".mpeg", ".3gp", ".mts", ".m2ts"})
@@ -140,11 +143,17 @@ def _inside(inner: str, outer: str) -> bool:
     return inner == outer or inner.startswith(outer.rstrip("\\/") + os.sep)
 
 
-def add_folder(database: Database, path: str, mode: int, now: int) -> int:
+def add_folder(database: Database, path: str, mode: int, now: int, tags: Optional[Sequence[str]] = None) -> int:
     """Add a watched or upload-once folder. Nested folders (one inside another, of either
-    kind) and repeats are refused. Returns the folder ID; the first scan is the caller's."""
+    kind) and repeats are refused. Returns the folder ID; the first scan is the caller's.
+    ``tags`` (upload once only) go on every new upload from the folder (decision #112)."""
     if mode not in (MODE.WATCHED, MODE.ONCE):
         raise FolderError("Unknown folder kind.")
+    tags = list(tags or [])
+    if tags and mode != MODE.ONCE:
+        raise FolderError("Tags are for Upload once folders.")
+    if not config.valid_tags(tags):
+        raise FolderError(TAGS_RULE)
     shown = os.path.abspath(path)
     if not os.path.isdir(shown):
         raise FolderError(f"{shown} isn't a folder this computer can reach.")
@@ -157,9 +166,88 @@ def add_folder(database: Database, path: str, mode: int, now: int) -> int:
             raise FolderError(f"{shown} and {other} are nested; one folder can't be inside another.")
     info = volumes.volume_for_path(shown)
     with database.transaction() as con:
-        cur = con.execute("INSERT INTO folders (path, vol, mode, added_t) VALUES (?,?,?,?)",
-                          (shown, (info.id or None) if info else None, mode, now))
+        cur = con.execute("INSERT INTO folders (path, vol, mode, added_t, tags, tags_t) VALUES (?,?,?,?,?,?)",
+                          (shown, (info.id or None) if info else None, mode, now,
+                           json.dumps(tags, ensure_ascii=False) if tags else None, now if tags else None))
         return int(cur.lastrowid)
+
+
+TAGS_RULE = ("Tags: at most 20, each 1 to 64 characters, no quotation marks, and none starting with "
+             "\"flickrsync:\" (FlickrSync adds its own hidden tags).")
+
+
+def folder_tags(raw: Optional[str]) -> List[str]:
+    """The tags stored in a ``folders.tags`` or ``tags_news`` text (bad text reads as none)."""
+    try:
+        got = json.loads(raw) if raw else []
+    except ValueError:
+        return []
+    return got if config.valid_tags(got) else []
+
+
+def set_folder_tags(database: Database, folder_id: int, tags: Sequence[str], now: int) -> bool:
+    """The user changed an upload-once folder's tags here. Returns True if they differ from before. The marks that
+    showed another computer's change are cleared."""
+    tags = list(tags)
+    if not config.valid_tags(tags):
+        raise FolderError(TAGS_RULE)
+    row = database.con.execute("SELECT mode, tags FROM folders WHERE id = ?", (folder_id,)).fetchone()
+    if row is None:
+        raise FolderError("That folder isn't on the list any more.")
+    if row[0] != MODE.ONCE:
+        raise FolderError("Tags are for Upload once folders.")
+    if folder_tags(row[1]) == tags:
+        database.con.execute("UPDATE folders SET tags_news = NULL WHERE id = ?", (folder_id,))
+        return False
+    database.con.execute("UPDATE folders SET tags = ?, tags_t = ?, tags_news = NULL WHERE id = ?",
+                         (json.dumps(tags, ensure_ascii=False) if tags else None, now, folder_id))
+    return True
+
+
+def apply_remote_tags(database: Database, folder_id: int, tags: Sequence[str], tags_t: int, by: str, now: int) -> bool:
+    """Another computer changed this folder's tags later than we did: take them, and remember what the user last saw so
+    the page can mark what was added and removed. ``tags_t`` is kept as it was written there, so computers don't pass
+    a change back and forth."""
+    tags = list(tags)
+    if not config.valid_tags(tags):
+        return False
+    row = database.con.execute("SELECT mode, tags, tags_news FROM folders WHERE id = ?", (folder_id,)).fetchone()
+    if row is None or row[0] != MODE.ONCE:
+        return False
+    mine = folder_tags(row[1])
+    news = read_news(row[2])
+    seen = news["seen"] if news else mine  # the baseline stays put while several changes arrive
+    marks = None if sorted(tags) == sorted(seen) else json.dumps({"seen": seen, "by": str(by)[:64], "t": int(now)},
+                                                                  ensure_ascii=False)
+    database.con.execute("UPDATE folders SET tags = ?, tags_t = ?, tags_news = ? WHERE id = ?",
+                         (json.dumps(tags, ensure_ascii=False) if tags else None, int(tags_t), marks, folder_id))
+    return True
+
+
+def read_news(raw: Optional[str]) -> Optional[dict]:
+    try:
+        got = json.loads(raw) if raw else None
+    except ValueError:
+        return None
+    if isinstance(got, dict) and config.valid_tags(got.get("seen")) and isinstance(got.get("t"), int):
+        return got
+    return None
+
+
+def dismiss_tags_news(database: Database, folder_id: int) -> None:
+    """The user pressed Got it."""
+    database.con.execute("UPDATE folders SET tags_news = NULL WHERE id = ?", (folder_id,))
+
+
+def expire_tags_news(database: Database, now: int) -> int:
+    """Clear marks older than seven days. Returns how many."""
+    n = 0
+    for fid, raw in database.con.execute("SELECT id, tags_news FROM folders WHERE tags_news IS NOT NULL").fetchall():
+        news = read_news(raw)
+        if news is None or now - news["t"] >= TAGS_NEWS_DAYS * 86400:
+            database.con.execute("UPDATE folders SET tags_news = NULL WHERE id = ?", (fid,))
+            n += 1
+    return n
 
 
 def set_folder_mode(database: Database, folder_id: int, mode: int) -> None:

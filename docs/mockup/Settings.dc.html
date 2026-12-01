@@ -26,7 +26,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <span style="width: 8px; height: 8px; border-radius: 50%; background: #1E8A55"></span>Running · uploading 1 file
     </span>
     <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px">
-      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Pause uploads</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Pause uploads</button>
       <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Scan now</button>
     </div>
     <nav aria-label="Sections" style="flex-basis: 100%; display: flex; gap: 4px; overflow-x: auto">
@@ -54,7 +54,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
           <div style="font-weight: 600">Connected as [YOUR FLICKR NAME]</div>
           <div style="color: #4A5260; font-size: 13px">Access: <strong>upload only</strong>. FlickrSync can add new photos and videos. It cannot edit, tag, move or delete anything.</div>
         </div>
-        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Disconnect</button>
+        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Disconnect</button>
       </div>
       <div style="color: #5B6472; font-size: 13px">The API key and connection are set up on the <a href="Setup.dc.html">Setup tab</a> (steps 4 and 5).</div>
     </section>
@@ -72,11 +72,6 @@ a{color:#1F5BD8}a:hover{color:#163F99}
             <option>Everyone (public)</option>
           </select>
           <span style="color: #5B6472; font-size: 12px">Applies to future uploads only.</span>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 4px">
-          <label for="tags" style="font-size: 13px; font-weight: 500; color: #3D4552">Tags for new uploads <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 11px; font-weight: 600">Shared</span></label>
-          <input id="tags" type="text" placeholder="e.g. family, backup" style="font: inherit; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C">
-          <span style="color: #5B6472; font-size: 12px">Comma separated. A hidden fingerprint tag is always added.</span>
         </div>
         <div style="display: flex; flex-direction: column; gap: 4px">
           <label for="order" style="font-size: 13px; font-weight: 500; color: #3D4552">Upload order <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 11px; font-weight: 600">Shared</span></label>
@@ -156,7 +151,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 4px">
           <span style="font-size: 13px; font-weight: 500; color: #3D4552">Google Drive location <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 11px; font-weight: 600">This computer</span></span>
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
-            <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Browse…</button>
+            <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Browse…</button>
             <span style="font-weight: 600; word-break: break-all">G:\My Drive\Apps</span>
           </div>
           <span style="color: #5B6472; font-size: 12px">FlickrSync keeps everything in its own FlickrSync folder here. The drive letter or path can differ per computer.</span>
@@ -219,8 +214,8 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         <div role="alert" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-radius: 8px; background: #EAF0FC; border: 1px solid #C9D7F5; font-size: 13px">
           <span style="flex: 1 1 280px"><strong>New request:</strong> “Local photo app” (LocalPhotoApp 0.1.0) wants to <strong>check files</strong> and <strong>request uploads</strong>.</span>
           <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Allow</button>
-          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Check only</button>
-          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Deny</button>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Check only</button>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Deny</button>
         </div>
         <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow-x: auto">
           <table style="width: 100%; min-width: 600px; border-collapse: collapse; font-size: 13px">
@@ -232,7 +227,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
               <th scope="col" style="padding: 8px 12px; font-weight: 600"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Actions</span></th>
             </tr></thead>
             <tbody>
-              <tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 12px; font-weight: 500">Test viewer (paired Nov 20)</td><td style="padding: 8px 12px">✓ Allowed</td><td style="padding: 8px 12px; color: #5B6472">Not allowed</td><td style="padding: 8px 12px; color: #4A5260">Yesterday</td><td style="padding: 8px 12px"><button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Revoke</button></td></tr>
+              <tr style="border-top: 1px solid #EEF0F3"><td style="padding: 8px 12px; font-weight: 500">Test viewer (paired Nov 20)</td><td style="padding: 8px 12px">✓ Allowed</td><td style="padding: 8px 12px; color: #5B6472">Not allowed</td><td style="padding: 8px 12px; color: #4A5260">Yesterday</td><td style="padding: 8px 12px"><button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Revoke</button></td></tr>
             </tbody>
           </table>
         </div>
@@ -255,7 +250,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
     </dl>
     <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
       <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Create a new package</button>
-      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Delete package</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Delete package</button>
       <span style="color: #5B6472; font-size: 12px">Only one package is kept per computer; creating another replaces it.</span>
     </div>
   </section>
@@ -316,10 +311,17 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       </sc-if>
     </section>
 
-    <div style="display: flex; justify-content: flex-end; gap: 8px">
-      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #14171C; cursor: pointer">Cancel</button>
-      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 20px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Save settings</button>
-    </div>
+    <section aria-labelledby="saveH" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="saveH" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Save settings</h2>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px">
+        <span style="color: #7A4A00; font-size: 13px; font-weight: 500">You have unsaved changes</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Discard changes</button>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 10px 20px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Save settings</button>
+        </div>
+      </div>
+      <div style="color: #5B6472; font-size: 12px">This card stays at the bottom of the window while you scroll. After saving it says "Saved ✓" with the time. Nothing is written until you press Save settings.</div>
+    </section>
   </div>
 
   <aside aria-labelledby="safety" style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px; margin-top: 52px">

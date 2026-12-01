@@ -1378,4 +1378,37 @@ The same documents were also saved to the Flickr Uploader project.
 
 *Decision #110 · Code*
 
-**Result:** (1) database sizes are sampled, not read whole; (2) a restore request is carried out only by the copy started for it, expires after 2 minutes, and is removed if the app closes without restarting; (3) any error during a restore becomes a Recovery note and the app still starts; (4) the header reads the pending restore from memory, not the file; (5) **Check now** runs in the background; (6) the guard tests now require exactly one settings route (`/api/backups/settings`); (7) the page redraws right after a restore is accepted.
+**Result:** (1) database sizes are sampled, not read whole; (2) a restore request is carried out only by the copy started for it, expires after 2 minutes, and is removed if the app closes without restarting; (3) any error during a restore becomes a Recovery note and the app still starts; (4) the header reads the pending restore from memory, not the file; (5) **Check now** runs in the background; (6) the guard tests now require exactly one settings route (`/api/backups/settings`); (7) the page redraws right after a restore is accepted.
+
+## R183 · Nov 30 · Step 9c-3: the Settings tab built
+
+**You said:** "start 9c-3", then "go" (after the plan: one Save button, Disconnect and package actions at once, location change confirmed, Startup applied on Save)
+
+*Decision #111 · Code · Mockup notes*
+
+**Result:** `flickrsync/settingstab.py`, six `/api/settings*` routes, and the Settings tab: account with an in-page **Disconnect** confirmation, new-upload options, scanning, multiple computers (name, claim wait, Google Drive location with Browse, folder tree, the folded *Shared automatically* table), the read-only other-apps table, *Prepare a new computer*, a link to Backups, **Startup** with **Fix**, the safety list and the version. Each setting carries its **Shared** or **This computer** tag. The guard tests now list the exact routes that touch settings.
+
+## R184 · Nov 30 · Settings changes: Save card title, remove tags, tags for Upload once folders
+
+**You said:** "for the save settings card at the bottom, please add a title (maybe "Save Settings") so it will match the other cards. also, remove the "tags for new uploads" since i dont plan on adding a generic tags for the uploads under settings. this gave me the idea though of putting "tags" for the "upload once" folders. could we add that in the folders tab? if you select "upload once", could we add an optional text box for tags?" Then, to the three questions: remove the setting completely and Upload once only (my recommendations), and **share the tags with the other computers** ("the other apps haven't been written yet so there's no cost to updating the specs").
+
+Then: "before we build, could we also live sync the tags for the upload once folders across all the machines?" (answered: yes, for folders on external drives; a folder on a computer's own disk can't be matched across computers, so it keeps its tags there only).
+
+Then: "when tags are changed from another machine or laptop, could we change the color of the font so it's clear which tag(s) were added. If tags were deleted by another computer, could we temporarily show that with the deleted tags marked by a strikethrough?" (answered: added tags green and bold, removed tags struck through in red, a "changed on LAPTOP" line with Got it, cleared by Got it, a local edit, or after 7 days).
+
+*Decision #112 · Built after "go"*
+
+**Mockup and docs (before the build):** `Settings.dc.html`: the tags box is gone and the bottom buttons are a card titled **Save settings** (status text, Discard changes, Save settings). `Folders.dc.html`: an optional **Tags for this folder's uploads** box in the Add-a-folder bar (shown only for Upload once), a tags line with **Edit tags** on each Upload once row (one row shown in its editing state), tags in the Upload once drive suggestion, and a note that tags apply only to files uploaded from now on. `PLAN.md`, `MOCKUP.md`, decision #112 and this entry are updated. **No spec change was needed:** the shared drives file is internal to FlickrSync (`FOR-OTHER-APPS.md` lists `drives/` as not part of the spec).
+
+**Result (built):** `config.py` loses the `tags` setting and gains `valid_tags`; `db.py` format 6 (`folders.tags`, `tags_t`, `tags_news`); `scanner.py` (add with tags, `set_folder_tags`, `apply_remote_tags`, `dismiss_tags_news`, `expire_tags_news`); `drives.py` and the `drives` job (tags in the `folder` line, newest change wins, a tie goes to the higher computer ID, applied to this computer's matching folder); `uploader.py` uses the folder's tags; `services.py`, `api.py` (`/api/folders/add` takes `tags`; `/api/folders/tags`, `/api/folders/tags-seen`), `views.py` (tags, marks, shared or not); the Folders and Settings tabs in `dashboard.html`. Tests: `tests/test_foldertags.py`; the tests that named the old setting now use others.
+
+
+## R185 · Nov 30 · Button style: soft lift, white text on the blue buttons
+
+**You said:** "could we look into changing the button styles especially the non-colored ones. could we make them somehow pop more but in an understated way?" Then, after the three options: "go with a but for the blue colored button, could we make the text white instead of black?"
+
+*Decision #113 · `dashboard.html` styles · all mockups*
+
+**Result:** option A (a firmer edge, a hairline shadow, medium weight, a blue tint on hover) for every secondary button, and a separate `--fill` colour so the blue buttons have white text in the dark theme too (the preview page had shown dark text on blue; the dashboard itself already used white in the light theme). The 45 white buttons in the nine mockup files got the same edge and shadow. The published canvas's Review artboard was older than the repository's copy and now matches it.
+
+**Later the same day:** you asked for the old compact add bar back after the first build changed the Folders tab's look (the heading, the How dropdown, the layout). The built page has the compact bar with the tags box inline for Upload once; no existing style rule had changed. Then you chose to have the tags box under the Browse note with Add folder below it (the compact look kept otherwise); the built page and the mockup now agree.
