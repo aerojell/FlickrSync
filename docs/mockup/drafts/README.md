@@ -1,0 +1,8 @@
+# Dashboard restyle draft (30 Nov 2026, decision #115)
+
+`dashboard-restyle.html` is a copy of `flickrsync/dashboard.html` with every tab except Setup restyled to the mockup's look (shell, Overview, Folders, Review, Skipped, Backups, Settings), following `docs/DESIGN.md`. **It is a draft for your approval, not the app.** The app's `flickrsync/dashboard.html` is changed only after you approve a tab.
+
+- Differences from the app's file: the stylesheet is replaced (design tokens first); the header and tab bar markup; the helpers `icon()` and `pageHead()`; `mountOverview` and its cards; the Skipped, Review, Backups and Settings tab layouts; and one bug fix: the Skipped reason chips needed `...d.reasons.map(...)` (without the spread they showed "[object HTMLButtonElement]").
+- To look at it: put it in a copy of the repo as `flickrsync/dashboard.html` and run the demo app (`docs/STATUS.md` says how). Do not run it inside this repo's `flickrsync/` folder.
+- `screenshot-tabs.js` is the small Chrome DevTools script used for the screenshots: start headless Chrome with `--remote-debugging-port=9333`, then `TAB=Review node screenshot-tabs.js out.png` (`DARK=1` for dark, `MAXH=1500` to crop).
+- The screenshots page is private: https://claude.ai/artifact/TPKzQQ3U2XssmbtSZvLmSW

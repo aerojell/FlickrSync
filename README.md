@@ -95,6 +95,7 @@ Not ready yet. When released, you will install with `git clone` (or a zip) and u
 | `docs/REVISIONS.md` | Every request and what changed as a result |
 | `docs/FOR-OTHER-APPS.md` | Data-exchange spec and local API for the companion apps |
 | `docs/mockup/` | Dashboard design: nine screens plus `MOCKUP.md` |
+| `docs/DESIGN.md` | The design system the dashboard follows (colours, type, spacing, components) |
 | `docs/screenshots/` | Images used in this README |
 
 ## Tests
