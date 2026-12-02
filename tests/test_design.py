@@ -146,6 +146,17 @@ class NothingOffTheMenu(unittest.TestCase):
         for s in stacks:
             self.assertTrue(any(f in s for f in ("Space Grotesk", "Inter", "JetBrains Mono", "inherit")), s)
 
+    def test_each_of_the_three_fonts_is_bundled_with_the_app(self):
+        faces = re.findall(r"@font-face\s*\{([^}]*)\}", CSS)
+        for family in ("Space Grotesk", "Inter", "JetBrains Mono"):
+            mine = [f for f in faces if '"%s"' % family in f]
+            self.assertTrue(mine, family + " has no @font-face")
+            for f in mine:
+                self.assertRegex(f, r"url\(/fonts/[A-Za-z0-9-]+\.woff2\)", family)
+        for f in faces:
+            self.assertNotIn("local(", f)
+            self.assertNotRegex(f, r"url\((?!/fonts/)")
+
 
 class Structure(unittest.TestCase):
     def test_page_width_and_gutter(self):

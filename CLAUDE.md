@@ -96,7 +96,7 @@ These are enforced in code and covered by tests. Never weaken them, even if aske
   - Parallel uploads are automatic (up to 4) and must back off on HTTP 429, errors, the speed cap and the API allowance; at most 2 from removable drives.
   - Never write temporary copies of photos.
   - The dashboard sends only what changed.
-- **Fonts are bundled** in `flickrsync/fonts/` and served by the app itself (`server.py` `FONTS`, policy `font-src 'self'`); never link a font host. A new font file also gets its licence text beside it.
+- **Fonts are bundled (required, `docs/DESIGN.md` Type; checked by `tests/test_design.py`)** in `flickrsync/fonts/` and served by the app itself (`server.py` `FONTS`, policy `font-src 'self'`); never link a font host. A new font file also gets its licence text beside it.
 - **Dashboard security:**
   - Bind to 127.0.0.1 only and check the Host header.
   - Require a custom header on every POST.
