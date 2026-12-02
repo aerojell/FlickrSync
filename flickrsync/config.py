@@ -109,9 +109,11 @@ _TAG_RE = re.compile(r"^[^\x00-\x1f\"]{1,64}$")
 def valid_tags(v: Any) -> bool:
     """The tags of an upload-once folder (decision #112): at most 20, each 1-64 characters, no quotes or
     control characters, and none of FlickrSync's own hidden tags."""
-    return (isinstance(v, list) and len(v) <= 20 and len(set(v)) == len(v)
+    # every item is checked to be a string before the set is built: a list or dict inside would make ``set`` raise
+    return (isinstance(v, list) and len(v) <= 20
             and all(isinstance(t, str) and _TAG_RE.match(t) and t.strip() == t
-                    and not t.lower().startswith("flickrsync:") for t in v))
+                    and not t.lower().startswith("flickrsync:") for t in v)
+            and len(set(v)) == len(v))
 
 
 def _name(v: Any) -> bool:

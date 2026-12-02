@@ -128,6 +128,16 @@ class TestStartup(SettingsData):
         self.assertFalse(self.entry.exists())
         self.assertFalse(self.svc.settings.get("start_at_login"))
 
+    def test_turning_it_off_that_fails_does_not_claim_it_is_off(self):
+        settingstab.save(self.svc, {"start_at_login": True}, NOW)
+        self.assertTrue(self.entry.exists())
+        from unittest import mock
+        with mock.patch.object(self.svc.autostart, "uninstall", return_value=auto.Result(False, "The file is in use.")):
+            r = settingstab.save(self.svc, {"start_at_login": False}, NOW + 1)
+        self.assertEqual(r["problems"], ["The file is in use."])
+        self.assertTrue(self.entry.exists())
+        self.assertTrue(self.svc.settings.get("start_at_login"))  # the entry is still there
+
     def test_a_file_that_is_not_ours_is_left_alone_and_reported(self):
         self.entry.parent.mkdir(parents=True, exist_ok=True)
         self.entry.write_text("someone else's file", encoding="utf-8")

@@ -214,6 +214,8 @@ def save(services: Any, values: Dict[str, Any], now: int, startup_kind: Optional
         problems += _apply_startup(services, startup_wanted, startup_kind)
         if problems and startup_wanted and _autostart(services).status().state != auto.ON:
             clean["start_at_login"] = False  # it didn't turn on: don't claim it did
+        elif problems and not startup_wanted and _autostart(services).status().state != auto.OFF:
+            clean["start_at_login"] = True  # it didn't turn off (the entry is still there): don't claim it did
     changed = [k for k, v in clean.items() if s.set(k, v, now)]
     if changed:
         s.save()

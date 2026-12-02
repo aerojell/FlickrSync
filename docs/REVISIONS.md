@@ -1476,3 +1476,7 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R199 · Dec 2 · Restart and Quit in Settings; Stop FlickrSync.cmd
 **Request:** an easier way to restart FlickrSync than Task Manager; then "please add a restart and quit buttons but put them in the settings tab. could you also create a .cmd file for the powershell one liner".
 **Result:** `Stop FlickrSync.cmd` built and tried on a demo copy. The Settings card looked odd; header buttons were tried (v75), then the user asked for the card in the right-hand column above Safety guarantees (v77, the right column is now two cards). `MOCKUP.md`, `PLAN.md` and decision #125 updated. Then "go with the automatic reload please": the buttons are built (Settings right column; `/api/restart`, `/api/quit`, `quit_ready`, the automatic reload and the "FlickrSync has stopped" page), tried end to end in Chrome on the busy demo, 5 tests added (1,429).
+
+## R200 · Dec 2 · Code review of 9c-3 and 9c-4: fixes
+**Request:** "restyled tabs look good. button shadow is okay as is and the text under the browse button looks good. please start code-review", then "fix 1-3 and for the 4, i confirm that the old global tags settings could be dropped".
+**Result:** the review found four issues; 1 to 3 fixed with tests (`valid_tags` crash, start-at-login off claimed when the uninstall failed, tag edit stamps), 4 left as is. Your three approvals are in `STATUS.md` and decision #126. 1,432 quick tests.

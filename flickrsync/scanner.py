@@ -187,11 +187,13 @@ def folder_tags(raw: Optional[str]) -> List[str]:
 
 def set_folder_tags(database: Database, folder_id: int, tags: Sequence[str], now: int) -> bool:
     """The user changed an upload-once folder's tags here. Returns True if they differ from before. The marks that
-    showed another computer's change are cleared."""
+    showed another computer's change are cleared. The change is stamped after the tags it replaces, even when this
+    computer's clock is behind the one that wrote them, so the newest edit always wins (a clock that runs fast on one
+    computer can't pin its tags for ever)."""
     tags = list(tags)
     if not config.valid_tags(tags):
         raise FolderError(TAGS_RULE)
-    row = database.con.execute("SELECT mode, tags FROM folders WHERE id = ?", (folder_id,)).fetchone()
+    row = database.con.execute("SELECT mode, tags, tags_t FROM folders WHERE id = ?", (folder_id,)).fetchone()
     if row is None:
         raise FolderError("That folder isn't on the list any more.")
     if row[0] != MODE.ONCE:
@@ -200,7 +202,7 @@ def set_folder_tags(database: Database, folder_id: int, tags: Sequence[str], now
         database.con.execute("UPDATE folders SET tags_news = NULL WHERE id = ?", (folder_id,))
         return False
     database.con.execute("UPDATE folders SET tags = ?, tags_t = ?, tags_news = NULL WHERE id = ?",
-                         (json.dumps(tags, ensure_ascii=False) if tags else None, now, folder_id))
+                         (json.dumps(tags, ensure_ascii=False) if tags else None, max(now, (row[2] or 0) + 1), folder_id))
     return True
 
 

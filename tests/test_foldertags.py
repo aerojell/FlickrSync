@@ -13,7 +13,7 @@ from test_jobs import JobsBase
 from test_drives import Base as DrivesBase
 
 from flickrsync import db as D
-from flickrsync import drives, scanner, views
+from flickrsync import config, drives, scanner, views
 
 NOW = 1_800_000_000
 DAY = 86400
@@ -50,6 +50,23 @@ class StoreTest(unittest.TestCase):
             scanner.set_folder_tags(self.db, wid, ["a"], NOW)
         self.assertEqual(self.db.con.execute("SELECT tags, tags_t FROM folders WHERE id = ?", (wid,)).fetchone(),
                          (None, None))
+
+    def test_a_list_or_dict_among_the_tags_is_refused_not_a_crash(self):
+        # ``set()`` of an unhashable item used to raise TypeError (from a peer's drives file or a request body)
+        for bad in ([[1]], [{}], [["a"], ["a"]], ["a", 5], "a", None):
+            self.assertFalse(config.valid_tags(bad), bad)
+        self.assertTrue(config.valid_tags(["a", "b"]))
+        self.assertTrue(config.valid_tags([]))
+
+    def test_an_edit_is_stamped_after_the_tags_it_replaces_even_when_this_clock_is_behind(self):
+        # another computer's clock ran a day fast: its tags carry a time in this computer's future
+        scanner.apply_remote_tags(self.db, self.fid, ["fast"], NOW + 86400, "LAPTOP", NOW + 60)
+        self.assertTrue(scanner.set_folder_tags(self.db, self.fid, ["mine"], NOW + 3600))
+        tags, t, _news = self.row()
+        self.assertEqual((scanner.folder_tags(tags), t), (["mine"], NOW + 86400 + 1))
+        # on an ordinary clock the stamp is just the time of the edit
+        scanner.set_folder_tags(self.db, self.fid, ["again"], NOW + 90000)
+        self.assertEqual(self.row()[1], NOW + 90000)
 
     def test_no_tags_is_stored_as_nothing(self):
         other = self.dir / "o2"
