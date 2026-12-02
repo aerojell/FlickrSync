@@ -19,7 +19,7 @@
   * { box-sizing: border-box; }
   body { margin:0; font:15px/1.45 Inter, system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
   h1, h2, h3, .num { font-family: "Space Grotesk", Inter, system-ui, sans-serif; font-weight:600; }
-  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:18px; margin:0; } h3 { font-size:16px; margin:0 0 6px; }
+  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:18px; margin:0; } h3 { font-size:16px; margin:0 0 4px; }
   p { margin:0; }
   code, .path { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size:13px; word-break:break-all; }
   .wrap { max-width:1280px; margin:0 auto; padding:0 24px; }
@@ -44,7 +44,7 @@
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin:0; display:flex; flex-direction:column; gap:12px; }
   .head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; } .head .sub, .sub { color:var(--mute2); font-size:13px; }
   .card.info { flex-direction:row; flex-wrap:wrap; align-items:center; gap:12px 16px; } .info .itile { width:40px; height:40px; border-radius:8px; background:var(--tint); color:var(--accent); display:flex; align-items:center; justify-content:center; flex:none; }
-  .info .grow { flex:1 1 320px; min-width:0; } .quiet { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; background:var(--soft); color:var(--mute); font-size:12px; font-weight:600; }
+  .info .grow { flex:1 1 320px; min-width:0; } .quiet { display:inline-flex; align-items:center; gap:8px; padding:4px 12px; border-radius:999px; background:var(--soft); color:var(--mute); font-size:12px; font-weight:600; }
   .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); } .grid.wide { grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); }
   .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:4px; }
   .tile .num { font-size:24px; line-height:1.2; } .tile .lbl { color:var(--mute); font-size:13px; font-weight:500; display:flex; align-items:center; gap:8px; }
@@ -81,15 +81,15 @@
   .split { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; }
   .tiles { display:flex; flex-wrap:wrap; gap:12px; } .tiles .tile { flex:1 1 200px; }
   .tlabel { font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--mute2); } .tbig { font-size:24px; font-weight:600; line-height:1.2; font-family:"Space Grotesk", Inter, system-ui, sans-serif; } .okc { color:var(--good); font-weight:500; }
-  .opts { display:flex; flex-wrap:wrap; gap:16px 40px; align-items:flex-start; } .opts .chips { margin:6px 0 0; } label.check { display:flex; align-items:flex-start; gap:12px; min-height:44px; cursor:pointer; max-width:360px; } label.check input { width:20px; height:20px; margin-top:2px; accent-color:var(--accent); }
+  .opts { display:flex; flex-wrap:wrap; gap:16px 40px; align-items:flex-start; } .opts .chips { margin:8px 0 0; } label.check { display:flex; align-items:flex-start; gap:12px; min-height:44px; cursor:pointer; max-width:360px; } label.check input { width:20px; height:20px; margin-top:2px; accent-color:var(--accent); }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; } tr.sub th { padding-left:34px; font-weight:400; color:var(--mute); } tr.sub td { color:var(--mute); } tr.total { border-top:2px solid var(--line); } th[scope=row] { font-weight:600; color:var(--ink); font-size:15px; }
   .meter { height:6px; min-width:120px; border-radius:999px; background:var(--track); overflow:hidden; } .meter i { display:block; height:100%; background:var(--accent); } .meter i.hot { background:var(--bad); }
   .stk { display:flex; flex-direction:column; gap:12px; }
   .below { margin-top:4px; } .below:empty { display:none; }
-  .addtop { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:flex-end; } .pick { flex:1 1 360px; min-width:0; display:flex; flex-direction:column; gap:6px; } .pickrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+  .addtop { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:flex-end; } .pick { flex:1 1 360px; min-width:0; display:flex; flex-direction:column; gap:8px; } .pickrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
   fieldset { margin:0; padding:0; border:0; min-width:0; } legend { font-size:13px; font-weight:500; padding:0; margin-bottom:4px; }
   .seg { display:inline-flex; gap:4px; padding:4px; border-radius:10px; background:var(--soft); }
-  .seg label { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; min-height:36px; border-radius:8px; font-size:13px; font-weight:600; color:var(--mute); cursor:pointer; }
+  .seg label { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; min-height:36px; border-radius:8px; font-size:13px; font-weight:600; color:var(--mute); cursor:pointer; }
   .seg label:has(input:checked) { background:var(--card); color:var(--ink); box-shadow:0 1px 2px var(--shadow); } .seg input { accent-color:var(--accent); }
   .tagsbox { display:flex; flex-direction:column; gap:4px; max-width:520px; } .tagsbox label { font-size:13px; font-weight:500; }
   .list { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
@@ -100,7 +100,7 @@
   .tag { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--track); font-size:13px; }
   .tag.add { background:var(--goodbg); color:var(--good); font-weight:700; } .tag.gone { background:var(--badbg); color:var(--bad); text-decoration:line-through; }
   .news { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:12px; } .editrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:4px; }
-  .savebar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; box-shadow:0 1px 2px var(--shadow); }
+  .savebar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; box-shadow:0 1px 2px var(--shadow); }
   .savebar .grow { flex:1; min-width:240px; } .field { margin:0 0 16px; } .fieldhead { margin:0 0 4px; } input.num { width:140px; } input.wide { width:100%; max-width:520px; } .tree { margin:8px 0 12px; display:flex; flex-direction:column; gap:2px; }
   .stack { display:flex; height:12px; border-radius:999px; overflow:hidden; background:var(--track); }
   .stack i { display:block; height:100%; } .stack .other { background:var(--mute); } .stack .mine { background:var(--accent); } .stack .free { background:var(--goodbg); }
@@ -111,10 +111,10 @@
   .chips { display:flex; gap:8px; flex-wrap:wrap; }
   .chip { border:1px solid var(--edge); background:var(--card); color:var(--ink); border-radius:999px; padding:8px 16px; min-height:40px; cursor:pointer; font-weight:500; box-shadow:0 1px 2px var(--shadow); }
   .chip[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:var(--card); box-shadow:none; }
-  .toolbar { display:flex; gap:10px 12px; flex-wrap:wrap; align-items:center; }
+  .toolbar { display:flex; gap:8px 12px; flex-wrap:wrap; align-items:center; }
   .cols { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:20px; align-items:start; } .cols > div { display:flex; flex-direction:column; gap:20px; }
   @media (max-width:900px) { .cols { grid-template-columns:1fr; } }
-  .ok { color:var(--gooddot); display:flex; } .prob { background:var(--badbg); color:var(--bad); border-radius:10px; padding:10px 14px; display:flex; flex-direction:column; gap:4px; }
+  .ok { color:var(--gooddot); display:flex; } .prob .toolbar { margin-top:8px; } .prob { background:var(--badbg); color:var(--bad); border-radius:10px; padding:10px 14px; display:flex; flex-direction:column; gap:4px; }
   .act-row { display:flex; gap:12px; padding:6px 0; font-size:13px; } .act-row .t { color:var(--mute2); min-width:130px; }
   .set2 { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; align-items:start; } .set2 .side { position:sticky; top:16px; } .set2 ul { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:8px; }
   @media (max-width:1000px) { .set2 { grid-template-columns:1fr; } .set2 .side { position:static; } }
@@ -302,7 +302,7 @@ function mountOverview(panel) {
       p.interrupted ? h("div", { class: "toolbar" }, h("div", { class: "small" }, "Flickr's answer was lost, so FlickrSync can't tell if this one arrived."),
         h("button", { class: "act sm", type: "button", onclick: () => act("/api/problems/interrupted", { id: p.id, on_flickr: true }) }, "It's on Flickr"),
         h("button", { class: "act sm", type: "button", onclick: () => act("/api/problems/interrupted", { id: p.id, on_flickr: false }) }, "Upload again"))
-        : h("div", {}, h("button", { class: "act sm", type: "button", onclick: () => act("/api/retry", { id: p.id }) }, "Retry"))))
+        : h("div", { class: "toolbar" }, h("button", { class: "act sm", type: "button", onclick: () => act("/api/retry", { id: p.id }) }, "Retry"))))
       .concat(pr.jobs.map(j => h("div", { class: "prob" }, h("div", { class: "strong" }, "Background job: " + j.name), h("div", { class: "small" }, j.message))));
     const problems = listCard("Problems", pkids, pr.files.length ? h("button", { class: "act", type: "button", onclick: () => act("/api/retry", {}) }, "Retry all") : "");
     const activity = listCard("Activity", (lists.activity || []).map(a => h("div", { class: "act-row" }, h("span", { class: "t" }, when(a.t)), h("span", { class: a.level === "error" ? "err" : "" }, a.text))));
@@ -347,8 +347,8 @@ function mountFolders(panel) {
     else if (!r.ok) msg.textContent = r.body.error || "The folder window couldn't be opened.";
   } }, "Browse…");
   const recheck = h("button", { class: "act", type: "button", onclick: async () => { await post("/api/folders/picker-check"); poll(); } }, "Check again");
-  const note = h("div", { class: "small" }, "FlickrSync can't show a folder window on this computer, so folders can't be added yet. On Ubuntu or Debian, run ",
-    h("code", {}, "sudo apt install python3-tk"), ", then press ", recheck, ". Folders already added keep uploading.");
+  const note = h("div", { class: "stk small" }, h("div", {}, "FlickrSync can't show a folder window on this computer, so folders can't be added yet. On Ubuntu or Debian, run ",
+    h("code", {}, "sudo apt install python3-tk"), ", then check again. Folders already added keep uploading."), h("div", { class: "toolbar" }, recheck));
   const picker = h("div", { class: "stk" });
   const lists = h("div", { class: "page" });
   const bar = h("div", { class: "addtop" });
@@ -467,7 +467,7 @@ function mountReview(panel) {
   const head = h("div", { class: "phead" });
   const chips = h("div", { class: "chips", role: "group", "aria-label": "Filter" });
   const list = h("div", { class: "page" });
-  const more = h("div", { class: "small mute2" });
+  const more = h("div", { class: "toolbar small mute2" });
   panel.append(head, chips, msg, list, more);
   let counts = { all: 0, photo: 0, video: 0 };
   let running = false, again = false, seen = null;   // seen: the Overview's Review count when the list was last read
@@ -610,10 +610,10 @@ function mountBackups(panel) {
       const asking = confirming === b.name;
       return h("tr", {},
         h("td", {}, when(b.t)), h("td", {}, b.kind), h("td", {}, b.where), h("td", {}, sz(b.size)), h("td", {}, b.check === "verified" ? "\u2713 Verified" : "\u2014"),
-        h("td", {}, b.restorable ? (asking ? h("div", {},
+        h("td", {}, b.restorable ? (asking ? h("div", { class: "stk" },
           h("div", { class: "small" }, "Restore this backup? FlickrSync will close, put it back and start again. Your current database is kept aside, not deleted. Uploads wait until it has caught up."),
-          h("button", { class: "act primary", type: "button", disabled: busy || !!d.restore_pending, onclick: () => restore(b.name) }, "Restore and restart"), " ",
-          h("button", { class: "act", type: "button", onclick: () => { confirming = null; draw(); } }, "Cancel"))
+          h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: busy || !!d.restore_pending, onclick: () => restore(b.name) }, "Restore and restart"),
+            h("button", { class: "act", type: "button", onclick: () => { confirming = null; draw(); } }, "Cancel")))
           : h("button", { class: "act", type: "button", disabled: !!d.restore_pending, onclick: () => { confirming = b.name; draw(); } }, "Restore\u2026")) : ""));
     });
     return h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Taken", "Kind", "Where", "Size", "Check", ""].map(t => h("th", {}, t)))),
@@ -636,7 +636,7 @@ function mountBackups(panel) {
       h("p", { class: "small mute" }, "Only file sizes are counted; Google keeps replaced versions for up to 30 days. FlickrSync never deletes anything to make room, apart from its own old backups."),
       folded("What the warnings mean", h("div", { class: "small" }, h("div", {}, pill("OK", "good"), " at least 5 GB and 10% of your storage free."), h("div", {}, pill("Getting low", "warn"), " under 5 GB or 10% free. Shown here and on Overview."),
         h("div", {}, pill("Almost full", "bad"), " under 1 GB free. The weekly Google Drive copy and new-computer packages pause; backups on this computer continue."), h("div", {}, pill("Full", "bad"), " Google Drive can't save FlickrSync's shared files, so uploads pause until space is freed."))),
-      h("div", { style: "margin-top:10px" }, h("button", { class: "act pair", type: "button", disabled: busy, onclick: () => run("/api/backups/space-check") }, sp.checking ? "Checking\u2026" : "Check now"), " ",
+      h("div", { class: "toolbar" }, h("button", { class: "act pair", type: "button", disabled: busy, onclick: () => run("/api/backups/space-check") }, sp.checking ? "Checking\u2026" : "Check now"),
         h("a", { class: "btn pair", href: sp.manage_url, target: "_blank", rel: "noopener noreferrer" }, "Manage Google storage")));
   };
   const draw = () => {
@@ -760,9 +760,9 @@ function mountSettings(panel) {
     return h("div", { class: "card" }, h("h2", {}, "Flickr account"),
       a.connected ? h("p", {}, "Connected as ", h("strong", { class: "path" }, a.nsid || "your Flickr account"), ". Access: ", h("strong", {}, "upload only"), ". FlickrSync can add new photos and videos. It cannot edit, tag, move or delete anything.")
         : h("p", { class: "mute" }, a.has_key ? "Not connected. Connect on the Setup tab (step 5)." : "Not connected. Enter your API key and connect on the Setup tab (steps 4 and 5)."),
-      a.connected ? (ask ? h("div", { class: "banner warn" }, h("p", { style: "margin:0 0 8px" }, h("strong", {}, "Remove this computer's Flickr login?"), " Uploads stop here until you connect again on the Setup tab. Nothing on Flickr changes, and your photos and Review decisions are kept. To take back FlickrSync's access completely, also remove it in your Flickr account settings."),
-        h("button", { class: "act primary", type: "button", onclick: async () => { confirming = null; const r = await run("/api/settings/disconnect", {}); if (r && r.ok) { await load(); saved = "Disconnected."; drawBar(); } } }, "Disconnect"), " ",
-        h("button", { class: "act", type: "button", onclick: () => { confirming = null; draw(); } }, "Cancel"))
+      a.connected ? (ask ? h("div", { class: "banner warn" }, h("p", { style: "margin:0 0 12px" }, h("strong", {}, "Remove this computer's Flickr login?"), " Uploads stop here until you connect again on the Setup tab. Nothing on Flickr changes, and your photos and Review decisions are kept. To take back FlickrSync's access completely, also remove it in your Flickr account settings."),
+        h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", onclick: async () => { confirming = null; const r = await run("/api/settings/disconnect", {}); if (r && r.ok) { await load(); saved = "Disconnected."; drawBar(); } } }, "Disconnect"),
+          h("button", { class: "act", type: "button", onclick: () => { confirming = null; draw(); } }, "Cancel")))
         : h("button", { class: "act", type: "button", onclick: () => { confirming = "disconnect"; draw(); } }, "Disconnect…")) : "",
       h("p", { class: "small mute" }, "The API key and connection are set up on the Setup tab (steps 4 and 5)."));
   };
@@ -848,7 +848,7 @@ function mountSettings(panel) {
       draft.start_at_login && st.kinds.length > 1 ? h("div", { class: "field" }, h("span", { class: "strong small", id: "f_kind" }, "How to start"),
         h("div", {}, h("select", { "aria-labelledby": "f_kind", onchange: ev => set("startup_kind", st.kinds[ev.target.selectedIndex]) },
           ...st.kinds.map(k => h("option", { value: k, selected: draft.startup_kind === k }, k === "systemd" ? "As a background service, even when nobody is logged in" : "When I log in to my desktop"))))) : "",
-      h("p", { class: "small" }, "Status: ", h("strong", {}, status), st.state === "out_of_date" ? [" ", h("button", { class: "act", type: "button", disabled: busy, onclick: async () => { await run("/api/settings/fix-startup", {}, "Start-up entry fixed."); await load(); } }, "Fix")] : ""),
+      h("div", { class: "toolbar small" }, h("span", {}, "Status: ", h("strong", {}, status)), st.state === "out_of_date" ? h("button", { class: "act", type: "button", disabled: busy, onclick: async () => { await run("/api/settings/fix-startup", {}, "Start-up entry fixed."); await load(); } }, "Fix") : ""),
       st.path ? h("p", { class: "small mute" }, "Installed at ", h("span", { class: "path" }, st.path)) : "",
       h("p", { class: "small mute" }, "Settings, database, logs: ", h("span", { class: "path" }, st.data)),
       h("p", { class: "small mute" }, "FlickrSync is already running now, so turning this on doesn't open a second copy. Turning it off keeps FlickrSync running until you close it. If you move the FlickrSync folder, this shows Out of date with a Fix button."));

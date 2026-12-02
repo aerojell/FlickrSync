@@ -87,7 +87,7 @@ Each component has one look. Use it as written; do not make a second version.
 | **Link button** | No box: `--accent` underlined text (Edit tags, Full rescan). |
 | **Disabled** | Plain button with `--bg` fill, `--line` edge, `--mute` text, no shadow. |
 | **Toggle (How)** | A `--soft` track, radius 10, padding 4, holding radio labels; the chosen one is a white raised tile with ink text. |
-| **Chip (filter)** | Radius 999, plain; the selected chip is `--ink` fill with white text (Review, Skipped). |
+| **Chip (filter)** | Radius 999, plain, 40 high; the selected chip is `--ink` fill with white text (Review, Skipped). |
 | **Text box** | `--card`, 1 px `--field`, radius 8, padding 10 12, 44 high; the label above it is 13 / 500 and the hint below is 12 `--mute2`. |
 | **Pull-down menu** | A native menu for choosing one of several options (Settings): the text box look (`--card`, 1 px `--field`, radius 8, padding 10 12, 44 high) with the browser's arrow; the label above it is 13 / 500 and the hint is 12 `--mute2`. A stored value that is not in the list gets its own "(current)" entry, so the menu never shows a value that is not stored. |
 | **Notice** | A banner or inline note: radius 10, 1 px edge, `--warnbg` / `--warn` (attention), `--badbg` / `--bad` (error), `--revbg` / `--rev` (review), `--tint` / `--info` (information). |
@@ -96,6 +96,7 @@ Each component has one look. Use it as written; do not make a second version.
 | **Save card** | The last card on Settings, scrolling with the page, with its own title, the save status, **Discard changes** and **Save settings** (blue). While there are unsaved edits an **Unsaved changes** pill (warn) shows beside the page title. A confirmation that needs an answer (changing the Google Drive location) is a notice inside the card it belongs to, and the page scrolls to it. |
 
 Rules of thumb:
+- **Space around buttons:** buttons in a row sit in a flex group with a gap of 8 (rows) and 12 (columns), never a space character; a group of buttons sits at least 12 below the text above it and 12 away from text beside it (the card's gap, or a `.toolbar`); the card's own padding keeps them off its edge. Every `gap` and `margin` comes from 4, 8, 12, 16, 20, 24 (and 40, 48 for page-level space).
 - One blue button per card at most.
 - Status is shown by a pill or a dot, never by text colour alone.
 - Paths and file names use the mono font and wrap anywhere.

@@ -110,6 +110,20 @@ class NothingOffTheMenu(unittest.TestCase):
         used = set(v.strip() for v in re.findall(r"box-shadow:\s*([^;}]+)", rules_outside_tokens()))
         self.assertEqual(sorted(used - {"0 1px 2px var(--shadow)", "none"}), [], "DESIGN.md allows one shadow")
 
+    def test_gaps_and_margins_are_on_the_spacing_scale(self):
+        # DESIGN.md, Shape and space: 4, 8, 12, 16, 20, 24 (and 40, 48 for page-level space); 0 and 2 are free
+        scale = {0, 2, 4, 8, 12, 16, 20, 24, 40, 48}
+        places = [(rules_outside_tokens(), "stylesheet")] + [(s, "inline style") for s in inline_styles()]
+        for text, where in places:
+            for decl in re.finditer(r"(?<![\w-])(gap|margin(?:-[a-z]+)?)\s*:\s*([^;}]+)", text):
+                for v in re.findall(r"(?<![\w.-])(\d+)px", decl.group(2)):
+                    self.assertIn(int(v), scale, where + ": " + decl.group(0))
+
+    def test_buttons_are_never_separated_by_a_space_character(self):
+        # a bare " " between two buttons gives about 4 px; use a flex group (class "toolbar" or "btns") with a gap
+        bare = re.findall(r'(?:"\s+"|\[\s*"\s+")\s*,\s*h\("(?:button|a", \{ class: "btn)', HTML)
+        self.assertEqual(bare, [], "separate buttons with a gap, not a space")
+
     def test_every_variable_used_is_defined(self):
         light, _ = blocks()
         used = set(re.findall(r"var\((--[a-z0-9]+)\)", HTML))
