@@ -44,3 +44,5 @@ When building the real dashboard (`flickrsync/dashboard.html`), treat these as t
 **Folder picker with no screen (Linux, decision #129):** Setup step 1 and the Folders tab's note say there is no screen to show the folder window on, with no command to run and no Check again button. The boards show the `python3-tk` case only.
 
 **Setup step 3 on Linux (decision #130):** its own instructions (a sync tool the user provides), the box reads "The shared folder is kept on this computer", and the folder list says "kept on this computer". The boards show the Windows wording only.
+
+**Setup step 3 states not drawn (decision #137):** a **Change the Google Drive location?** notice (**Change location** / **Back**) when a different folder is chosen over a saved one, and "should be available offline" in the folder list until the box is ticked.

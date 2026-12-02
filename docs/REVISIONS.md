@@ -1532,3 +1532,15 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R213 · Dec 2 · README Setup screenshot
 **Request:** "step 3 works. please update the readme screenshot. then commit and push"
 **Result:** `docs/screenshots/setup.png` retaken from the first-computer board, matching its caption.
+
+## R214 · Dec 2 · First-computer board matches the app
+**Request:** "fix the board and review".
+**Result:** four instructions with the tick box under the third, as in the app; the extra spaces round **shared** are gone on both boards; README screenshot retaken.
+
+## R215 · Dec 2 · Code review of 9d-2: fixes
+**Request:** "fix the board and review", then "fix".
+**Result:** five findings fixed; decision #137.
+
+## R216 · Dec 2 · Documentation brought up to date
+**Request:** "update all documentation, commit then push".
+**Result:** `STATUS.md` and `PLAN.md` mark 9d-2 done and reviewed; committed and pushed.

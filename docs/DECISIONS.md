@@ -1015,3 +1015,10 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 **135. "Stored the right way" is now "Offline settings", with plainer text** (2 Dec 2026; R209). The messages are full sentences that say what to set and then to tick the box.
 
 **136. Create folders sits left of Test access** (2 Dec 2026; R211), in the order they are used.
+
+**137. Code review of 9d-2: all five findings fixed** (2 Dec 2026; R215).
+- Changing a saved Google Drive location on Setup is confirmed first, as on Settings (otherwise the old folder's claims and history would silently stop being read).
+- **Test access** starts using a shared folder that appeared after start-up.
+- A write error is shown with its reason.
+- The folder list says `shared` *should be* available offline until confirmed.
+- The path no longer switches back to *First computer* when the user chose *Adding another computer* and no heartbeats are found yet. This changes the earlier rule "none means First computer".

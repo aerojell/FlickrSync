@@ -276,14 +276,13 @@ def gather(*, data_dir: Path, settings: Any, login: Optional[config.Login], stat
 
 
 def choose_path(state: SetupState, other_computers: int) -> Tuple[str, Optional[str]]:
-    """After step 3: other computers' heartbeats mean *Adding another computer*, none mean *First computer*.
+    """After step 3: other computers' heartbeats mean *Adding another computer*. None mean *First computer*, unless
+    the user chose *Adding another computer*: Google Drive may simply not have brought their files over yet.
     Returns the path and a sentence to show when it differs from what was chosen (``None`` if it doesn't)."""
-    path = ANOTHER if other_computers > 0 else FIRST
+    path = ANOTHER if other_computers > 0 or state.path == ANOTHER else FIRST
     note = None
     if state.path is not None and state.path != path:
-        note = ("Other computers were found in the shared folder, so this is Adding another computer."
-                if path == ANOTHER else
-                "No other computer was found in the shared folder, so this is the First computer.")
+        note = "Other computers were found in the shared folder, so this is Adding another computer."
     state.path = path
     return path, note
 

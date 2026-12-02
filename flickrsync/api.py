@@ -245,6 +245,9 @@ def register(dash: server.Dashboard, services: Any) -> None:
             fn()
         except setuptab.SetupError as exc:
             return 400, {"error": str(exc)}
+        except OSError as exc:
+            return 400, {"error": f"FlickrSync couldn't write there: {exc.strerror or exc}. Check that Google Drive "
+                                  "is running and has room, then try again."}
         return 200, {"ok": True}
 
     def setup_drive_location(body: Any) -> Reply:

@@ -262,14 +262,28 @@ class Drive(TabData):
         self.call("POST", "/api/setup/path", {"path": "another"})
         self.assertIsNone(setuptab.page(self.svc, NOW)["drive"]["test"])
 
-    def test_with_no_other_computers_the_path_switches_back_to_first(self):
+    def test_with_no_other_computers_found_adding_another_is_kept(self):
         self.create()
         self.call("POST", "/api/setup/path", {"path": "another"})
         with mock.patch.object(setuptab, "_peers", return_value=[]):
             self.post("test")
         d = setuptab.page(self.svc, NOW)
-        self.assertEqual(d["path"], "first")
-        self.assertIn("First computer", d["drive"]["test"]["note"])
+        self.assertEqual(d["path"], "another")
+        others = [c for c in d["drive"]["test"]["checks"] if c["key"] == "others"][0]
+        self.assertEqual(others["state"], "warn")
+
+    def test_a_shared_folder_that_appears_later_is_used_at_once(self):
+        self.create()
+        self.svc.shared = None  # it wasn't there when FlickrSync last looked
+        self.post("test")
+        self.assertEqual(self.svc.shared, self.where / "FlickrSync" / "shared")
+
+    def test_a_write_error_says_why(self):
+        self.create()
+        with mock.patch.object(setuptab, "drive_test", side_effect=PermissionError(13, "Access is denied")):
+            status, body = self.post("test")
+        self.assertEqual(status, 400)
+        self.assertIn("Access is denied", body["error"])
 
     def test_the_linux_wording(self):
         self.create()

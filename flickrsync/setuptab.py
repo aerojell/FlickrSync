@@ -216,12 +216,21 @@ def _peers(services: Any, now: int) -> List[Any]:
     return list(services.peer_info)
 
 
+def _connect_shared(services: Any) -> None:
+    """Start using the shared folder if it appeared after FlickrSync last looked (Drive not mounted or still
+    syncing then); until it does, uploads stay paused."""
+    loc = services.settings.get("drive_location")
+    if services.shared is None and loc and (Path(loc) / setupcheck.FOLDER_NAME / setupcheck.SHARED_DIR).is_dir():
+        services.rewire()
+
+
 def drive_test(services: Any, now: int) -> Dict[str, Any]:
     """"Test access". Afterwards other computers' heartbeats settle which path this is."""
     state = services.setup
     loc = services.settings.get("drive_location")
     if not loc:
         raise SetupError("Choose the Google Drive location first.")
+    _connect_shared(services)
     peers = _peers(services, now)
     note = None
     shared = Path(loc) / setupcheck.FOLDER_NAME / setupcheck.SHARED_DIR
@@ -230,6 +239,7 @@ def drive_test(services: Any, now: int) -> Dict[str, Any]:
     result = setupcheck.run_drive_test(
         Path(loc), now, path=state.path or FIRST, peers=peers, me=services.me, my_nsid=services.nsid,
         echo_state="later", offline_ack=state.shared_offline_confirmed(loc))
+    _connect_shared(services)  # the test may just have made the folder
     state.drive_test = dict(result.to_json(), location=loc, note=note)
     state.save(Path(services.data))
     _forget_progress(services)

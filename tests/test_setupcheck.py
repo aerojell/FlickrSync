@@ -166,10 +166,10 @@ class PathTest(unittest.TestCase):
         st = SetupState(None)
         self.assertEqual(SC.choose_path(st, 1), (ANOTHER, None))  # nothing chosen yet: nothing to correct
 
-    def test_the_first_computer_note(self):
-        path, note = SC.choose_path(SetupState(ANOTHER), 0)
-        self.assertEqual(path, FIRST)
-        self.assertIn("First computer", note)
+    def test_adding_another_is_kept_when_none_are_found_yet(self):
+        st = SetupState(ANOTHER)
+        self.assertEqual(SC.choose_path(st, 0), (ANOTHER, None))
+        self.assertEqual(st.path, ANOTHER)
 
 
 # ------------------------------------------------------------------------------------------- HEIC
