@@ -57,7 +57,7 @@ Allowed sizes (px): 11, 12, 13, 15, 16, 18, 20, 24, 26, 34. The app name in the 
 
 - **Radius:** 4 (small chip), 8 (buttons, inputs, thumbnails), 10 (inner lists), 12 (cards), 999 (pills, tags, chips). Nothing else.
 - **Shadow:** one, `0 1px 2px var(--shadow)`, on white buttons and the selected toggle. Cards have none.
-- **Spacing:** 4, 8, 12, 16, 20, 24. Page gutter 24; gap between cards 20; card padding 20 (16 for a small card or tile); gap inside a card 12.
+- **Spacing:** 4, 8, 12, 16, 20, 24. Padding follows the same scale, except the three values written into the components below (status pill 2 10, tag chip 1 8, text box 10 12). Page gutter 24; gap between cards 20; card padding 20 (16 for a small card or tile); gap inside a card 12.
 - **Page width:** content is at most 1280 wide and centred.
 - **Touch size:** buttons and inputs are at least 44 high; the small variant is 32.
 
@@ -79,8 +79,8 @@ Each component has one look. Use it as written; do not make a second version.
 | **Summary tile** | A bordered tile (radius 12, padding 16): a coloured dot and label, a 24 / 600 number, a `--mute2` 13 caption. Six in a row on Overview. |
 | **Bordered list** | A list inside a card: 1 px `--line` edge, radius 10, rows divided by `--soft`. A row has an optional 22 px icon in `--mute`, a body, and buttons on the right. |
 | **Status pill** | Radius 999, 12 / 600, padding 2 10. Colours: good (green), warn (amber), bad (red), rev (purple), info (blue), neutral (`--track`). |
-| **Tag chip** | Radius 999, 13, `--track` fill. Added: `--goodbg` / `--good` bold. Removed: `--badbg` / `--bad`, struck through. |
-| **Button, plain** | `--card`, 1 px `--edge`, radius 8, 500 weight, the shadow; hover: `--tint` fill and `--accent` edge; pressed: flat. 44 high (32 small). |
+| **Tag chip** | Radius 999, 13, padding 1 8, `--track` fill. Added: `--goodbg` / `--good` bold. Removed: `--badbg` / `--bad`, struck through. |
+| **Button, plain** | `--card`, 1 px `--edge`, radius 8, 15 / 500 (also inside small text), padding 8 16, the shadow; hover: `--tint` fill and `--accent` edge; pressed: flat. 44 high (32 small). |
 | **Button, blue** | `--fill` fill and edge, white text, no shadow; hover: slightly brighter. One main action per card. |
 | **Button, outlined** | Plain with an `--accent` edge and `--info` text (Rescan); or a `--revedge` edge and `--rev` text (Open Review). |
 | **Button, same-file** | A plain button with a 16 px `--good` tick icon before the label (Review's "Same file, skip" and "Mark all as already on Flickr"). No other colour; the blue button stays the one main action. |

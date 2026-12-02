@@ -1436,3 +1436,7 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R191 · Dec 1 · Button spacing check against DESIGN.md
 **Request:** "could you check all the buttons and make sure every one has the necessary space around it as specified by design.md?" (then: resume after the push).
 **Result:** 45 button sites reviewed and 33 measured live; nine places fixed (Retry, folder picker note, Show more, Restore confirmation, Check now, Disconnect confirmation, start-up Fix, the toolbar and a few off-scale gaps); a spacing rule in `DESIGN.md`; two new tests (`tests/test_design.py`, 19 tests). Decision #118. **Screens changed in the app:** Overview, Folders, Review, Backups, Settings (spacing only).
+
+## R192 · Dec 1 · All elements checked against DESIGN.md
+**Request:** "please check all the elements in all the tabs against design.md. report back to me before making any changes", then "go" (chips stay at 40).
+**Result:** reported; then padding on the scale, buttons 15 px everywhere, list margin fixed, `DESIGN.md` padding rules, a padding test (`tests/test_design.py`, 20 tests). Decision #119. Screens changed in the app: all six built tabs (small padding shifts). Not done: the mockup's own paddings, and the states the demo data doesn't show.

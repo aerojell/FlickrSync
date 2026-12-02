@@ -119,6 +119,18 @@ class NothingOffTheMenu(unittest.TestCase):
                 for v in re.findall(r"(?<![\w.-])(\d+)px", decl.group(2)):
                     self.assertIn(int(v), scale, where + ": " + decl.group(0))
 
+    def test_padding_is_on_the_scale_except_the_listed_components(self):
+        # DESIGN.md, Shape and space: padding uses the scale; the pill (2 10), tag chip (1 8) and text box (10 12) are written in the components table
+        scale = {0, 2, 4, 8, 12, 16, 20, 24, 40, 48}
+        allowed_rules = {".pill", ".tag", "input[type=text], input[type=search], input[type=number], select"}
+        for rule in re.finditer(r"([^{}]+)\{([^}]*)\}", rules_outside_tokens()):
+            selector = " ".join(rule.group(1).split())
+            if selector in allowed_rules:
+                continue
+            for decl in re.finditer(r"(?<![\w-])padding(?:-[a-z]+)?\s*:\s*([^;]+)", rule.group(2)):
+                for v in re.findall(r"(?<![\w.-])(\d+)px", decl.group(1)):
+                    self.assertIn(int(v), scale, selector + ": " + decl.group(0))
+
     def test_buttons_are_never_separated_by_a_space_character(self):
         # a bare " " between two buttons gives about 4 px; use a flex group (class "toolbar" or "btns") with a gap
         bare = re.findall(r'(?:"\s+"|\[\s*"\s+")\s*,\s*h\("(?:button|a", \{ class: "btn)', HTML)
