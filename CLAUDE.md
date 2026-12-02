@@ -123,6 +123,7 @@ What each module does is in `docs/PLAN.md` → *Files*.
 - **Tests never call the real Flickr API.** Use the fake Flickr client.
 - Multi-computer behaviour is tested with simulated computers sharing a temp folder with random sync delays.
 - The safety allowlist test and the database size-budget tests must always pass.
+- **To look at the dashboard with data in every state,** run `python docs/mockup/drafts/run_busy_demo.py` (fake data in a temporary folder, never the real one, not connected to Flickr). Check a UI change there, in light and dark, before saying it is done; an empty demo hides bugs (the Folders list once went blank only while an Upload-once folder was uploading).
 
 ## Things to verify against the real services
 

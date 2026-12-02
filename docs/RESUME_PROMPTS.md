@@ -23,3 +23,7 @@ The log file is in the data folder: `%APPDATA%\FlickrSync\flickrsync.log` on Win
 ## Review the code for safety
 
 > Read CLAUDE.md's safety rules. Review the code for anything that could modify existing Flickr items, delete or change local photo files, write the database into the Google Drive folder, exceed the API budget, or run commands from dashboard input. Report findings ranked by severity, with file and line.
+
+## Look at the dashboard with data in every state
+
+> Run `python docs/mockup/drafts/run_busy_demo.py` and tell me the address it prints (it builds fake data in a temporary folder and never touches my real data). Then check [screen or change] in it, in light and dark, against docs/DESIGN.md, and report before changing anything.

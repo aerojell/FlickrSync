@@ -61,8 +61,7 @@
   button.act:active:not(:disabled), a.btn:active { box-shadow:none; transform:translateY(1px); }
   button.act.primary, button.primary { background:var(--fill); border-color:var(--fill); color:var(--onfill); box-shadow:none; font-weight:500; }
   button.act.primary:hover:not(:disabled) { background:var(--fill); border-color:var(--fill); filter:brightness(1.1); }
-  button.act:disabled, button:disabled { background:var(--bg); border-color:var(--line); color:var(--mute); box-shadow:none; cursor:default; }
-  button.act.primary:disabled { background:var(--fill); border-color:var(--fill); color:var(--onfill); opacity:.5; }
+  button:disabled { opacity:.5; cursor:default; }
   button.act.sm { min-height:32px; padding:4px 12px; font-size:12px; }
   button.act.rescan { border-color:var(--accent); color:var(--info); } button.act.openrev { border-color:var(--revedge); color:var(--rev); }
   button.same .ico { color:var(--good); }
@@ -78,7 +77,7 @@
   .reason { margin-bottom:12px; }
   .filepath { margin-bottom:8px; }
   details.fold { border:1px solid var(--line); border-radius:10px; padding:8px 16px; } details.fold ul { margin:12px 0; padding-left:20px; } details.fold summary { cursor:pointer; font-weight:600; min-height:28px; } details.fold[open] summary { margin-bottom:8px; }
-  .split { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; }
+  .split:empty { display:none; } .split { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; }
   .tiles { display:flex; flex-wrap:wrap; gap:12px; } .tiles .tile { flex:1 1 200px; }
   .tlabel { font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--mute2); } .tbig { font-size:24px; font-weight:600; line-height:1.2; font-family:"Space Grotesk", Inter, system-ui, sans-serif; } .okc { color:var(--good); font-weight:500; }
   .opts { display:flex; flex-wrap:wrap; gap:16px 40px; align-items:flex-start; } .opts .chips { margin:8px 0 0; } label.check { display:flex; align-items:flex-start; gap:12px; min-height:44px; cursor:pointer; max-width:360px; } label.check input { width:20px; height:20px; margin-top:2px; accent-color:var(--accent); }
@@ -432,14 +431,14 @@ function mountSkipped(panel) {
     chips.replaceChildren(h("button", { class: "chip", type: "button", "aria-pressed": String(!q.reason), onclick: () => { q.reason = 0; q.page = 1; load(); } }, "All \u00b7 " + n0(d.all)),
       ...d.reasons.map(r => h("button", { class: "chip", type: "button", "aria-pressed": String(q.reason === r.reason), onclick: () => { q.reason = r.reason; q.page = 1; load(); } }, r.text + " \u00b7 " + n0(r.count))));
     folder.replaceChildren(h("option", { value: 0 }, "All folders"), d.folders.map(f => h("option", { value: f.id, selected: f.id === q.folder }, f.path)));
-    body.replaceChildren(...d.rows.map(r => h("tr", {}, h("td", {}, h("div", { class: "strong" }, r.name), r.sub ? h("div", { class: "small mute2 path" }, r.sub) : ""), h("td", { class: "path mute2" }, r.folder), h("td", {}, pill(r.reason_text, rk(r.reason_text))), h("td", { class: "small" }, r.detail),
-      h("td", {}, r.url ? h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View") : "\u2014"), h("td", { class: "small" }, when(r.t)))));
+    body.replaceChildren(...d.rows.map(r => h("tr", {}, h("td", {}, h("div", { class: "strong" }, r.name), h("div", { class: "small mute2 path" }, r.folder), r.sub ? h("div", { class: "small mute2 path" }, r.sub) : ""), h("td", {}, pill(r.reason_text, rk(r.reason_text))), h("td", { class: "small" }, r.detail),
+      h("td", {}, r.url ? h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View") : "\u2014"), h("td", { class: "small", style: "white-space:nowrap" }, when(r.t)))));
     const from = d.total ? (q.page - 1) * d.page_size + 1 : 0, to = Math.min(d.total, q.page * d.page_size);
     info.textContent = d.capped ? "Paging stops after " + n0(d.max_rows) + " entries. Narrow the filter, search, or download the CSV to see the rest." : d.total ? "Showing " + n0(from) + "\u2013" + n0(to) + " of " + n0(d.total) : "Nothing skipped matches.";
     const last = Math.min(Math.ceil(d.total / d.page_size), Math.ceil(d.max_rows / d.page_size));
-    pager.replaceChildren(h("button", { class: "act", type: "button", disabled: q.page <= 1, onclick: () => { q.page--; load(); } }, "Previous"),
+    pager.replaceChildren(...(last <= 1 ? [] : [h("button", { class: "act", type: "button", disabled: q.page <= 1, onclick: () => { q.page--; load(); } }, "Previous"),
       h("span", { class: "small mute2" }, "Page " + q.page + (last ? " of " + n0(last) : "")),
-      h("button", { class: "act", type: "button", disabled: q.page >= last, onclick: () => { q.page++; load(); } }, "Next"));
+      h("button", { class: "act", type: "button", disabled: q.page >= last, onclick: () => { q.page++; load(); } }, "Next")]));
   }
   search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { q.q = search.value.trim(); q.page = 1; load(); }, 300); };
   folder.onchange = () => { q.folder = Number(folder.value); q.page = 1; load(); };
@@ -448,7 +447,7 @@ function mountSkipped(panel) {
     chips,
     h("div", { class: "addtop" }, h("div", { class: "fld", style: "flex:1 1 360px" }, h("label", { for: "skSearch" }, "Search by file name or folder"), search), h("div", { class: "fld" }, h("label", { for: "skFolder" }, "Folder"), folder)),
     info,
-    h("div", { class: "card tcard" }, h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["File", "Folder", "Reason", "Detail", "On Flickr", "When"].map(x => h("th", {}, x)))), body))),
+    h("div", { class: "card tcard" }, h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["File", "Reason", "Detail", "On Flickr", "When"].map(x => h("th", {}, x)))), body))),
     pager));
   load();
   return () => {};

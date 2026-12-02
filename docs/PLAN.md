@@ -647,7 +647,7 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 - Other files (documents, sidecars like `.AAE`/`.XMP`, system files) are not logged; they aren't photos or videos.
 - Files Flickr rejects during upload are **Problems**, not skips. They have their own list with Retry.
 
-**On the dashboard:** a **Skipped** tab with counts per reason, a reason filter, a path search, and a **Download CSV** button that exports the full log. Cells that start like a spreadsheet formula (`=`, `+`, `-`, `@`) are prefixed with `'`. A download that stops with an error, or runs over 10 minutes, ends with an "EXPORT INCOMPLETE" line.
+**On the dashboard:** a **Skipped** tab with counts per reason, a reason filter, a path search, and a **Download CSV** button that exports the full log. The table has one **File** column (the name, with its folder and subfolder under it, so a long path never squeezes the other columns), then Reason, Detail, On Flickr and When (kept on one line). **Previous / Next** and "Page n of m" appear only when the log has more than one page. Cells that start like a spreadsheet formula (`=`, `+`, `-`, `@`) are prefixed with `'`. A download that stops with an error, or runs over 10 minutes, ends with an "EXPORT INCOMPLETE" line.
 
 ## HEIC conversion
 

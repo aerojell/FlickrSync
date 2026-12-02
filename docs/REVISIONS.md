@@ -1452,3 +1452,11 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R193 · Dec 1 · Mockup padding on the scale, busy demo, Folders blank-list bug
 **Request:** "for item 1, could you show me fix 2 ... for item 2, go with option A and for item 3, please seed with busy demo".
 **Result:** Fix 2 shown on a comparison page (undecided); mockup paddings brought onto `DESIGN.md`'s scale (ten boards) and the canvas republished; `docs/mockup/drafts/seed_busy.py` added and every tab measured and screenshotted in light and dark with it; found and fixed the Folders list going blank for an uploading Upload-once folder (`bar` shadowed); renamed two other shadowing names; `tests/test_design.py` has 21 tests. Decision #120.
+
+## R194 · Dec 1 · Disabled buttons at half strength, Skipped pager and File column, one-command busy demo
+**Request:** "apply fix 2 and hide the pager on single page and update all documentation. please look into the folder column issue. could you also please explain better how to run the busy demo so i could look at it? any other decisions i have to make?"
+**Result:** Fix 2 in the mockup, `DESIGN.md` and the app; the pager hides on a single page; the Skipped table has one File column (name, folder, subfolder) and a one-line When; `docs/mockup/drafts/run_busy_demo.py` added. Decision #121. Screens changed: Skipped (table and pager), and every disabled button (Folders Rescan, Settings Discard and Save, Review and Backups buttons while busy); mockup: Skipped, Folders, Setup, SetupFirst, Style guide.
+
+## R195 · Dec 1 · All documentation brought up to date
+**Request:** "update all documentation".
+**Result:** the README screenshots (`docs/screenshots/`, all seven) redrawn from the current mockup (padding and half-strength disabled buttons); `CLAUDE.md` Testing says how to look at every state (the busy demo); `DESIGN.md` Table row says long paths go under the name; `RESUME_PROMPTS.md` has a "look at the dashboard with data in every state" prompt; the drafts README lists `render-mockup.js`; `render-mockup.js` is saved in `docs/mockup/drafts/`.

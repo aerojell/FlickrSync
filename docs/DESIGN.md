@@ -85,14 +85,14 @@ Each component has one look. Use it as written; do not make a second version.
 | **Button, outlined** | Plain with an `--accent` edge and `--info` text (Rescan); or a `--revedge` edge and `--rev` text (Open Review). |
 | **Button, same-file** | A plain button with a 16 px `--good` tick icon before the label (Review's "Same file, skip" and "Mark all as already on Flickr"). No other colour; the blue button stays the one main action. |
 | **Link button** | No box: `--accent` underlined text (Edit tags, Full rescan). |
-| **Disabled** | Plain button with `--bg` fill, `--line` edge, `--mute` text, no shadow. |
+| **Disabled** | Any button (plain, blue or outlined) at half strength: its own fill, edge, text and shadow, with `opacity: .5`, no hover, arrow cursor. It is never recoloured to grey, so a disabled button is still recognisably the same button. |
 | **Toggle (How)** | A `--soft` track, radius 10, padding 4, holding radio labels; the chosen one is a white raised tile with ink text. |
 | **Chip (filter)** | Radius 999, plain, 40 high; the selected chip is `--ink` fill with white text (Review, Skipped). |
 | **Text box** | `--card`, 1 px `--field`, radius 8, padding 10 12, 44 high; the label above it is 13 / 500 and the hint below is 12 `--mute2`. |
 | **Pull-down menu** | A native menu for choosing one of several options (Settings): the text box look (`--card`, 1 px `--field`, radius 8, padding 10 12, 44 high) with the browser's arrow; the label above it is 13 / 500 and the hint is 12 `--mute2`. A stored value that is not in the list gets its own "(current)" entry, so the menu never shows a value that is not stored. |
 | **Notice** | A banner or inline note: radius 10, 1 px edge, `--warnbg` / `--warn` (attention), `--badbg` / `--bad` (error), `--revbg` / `--rev` (review), `--tint` / `--info` (information). |
 | **Progress bar** | 6 high, radius 999, `--track` track, `--accent` fill, max 420 wide. |
-| **Table** | Header in `--mute2` 12 / 600; rows divided by `--soft`; numbers right-aligned with tabular figures; inside a card, scrolling sideways when narrow. |
+| **Table** | Header in `--mute2` 12 / 600; rows divided by `--soft`; numbers right-aligned with tabular figures; inside a card, scrolling sideways when narrow. A path or other long text goes under the item's name in its first column, never in its own narrow column; a time stays on one line. |
 | **Save card** | The last card on Settings, scrolling with the page, with its own title, the save status, **Discard changes** and **Save settings** (blue). While there are unsaved edits an **Unsaved changes** pill (warn) shows beside the page title. A confirmation that needs an answer (changing the Google Drive location) is a notice inside the card it belongs to, and the page scrolls to it. |
 
 Rules of thumb:
