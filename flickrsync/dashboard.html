@@ -183,7 +183,8 @@ const sec = name => state.sections[name];
 function pill(text, kind) { return h("span", { class: "pill " + (kind || "") }, text); }
 const ICONS = { stack: '<path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5"/>', folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', check: '<path d="m5 12 5 5 9-10"/>', shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>', download: '<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>' };
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>', download: '<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>',
+  drive: '<rect x="2" y="13" width="20" height="7" rx="2"/><path d="M6 17h.01"/><path d="M2 13l3.5-8h13L22 13"/>' };
 function icon(name, size) {   // fixed drawings only, never data
   const e = h("span", { class: "ico", "aria-hidden": "true" });
   e.innerHTML = '<svg width="' + (size || 22) + '" height="' + (size || 22) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + "</svg>";
@@ -391,8 +392,7 @@ function mountFolders(panel) {
     const rowOf = f => {
       const [txt, kind] = FSTATE[f.state] || [f.state, ""];
       const once = f.mode === "once";
-      const icon = once ? '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>' : '<rect x="2" y="13" width="20" height="7" rx="2"></rect><path d="M6 17h.01"></path><path d="M2 13l3.5-8h13L22 13"></path>';
-      const ico = h("span", { class: "ico", "aria-hidden": "true" }); ico.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + icon + "</svg>";
+      const ico = icon(once ? "folder" : "drive");
       return h("div", { class: "item" }, ico, h("div", { class: "ibody" }, h("div", { class: "iline" }, h("b", { class: "path", style: "font-family:inherit;font-size:15px" }, f.path), pill(txt + (once && f.state === "uploading" ? " \u00b7 " + Math.round(f.percent) + "%" : ""), kind)),
         once && f.state === "uploading" ? bar(f.percent) : "",
         h("div", { class: "small" + (once ? "" : " mute") }, detail(f)),
@@ -706,8 +706,12 @@ function mountSettings(panel) {
   const set = (k, v) => { draft[k] = v; errText = ""; saved = ""; drawBar(); };
   const tag = k => pill(data.scopes[k] === "shared" ? "Shared" : "This computer", data.scopes[k] === "shared" ? "info" : "");
   const labelOf = (text, k, hint) => h("div", { class: "fieldhead" }, h("span", { class: "strong small", id: "f_" + k }, text), " ", tag(k), hint ? h("div", { class: "small mute" }, hint) : "");
-  const chips = (k, options) => h("select", { "aria-labelledby": "f_" + k, onchange: ev => set(k, options[ev.target.selectedIndex][0]) },   // a pull-down menu (the name is kept from the old button groups)
-    ...options.map(([v, text]) => h("option", { value: String(v), selected: draft[k] === v }, text)));
+  const pulldown = (k, options) => {   // a menu; a stored value that is not in the list gets its own entry so the menu never shows something else
+    const same = (x, y) => String(x) === String(y);
+    const opts = options.some(([v]) => same(v, draft[k])) ? options : [[draft[k], String(draft[k]) + " (current)"], ...options];
+    return h("select", { "aria-labelledby": "f_" + k, onchange: ev => set(k, opts[ev.target.selectedIndex][0]) },
+      ...opts.map(([v, text]) => h("option", { value: String(v), selected: same(draft[k], v) }, text)));
+  };
   const number = (k, text, hint, unit) => { const [lo, hi] = data.ranges[k] || []; return h("div", { class: "field" }, labelOf(text, k, hint),
     h("div", {}, h("input", { type: "number", class: "num", "aria-labelledby": "f_" + k, min: lo, max: hi, value: String(draft[k]), oninput: ev => set(k, ev.target.value === "" ? null : Number(ev.target.value)) }), unit ? " " + unit : "")); };
   const check = (k, text, hint, onoff) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!draft[k], onchange: ev => { set(k, ev.target.checked); if (k === "start_at_login") draw(); } }),
@@ -762,19 +766,19 @@ function mountSettings(panel) {
       h("p", { class: "small mute" }, "The API key and connection are set up on the Setup tab (steps 4 and 5)."));
   };
   const uploadsCard = () => h("div", { class: "card" }, h("h2", {}, "New uploads"),
-    h("div", { class: "field" }, labelOf("Who can see them", "privacy", "Applies to future uploads only."), chips("privacy", PRIVACY)),
-    h("div", { class: "field" }, labelOf("Upload order", "upload_order"), chips("upload_order", [["oldest", "Oldest first"], ["newest", "Newest first"]])),
+    h("div", { class: "field" }, labelOf("Who can see them", "privacy", "Applies to future uploads only."), pulldown("privacy", PRIVACY)),
+    h("div", { class: "field" }, labelOf("Upload order", "upload_order"), pulldown("upload_order", [["oldest", "Oldest first"], ["newest", "Newest first"]])),
     number("speed_cap_kbs", "Upload speed limit (KB/s)", "0 = no limit.", "KB/s"),
     h("div", { class: "small mute" }, "HEIC: converted to JPEG on upload · ", data.heic === "ready" ? "HEIC support installed ✓" : data.heic === "restart" ? "HEIC support installed; restart FlickrSync to use it" : "HEIC support not installed (Setup, step 2)"),
     check("strip_people", "Remove people tags from uploads", "Names and face areas stored inside a photo (by Lightroom, digiKam, Windows Photos, your photo app…) are removed from the copy sent to Flickr. Your files aren't changed."),
     h("div", { class: "field" }, labelOf("Uploads at the same time", "parallel", "Automatic starts at 2 and adds a third or fourth only while it makes uploads faster and there's room in your connection and API allowance. It drops back for large videos, the speed limit, errors or Flickr asking to slow down, and stays at 2 or fewer for files on external hard drives."),
-      chips("parallel", [["auto", "Automatic (up to 4)"], [1, "1"], [2, "2"], [3, "3"], [4, "4"]])));
+      pulldown("parallel", [["auto", "Automatic (up to 4)"], [1, "1"], [2, "2"], [3, "3"], [4, "4"]])));
   const scanCard = () => h("div", { class: "card" }, h("h2", {}, "Scanning and duplicates"),
     number("scan_min", "Rescan folders every (minutes)", "Quick rescan of changed folders. A full rescan runs every 6 hours and whenever a drive is plugged in.", "minutes"),
     h("div", { class: "field" }, labelOf("Rescan external drives every", "external_rescan_min", "Drives are checked every 15 seconds, so plugging one in still starts a scan right away. Use Scan now to pick up new files sooner."),
-      chips("external_rescan_min", [[360, "6 hours (lets drives sleep)"], [15, "15 minutes"]])),
+      pulldown("external_rescan_min", [[360, "6 hours (lets drives sleep)"], [15, "15 minutes"]])),
     number("reread_days", "Re-read whole Flickr library every (days)", "New items are picked up every rescan. A full re-read notices deletions.", "days"),
-    h("div", { class: "field" }, labelOf("Uncertain matches", "uncertain", "Either way they are never uploaded automatically."), chips("uncertain", [["review", "Hold for Review"], ["skip", "Skip as a possible match"]])));
+    h("div", { class: "field" }, labelOf("Uncertain matches", "uncertain", "Either way they are never uploaded automatically."), pulldown("uncertain", [["review", "Hold for Review"], ["skip", "Skip as a possible match"]])));
   const treeRow = (name, ok, text) => h("div", { class: "small path" }, (ok ? "✓ " : "– ") + name + "\\", h("span", { class: "mute" }, " " + text));
   const driveCard = () => {
     const dr = data.drive;

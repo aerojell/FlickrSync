@@ -89,6 +89,7 @@ Each component has one look. Use it as written; do not make a second version.
 | **Toggle (How)** | A `--soft` track, radius 10, padding 4, holding radio labels; the chosen one is a white raised tile with ink text. |
 | **Chip (filter)** | Radius 999, plain; the selected chip is `--ink` fill with white text (Review, Skipped). |
 | **Text box** | `--card`, 1 px `--field`, radius 8, padding 10 12, 44 high; the label above it is 13 / 500 and the hint below is 12 `--mute2`. |
+| **Pull-down menu** | A native menu for choosing one of several options (Settings): the text box look (`--card`, 1 px `--field`, radius 8, padding 10 12, 44 high) with the browser's arrow; the label above it is 13 / 500 and the hint is 12 `--mute2`. A stored value that is not in the list gets its own "(current)" entry, so the menu never shows a value that is not stored. |
 | **Notice** | A banner or inline note: radius 10, 1 px edge, `--warnbg` / `--warn` (attention), `--badbg` / `--bad` (error), `--revbg` / `--rev` (review), `--tint` / `--info` (information). |
 | **Progress bar** | 6 high, radius 999, `--track` track, `--accent` fill, max 420 wide. |
 | **Table** | Header in `--mute2` 12 / 600; rows divided by `--soft`; numbers right-aligned with tabular figures; inside a card, scrolling sideways when narrow. |

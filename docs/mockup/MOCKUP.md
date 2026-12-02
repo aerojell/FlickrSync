@@ -1,6 +1,6 @@
 # Dashboard mockup
 
-Live canvas, nine artboards, private to you (open it while signed in to Claude): https://claude.ai/artifact/KaQJakKfK2kR4XeTwUF3z3
+Live canvas, ten artboards (the Style guide is one), private to you (open it while signed in to Claude): https://claude.ai/artifact/KaQJakKfK2kR4XeTwUF3z3
 
 An older public copy at https://claude.ai/artifact/Dcp9E4kurLQu9BnDsjqbWU is no longer updated.
 

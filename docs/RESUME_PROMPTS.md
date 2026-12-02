@@ -18,7 +18,7 @@ The log file is in the data folder: `%APPDATA%\FlickrSync\flickrsync.log` on Win
 
 ## Change the dashboard design
 
-> Read docs/mockup/MOCKUP.md. Recreate the dashboard mockup on a design canvas from the .dc.html files in docs/mockup/, then change [screen] to [describe]. Keep PLAN.md's Dashboard section in step.
+> Read docs/DESIGN.md and docs/mockup/MOCKUP.md. Recreate the dashboard mockup on a design canvas from the .dc.html files in docs/mockup/, then change [screen] to [describe]. The change goes in the mockup (and its Style guide screen if it is a new colour or component) and in DESIGN.md first; build it in the app only after I approve. Keep PLAN.md's Dashboard section in step.
 
 ## Review the code for safety
 

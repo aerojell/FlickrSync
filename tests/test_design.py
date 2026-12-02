@@ -14,7 +14,6 @@ HTML = (ROOT / "flickrsync" / "dashboard.html").read_text(encoding="utf-8")
 CSS = re.search(r"<style>(.*?)</style>", HTML, re.S).group(1)
 
 ALLOWED_RADIUS = {"0", "4px", "8px", "10px", "12px", "999px"}
-ALLOWED_SPACING = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 34, 40, 44, 48}   # px; DESIGN.md's scale plus the few in-between values the approved screens use
 
 
 def design_tokens():
@@ -38,6 +37,11 @@ def blocks():
     dark = re.search(r"@media \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{(.*?)\}\s*\}", CSS, re.S).group(1)
     pick = lambda text: dict(re.findall(r"(--[a-z0-9]+)\s*:\s*([^;]+);", text))
     return pick(light), pick(dark)
+
+
+def inline_styles():
+    """Every inline style string: style: "..." in the page script and style="..." in the markup."""
+    return re.findall(r'style: "([^"]*)"', HTML) + re.findall(r'style="([^"]*)"', HTML)
 
 
 def norm(v):
@@ -80,15 +84,23 @@ class NothingOffTheMenu(unittest.TestCase):
         self.assertEqual(re.findall(r"#[0-9A-Fa-f]{3,8}\b", body), [], "use a variable from DESIGN.md, not a colour")
         self.assertEqual(re.findall(r"\brgba?\(", body), [], "use a variable from DESIGN.md, not a colour")
 
-    def test_no_colour_literal_in_the_page_script_styles(self):
-        script = HTML[HTML.index("<script>"):]
-        for style in re.findall(r'style: "([^"]*)"', script) + re.findall(r'style="([^"]*)"', HTML[:HTML.index("<script>")]):
+    def test_no_colour_literal_in_inline_styles(self):
+        for style in inline_styles():
             self.assertIsNone(re.search(r"#[0-9A-Fa-f]{3,8}\b|rgba?\(", style), style)
+
+    def test_inline_styles_keep_to_the_design(self):
+        for style in inline_styles():
+            self.assertIsNone(re.search(r"font-size:\s*[\d.]+(?:em|rem|%)", style), "use px sizes from DESIGN.md: " + style)
+            for r in re.findall(r"border-radius:\s*([^;]+)", style):
+                self.assertIn(r.strip(), ALLOWED_RADIUS, style)
+            for sh in re.findall(r"box-shadow:\s*([^;]+)", style):
+                self.assertIn(sh.strip(), {"0 1px 2px var(--shadow)", "none"}, style)
 
     def test_font_sizes_are_from_the_list(self):
         allowed = set(int(x) for x in re.search(r"Allowed sizes \(px\): ([\d, ]+)\.", DESIGN).group(1).replace(" ", "").split(",") if x)
         used = set(float(x) for x in re.findall(r"font-size:\s*([\d.]+)px", HTML))
         self.assertEqual(sorted(used - allowed), [], "font size not in DESIGN.md")
+        self.assertEqual(re.findall(r"font-size:\s*[\d.]+(?:em|rem|%)", HTML), [], "DESIGN.md sizes are in px")
 
     def test_radii_are_from_the_list(self):
         used = set(v.strip() for m in re.findall(r"border-radius:\s*([^;}]+)", rules_outside_tokens()) for v in [m])
@@ -114,13 +126,15 @@ class Structure(unittest.TestCase):
         self.assertIn("max-width:1280px", re.sub(r"\s+", "", CSS))
 
     def test_every_tab_starts_with_a_page_title(self):
-        script = HTML[HTML.index("<script>"):]
-        # DESIGN.md, Page structure: a page title outside any card. Each built tab calls pageHead or draws its own h1.
+        # DESIGN.md, Page structure: a page title outside any card. Each built tab calls pageHead(...) or draws its own h("h1", ...).
         # (Overview is the one exception: it opens with the Flickr library card.)
+        script = HTML[HTML.index("<script>"):]
         for name in ("mountFolders", "mountSkipped", "mountReview", "mountBackups", "mountSettings"):
-            body = script[script.index("function " + name):]
-            body = body[:body.index("\nfunction ", 10)] if "\nfunction " in body[10:] else body
-            self.assertTrue('h1' in body or "pageHead(" in body, name + " has no page title")
+            start = script.index("\nfunction " + name + "(")
+            end = re.search(r"\n(?:function|const|let) ", script[start + 1:])
+            body = script[start:start + 1 + end.start()] if end else script[start:]
+            self.assertGreater(len(body), 200, name + ": could not find the function body")
+            self.assertTrue(re.search(r'pageHead\(|h\("h1"', body), name + " has no page title")
 
     def test_buttons_are_at_least_44_high(self):
         self.assertIn("min-height:44px", re.sub(r"\s+", "", CSS))
