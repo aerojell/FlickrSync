@@ -100,7 +100,7 @@
   .tag { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--track); font-size:13px; }
   .tag.add { background:var(--goodbg); color:var(--good); font-weight:700; } .tag.gone { background:var(--badbg); color:var(--bad); text-decoration:line-through; }
   .news { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:12px; } .editrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:4px; }
-  .savebar { position:sticky; bottom:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; box-shadow:0 1px 2px var(--shadow); }
+  .savebar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; box-shadow:0 1px 2px var(--shadow); }
   .savebar .grow { flex:1; min-width:240px; } .field { margin:0 0 16px; } .fieldhead { margin:0 0 4px; } input.num { width:140px; } input.wide { width:100%; max-width:520px; } .tree { margin:8px 0 12px; display:flex; flex-direction:column; gap:2px; }
   .stack { display:flex; height:12px; border-radius:999px; overflow:hidden; background:var(--track); }
   .stack i { display:block; height:100%; } .stack .other { background:var(--mute); } .stack .mine { background:var(--accent); } .stack .free { background:var(--goodbg); }
@@ -675,7 +675,7 @@ function mountBackups(panel) {
       h("div", { class: "card" }, h("h2", {}, "Recovery"),
         line(h("strong", {}, "Last start-up check "), rc.pending.length ? "Recovering from a backup\u2026" : "\u2713 Databases and settings healthy", rc.checked_t ? " \u00b7 " + when(rc.checked_t) : ""),
         rc.banner || rc.notes.length ? h("div", { class: "small", style: "margin-top:8px" }, h("strong", {}, "Automatic recoveries"), rc.banner ? h("div", {}, rc.banner) : "", ...rc.notes.map(n => h("div", {}, n)),
-          h("div", {}, h("button", { class: "act", type: "button", onclick: () => run("/api/backups/dismiss-recovery") }, "Dismiss"))) : h("div", { class: "small mute", style: "margin-top:8px" }, "Automatic recoveries: none needed so far. If one happens, it is listed here with what was restored and replayed."),
+          h("div", { style: "margin-top:12px" }, h("button", { class: "act", type: "button", onclick: () => run("/api/backups/dismiss-recovery") }, "Dismiss"))) : h("div", { class: "small mute", style: "margin-top:8px" }, "Automatic recoveries: none needed so far. If one happens, it is listed here with what was restored and replayed."),
         h("p", { class: "small mute" }, "Rebuilding this computer? On the new install, Setup offers \u201cRestore this computer from a backup\u201d, including from the Google Drive copy.")));
   };
   load();
@@ -691,7 +691,8 @@ function mountSettings(panel) {
   const msg = h("div", { class: "small" });
   const body = h("div", { class: "page" });
   const bar = h("div", { class: "savebar" });
-  panel.append(body);   // the save card sits inside the left column (draw), so it is as wide as the other cards
+  const pending = pill("Unsaved changes", "warn"); pending.hidden = true;   // beside the page title while there are edits
+  panel.append(body);   // the save card is the last card in the left column (draw), as wide as the others
   let data = null, base = null, draft = null, loadedAt = 0, busy = false, saved = "", errText = "", confirming = null, notes = [];
   const clone = o => JSON.parse(JSON.stringify(o));
   const dirty = () => !!draft && JSON.stringify(draft) !== JSON.stringify(base);
@@ -730,6 +731,7 @@ function mountSettings(panel) {
     if (draft.start_at_login && draft.startup_kind !== base.startup_kind) values.start_at_login = true;
     const r = await run("/api/settings/save", { values, startup_kind: draft.start_at_login ? draft.startup_kind : null });
     confirming = null;
+    if (!(r && r.ok)) draw();
     if (r && r.ok) {
       notes = r.body.problems || [];
       await load();
@@ -737,21 +739,20 @@ function mountSettings(panel) {
     }
   };
   const doSave = () => {
-    if (draft.drive_location !== base.drive_location && base.drive_location) { confirming = "location"; drawBar(); } else save();
+    if (draft.drive_location !== base.drive_location && base.drive_location) {
+      confirming = "location"; draw();
+      requestAnimationFrame(() => { const e = document.getElementById("locationAsk"); if (e) e.scrollIntoView({ block: "center", behavior: "smooth" }); });
+    } else save();
   };
   function drawBar() {
     const d = dirty();
-    const ask = confirming === "location";
+    pending.hidden = !d;
     bar.replaceChildren(
       h("h2", { style: "flex-basis:100%; margin:0" }, "Save settings"),
-      ask ? h("div", { class: "grow" }, h("strong", {}, "Change the Google Drive location?"), " FlickrSync will use the FlickrSync folder at ", h("span", { class: "path" }, draft.drive_location),
-        " from now on (and make it there if it isn't). Uploads pause on this computer until the new folder is reachable. Nothing is moved or deleted in the old place.")
-      : h("div", { class: "grow small" }, errText ? h("span", { class: "err" }, errText) : saved ? h("span", { class: "okc" }, saved) : d ? h("strong", {}, "You have unsaved changes") : h("span", { class: "mute" }, "No unsaved changes"),
+      h("div", { class: "grow small" }, errText ? h("span", { class: "err" }, errText) : saved ? h("span", { class: "okc" }, saved) : d ? h("strong", {}, "You have unsaved changes") : h("span", { class: "mute" }, "No unsaved changes"),
         notes.length ? h("div", { class: "err" }, notes.join(" ")) : ""),
-      ask ? h("button", { class: "act primary", type: "button", disabled: busy, onclick: save }, "Change location and save") : "",
-      ask ? h("button", { class: "act", type: "button", onclick: () => { confirming = null; drawBar(); } }, "Back") : "",
-      ask ? "" : h("button", { class: "act", type: "button", disabled: !d || busy, onclick: () => { draft = clone(base); errText = ""; draw(); } }, "Discard changes"),
-      ask ? "" : h("button", { class: "act primary", type: "button", disabled: !d || busy, onclick: doSave }, "Save settings"));
+      h("button", { class: "act", type: "button", disabled: !d || busy, onclick: () => { draft = clone(base); errText = ""; confirming = null; draw(); } }, "Discard changes"),
+      h("button", { class: "act primary", type: "button", disabled: !d || busy, onclick: doSave }, "Save settings"));
   }
   const accountCard = () => {
     const a = data.account;
@@ -796,6 +797,9 @@ function mountSettings(panel) {
         dr.duplicate_name ? h("div", { class: "small err" }, "Another computer has the same name. Pick a different one.") : ""),
       number("claim_wait_min", "Claim wait before upload (minutes)", "Gives Google Drive time to tell the other computer.", "minutes"),
       h("div", { class: "field" }, labelOf("Google Drive location", "drive_location", "FlickrSync keeps everything in its own FlickrSync folder here. The drive letter or path can differ per computer."), h("div", { class: "toolbar" }, shown, browse)),
+      confirming === "location" ? h("div", { class: "banner warn", id: "locationAsk", role: "alert", style: "margin:0" }, h("p", { style: "margin:0 0 8px" }, h("strong", {}, "Change the Google Drive location?"), " FlickrSync will use the FlickrSync folder at ", h("span", { class: "path" }, draft.drive_location),
+        " from now on (and make it there if it isn't). Uploads pause on this computer until the new folder is reachable. Nothing is moved or deleted in the old place."),
+        h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: busy, onclick: save }, "Change location and save"), h("button", { class: "act", type: "button", onclick: () => { confirming = null; draw(); } }, "Back"))) : "",
       dr.folder ? h("div", { class: "tree" }, h("div", { class: "small path" }, dr.folder + "\\", h("span", { class: "mute" }, "  in use")),
         ...["shared", "backups", "export", "drive-index"].map(s => treeRow(s, dr.subfolders[s], notes[s])),
         h("div", { class: "small " + (dr.reachable ? "okc" : "err") }, dr.reachable ? "✓ Reachable" + (dr.others.length ? " · " + dr.others.length + " other computer" + (dr.others.length === 1 ? "" : "s") + " (" + dr.others.join(", ") + "), last heard from " + ago(dr.seen_t) : " · no other computers yet") : "The shared folder can't be reached, so uploads are paused on this computer until it is.")) : h("p", { class: "small mute" }, "No Google Drive location is set yet. Browse to choose one, or set it up on the Setup tab."),
@@ -855,7 +859,7 @@ function mountSettings(panel) {
   function draw() {
     body.replaceChildren(
       data.problems.length ? h("div", { class: "banner warn" }, data.problems.join(" ")) : "",
-      pageHead("Settings"),
+      h("div", { class: "iline", style: "gap:12px" }, h("h1", {}, "Settings"), pending),
       h("div", { class: "set2" },
         h("div", { class: "page" }, accountCard(), uploadsCard(), scanCard(), driveCard(), appsCard(), packageCard(),
           h("div", { class: "card" }, h("h2", {}, "Backups"), h("p", { class: "small mute2" }, "Backup schedule, restore and database size are on their own tab."), h("div", {}, h("button", { class: "act", type: "button", onclick: () => setTab("Backups") }, "Open Backups"))),

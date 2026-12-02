@@ -44,7 +44,10 @@ a{color:#1F5BD8}a:hover{color:#163F99}
 <main style="max-width: 1280px; margin: 0 auto; padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
 
   <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
-    <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600">Settings</h1>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+      <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600">Settings</h1>
+      <span style="display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #FFF4E0; color: #7A4A00">Unsaved changes</span>
+    </div>
 
     <section aria-labelledby="acct" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
       <h2 id="acct" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Flickr account</h2>
@@ -155,6 +158,13 @@ a{color:#1F5BD8}a:hover{color:#163F99}
             <span style="font-weight: 600; word-break: break-all">G:\My Drive\Apps</span>
           </div>
           <span style="color: #5B6472; font-size: 12px">FlickrSync keeps everything in its own FlickrSync folder here. The drive letter or path can differ per computer.</span>
+        </div>
+      </div>
+      <div role="alert" style="display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; border-radius: 10px; border: 1px solid #7A4A00; background: #FFF4E0; color: #7A4A00; font-size: 13px">
+        <span><strong>Change the Google Drive location?</strong> FlickrSync will use the FlickrSync folder at <span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">H:\My Drive\Apps</span> from now on (and make it there if it isn't). Uploads pause on this computer until the new folder is reachable. Nothing is moved or deleted in the old place. <em>(Shown only after you pick a different location and press Save settings; the page scrolls to it.)</em></span>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Change location and save</button>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Back</button>
         </div>
       </div>
       <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 10px 14px; background: #F6F7F9; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.7; color: #3D4552; overflow-x: auto; white-space: pre">G:\My Drive\Apps\<strong>FlickrSync</strong>\        in use
@@ -320,7 +330,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
           <button type="button" style="font: inherit; font-weight: 500; padding: 10px 20px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Save settings</button>
         </div>
       </div>
-      <div style="color: #5B6472; font-size: 12px">This card stays at the bottom of the window while you scroll. After saving it says "Saved ✓" with the time. Nothing is written until you press Save settings.</div>
+      <div style="color: #5B6472; font-size: 12px">This is the last card on the page; it scrolls with the rest. While you have edits, an "Unsaved changes" pill shows beside the page title. After saving, this card says "Saved ✓" with the time. Nothing is written until you press Save settings.</div>
     </section>
   </div>
 

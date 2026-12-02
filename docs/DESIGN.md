@@ -93,7 +93,7 @@ Each component has one look. Use it as written; do not make a second version.
 | **Notice** | A banner or inline note: radius 10, 1 px edge, `--warnbg` / `--warn` (attention), `--badbg` / `--bad` (error), `--revbg` / `--rev` (review), `--tint` / `--info` (information). |
 | **Progress bar** | 6 high, radius 999, `--track` track, `--accent` fill, max 420 wide. |
 | **Table** | Header in `--mute2` 12 / 600; rows divided by `--soft`; numbers right-aligned with tabular figures; inside a card, scrolling sideways when narrow. |
-| **Save bar** | A card pinned to the bottom of Settings with its own title. |
+| **Save card** | The last card on Settings, scrolling with the page, with its own title, the save status, **Discard changes** and **Save settings** (blue). While there are unsaved edits an **Unsaved changes** pill (warn) shows beside the page title. A confirmation that needs an answer (changing the Google Drive location) is a notice inside the card it belongs to, and the page scrolls to it. |
 
 Rules of thumb:
 - One blue button per card at most.

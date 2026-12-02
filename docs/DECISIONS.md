@@ -904,3 +904,9 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Rejected:** keeping Settings' button groups; keeping the heavy green button (kept the green tick instead).
 - **Code review (1 Dec), five findings fixed (R189):** the drift test now also checks inline styles (radius, shadow, colour, no em/rem sizes) and finds each tab's page title properly (the unused spacing list was dropped); a Settings pull-down shows a stored value that is not in its list as "(current)"; the Folders rows use the shared `icon()` helper; the screen count is ten; `DESIGN.md` has a **Pull-down menu** component, drawn in the Style guide.
 
+**117. Settings' Save card scrolls with the page** (1 Dec 2026; R190).
+- **Why:** the user did not like the Save card always sitting at the bottom of the window.
+- **Pros and cons discussed:** less clutter, nothing covers the last lines, matches the other tabs and a simpler `DESIGN.md`; but you must scroll to save, the "unsaved changes" message and **Discard changes** are out of sight, and the Drive-location confirmation could be off-screen.
+- **Decision (the middle option, user's choice):** the Save card is an ordinary last card. While there are unsaved edits an **Unsaved changes** pill (warn) shows beside the page title. The Google Drive location confirmation moved into the Drive card (a notice with **Change location and save** and **Back**), and the page scrolls to it when Save is pressed. `DESIGN.md`'s "Save bar" row is now **Save card**.
+- **Also:** in the Backups tab's Recovery card there is 12 px of space between the recovery text and **Dismiss**.
+- **Rejected:** keeping the pinned card; a plain bottom card with no pill (loses the sign that edits are pending).
