@@ -18,12 +18,12 @@
 
 ## Next
 
-1. **8e and the 8d review fixes are done and committed** (25 Nov, `b2baa52`): `tests/test_e2e.py` and the six fixes of decision #97 in `services.py` and `jobs.py` (tests in `tests/test_jobs_hooks.py`). `tests/test_e2e.py`: Real engine threads and a clock 600 times faster, with the fake Flickr: start, scan, match, claim, upload, shut down in `__main__`'s order, start again, nothing uploaded twice and a new photo still uploads; a copy of an uploaded file is a local copy; a paused computer uploads nothing and then resumes; the heartbeat and snapshot reach the shared folder.
-2. **The real-service check pass** (list below; work so far is from decisions #98 and #99, committed 26 Nov as `33c115d`. Next: the read-only `drive` run on the real G: Drive, the `versions` observations, then Flickr groups 2 and 3), then the Step 9 plan for your approval.
+1. **8e and the 8d review fixes are done and committed** (25 Nov, `a4c7ab4`): `tests/test_e2e.py` and the six fixes of decision #97 in `services.py` and `jobs.py` (tests in `tests/test_jobs_hooks.py`). `tests/test_e2e.py`: Real engine threads and a clock 600 times faster, with the fake Flickr: start, scan, match, claim, upload, shut down in `__main__`'s order, start again, nothing uploaded twice and a new photo still uploads; a copy of an uploaded file is a local copy; a paused computer uploads nothing and then resumes; the heartbeat and snapshot reach the shared folder.
+2. **The real-service check pass** (list below; work so far is from decisions #98 and #99, committed 26 Nov as `0090f63`. Next: the read-only `drive` run on the real G: Drive, the `versions` observations, then Flickr groups 2 and 3), then the Step 9 plan for your approval.
 3. **Decision checkpoint before step 9 (answered 25 Nov, decision #95):** (a) code 9 stays a Problem until checked on the real service; (b) the real-service check pass comes before step 9, starting with how Google Drive marks online-only files; (c) a real Python 3.10 run before step 10, macOS and Linux after the Windows release. The original three questions were: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
 4. **Step 9 (plan saved 26 Nov, decision #100; 9a and 9b built, 9b review fixes in decision #103, 9c plan approved in decision #107, 9c-1 Review done, 9c-2 Backups done and reviewed, 9c-3 Settings and 9c-4 folder tags done and reviewed, 9d-1 done, 9d-2 built, decisions #127 to #136):** server, dashboard and local API in six parts (9a server core, 9b Overview, Skipped and Folders, 9c Review, Backups and Settings, 9d Setup, 9e the local API, 9f the final check), a review stop after each; see `PLAN.md` → *Build order*. **The real-service checks are postponed until just before step 10** (decision #100); item 2 above stays open. **Step 10** README, version, migrations.
 
-8d-1 (`services.py`, the object graph and the `Services` methods) is committed as `41d4c34`. Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: decision #83.
+8d-1 (`services.py`, the object graph and the `Services` methods) is committed as `2bc0856`. Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: decision #83.
 
 ## Outstanding issues
 
@@ -88,25 +88,25 @@ ode.exe` and may not be on PATH in an old terminal. Use it to syntax-check the d
 
 | Step | What | Commit | Decision |
 |---|---|---|---|
-| 0a to 0d | Layout, `spec/v1`, `cedarwoodcommon`, `flickrcommon`, contract tests, safety and source scans | `ab8b59e` `07fd130` `3822f2f` `2063eee` | |
-| 1a to 1d | Config, databases (`state.db`, `catalog.db`), running totals and housekeeping, scanner | `5cffe84` `373c129` `605eeb8` `8be5931` `f2fe038` `40703ae` | #54, #56 |
-| 2 | Flickr client layer and allowlist | `4d2b36c` | |
-| 3a to 3c | Catalog, HEIC converter, matcher | `b1ca787` `6b7acf7` `8a130c0` `b39baa7` | #60 to #62 |
-| 4a to 4e | Budget, heartbeats, claims, other apps, decisions, snapshots, drives, new-computer package, n-computer simulation | `f25bd56` `f6f468e` `2e2fbd1` `9a24a34` `ad29939` | #63 to #68 |
-| 5a to 5e | People-tag removal, upload pipeline and crash recovery, parallel uploads and statistics, engine threads, memory watch and soak test | `e43322c` `f99d2f2` `23ef96b` `603d5b5` `f05d94e` `4746abc` | #69 to #74, #78 |
-| Reviews | Code review of 23 Nov (10 findings, all fixed; finding 9 in #88) | `90a94a2` `a0b8c3e` | #75, #76, #88 |
-| Efficiency A to D | Read gates, `peer_claims`, batched ledger, weekly Drive cadences, `heavy_ok`, local API limiters | `1002701` `76101e6` `1b2ade4` `ed018a1` | #77 |
-| 6a to 6c | Local backups, start-up recovery, weekly Drive copy, Drive space, footprint report | `8c74077` `e7a96a7` `34afbe8` | #79 to #81 |
-| 7 | Activity clock and time-to-finish estimate | `53148a2` | #82 |
-| Review 24 Nov | Nine findings: PNG/TIFF people tags, recovery, ledger lock, backups, engine hold; parallelism now probes up from 2 | `2232298` `8853328` | #84, #85 |
-| 8 plan | Step 8 in five parts | `2232298` | #83 |
-| **8a** | `setupcheck.py`, `shared.SetupEcho`, `Matcher.dry_run` | `849529c` | #86 |
-| **8b** | `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux desktop entry and systemd user service; takes effect at the next login; out-of-date detection and fix | `0819c51` | #90 |
-| **8c** | `run.py`, `__main__.py`, `instance.py`, the three start-up files; single instance, start-up and shutdown order, every flag | `03b8003` | #91, #92 |
-| **8d-1** | `services.py`: the object graph, `rewire()`, pauses for a missing login, Drive folder or shared folder, the `Services` methods | `41d4c34` | #93 |
-| **8d-2** | `jobs.py`: every engine job by group, the upload step, `Engine.sleep` | `e882313` | #94 |
-| **8d-3** | pause reasons in one place, the recovery job, the other apps' exchange rule, HEIC memory rule, shared drive lists, fingerprint reuse | `e882313` | #95 |
-| **8e** | `tests/test_e2e.py`: the whole app with the fake Flickr; the slow tests run (1,201 pass) | `b2baa52` | #96, #97 |
+| 0a to 0d | Layout, `spec/v1`, `cedarwoodcommon`, `flickrcommon`, contract tests, safety and source scans | `d4693f2` `64954d1` `19b9458` `f3cff23` | |
+| 1a to 1d | Config, databases (`state.db`, `catalog.db`), running totals and housekeeping, scanner | `1c38255` `c9941d8` `e9c6f1a` `d8868f5` `88e7b19` `120ab92` | #54, #56 |
+| 2 | Flickr client layer and allowlist | `c2e5f05` | |
+| 3a to 3c | Catalog, HEIC converter, matcher | `e111cbe` `4edc7f8` `a8fb93e` `a305c32` | #60 to #62 |
+| 4a to 4e | Budget, heartbeats, claims, other apps, decisions, snapshots, drives, new-computer package, n-computer simulation | `7165fb7` `bd1b420` `cc6bf6f` `4527fd3` `ddc71a3` | #63 to #68 |
+| 5a to 5e | People-tag removal, upload pipeline and crash recovery, parallel uploads and statistics, engine threads, memory watch and soak test | `3f6f561` `b6b67ac` `85e22b0` `4135800` `1dd32f1` `ac0a737` | #69 to #74, #78 |
+| Reviews | Code review of 23 Nov (10 findings, all fixed; finding 9 in #88) | `786359a` `2752e7d` | #75, #76, #88 |
+| Efficiency A to D | Read gates, `peer_claims`, batched ledger, weekly Drive cadences, `heavy_ok`, local API limiters | `a5f2e90` `e3800f4` `84bc533` `2eeccde` | #77 |
+| 6a to 6c | Local backups, start-up recovery, weekly Drive copy, Drive space, footprint report | `1af3594` `b6f45bf` `d85b158` | #79 to #81 |
+| 7 | Activity clock and time-to-finish estimate | `4703d32` | #82 |
+| Review 24 Nov | Nine findings: PNG/TIFF people tags, recovery, ledger lock, backups, engine hold; parallelism now probes up from 2 | `3950522` `6116070` | #84, #85 |
+| 8 plan | Step 8 in five parts | `3950522` | #83 |
+| **8a** | `setupcheck.py`, `shared.SetupEcho`, `Matcher.dry_run` | `55edb09` | #86 |
+| **8b** | `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux desktop entry and systemd user service; takes effect at the next login; out-of-date detection and fix | `179c03e` | #90 |
+| **8c** | `run.py`, `__main__.py`, `instance.py`, the three start-up files; single instance, start-up and shutdown order, every flag | `2acf623` | #91, #92 |
+| **8d-1** | `services.py`: the object graph, `rewire()`, pauses for a missing login, Drive folder or shared folder, the `Services` methods | `2bc0856` | #93 |
+| **8d-2** | `jobs.py`: every engine job by group, the upload step, `Engine.sleep` | `7865fe7` | #94 |
+| **8d-3** | pause reasons in one place, the recovery job, the other apps' exchange rule, HEIC memory rule, shared drive lists, fingerprint reuse | `7865fe7` | #95 |
+| **8e** | `tests/test_e2e.py`: the whole app with the fake Flickr; the slow tests run (1,201 pass) | `a4c7ab4` | #96, #97 |
 
 State of the data formats: `state.db` format 6 (decision #112), `catalog.db` per `snapshot.sql`, spec v1.6.
 
