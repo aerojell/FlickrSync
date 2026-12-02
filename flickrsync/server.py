@@ -36,6 +36,10 @@ HEADER = "X-FlickrSync-Dashboard"  #: required on every POST
 MAX_BODY = 1 << 20
 MAX_CONNECTIONS = 8
 PAGE = "dashboard.html"
+#: The only files served besides the page and the API: the three fonts of the design (docs/DESIGN.md, *Type*), from
+#: ``flickrsync/fonts``. A request is answered only for a name in this list; nothing is looked up from the request.
+FONTS = frozenset({"Inter-latin.woff2", "Inter-latin-ext.woff2", "SpaceGrotesk-latin.woff2",
+                   "JetBrainsMono-latin.woff2", "JetBrainsMono-latin-ext.woff2"})
 SOCKET_TIMEOUT_S = 15
 DOWNLOAD_MAX_S = 600  #: a download that is still going after this long is ended
 DRAIN_MAX = 1 << 16  #: a refused POST's body up to this size is read first; a larger one just ends the connection
@@ -202,11 +206,11 @@ class _Handler(BaseHTTPRequestHandler):
 
     # ---------------------------------------------------------------------------------------------- the answers
 
-    def _send(self, status: int, body: bytes, ctype: str, extra: Sequence[Tuple[str, str]] = ()) -> None:
+    def _send(self, status: int, body: bytes, ctype: str, extra: Sequence[Tuple[str, str]] = (), cache: str = "no-store") -> None:
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("Connection", "close")  # one request per connection: no idle socket ever holds a slot
         self.close_connection = True
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -258,6 +262,18 @@ class _Handler(BaseHTTPRequestHandler):
             return
         self._send(200, body, "text/html; charset=utf-8", [("Content-Security-Policy", CSP)])
 
+    def _send_font(self, name: str) -> None:
+        if name not in FONTS:
+            self._refuse(404, "Not found")
+            return
+        try:
+            body = self.server.dash.font_bytes(name)
+        except OSError:
+            self._refuse(404, "Not found")
+            return
+        # A font changes only when FlickrSync is updated, so the browser may keep it for a day.
+        self._send(200, body, "font/woff2", cache="public, max-age=86400")
+
     # ------------------------------------------------------------------------------------------------- methods
 
     def do_HEAD(self) -> None:
@@ -270,6 +286,9 @@ class _Handler(BaseHTTPRequestHandler):
         dash = self.server.dash
         if url.path in ("/", "/index.html"):
             self._send_page()
+            return
+        if url.path.startswith("/fonts/"):
+            self._send_font(url.path[len("/fonts/"):])
             return
         try:
             query = {k: v[0] for k, v in parse_qs(url.query, max_num_fields=20).items()}
@@ -342,7 +361,7 @@ class _Handler(BaseHTTPRequestHandler):
 #: One inline script and one inline style, no framing, no forms. The one outside address is Flickr's image server,
 #: for the Review tab's previews of photos that are already on Flickr (decision #108).
 CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; "
-       "img-src 'self' data: https://live.staticflickr.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+       "img-src 'self' data: https://live.staticflickr.com; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 
 
 class Dashboard:
@@ -374,6 +393,10 @@ class Dashboard:
 
     def page_bytes(self) -> bytes:
         return self.page.read_bytes()
+
+    def font_bytes(self, name: str) -> bytes:
+        """One of the ``FONTS`` (the caller has checked the name), read from the ``fonts`` folder beside the page."""
+        return (self.page.parent / "fonts" / name).read_bytes()
 
     def _state(self, query: Dict[str, str]) -> Reply:
         self.tracker.refresh(self.state_provider)

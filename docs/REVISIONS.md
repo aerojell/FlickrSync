@@ -1464,3 +1464,7 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R196 · Dec 1 · After reviewing the busy demo: four small UI changes
 **Request:** four changes after looking at the busy demo: View on Flickr as buttons (Overview), View as a smaller button (Skipped), Restore vertically centred with its row text (Backups), more space between number boxes and their unit words (Settings: KB/s, minutes, days, minutes).
 **Result:** all four in the mockup, `DESIGN.md` and the app; checked on the busy demo (button spacing and styles, light and dark). Screens changed: Overview, Skipped, Backups, Settings. Decision #122.
+
+## R197 · Dec 2 · Bundle the fonts
+**Request:** "why are the fonts on the mockup different from the busy demo?" then "please bundle the fonts. fonts are very important to me".
+**Result:** the cause was that the app had no font files and its policy blocks outside fonts, so it drew Segoe UI and Consolas; the three fonts are now in `flickrsync/fonts/` (184 KB, with their licences), served by the app, with `@font-face` rules and `font-src 'self'`. Verified in Chrome on the busy demo. Five tests added (1,423 quick tests). `PLAN.md` (Files, Storage), `DESIGN.md` (Type), `CLAUDE.md`, decision #123. Screens changed: all (type only).

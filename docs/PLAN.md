@@ -798,6 +798,8 @@ FlickrSync runs for weeks without restarting, so memory use must stay flat.
 
 FlickrSync should take little disk space on each computer and in Google Drive, and stay that way over years of use. Every place it stores something has a budget, a cap or a rollup, and a test checks the totals.
 
+**In the code folder** (not the data folder; static, replaced by an update): the dashboard page (~90 KB) and `flickrsync/fonts/` (184 KB). Nothing the app writes goes there.
+
 **On each computer** (the data folder; figures at today's scale: ~200k library items, ~150k local files)
 
 | What | Typical | Hard limit | How it's kept in check |
@@ -1086,6 +1088,9 @@ flickrsync/
   localapi.py     FlickrSync's local API (/api/v1/): lookup, upload requests, cancel, change feed, on top of
                   cedarwoodcommon.localapi (pairing, hashed tokens, permissions, rate limits)
   dashboard.html  dashboard page, in the look of `docs/DESIGN.md` (tokens first, then the components; `tests/test_design.py` keeps it that way)
+  fonts/          the design's three fonts (Inter, Space Grotesk, JetBrains Mono; Latin and Latin Extended, woff2, 184 KB in all) with their SIL Open Font
+                  Licence texts. `server.py` serves exactly these five files at `/fonts/<name>` and nothing else from the disk; the page's policy has
+                  `font-src 'self'`, so the dashboard looks the same on every computer, online or off, and never asks a font host for anything (decision #123)
   autostart.py    start at login: Windows Startup folder, macOS LaunchAgent, Linux XDG autostart or systemd user service
 tests/            quick tests run by default (`python -m unittest discover -s tests`; `test_design.py` checks the dashboard against `docs/DESIGN.md`); the slow soak and
                   footprint tests run with `FLICKRSYNC_SLOW_TESTS=1`, before each release and in Claude Code

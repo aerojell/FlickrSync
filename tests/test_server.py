@@ -280,6 +280,45 @@ class Cap(unittest.TestCase):
         c.close()
 
 
+class Fonts(Base):
+    """The three fonts of the design are served by FlickrSync itself (decision #123), so nothing is fetched from the web."""
+
+    def test_each_font_is_served_as_woff2_and_may_be_cached(self):
+        for name in sorted(S.FONTS):
+            status, headers, raw = self.call("GET", "/fonts/" + name)
+            h = {k.lower(): v for k, v in headers}
+            self.assertEqual(status, 200, name)
+            self.assertEqual(h["content-type"], "font/woff2")
+            self.assertEqual(raw[:4], b"wOF2", name)
+            self.assertIn("max-age", h["cache-control"])
+
+    def test_only_listed_names_are_served(self):
+        for path in ("/fonts/", "/fonts/nothing.woff2", "/fonts/../server.py", "/fonts/%2e%2e/server.py", "/fonts/..%5cserver.py",
+                     "/fonts/Inter-latin.woff2/x", "/fonts/OFL-Inter.txt", "/fonts/inter-latin.woff2"):
+            self.assertEqual(self.call("GET", path)[0], 404, path)
+
+    def test_the_font_route_keeps_the_host_check(self):
+        self.assertEqual(self.call("GET", "/fonts/Inter-latin.woff2", host="evil.example")[0], 400)
+
+    def test_the_policy_allows_fonts_from_itself_only(self):
+        self.assertIn("font-src 'self';", S.CSP)
+        self.assertNotIn("fonts.g", S.CSP)
+
+    def test_the_page_and_the_folder_agree(self):
+        root = Path(__file__).resolve().parent.parent / "flickrsync"
+        page = (root / S.PAGE).read_text(encoding="utf-8")
+        import re
+        used = set(re.findall(r"url\(/fonts/([^)]+)\)", page))
+        self.assertEqual(used, set(S.FONTS), "the page and the server's list name different font files")
+        for name in S.FONTS:
+            self.assertTrue((root / "fonts" / name).is_file(), name)
+        for licence in ("OFL-Inter.txt", "OFL-SpaceGrotesk.txt", "OFL-JetBrainsMono.txt"):
+            self.assertIn("SIL OPEN FONT LICENSE", (root / "fonts" / licence).read_text(encoding="utf-8").upper(), licence)
+        # nothing may fall back to a font host
+        self.assertNotIn("fonts.googleapis", page)
+        self.assertNotIn("fonts.gstatic", page)
+
+
 class Page(unittest.TestCase):
     def test_the_real_page_has_no_outside_files_or_forms(self):
         text = (Path(__file__).resolve().parent.parent / "flickrsync" / S.PAGE).read_text(encoding="utf-8")
