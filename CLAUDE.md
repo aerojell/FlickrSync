@@ -97,6 +97,7 @@ These are enforced in code and covered by tests. Never weaken them, even if aske
   - Never write temporary copies of photos.
   - The dashboard sends only what changed.
 - **Fonts are bundled (required, `docs/DESIGN.md` Type; checked by `tests/test_design.py`)** in `flickrsync/fonts/` and served by the app itself (`server.py` `FONTS`, policy `font-src 'self'`); never link a font host. A new font file also gets its licence text beside it.
+- **Font styles matter to the user; never default to system fonts.** The dashboard must always render in Inter, Space Grotesk and JetBrains Mono, never in whatever the computer has. Don't rely on an installed font, don't add a system font as the intended look, and don't remove or skip a bundled file to save space or time. A system font is only the last fallback in a stack (for a script the bundled files lack, such as Asian scripts, left for the next version, decision #124).
 - **Dashboard security:**
   - Bind to 127.0.0.1 only and check the Host header.
   - Require a custom header on every POST.
