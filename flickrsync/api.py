@@ -240,6 +240,25 @@ def register(dash: server.Dashboard, services: Any) -> None:
             return 400, {"error": str(exc)}
         return 200, {"ok": True}
 
+    def setup_call(fn) -> Reply:
+        try:
+            fn()
+        except setuptab.SetupError as exc:
+            return 400, {"error": str(exc)}
+        return 200, {"ok": True}
+
+    def setup_drive_location(body: Any) -> Reply:
+        got = body if isinstance(body, dict) else {}
+        return setup_call(lambda: setuptab.set_drive_location(
+            services, got.get("location"), got.get("create") is True, int(services.clock())))
+
+    def setup_drive_offline(body: Any) -> Reply:
+        got = body if isinstance(body, dict) else {}
+        return setup_call(lambda: setuptab.set_offline(services, got.get("on"), int(services.clock())))
+
+    def setup_drive_test(_body: Any) -> Reply:
+        return setup_call(lambda: setuptab.drive_test(services, int(services.clock())))
+
     def setup_heic_install(_body: Any) -> Reply:
         # Nothing is taken from the request: the install is always the same two commands (safety rule 7).
         return 200, {"ok": True, "started": setuptab.heic_install(services)}
@@ -275,6 +294,9 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.get("/api/settings", settings_page)
     dash.get("/api/setup", setup_page)
     dash.post("/api/setup/path", setup_path)
+    dash.post("/api/setup/drive/location", setup_drive_location)
+    dash.post("/api/setup/drive/offline", setup_drive_offline)
+    dash.post("/api/setup/drive/test", setup_drive_test)
     dash.post("/api/setup/heic-install", setup_heic_install)
     dash.get("/api/setup/heic", setup_heic_status)
     dash.post("/api/setup/final-check", setup_final)

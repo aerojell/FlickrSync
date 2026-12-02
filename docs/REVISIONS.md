@@ -1500,3 +1500,35 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R205 · Dec 2 · Code review of 9d-1: fixes
 **Request:** "setup tab lookos good. please start code review of 9d-1", then "fix".
 **Result:** seven findings and two test tidy-ups fixed; decision #131. Page behaviour checked in the busy demo with a pretend install.
+
+## R206 · Dec 2 · Step 9d-2 built: Google Drive
+**Request:** "go".
+**Result:** step 3 is working on the Setup tab with tests; checked in the busy demo (light and dark) against a temporary folder, not the real Google Drive. Decision #132.
+
+## R207 · Dec 2 · Test access seemed to do nothing
+**Request:** "test access didn't do anything.  the screen flickered".
+**Result:** the refusal was off screen at the top; every step's errors now show in its card, and the message says what to do on the wrong path. Decision #133.
+
+## R208 · Dec 2 · Clearer offline-folder message
+**Request:** "reword".
+**Result:** the step 3 message leads with ticking the box. Decision #134.
+
+## R209 · Dec 2 · Offline settings wording
+**Request:** "could you also reword both the title and the text under \"stored the right way\"".
+**Result:** new title and text, in the app and both Setup boards. Decision #135.
+
+## R210 · Dec 2 · Page hung after ticking the box
+**Request:** "it hangs after i tried to tick the box".
+**Result:** the redraw tried to place a text cursor in the tick box, which stopped the page before it sent anything. Fixed; reproduced and re-checked in the busy demo.
+
+## R211 · Dec 2 · Button order in step 3
+**Request:** "could you also flip 'test access' and 'create folders' so that 'create folders' will be on the left?"
+**Result:** swapped in the app and the first-computer board. Decision #136.
+
+## R212 · Dec 2 · Documentation brought up to date
+**Request:** "update all documentation".
+**Result:** `STATUS.md`, `PLAN.md`, `DESIGN.md`, `MOCKUP.md`, `README.md` and `CLAUDE.md` now match 9d-2.
+
+## R213 · Dec 2 · README Setup screenshot
+**Request:** "step 3 works. please update the readme screenshot. then commit and push"
+**Result:** `docs/screenshots/setup.png` retaken from the first-computer board, matching its caption.

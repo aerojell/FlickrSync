@@ -623,6 +623,7 @@ def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequ
         add("running", "Google Drive is running", WARN, "FlickrSync can't tell on this system; the folder check decides.")
     else:
         add("running", "Google Drive is running", FAIL, "Install Google Drive for desktop and sign in.")
+    linux = plat.startswith("linux")  # no official client: the user brings their own sync tool (decision #130)
 
     # 2. the folder is there, with its subfolders
     root = Path(location) / FOLDER_NAME if location else None
@@ -643,21 +644,26 @@ def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequ
     shared_state = cloud(root / SHARED_DIR) if trusted else "unknown"
     if shared_state == "cloud":
         state = FAIL
-        notes.append("shared is online-only: in Google Drive right-click the folder and choose Available offline")
+        notes.append("The shared folder is online-only. Right-click it in Google Drive and choose Available offline.")
     elif shared_state == "unknown":
         if offline_ack:
-            notes.append("you confirmed that shared is Available offline")
+            notes.append("You confirmed that shared is kept on this computer." if linux
+                         else "You confirmed that shared is Available offline.")
+        elif linux:
+            state = FAIL
+            notes.append("Make sure your sync tool keeps the shared folder on this computer, then tick the box under "
+                         "instruction 3.")
         else:
             state = FAIL
-            notes.append("set shared to Available offline (right-click the folder in Google Drive, Offline access, "
-                         "Available offline; FlickrSync can't check this here), then tick the box")
+            notes.append("Set shared to Available offline (right-click the folder, Offline access, Available "
+                         "offline), then tick the box under instruction 3.")
     for s in (BACKUPS_DIR, EXPORT_DIR, INDEX_DIR):
         if trusted and cloud(root / s) == "local":
             state = WARN if state == OK else state
-            notes.append(f"{s} is kept offline: in Google Drive choose Online only to save space")
-    if not trusted and state == OK:
-        notes.append("set backups, export and drive-index to Online only to save space (not checked here)")
-    add("storage", "Stored the right way", state, "; ".join(notes) if notes else "As expected.")
+            notes.append(f"The {s} folder is kept offline. Choose Online only in Google Drive to save space.")
+    if not trusted and not linux and state == OK:
+        notes.append("Set backups, export and drive-index to Online only to save space (not checked here).")
+    add("storage", "Offline settings", state, " ".join(notes) if notes else "As expected.")
 
     # 4. can write and remove a file in each
     problems: List[str] = []
@@ -689,7 +695,9 @@ def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequ
 
     # 6. seen by another computer
     if path == ANOTHER:
-        if echo_state == "seen":
+        if echo_state == "later":
+            add("echo", "Seen by another computer", WARN, "Not checked yet: this check is built in a later part.")
+        elif echo_state == "seen":
             add("echo", "Seen by another computer", OK, "Sync works both ways.")
         elif echo_state == "expired":
             add("echo", "Seen by another computer", FAIL, "No other computer saw this one in time. Check Google Drive on both.")

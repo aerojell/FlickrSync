@@ -136,7 +136,7 @@
   .ok { color:var(--gooddot); display:flex; } .prob .toolbar { margin-top:8px; } .prob { background:var(--badbg); color:var(--bad); border-radius:10px; padding:12px 16px; display:flex; flex-direction:column; gap:4px; }
   .act-row { display:flex; gap:12px; padding:8px 0; font-size:13px; } .act-row .t { color:var(--mute2); min-width:130px; }
   .card.step { flex-direction:row; gap:16px; } .step .no { flex:none; width:32px; height:32px; border-radius:999px; display:flex; align-items:center; justify-content:center; font-weight:600; background:var(--track); color:var(--mute); }
-  .step .no.done { background:var(--goodbg); color:var(--good); } .iline > .bar { flex:1 1 200px; } .step .no .ico { color:inherit; } .step .no.needs_action { background:var(--warnbg); color:var(--warn); } .step .no.in_progress { background:var(--tint); color:var(--accent); }
+  .step .no.done { background:var(--goodbg); color:var(--good); } .iline > .bar { flex:1 1 200px; } .step .no .ico { color:inherit; } .iline > .path { flex:1 1 200px; min-width:0; } .step .no.needs_action { background:var(--warnbg); color:var(--warn); } .step .no.in_progress { background:var(--tint); color:var(--accent); }
   .step .sbody { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; } .step .sbody .iline h2 { font-size:16px; }
   .out { font-family:"JetBrains Mono", ui-monospace, Consolas, monospace; font-size:12px; background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px 16px; max-height:200px; overflow:auto; white-space:pre-wrap; word-break:break-all; margin:0; }
   .badge.prog { background:var(--warnbg); color:var(--warn); } .plat { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; font-size:13px; } .plat > div { display:flex; flex-direction:column; gap:4px; }
@@ -919,6 +919,8 @@ const CHECK_MARK = { ok: ["✓", "okmk"], warn: ["!", "warnmk"], fail: ["✕", "
 function mountSetup(panel) {
   let data = null, nameDraft = null, heicLines = [], heicPoll = false, heicNote = "", finalBusy = false, msg = "", busy = false, loadedAt = 0;
   let heicSeen = 0, helpOpen = false, drawn = "";
+  let msgAt = null;   // the step whose card shows msg, so a refusal appears beside the button that was pressed
+  let driveChosen = null, driveBusy = "";   // the folder Browse picked and not yet saved; what is running
   const body = h("div", { class: "page" });
   panel.append(body);
   async function load() {
@@ -939,8 +941,8 @@ function mountSetup(panel) {
     try { return await post(path, payload); }
     catch (e) { return { ok: false, status: 0, body: { error: "FlickrSync didn't answer. Check that it is still running, then try again." } }; }
   }
-  async function run(path, payload) {
-    busy = true; msg = "";
+  async function run(path, payload, at) {
+    busy = true; msg = ""; msgAt = at || null;
     const r = await send(path, payload);
     busy = false;
     if (!r.ok) { msg = r.body.error || "That didn't work (" + r.status + ")"; draw(); }
@@ -964,7 +966,8 @@ function mountSetup(panel) {
     const [label, kind] = STEP_STATE[s.state] || ["", ""];
     return h("div", { class: "card step" },
       h("div", { class: "no " + s.state, "aria-hidden": "true" }, s.state === "done" ? icon("check", 16) : String(s.n)),
-      h("div", { class: "sbody" }, h("div", { class: "iline" }, h("h2", {}, s.n + ". " + s.title), pill(label, kind)), ...kids));
+      h("div", { class: "sbody" }, h("div", { class: "iline" }, h("h2", {}, s.n + ". " + s.title), pill(label, kind)), ...kids,
+        msg && msgAt === s.n ? h("div", { class: "banner bad", style: "margin:0", role: "alert" }, msg) : ""));
   };
   const later = () => h("p", { class: "small mute2" }, "The buttons for this step are built in the next parts of the work on this tab.");
 
@@ -986,7 +989,7 @@ function mountSetup(panel) {
         h("span", { class: "small" }, h("strong", {}, "Folder picker"), ". The Browse buttons (Folders tab, Google Drive location) use your computer's own folder window and are the only way to choose a folder."
           + (pk.available ? "" : pk.no_screen ? " There's no screen to show it on (no desktop session), so folders can't be chosen here." : " It can't be shown here. On Ubuntu or Debian run "),
           pk.available || pk.no_screen ? "" : h("code", {}, pk.fix), pk.available || pk.no_screen ? "" : ", then Check again.")),
-      pk.available || pk.no_screen ? "" : h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", onclick: async () => { await run("/api/folders/picker-check", {}); await load(); } }, "Check again")),
+      pk.available || pk.no_screen ? "" : h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", onclick: async () => { await run("/api/folders/picker-check", {}, 1); await load(); } }, "Check again")),
       help);
   }
 
@@ -998,11 +1001,60 @@ function mountSetup(panel) {
       x.status === "restart" ? h("div", { class: "banner warn", style: "margin:0" }, "Installed in FlickrSync's own environment. Use Restart FlickrSync on the Settings tab (or start it again with its start-up file) to use it.") : "",
       line(x.pillow, "pillow"), line(x.pillow_heif, "pillow-heif"),
       h("div", { class: "toolbar" },
-        h("button", { class: "act primary", type: "button", disabled: running || x.status === "ready", onclick: async () => { heicLines = []; heicSeen = 0; heicNote = ""; const r = await run("/api/setup/heic-install", {}); if (r.ok) { data.heic.installing = true; draw(); pollHeic(); } } }, running ? "Installing…" : "Install for me"),
+        h("button", { class: "act primary", type: "button", disabled: running || x.status === "ready", onclick: async () => { heicLines = []; heicSeen = 0; heicNote = ""; const r = await run("/api/setup/heic-install", {}, 2); if (r.ok) { data.heic.installing = true; draw(); pollHeic(); } } }, running ? "Installing…" : "Install for me"),
         h("button", { class: "act", type: "button", disabled: running, onclick: () => load() }, "Check again")),
       heicLines.length ? h("pre", { class: "out", "aria-live": "polite" }, heicLines.join("\n")) : "",
       heicNote ? h("div", { class: "banner bad", style: "margin:0" }, heicNote) : "",
       h("p", { class: "small mute2" }, "Installs them into FlickrSync's own Python environment in its data folder, so nothing else on the computer is affected (and it works on Ubuntu, where pip refuses system-wide installs). Output is shown here. To do it yourself instead: ", h("code", {}, x.manual)));
+  }
+
+  async function driveDo(label, steps) {   // one or more requests in turn, stopping at the first that fails
+    driveBusy = label; msg = ""; msgAt = 3; draw();
+    let ok = true;
+    for (const [path, payload] of steps) {
+      const r = await send(path, payload);
+      if (!r.ok) { msg = r.body.error || "That didn't work (" + r.status + ")"; ok = false; break; }
+    }
+    if (ok) driveChosen = null;
+    driveBusy = "";
+    await load();
+    draw();
+  }
+  function driveCard(s) {
+    const d = data.drive, first = data.path === "first", shown = driveChosen || d.location, unsaved = !!driveChosen && driveChosen !== d.location;
+    const browse = h("button", { class: "act", type: "button", disabled: !!driveBusy || !data.python.picker.available, onclick: async () => {
+      driveBusy = "browse"; msg = ""; msgAt = 3; draw();
+      const r = await send("/api/folders/browse");
+      driveBusy = "";
+      if (r.ok && r.body.path) driveChosen = r.body.path; else if (!r.ok) msg = r.body.error || "The folder window couldn't be opened.";
+      draw(); } }, driveBusy === "browse" ? "Waiting for the folder window\u2026" : "Browse\u2026");
+    const location = (create) => ["/api/setup/drive/location", { location: shown, create }];
+    const test = h("button", { class: "act primary", type: "button", disabled: !!driveBusy || !shown, onclick: () =>
+      driveDo("test", (unsaved ? [location(false)] : []).concat([["/api/setup/drive/test", {}]])) }, driveBusy === "test" ? "Testing\u2026" : "Test access");
+    const box = h("input", { type: "checkbox", id: "setup_offline", checked: d.confirmed, disabled: !!driveBusy || !d.location || unsaved,
+      onchange: ev => driveDo("box", [["/api/setup/drive/offline", { on: ev.target.checked }]]) });
+    const steps = d.linux ? [
+      "Google has no Linux app: use a sync tool you provide (for example Insync) that keeps a folder in step with your Google Drive, with the same Google account on every computer.",
+      first ? "Choose the folder inside it where FlickrSync should keep its files, then Create folders." : "Choose the folder you picked on your first computer. FlickrSync uses the FlickrSync folder there and never makes a second one.",
+      "Make sure the tool keeps FlickrSync/shared on this computer.",
+    ] : [
+      "Install Google Drive for desktop and sign in with the same Google account on every computer.",
+      first ? "Choose where in Google Drive FlickrSync should keep its files (for example My Drive), then Create folders." : "Choose the Google Drive folder you picked on your first computer. FlickrSync uses the FlickrSync folder there and never makes a second one. Choosing the FlickrSync folder itself works too.",
+      "Right-click FlickrSync\\shared \u203a Offline access \u203a Available offline. Leave the other subfolders online-only, so computers don't download each other's backups.",
+    ];
+    const about = { shared: (d.linux ? "kept on this computer" : "available offline") + " \u00b7 heartbeats, upload history, claims, decisions, settings, drives", backups: "online-only \u00b7 each computer's daily backups", export: "online-only \u00b7 one-time new-computer packages", "drive-index": "online-only \u00b7 file lists of external drives" };
+    const t = d.test;
+    return stepCard(s,
+      h("ol", { class: "small" }, ...steps.concat(["Click Test access."]).map((x, i) => h("li", {}, x, i === 2 && d.needs_box ? h("div", {}, h("label", { class: "iline strong", for: "setup_offline" }, box, d.linux ? "The shared folder is kept on this computer" : "I set shared to Available offline"),
+        h("div", { class: "small mute2" }, d.linux ? "FlickrSync can't check this, so it asks." : "FlickrSync can't check this on Windows, so it asks. Google Drive must be set to Stream files.")) : ""))),
+      h("div", { class: "fld" }, h("span", { class: "lab" }, "Google Drive location"),
+        h("div", { class: "iline" }, browse, h("span", { class: shown ? "path" : "mute2" }, shown || "None chosen yet"),
+          first ? h("button", { class: "act", type: "button", disabled: !!driveBusy || !shown, onclick: () => driveDo("create", [location(true)]) }, driveBusy === "create" ? "Creating\u2026" : "Create folders") : "", test),
+        h("span", { class: "tiny mute" }, data.python.picker.available ? (first ? "FlickrSync creates its own folder inside the folder you choose." : "FlickrSync uses the FlickrSync folder already inside the folder you choose.") : "No folder window can be shown here (see step 1), so the location can't be chosen.")),
+      d.location && !unsaved ? h("pre", { class: "out" }, d.root + (d.exists ? "" : "   not there yet") + "\n" + d.folders.map(f => "  " + f.name.padEnd(13) + (f.there || !d.exists ? about[f.name] : "missing")).join("\n")) : "",
+      !t && s.detail ? h("p", { class: "small mute2" }, s.detail) : "",
+      t && t.note ? h("div", { class: "banner warn", style: "margin:0" }, t.note) : "",
+      t && !unsaved ? h("div", { class: "list" }, h("div", { class: "item small strong" }, "Test results \u00b7 " + when(t.t)), ...t.checks.map(checkRow)) : "");
   }
 
   function nameCard(s) {
@@ -1014,7 +1066,7 @@ function mountSetup(panel) {
       h("div", { class: "fld" }, h("label", { for: "setup_name" }, "Computer name"),
         h("input", { id: "setup_name", type: "text", value: val, maxlength: "64", oninput: ev => { nameDraft = ev.target.value; } })),
       h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", disabled: busy, onclick: async () => {
-        const r = await run("/api/settings/save", { values: { name: (nameDraft !== null ? nameDraft : val).trim() } });
+        const r = await run("/api/settings/save", { values: { name: (nameDraft !== null ? nameDraft : val).trim() } }, 6);
         if (r.ok) { nameDraft = null; await load(); } } }, "Save name")));
   }
 
@@ -1032,9 +1084,14 @@ function mountSetup(panel) {
       h("p", { class: "small" }, "Status: ", h("strong", {}, on ? "On" : st.state === "out_of_date" ? "Out of date" : "Off")),
       h("div", { class: "toolbar" },
         h("button", { class: "act", type: "button", disabled: busy, onclick: async () => {
-          const r = await run("/api/settings/save", { values: { start_at_login: !on } });
+          const r = await run("/api/settings/save", { values: { start_at_login: !on } }, 9);
           if (r.ok) { await load(); if ((r.body.problems || []).length) { msg = r.body.problems.join(" "); draw(); } } } }, on ? "Turn off" : "Turn on"),
         h("button", { class: "act", type: "button", onclick: () => setTab("Settings") }, "More on the Settings tab")));
+  }
+
+  function checkRow(c) {
+    const mk = CHECK_MARK[c.state] || ["", ""];
+    return h("div", { class: "item" }, h("span", { class: "chk" }, h("span", { class: "mk " + mk[1] }, mk[0]), h("span", {}, h("strong", {}, c.title), h("div", { class: "small mute2" }, c.detail))));
   }
 
   function finalCard(s) {
@@ -1042,20 +1099,19 @@ function mountSetup(panel) {
     return stepCard(s,
       h("p", {}, "Checks everything together without uploading anything: safety allowlist, Flickr login, Flickr image server, shared folder, free memory for HEIC conversion, and a dry-run match of a few of your files against your library."),
       h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: finalBusy, onclick: async () => {
-        finalBusy = true; msg = ""; draw();
+        finalBusy = true; msg = ""; msgAt = 10; draw();
         const r = await send("/api/setup/final-check", {});
         finalBusy = false;
         if (!r.ok) msg = r.body.error || "The check could not run (" + r.status + ")";
         await load(); } }, finalBusy ? "Checking…" : "Run final check"),
         f ? h("span", { class: "small mute2" }, "Last run " + when(f.t)) : ""),
-      f ? h("div", { class: "list" }, ...f.checks.map(c => { const mk = CHECK_MARK[c.state] || ["", ""];
-        return h("div", { class: "item" }, h("span", { class: "chk" }, h("span", { class: "mk " + mk[1] }, mk[0]), h("span", {}, h("strong", {}, c.title), h("div", { class: "small mute2" }, c.detail)))); })) : "",
+      f ? h("div", { class: "list" }, ...f.checks.map(checkRow)) : "",
       f && f.dry_run.length ? h("div", { class: "list" }, ...f.dry_run.map(i => h("div", { class: "item" }, h("span", { class: "small" }, h("span", { class: "path" }, i.path), h("div", { class: "mute2" }, i.what))))) : "");
   }
 
   const needCard = () => h("div", { class: "card" }, h("h2", {}, "What you need"),
     h("h3", {}, "Install yourself"),
-    h("ul", { class: "small" }, h("li", {}, "Python 3.10 or newer (step 1)"), h("li", {}, "Google Drive for desktop (step 3)"), h("li", {}, "A web browser, for this dashboard"),
+    h("ul", { class: "small" }, h("li", {}, "Python 3.10 or newer (step 1)"), h("li", {}, data.drive.linux ? "A sync tool you provide that keeps a folder in step with Google Drive (step 3)" : "Google Drive for desktop (step 3)"), h("li", {}, "A web browser, for this dashboard"),
       h("li", {}, "Ubuntu or Debian only: ", h("code", {}, "python3-venv"), ", and ", h("code", {}, "python3-tk"), " for the Browse buttons")),
     h("h3", {}, "Installed by Setup"), h("ul", { class: "small" }, h("li", {}, "HEIC support: pillow and pillow-heif (step 2)")),
     h("h3", {}, "Accounts"), h("ul", { class: "small" }, h("li", {}, "Your Flickr account (the same on every computer)"), h("li", {}, "Your Google account (the same on every computer)")),
@@ -1067,24 +1123,24 @@ function mountSetup(panel) {
   function draw() {
     if (!data) return;
     // Redraw only when something shown has changed, and put the reader's place back afterwards.
-    const now = JSON.stringify([data, heicLines, heicSeen, heicNote, heicPoll, finalBusy, msg]);
+    const now = JSON.stringify([data, heicLines, heicSeen, heicNote, heicPoll, finalBusy, driveChosen, driveBusy, msg, msgAt]);
     if (now === drawn) return;
     drawn = now;
     const focusable = () => Array.from(body.querySelectorAll("button, input, summary"));
     const had = document.activeElement, at = had && body.contains(had) ? focusable().indexOf(had) : -1;
-    const caret = at >= 0 && had.tagName === "INPUT" ? [had.selectionStart, had.selectionEnd] : null;
+    const caret = at >= 0 && had.type === "text" ? [had.selectionStart, had.selectionEnd] : null;   // a tick box has no caret
     const old = body.querySelector(".out");
     const follow = !old || old.scrollTop + old.clientHeight >= old.scrollHeight - 4, top = old ? old.scrollTop : 0;
     const first = data.path === "first";
     const chip = (label, key) => h("button", { class: "chip", type: "button", "aria-pressed": String(data.path === key), onclick: async () => { const r = await run("/api/setup/path", { path: key }); if (r.ok) await load(); } }, label);
-    const cards = { 1: pythonCard, 2: heicCard, 6: nameCard, 8: foldersCard, 9: startupCard, 10: finalCard };
+    const cards = { 1: pythonCard, 2: heicCard, 3: driveCard, 6: nameCard, 8: foldersCard, 9: startupCard, 10: finalCard };
     body.replaceChildren(
       pageHead("Set up this computer", first
         ? "For the very first computer running FlickrSync: create the Google Drive folders and the Flickr app, and read your Flickr library. FlickrSync checks each step itself and won't start uploading until the required ones are done."
         : "For a second or later computer: reuse the Google Drive folders and Flickr app, and import from another computer instead of re-reading Flickr. FlickrSync checks each step itself and won't start uploading until the required ones are done."),
       h("div", { class: "iline" }, h("div", { class: "chips", role: "group", "aria-label": "Setup path" }, chip("First computer", "first"), chip("Adding another computer", "another")),
         h("span", { class: "small mute2" }, "Chosen at the start. After step 3, FlickrSync switches automatically if it finds other computers in the shared folder.")),
-      msg ? h("div", { class: "banner bad", style: "margin:0" }, msg) : "",
+      msg && msgAt === null ? h("div", { class: "banner bad", style: "margin:0" }, msg) : "",
       h("div", { class: "iline" }, bar(data.done * 100 / data.total), h("span", { class: "small mute2" }, data.done + " of " + data.total + " done")),
       h("div", { class: "set2" },
         h("div", { class: "page" }, ...data.steps.map(s => cards[s.n] ? cards[s.n](s) : stepCard(s, h("p", {}, s.detail), later()))),
@@ -1096,7 +1152,7 @@ function mountSetup(panel) {
   }
   load();
   const update = () => {
-    if (document.hidden || busy || heicPoll || finalBusy || Date.now() - loadedAt < 10000) return;
+    if (document.hidden || busy || heicPoll || finalBusy || driveBusy || Date.now() - loadedAt < 10000) return;
     const a = document.activeElement;
     if (a && body.contains(a) && a.tagName === "INPUT") return;   // never redraw under someone typing
     load();

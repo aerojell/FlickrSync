@@ -999,3 +999,19 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - The final check asks the image server about up to 5 of the newest library photos before calling it unreachable (one may have been deleted on Flickr).
 - Step 9 is judged from the start-up entry itself, not the saved setting, so an out-of-date entry no longer shows Done.
 - Install output keeps flowing past the 200-line buffer.
+
+**132. Step 9d-2 (Setup step 3, Google Drive) built** (2 Dec 2026; R206).
+- Routes `POST /api/setup/drive/location`, `/offline` and `/test`. **Create folders** and **Test access** work as on the boards; Browse only, no path box.
+- Using a location without **Create folders** requires a `FlickrSync` folder already there, so a later computer never makes a second one. Choosing the `FlickrSync` folder itself uses its parent.
+- A test result belongs to one location and one path: changing either, or the tick box, drops it.
+- After a test, other computers' heartbeats settle the path (shown as a note when it changes).
+- **Until 9d-4, "Seen by another computer" shows as a warning, "Not checked yet"** on the Adding-another-computer path, so step 3 can pass without it. 9d-4 must replace this with the real check.
+- Linux has its own instructions, tick box label and messages (decision #130).
+
+**133. A refusal on the Setup tab shows in the step's own card** (2 Dec 2026; R207). It was shown only at the top of the page, so pressing **Test access** further down looked like it did nothing.
+
+**134. The "Stored the right way" failure says to tick the box first** (2 Dec 2026; R208). The old text ("set shared to Available offline ..., then tick the box") was read as if changing Google Drive's setting alone would pass.
+
+**135. "Stored the right way" is now "Offline settings", with plainer text** (2 Dec 2026; R209). The messages are full sentences that say what to set and then to tick the box.
+
+**136. Create folders sits left of Test access** (2 Dec 2026; R211), in the order they are used.

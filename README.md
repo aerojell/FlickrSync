@@ -78,7 +78,7 @@ Design mockup with sample data.
 - Python 3.10 or newer (standard library only)
 - Windows is the main target; macOS and Linux are also supported
 - A Flickr account and API key
-- Google Drive for desktop, only if you want to use more than one computer
+- Google Drive for desktop (on Linux, which has no Google client, a sync tool you choose)
 
 ## Installing
 

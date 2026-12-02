@@ -455,7 +455,7 @@ class DriveTestTest(DriveTestBase):
         for answer in ("cloud", "local", "unknown"):
             res = self.run_test(platform="win32", offline_ack=False, cloud=lambda p, a=answer: a)
             self.assertEqual(self.state(res, "storage"), FAIL, answer)
-            self.assertIn("tick the box", res.detail())
+            self.assertIn("tick the box under instruction 3", res.detail())
             res = self.run_test(platform="win32", offline_ack=True, cloud=lambda p, a=answer: a)
             self.assertEqual(self.state(res, "storage"), OK, answer)
             self.assertTrue(res.ok)

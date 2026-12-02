@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib.util
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -20,8 +21,8 @@ TOTAL_STEPS = 10
 PROGRESS_KEEP_S = 30  #: the tab bar's "7/10" is recomputed at most this often
 HEAD_TRIES = 5  #: library photos the final check may ask the image server about
 
-#: Steps whose buttons are built in a later part of 9d (3 Google Drive: 9d-2; 4, 5, 7: 9d-3 and 9d-4).
-LATER_STEPS = (3, 4, 5, 7)
+#: Steps whose buttons are built in a later part of 9d (9d-3 and 9d-4).
+LATER_STEPS = (4, 5, 7)
 
 #: "Before uploads can start" (a side card): the required steps, in the words of the mockup.
 BEFORE = ((1, "Python 3.10 or newer"), (3, "Google Drive folders tested"), (4, "Flickr API key"),
@@ -47,8 +48,30 @@ def _facts(services: Any) -> setupcheck.Facts:
         catalog=services.catalog, findings=services.findings, me=services.me,
         library_reading=services.client is not None and not services.catalog.ready,
         installing=_installer(services).running)
+    if facts.drive_test and not _test_is_current(services, facts.drive_test):
+        facts = dataclasses.replace(facts, drive_test=None)  # another location or path since it ran
     # Step 9 is judged from the start-up entry itself, so its pill can't disagree with the status under it.
     return dataclasses.replace(facts, start_at_login=settingstab._startup(services)["state"] == "on")
+
+
+def _test_is_current(services: Any, test: Dict[str, Any]) -> bool:
+    return (test.get("location") == services.settings.get("drive_location")
+            and test.get("path") == (services.setup.path or FIRST))
+
+
+def _drive(services: Any) -> Dict[str, Any]:
+    """Step 3: the chosen location, what is in it, the tick box and the last test."""
+    loc = services.settings.get("drive_location")
+    root = Path(loc) / setupcheck.FOLDER_NAME if loc else None
+    exists = bool(root and root.is_dir())
+    test = services.setup.drive_test
+    return {"location": loc, "exists": exists,
+            "folders": [{"name": n, "there": bool(exists and (root / n).is_dir())} for n in setupcheck.SUBFOLDERS],
+            "root": str(root) if root else None,
+            "needs_box": sys.platform != "darwin",  # macOS can be asked, so it isn't
+            "linux": sys.platform.startswith("linux"),
+            "confirmed": services.setup.shared_offline_confirmed(loc),
+            "test": test if test and _test_is_current(services, test) else None}
 
 
 def steps(services: Any) -> List[setupcheck.Step]:
@@ -115,6 +138,7 @@ def page(services: Any, now: int) -> Dict[str, Any]:
         "python": _python(facts, services), "heic": _heic(services, facts),
         "name": {"value": name, "default": config.default_computer_name(), "clash": bool(facts.name_clash)},
         "folders": facts.folders,
+        "drive": _drive(services),
         "startup": settingstab._startup(services),
         "final": state.final_check,
     }
@@ -129,6 +153,87 @@ def set_path(services: Any, path: Any) -> None:
         raise SetupError("Choose First computer or Adding another computer.")
     services.setup.path = path
     services.setup.save(Path(services.data))
+
+
+def set_drive_location(services: Any, location: Any, create: bool, now: int) -> None:
+    """"Create folders" (``create``), or using the folder another computer made. Nothing but FlickrSync's own folder
+    and its four subfolders is ever made there."""
+    if not isinstance(location, str) or not location.strip():
+        raise SetupError("Press Browse and choose the Google Drive location first.")
+    path = Path(location.strip())
+    if not path.is_dir():
+        raise SetupError("The Google Drive location isn't a folder that exists.")
+    # Choosing the FlickrSync folder itself works too: it is never nested inside itself.
+    if path.name == setupcheck.FOLDER_NAME and (path / setupcheck.SHARED_DIR).is_dir():
+        path = path.parent
+    if not create and not (path / setupcheck.FOLDER_NAME).is_dir():
+        raise SetupError("There is no FlickrSync folder there. Choose the location you picked on your first "
+                         "computer, or wait for Google Drive to bring the folder over. If this is your first computer, "
+                         "choose First computer at the top of this page."
+                         if (services.setup.path or FIRST) == ANOTHER else
+                         "There is no FlickrSync folder there yet. Press Create folders.")
+    old = services.settings.get("drive_location")
+    if str(path) != old:
+        try:
+            settingstab.save(services, {"drive_location": str(path)}, now)
+        except settingstab.SettingsError as exc:
+            raise SetupError(str(exc)) from exc
+        services.setup.drive_test = None
+        services.setup.save(Path(services.data))
+    elif create:
+        try:
+            setupcheck.create_folders(path)
+        except (config.ConfigError, OSError) as exc:
+            raise SetupError(f"The folders couldn't be made: {exc}") from exc
+        services.rewire()
+    _forget_progress(services)
+
+
+def set_offline(services: Any, on: Any, now: int) -> None:
+    """The "shared is Available offline" box, remembered for this location."""
+    loc = services.settings.get("drive_location")
+    if not isinstance(on, bool):
+        raise SetupError("Tick or untick the box.")
+    if not loc:
+        raise SetupError("Choose the Google Drive location first.")
+    if on:
+        services.setup.confirm_shared_offline(now, loc)
+    else:
+        services.setup.offline_ack = None
+    services.setup.drive_test = None  # test again with the new answer
+    services.setup.save(Path(services.data))
+    _forget_progress(services)
+
+
+def _peers(services: Any, now: int) -> List[Any]:
+    """The heartbeats as they are now (the regular job may not have read a newly chosen folder yet)."""
+    beats = services.heartbeats
+    if beats is not None:
+        try:
+            return list(beats.read(now, None, services.computer_name)[0])
+        except OSError:
+            pass
+    return list(services.peer_info)
+
+
+def drive_test(services: Any, now: int) -> Dict[str, Any]:
+    """"Test access". Afterwards other computers' heartbeats settle which path this is."""
+    state = services.setup
+    loc = services.settings.get("drive_location")
+    if not loc:
+        raise SetupError("Choose the Google Drive location first.")
+    peers = _peers(services, now)
+    note = None
+    shared = Path(loc) / setupcheck.FOLDER_NAME / setupcheck.SHARED_DIR
+    if shared.is_dir():  # only a folder that is there can say who else uses it
+        _path, note = setupcheck.choose_path(state, sum(1 for p in peers if p.id != services.me))
+    result = setupcheck.run_drive_test(
+        Path(loc), now, path=state.path or FIRST, peers=peers, me=services.me, my_nsid=services.nsid,
+        echo_state="later", offline_ack=state.shared_offline_confirmed(loc))
+    state.drive_test = dict(result.to_json(), location=loc, note=note)
+    state.save(Path(services.data))
+    _forget_progress(services)
+    return state.drive_test
 
 
 def heic_install(services: Any) -> bool:

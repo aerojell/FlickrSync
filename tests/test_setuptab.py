@@ -18,7 +18,7 @@ class Page(TabData):
     def test_the_ten_steps_and_the_side_lists(self):
         d = setuptab.page(self.svc, NOW)
         self.assertEqual([s["n"] for s in d["steps"]], list(range(1, 11)))
-        self.assertEqual({s["n"] for s in d["steps"] if s["later"]}, {3, 4, 5, 7})
+        self.assertEqual({s["n"] for s in d["steps"] if s["later"]}, {4, 5, 7})
         self.assertEqual((d["path"], d["path_chosen"], d["total"]), ("first", False, 10))
         self.assertEqual([b["n"] for b in d["before"]], [1, 3, 4, 5, 6, 7, 8])
         self.assertTrue(d["python"]["ok"])
@@ -196,6 +196,87 @@ class StartAtLogin(TabData):
             with mock.patch.object(settingstab, "_startup", return_value={"state": state}):
                 got = {s.number: s.state for s in setuptab.steps(self.svc)}
             self.assertEqual(got[9], want, state)
+
+
+class Drive(TabData):
+    """Step 3: location, Create folders, the tick box, Test access."""
+
+    def setUp(self):
+        super().setUp()
+        self.where = Path(self.svc.data).parent / "newdrive"
+        self.where.mkdir()
+
+    def post(self, what, body=None):
+        return self.call("POST", "/api/setup/drive/" + what, body or {})
+
+    def step3(self):
+        return [s for s in setuptab.steps(self.svc) if s.number == 3][0].state
+
+    def create(self):
+        self.assertEqual(self.post("location", {"location": str(self.where), "create": True})[0], 200)
+
+    def test_create_folders_makes_only_ours(self):
+        self.create()
+        self.assertEqual(sorted(p.name for p in self.where.iterdir()), ["FlickrSync"])
+        self.assertEqual(sorted(p.name for p in (self.where / "FlickrSync").iterdir()), sorted(setupcheck.SUBFOLDERS))
+        self.assertEqual(self.svc.settings.get("drive_location"), str(self.where))
+        d = setuptab.page(self.svc, NOW)["drive"]
+        self.assertTrue(d["exists"] and all(f["there"] for f in d["folders"]))
+
+    def test_without_create_an_empty_location_is_refused_and_nothing_is_made(self):
+        old = self.svc.settings.get("drive_location")
+        status, body = self.post("location", {"location": str(self.where)})
+        self.assertEqual(status, 400)
+        self.assertIn("Create folders", body["error"])
+        self.assertEqual(list(self.where.iterdir()), [])
+        self.assertEqual(self.svc.settings.get("drive_location"), old)
+
+    def test_choosing_the_flickrsync_folder_itself_does_not_nest_it(self):
+        self.create()
+        self.assertEqual(self.post("location", {"location": str(self.where / "FlickrSync")})[0], 200)
+        self.assertEqual(self.svc.settings.get("drive_location"), str(self.where))
+        self.assertFalse((self.where / "FlickrSync" / "FlickrSync").exists())
+
+    def test_bad_requests(self):
+        for body in ({}, {"location": ""}, {"location": 7}, {"location": str(self.where / "nope"), "create": True}):
+            self.assertEqual(self.post("location", body)[0], 400, body)
+        self.assertEqual(self.post("offline", {"on": "yes"})[0], 400)
+
+    def test_the_test_needs_the_box_where_it_cannot_be_checked(self):
+        self.create()
+        with mock.patch.object(setupcheck.sys, "platform", "win32"), \
+                mock.patch.object(setupcheck, "process_running", return_value=True), \
+                mock.patch.object(setupcheck, "drive_roots", return_value=[self.where]):
+            self.assertEqual(self.post("test")[0], 200)
+            self.assertEqual(self.step3(), "needs_action")
+            self.assertEqual(self.post("offline", {"on": True})[0], 200)
+            self.assertIsNone(setuptab.page(self.svc, NOW)["drive"]["test"])  # an old answer isn't kept
+            self.post("test")
+        self.assertEqual(self.step3(), "done")
+        self.assertEqual(list((self.where / "FlickrSync" / "shared").glob("~flickrsync-test*")), [])
+
+    def test_a_result_for_another_location_or_path_is_not_shown(self):
+        self.create()
+        self.post("test")
+        self.assertIsNotNone(setuptab.page(self.svc, NOW)["drive"]["test"])
+        self.call("POST", "/api/setup/path", {"path": "another"})
+        self.assertIsNone(setuptab.page(self.svc, NOW)["drive"]["test"])
+
+    def test_with_no_other_computers_the_path_switches_back_to_first(self):
+        self.create()
+        self.call("POST", "/api/setup/path", {"path": "another"})
+        with mock.patch.object(setuptab, "_peers", return_value=[]):
+            self.post("test")
+        d = setuptab.page(self.svc, NOW)
+        self.assertEqual(d["path"], "first")
+        self.assertIn("First computer", d["drive"]["test"]["note"])
+
+    def test_the_linux_wording(self):
+        self.create()
+        res = setupcheck.run_drive_test(self.where, NOW, path="first", platform="linux", roots=[])
+        text = " ".join(c.detail for c in res.checks)
+        self.assertIn("sync tool", text)
+        self.assertNotIn("Available offline", text)
 
 
 class NoScreen(unittest.TestCase):
