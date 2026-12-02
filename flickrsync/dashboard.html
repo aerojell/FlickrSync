@@ -135,7 +135,7 @@
   @media (max-width:900px) { .cols { grid-template-columns:1fr; } }
   .ok { color:var(--gooddot); display:flex; } .prob .toolbar { margin-top:8px; } .prob { background:var(--badbg); color:var(--bad); border-radius:10px; padding:12px 16px; display:flex; flex-direction:column; gap:4px; }
   .act-row { display:flex; gap:12px; padding:8px 0; font-size:13px; } .act-row .t { color:var(--mute2); min-width:130px; }
-  .set2 { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; align-items:start; } .set2 .side { position:sticky; top:16px; } .set2 ul { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:8px; }
+  .set2 { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; align-items:start; } .set2 .side { position:sticky; top:16px; display:flex; flex-direction:column; gap:20px; } .set2 ul { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:8px; }
   @media (max-width:1000px) { .set2 { grid-template-columns:1fr; } .set2 .side { position:static; } }
   .err { color:var(--bad); }
   a { color:var(--accent); }
@@ -157,6 +157,7 @@
 <main>
   <div class="banner warn" id="pause" hidden></div>
   <div class="banner bad" id="findings" hidden></div>
+  <div class="banner warn" id="ending" hidden></div>
   <div class="banner bad" id="offline" hidden>FlickrSync isn't answering. If it was closed, start it again; this page will reconnect by itself.</div>
   <div id="panel"></div>
 </main>
@@ -250,7 +251,7 @@ function renderHeader() {
   if (f.key_mismatch) msgs.push(f.key_mismatch + " other computer(s) use a different Flickr API key. All computers must use the same key.");
   if (f.duplicate_names) msgs.push("Two computers have the same name. Rename one in Settings.");
   if (f.crowded) msgs.push("More than 10 computers are online; uploads share the API allowance thinly.");
-  if (app.restart_pending) msgs.push(app.restoring ? "FlickrSync is closing to restore a backup and will start again by itself." : "FlickrSync is restarting itself to free memory.");
+  if (app.restart_pending) msgs.push(app.ending === "quit" ? "FlickrSync is quitting." : app.ending === "restart" ? "FlickrSync is restarting." : app.restoring ? "FlickrSync is closing to restore a backup and will start again by itself." : "FlickrSync is restarting itself to free memory.");
   const fb = document.getElementById("findings");
   fb.hidden = !msgs.length; fb.textContent = msgs.join(" ");
   const review = ((ov.totals || {}).review) || 0;
@@ -872,6 +873,14 @@ function mountSettings(panel) {
       h("p", { class: "small mute" }, "Settings, database, logs: ", h("span", { class: "path" }, st.data)),
       h("p", { class: "small mute" }, "FlickrSync is already running now, so turning this on doesn't open a second copy. Turning it off keeps FlickrSync running until you close it. If you move the FlickrSync folder, this shows Out of date with a Fix button."));
   };
+  const runCard = () => h("div", { class: "card" }, h("h2", {}, "Restart or quit"),
+    h("p", { class: "small mute2" }, "Restart after an update (", h("span", { class: "path" }, "git pull"), ") or if something looks stuck. Quit stops FlickrSync completely and asks first."),
+    confirming === "quit" ? h("div", { class: "banner warn" }, h("p", { style: "margin:0 0 12px" }, h("strong", {}, "Quit FlickrSync?"), " Uploads and scans stop, and this page stops working. A file being uploaded is tried again later. Start it again with the start-up file in the FlickrSync folder, or it starts by itself the next time you sign in if Start at login is on."),
+      h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", onclick: () => { confirming = null; endApp("quit"); } }, "Quit FlickrSync"),
+        h("button", { class: "act", type: "button", onclick: () => { confirming = null; draw(); } }, "Back")))
+      : h("div", { class: "toolbar" },
+        h("button", { class: "act", type: "button", onclick: () => { if (dirty() && !confirm("You have unsaved changes on Settings. Restart without saving them?")) return; endApp("restart"); } }, "Restart FlickrSync"),
+        h("button", { class: "act", type: "button", onclick: () => { confirming = "quit"; draw(); } }, "Quit FlickrSync")));
   const SAFETY = ["Existing photos and videos on Flickr are never edited, tagged, retitled, moved or deleted.", "No albums are created and existing albums are never changed.", "Flickr access is upload-only. Delete permission is never requested.",
     "Files on your computer and drives are only read, never changed or moved.", "Possible duplicates wait for you on the Review tab.", "Each computer writes only its own files in the shared folders; the databases never live on Google Drive.",
     "No upload starts unless the shared folder is reachable.", "API use stays under 2,500 calls an hour across all computers, well below Flickr’s limit."];
@@ -883,7 +892,7 @@ function mountSettings(panel) {
         h("div", { class: "page" }, accountCard(), uploadsCard(), scanCard(), driveCard(), appsCard(), packageCard(),
           h("div", { class: "card" }, h("h2", {}, "Backups"), h("p", { class: "small mute2" }, "Backup schedule, restore and database size are on their own tab."), h("div", {}, h("button", { class: "act", type: "button", onclick: () => setTab("Backups") }, "Open Backups"))),
           startupCard(), saveBar),
-        h("div", { class: "card side" }, h("div", { class: "iline", style: "color:var(--good)" }, icon("shield"), h("h2", { style: "color:var(--ink)" }, "Safety guarantees")), h("p", { class: "small mute2" }, "Built into the app. There are no settings to turn these off."), h("ul", { class: "small" }, ...SAFETY.map(t => h("li", {}, t))))),
+        h("div", { class: "side" }, runCard(), h("div", { class: "card" }, h("div", { class: "iline", style: "color:var(--good)" }, icon("shield"), h("h2", { style: "color:var(--ink)" }, "Safety guarantees")), h("p", { class: "small mute2" }, "Built into the app. There are no settings to turn these off."), h("ul", { class: "small" }, ...SAFETY.map(t => h("li", {}, t)))))),
       h("p", { class: "small mute2" }, "FlickrSync version " + data.version));
     drawBar();
   }
@@ -910,14 +919,45 @@ function buildTabs() {
   for (const name of TABS) nav.append(h("button", { type: "button", role: "tab", "data-tab": name, onclick: () => setTab(name) }, name));
 }
 
+// ---- Restart and Quit (decision #125): the buttons are in Settings; the page then waits for the app to come back or stop
+const ending = { kind: null, since: 0, epoch: null };
+function endingNote() {
+  const b = document.getElementById("ending");
+  if (!ending.kind) { b.hidden = true; return; }
+  const slow = Date.now() - ending.since > 60000;
+  b.hidden = false;
+  b.textContent = ending.kind === "restart"
+    ? "Restarting FlickrSync… this page reloads by itself when it is back." + (slow ? " FlickrSync closes after the upload in progress finishes. If this page doesn't come back, start FlickrSync again with the start-up file in its folder." : "")
+    : "Quitting FlickrSync…" + (slow ? " It closes after the upload in progress finishes." : "");
+}
+function showStopped() {
+  clearTimeout(timer);
+  view = null;
+  for (const id of ["ending", "offline", "pause", "findings", "tabs"]) document.getElementById(id).hidden = true;
+  for (const id of ["pausebtn", "scanbtn"]) document.getElementById(id).disabled = true;
+  document.getElementById("dot").className = "dot";
+  document.getElementById("statustext").textContent = "Stopped";
+  document.getElementById("panel").replaceChildren(h("div", { class: "card" }, h("h1", {}, "FlickrSync has stopped"),
+    h("p", {}, "Uploads and scans are off. Start it again with the start-up file in the FlickrSync folder: ", h("span", { class: "path", style: "white-space:nowrap" }, "Start FlickrSync.cmd"), " (Windows), ",
+      h("span", { class: "path", style: "white-space:nowrap" }, "Start FlickrSync.command"), " (macOS) or ", h("span", { class: "path", style: "white-space:nowrap" }, "start-flickrsync.sh"), " (Linux). You can close this page.")));
+}
+async function endApp(kind) {
+  const r = await post("/api/" + kind, {});
+  if (!r.ok) { alert(r.body.error || "That didn't work (" + r.status + ")"); return; }
+  ending.kind = kind; ending.since = Date.now(); ending.epoch = state.epoch;
+  endingNote(); poll();
+}
+
 // ---- polling: one chain, 3 s while visible, 30 s while hidden
 let timer = null;
 async function poll() {
   clearTimeout(timer);
-  const delay = document.hidden ? POLL_HIDDEN_MS : POLL_VISIBLE_MS;
+  const delay = ending.kind ? 1000 : document.hidden ? POLL_HIDDEN_MS : POLL_VISIBLE_MS;
   try {
     const q = state.epoch === null ? "" : "?since=" + state.version + "&epoch=" + state.epoch;
     const data = await getJSON("/api/state" + q);
+    if (ending.kind === "restart" && data.epoch !== ending.epoch) { location.reload(); return; }  // a new copy answered
+    endingNote();
     if (data.full) state.sections = {};
     state.epoch = data.epoch; state.version = data.version;
     Object.assign(state.sections, data.sections);
@@ -925,7 +965,8 @@ async function poll() {
     document.getElementById("offline").hidden = true;
     if (Object.keys(data.sections).length || data.full) render();
   } catch (e) {
-    document.getElementById("offline").hidden = false;
+    if (ending.kind === "quit") { showStopped(); return; }
+    if (ending.kind) endingNote(); else document.getElementById("offline").hidden = false;
   }
   timer = setTimeout(poll, delay);
 }

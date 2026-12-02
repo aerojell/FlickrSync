@@ -220,6 +220,16 @@ def register(dash: server.Dashboard, services: Any) -> None:
         error = backuptab.request_restore(services, name, int(services.clock()))
         return (409, {"error": error}) if error else (200, {"ok": True, "restarting": True})
 
+    def end_app(kind: str) -> Any:
+        """Restart and Quit in Settings (decision #125). Both only ask for the orderly close ``__main__`` already does; the
+        reply goes out first, and the page then waits for the app to answer again (restart) or stop (quit)."""
+        def run(body: Any) -> Reply:
+            if getattr(services, "ending", None) != "quit":  # once quitting, a later Restart must not undo it
+                services.ending = kind
+                (services.quit_ready if kind == "quit" else services.restart_ready).set()
+            return 200, {"ok": True, "ending": services.ending}
+        return run
+
     def backups_dismiss(body: Any) -> Reply:
         if services.recovery is not None:
             services.recovery.dismiss()
@@ -243,6 +253,8 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/backups/restore", backups_restore)
     dash.post("/api/backups/dismiss-recovery", backups_dismiss)
     dash.get("/api/settings", settings_page)
+    dash.post("/api/restart", end_app("restart"))
+    dash.post("/api/quit", end_app("quit"))
     dash.post("/api/settings/save", settings_save)
     dash.post("/api/settings/disconnect", settings_disconnect)
     dash.post("/api/settings/fix-startup", settings_fix_startup)

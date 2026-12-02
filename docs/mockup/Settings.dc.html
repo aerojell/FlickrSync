@@ -334,7 +334,16 @@ a{color:#1F5BD8}a:hover{color:#163F99}
     </section>
   </div>
 
-  <aside aria-labelledby="safety" style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px; margin-top: 52px">
+  <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 24px; margin-top: 52px">
+    <section aria-labelledby="runH" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="runH" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Restart or quit</h2>
+      <p style="margin: 0; color: #4A5260; font-size: 13px">Restart after an update (<span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">git pull</span>) or if something looks stuck. Quit stops FlickrSync completely and asks first.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Restart FlickrSync</button>
+        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Quit FlickrSync</button>
+      </div>
+    </section>
+  <aside aria-labelledby="safety" style="min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; align-items: center; gap: 10px; color: #16603C">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>
       <h2 id="safety" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600; color: #14171C">Safety guarantees</h2>
@@ -351,6 +360,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <li>API use stays under 2,500 calls an hour across both computers, well below Flickr’s limit.</li>
     </ul>
   </aside>
+  </div>
 </main>
 </div>
 </x-dc>

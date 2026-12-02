@@ -82,7 +82,7 @@ Design mockup with sample data.
 
 ## Installing
 
-Not ready yet. When released, you will install with `git clone` (or a zip) and update with `git pull` and a restart. The start-up files are `Start FlickrSync.cmd` (Windows), `Start FlickrSync.command` (macOS) and `start-flickrsync.sh` (Linux).
+Not ready yet. When released, you will install with `git clone` (or a zip) and update with `git pull` and a restart. The start-up files are `Start FlickrSync.cmd` (Windows), `Start FlickrSync.command` (macOS) and `start-flickrsync.sh` (Linux). To restart or quit, use the buttons on the Settings tab; `Stop FlickrSync.cmd` (Windows) ends a running FlickrSync from outside.
 
 ## Project documents
 

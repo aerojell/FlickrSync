@@ -46,6 +46,7 @@ def app_section(services: Any) -> Dict[str, Any]:
         "user_paused": services.user_paused,
         "restart_pending": services.restart_ready.is_set(),
         "restoring": services.restart_ready.is_set() and bool(getattr(services, "restore_requested", None)),
+        "ending": getattr(services, "ending", None),  # "restart" or "quit" after the buttons in Settings were pressed
         "nsid": services.nsid,
         "picker": services.picker.available,  # can Browse show the computer's folder window? (decisions #104, #105)
     }

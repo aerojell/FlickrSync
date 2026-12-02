@@ -462,6 +462,15 @@ class TestRun(Base):
         self.run_main(wait=wait)
         self.assertEqual(self.relaunched, [])
 
+    def test_quit_wins_over_a_restart_that_was_also_pending(self):
+        def wait(services, stop):
+            services.restart_ready.set()
+            services.quit_ready = threading.Event()
+            services.quit_ready.set()
+
+        self.run_main(wait=wait)
+        self.assertEqual(self.relaunched, [])
+
     def test_after_restart_waits_for_the_lock(self):
         old = Instance(self.data)
         old.acquire()

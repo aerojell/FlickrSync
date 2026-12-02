@@ -919,6 +919,7 @@ Summary of the savings built into the design. Each item is described in full in 
   - Privacy, scan interval, external-drive rescan interval, speed cap, "Uploads at the same time" (Automatic up to 4, or 1–4) with the current level and photos per hour
   - This computer's name, **Google Drive location** (with the FlickrSync subfolders it uses), claim wait, Forget computer
   - **Version** (e.g. "Version 1.3.0 (a1b2c3d)"), with a note when another computer runs a different version
+  - **Restart or quit** (decision #125), a card at the top of the right-hand column, above *Safety guarantees* (built): **Restart** (no question; the page reloads by itself when the app is back) and **Quit** (asks first: uploads and scans stop, the page stops working, how to start again) use the app's own orderly close (the same one a memory restart and a restore use: uploads in flight finish or are retried, files are closed), never a kill. Each is a POST (`/api/restart`, `/api/quit`) with the usual custom-header and Host checks; a paired app cannot call them (the local API can only ask, never act). After Quit the page shows "FlickrSync has stopped" and how to start it again.) Each is a POST (`/api/restart`, `/api/quit`) with the usual custom-header and Host checks, and a paired app cannot call them (the local API can only ask, never act; this is the dashboard's own API). After Quit the page shows "FlickrSync has stopped" and how to start it again.
   - **Shared automatically with your other computers:** a table of everything shared, why, and when this computer last updated it, plus a pointer to import (Setup step 7)
   - **Prepare a new computer:** the one-time package's status (ready, expiry, or last imported and deleted), location, contents, **Create a new package** and **Delete package**
   - A **Shared** or **This computer** tag next to every setting
@@ -1025,6 +1026,7 @@ FlickrSync's own files:
 ```
 run.py, README.md
 Start FlickrSync.cmd        Windows start-up file: checks for Python 3.10+, offers winget install, starts and opens the dashboard
+Stop FlickrSync.cmd         Windows: ends a running FlickrSync from outside the dashboard (reads its process id from `instance.json`, checks that the process is `run.py`, then ends it at once, like Task Manager's End task)
 Start FlickrSync.command    macOS start-up file (same checks)
 start-flickrsync.sh         Linux start-up file (same checks)
 flickrsync/

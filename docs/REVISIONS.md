@@ -1472,3 +1472,7 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R198 · Dec 2 · Cyrillic, Greek, Vietnamese fonts
 **Request:** "please add the Cyrillic, Greek, Vietnamese and Asian scripts".
 **Result:** Cyrillic, Greek and Vietnamese added (16 font files, 310 KB); Asian scripts not added because none of the three fonts has them and a CJK font is several MB (decision #124, with a suggestion if wanted). `PLAN.md`, `DESIGN.md` updated. Verified in Chrome on the busy demo. No test count change.
+
+## R199 · Dec 2 · Restart and Quit in Settings; Stop FlickrSync.cmd
+**Request:** an easier way to restart FlickrSync than Task Manager; then "please add a restart and quit buttons but put them in the settings tab. could you also create a .cmd file for the powershell one liner".
+**Result:** `Stop FlickrSync.cmd` built and tried on a demo copy. The Settings card looked odd; header buttons were tried (v75), then the user asked for the card in the right-hand column above Safety guarantees (v77, the right column is now two cards). `MOCKUP.md`, `PLAN.md` and decision #125 updated. Then "go with the automatic reload please": the buttons are built (Settings right column; `/api/restart`, `/api/quit`, `quit_ready`, the automatic reload and the "FlickrSync has stopped" page), tried end to end in Chrome on the busy demo, 5 tests added (1,429).

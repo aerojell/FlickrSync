@@ -149,6 +149,10 @@ class RealServices(Services):
                                         upload_step=self.upload_step, on_power=on_power,
                                         on_restart=lambda: _LOG.info("memory use stayed high: ready to restart"))
         self.restart_ready: threading.Event = self.engine.restart_ready
+        #: The Restart and Quit buttons (decision #125): the same orderly close as a memory restart, never a kill.
+        #: ``quit_ready`` ends FlickrSync for good (``__main__`` does not start a new copy); ``ending`` names which was asked.
+        self.quit_ready: threading.Event = threading.Event()
+        self.ending: Optional[str] = None
 
         # --- what depends on the login and on the shared folder
         self.client: Any = None

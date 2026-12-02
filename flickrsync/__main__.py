@@ -319,7 +319,8 @@ def cmd_uninstall_autostart(data: Path, args: argparse.Namespace, hooks: Hooks) 
 
 
 def _wait_for_end(services: Services, stop: threading.Event) -> None:
-    while not stop.is_set() and not services.restart_ready.is_set():
+    quit_ready = getattr(services, "quit_ready", None)  # the Quit button; absent on a test double
+    while not stop.is_set() and not services.restart_ready.is_set() and not (quit_ready is not None and quit_ready.is_set()):
         stop.wait(0.5)
 
 
@@ -368,7 +369,8 @@ def run_app(data: Path, args: argparse.Namespace, hooks: Hooks) -> int:
                     hooks.open_browser(services.dashboard_url)
                 if not stop.is_set():
                     (hooks.wait or _wait_for_end)(services, stop)
-                again = services.restart_ready.is_set() and not stop.is_set()
+                quit_asked = getattr(services, "quit_ready", None) is not None and services.quit_ready.is_set()
+                again = services.restart_ready.is_set() and not stop.is_set() and not quit_asked  # Quit wins over a restart that was also pending
             finally:
                 if services is not None:
                     _guard("stop the engine", services.stop)
