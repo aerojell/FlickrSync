@@ -1467,4 +1467,8 @@ Then: "when tags are changed from another machine or laptop, could we change the
 
 ## R197 · Dec 2 · Bundle the fonts
 **Request:** "why are the fonts on the mockup different from the busy demo?" then "please bundle the fonts. fonts are very important to me".
-**Result:** the cause was that the app had no font files and its policy blocks outside fonts, so it drew Segoe UI and Consolas; the three fonts are now in `flickrsync/fonts/` (184 KB, with their licences), served by the app, with `@font-face` rules and `font-src 'self'`. Verified in Chrome on the busy demo. Five tests added (1,423 quick tests). `PLAN.md` (Files, Storage), `DESIGN.md` (Type), `CLAUDE.md`, decision #123. Screens changed: all (type only).
+**Result:** the cause was that the app had no font files and its policy blocks outside fonts, so it drew Segoe UI and Consolas; the three fonts are now in `flickrsync/fonts/` (310 KB, with their licences), served by the app, with `@font-face` rules and `font-src 'self'`. Verified in Chrome on the busy demo. Five tests added (1,423 quick tests). `PLAN.md` (Files, Storage), `DESIGN.md` (Type), `CLAUDE.md`, decision #123. Screens changed: all (type only).
+
+## R198 · Dec 2 · Cyrillic, Greek, Vietnamese fonts
+**Request:** "please add the Cyrillic, Greek, Vietnamese and Asian scripts".
+**Result:** Cyrillic, Greek and Vietnamese added (16 font files, 310 KB); Asian scripts not added because none of the three fonts has them and a CJK font is several MB (decision #124, with a suggestion if wanted). `PLAN.md`, `DESIGN.md` updated. Verified in Chrome on the busy demo. No test count change.

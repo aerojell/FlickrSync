@@ -38,8 +38,11 @@ MAX_CONNECTIONS = 8
 PAGE = "dashboard.html"
 #: The only files served besides the page and the API: the three fonts of the design (docs/DESIGN.md, *Type*), from
 #: ``flickrsync/fonts``. A request is answered only for a name in this list; nothing is looked up from the request.
-FONTS = frozenset({"Inter-latin.woff2", "Inter-latin-ext.woff2", "SpaceGrotesk-latin.woff2",
-                   "JetBrainsMono-latin.woff2", "JetBrainsMono-latin-ext.woff2"})
+FONTS = frozenset({"Inter-cyrillic-ext.woff2", "Inter-cyrillic.woff2", "Inter-greek-ext.woff2", "Inter-greek.woff2",
+                   "Inter-latin-ext.woff2", "Inter-latin.woff2", "Inter-vietnamese.woff2",
+                   "JetBrainsMono-cyrillic-ext.woff2", "JetBrainsMono-cyrillic.woff2", "JetBrainsMono-greek.woff2",
+                   "JetBrainsMono-latin-ext.woff2", "JetBrainsMono-latin.woff2", "JetBrainsMono-vietnamese.woff2",
+                   "SpaceGrotesk-latin-ext.woff2", "SpaceGrotesk-latin.woff2", "SpaceGrotesk-vietnamese.woff2"})
 SOCKET_TIMEOUT_S = 15
 DOWNLOAD_MAX_S = 600  #: a download that is still going after this long is ended
 DRAIN_MAX = 1 << 16  #: a refused POST's body up to this size is read first; a larger one just ends the connection
