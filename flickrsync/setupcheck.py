@@ -370,6 +370,7 @@ class HeicInstaller:
         self._lock = threading.Lock()
         self._lines: Deque[str] = deque(maxlen=self.OUTPUT_LINES)
         self._thread: Optional[threading.Thread] = None
+        self._emitted = 0  # lines ever sent in this run, including those the bounded buffer has dropped
         self.result: Optional[InstallResult] = None
 
     @property
@@ -382,6 +383,7 @@ class HeicInstaller:
             if self.running:
                 return False
             self._lines.clear()
+            self._emitted = 0
             self.result = None
             self._thread = threading.Thread(target=self.run, name="heic-install", daemon=True)
             self._thread.start()
@@ -391,14 +393,16 @@ class HeicInstaller:
         """What the page shows: whether it is running, the output lines from ``since`` on, and the result."""
         with self._lock:
             lines = list(self._lines)
+            total = self._emitted
             res = self.result
-        return {"running": self.running, "lines": lines[since:], "total": len(lines),
+        return {"running": self.running, "lines": lines[max(0, since - (total - len(lines))):], "total": total,
                 "ok": None if res is None else res.ok,
                 "step": None if res is None else res.step, "hint": None if res is None else res.hint}
 
     def _emit(self, line: str) -> None:
         with self._lock:
             self._lines.append(line[:500])
+            self._emitted += 1
 
     def run(self) -> InstallResult:
         result = self._run()

@@ -1480,3 +1480,23 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R200 · Dec 2 · Code review of 9c-3 and 9c-4: fixes
 **Request:** "restyled tabs look good. button shadow is okay as is and the text under the browse button looks good. please start code-review", then "fix 1-3 and for the 4, i confirm that the old global tags settings could be dropped".
 **Result:** the review found four issues; 1 to 3 fixed with tests (`valid_tags` crash, start-at-login off claimed when the uninstall failed, tag edit stamps), 4 left as is. Your three approvals are in `STATUS.md` and decision #126. 1,432 quick tests.
+
+## R201 · Dec 2 · Step 9d planned; Setup mockups aligned
+**Request:** "i accept your recommendations. please proceed" (no Start uploading button, chips for the path switch, four parts).
+**Result:** `PLAN.md` build order has 9d-1 to 9d-4; both Setup boards lose the Start uploading button (Pause uploads and a half-strength Scan now instead), use chips for the path switch, and are brought onto the design scale (padding, gaps, progress bars, borders); `DESIGN.md` gains a Step card row; decision #127. Mockup canvas v79. No code yet.
+
+## R202 · Dec 2 · Step 9d-1 built: Setup page and simple steps
+**Request:** "great. go" (after the step 7 wording on the first-computer board was changed).
+**Result:** `setuptab.py`, five routes, the Setup tab (path chips, progress bar, steps 1, 2, 6, 8, 9, 10, the two side panels, the tab-bar badge), `tests/test_setuptab.py` (12 tests). Checked in the busy demo in dark mode; the progress bar and the done tick were fixed after the first look. Decision #128. Full suite 1,444 tests pass (3 skipped).
+
+## R203 · Dec 2 · Setup on Ubuntu and Linux
+**Request:** "for ubuntu/linux installs, how will setup tab change?", then "go" on the recommended defaults.
+**Result:** the no-screen message is fixed (step 1 and Folders tab); the Google Drive and headless changes are written into `PLAN.md` as proposals. Decision #129.
+
+## R204 · Dec 2 · Linux proposals approved
+**Request:** "go".
+**Result:** both are in `PLAN.md` as approved; decision #130. No code yet.
+
+## R205 · Dec 2 · Code review of 9d-1: fixes
+**Request:** "setup tab lookos good. please start code review of 9d-1", then "fix".
+**Result:** seven findings and two test tidy-ups fixed; decision #131. Page behaviour checked in the busy demo with a pretend install.

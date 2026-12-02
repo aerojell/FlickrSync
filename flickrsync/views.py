@@ -14,8 +14,10 @@ import threading
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from flickrsync import backuptab
+from flickrsync import pickfolder
 from flickrsync import db as db_mod
 from flickrsync import scanner as scanner_mod
+from flickrsync import setuptab
 from flickrsync import stats
 from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS, WORKING_MAX
 
@@ -46,8 +48,10 @@ def app_section(services: Any) -> Dict[str, Any]:
         "user_paused": services.user_paused,
         "restart_pending": services.restart_ready.is_set(),
         "restoring": services.restart_ready.is_set() and bool(getattr(services, "restore_requested", None)),
+        "setup": setuptab.progress(services, int(services.clock())),  # the tab bar's "7/10"
         "ending": getattr(services, "ending", None),  # "restart" or "quit" after the buttons in Settings were pressed
         "nsid": services.nsid,
+        "no_screen": pickfolder.no_screen(),  # then installing python3-tk would not help (decision #129)
         "picker": services.picker.available,  # can Browse show the computer's folder window? (decisions #104, #105)
     }
 

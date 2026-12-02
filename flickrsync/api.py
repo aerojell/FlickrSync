@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, Tuple
 
-from flickrsync import backuptab, pickfolder, review, scanner, server, settingstab, views
+from flickrsync import backuptab, pickfolder, review, scanner, server, settingstab, setuptab, views
 from flickrsync.db import MODE
 
 Reply = Tuple[int, Any]
@@ -230,6 +230,26 @@ def register(dash: server.Dashboard, services: Any) -> None:
             return 200, {"ok": True, "ending": services.ending}
         return run
 
+    def setup_page(query: Dict[str, str]) -> Reply:
+        return 200, setuptab.page(services, int(services.clock()))
+
+    def setup_path(body: Any) -> Reply:
+        try:
+            setuptab.set_path(services, body.get("path") if isinstance(body, dict) else None)
+        except setuptab.SetupError as exc:
+            return 400, {"error": str(exc)}
+        return 200, {"ok": True}
+
+    def setup_heic_install(_body: Any) -> Reply:
+        # Nothing is taken from the request: the install is always the same two commands (safety rule 7).
+        return 200, {"ok": True, "started": setuptab.heic_install(services)}
+
+    def setup_heic_status(query: Dict[str, str]) -> Reply:
+        return 200, setuptab.heic_status(services, _query_int(query, "since") or 0)
+
+    def setup_final(_body: Any) -> Reply:
+        return 200, setuptab.final_check(services, int(services.clock()))
+
     def backups_dismiss(body: Any) -> Reply:
         if services.recovery is not None:
             services.recovery.dismiss()
@@ -253,6 +273,11 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/backups/restore", backups_restore)
     dash.post("/api/backups/dismiss-recovery", backups_dismiss)
     dash.get("/api/settings", settings_page)
+    dash.get("/api/setup", setup_page)
+    dash.post("/api/setup/path", setup_path)
+    dash.post("/api/setup/heic-install", setup_heic_install)
+    dash.get("/api/setup/heic", setup_heic_status)
+    dash.post("/api/setup/final-check", setup_final)
     dash.post("/api/restart", end_app("restart"))
     dash.post("/api/quit", end_app("quit"))
     dash.post("/api/settings/save", settings_save)

@@ -1,0 +1,211 @@
+"""Step 9d-1: the Setup tab's data, the path choice, "Install for me" and the final check (decision #127)."""
+import json
+import threading
+import time
+import unittest
+from unittest import mock
+from pathlib import Path
+
+import support  # noqa: F401  (makes the repository importable)
+
+from test_backuptab import TabData
+from test_services import NOW
+
+from flickrsync import pickfolder, settingstab, setupcheck, setuptab, views
+
+
+class Page(TabData):
+    def test_the_ten_steps_and_the_side_lists(self):
+        d = setuptab.page(self.svc, NOW)
+        self.assertEqual([s["n"] for s in d["steps"]], list(range(1, 11)))
+        self.assertEqual({s["n"] for s in d["steps"] if s["later"]}, {3, 4, 5, 7})
+        self.assertEqual((d["path"], d["path_chosen"], d["total"]), ("first", False, 10))
+        self.assertEqual([b["n"] for b in d["before"]], [1, 3, 4, 5, 6, 7, 8])
+        self.assertTrue(d["python"]["ok"])
+        self.assertFalse(d["complete"])
+        self.assertEqual(d["done"], sum(1 for s in d["steps"] if s["state"] == "done"))
+        for key in ("heic", "name", "folders", "startup", "final"):
+            self.assertIn(key, d)
+
+    def test_the_route_and_the_tab_bar_number(self):
+        status, d = self.call("GET", "/api/setup")
+        self.assertEqual(status, 200)
+        app = views.app_section(self.svc)
+        self.assertEqual(app["setup"], {"done": d["done"], "total": 10, "complete": d["complete"]})
+
+    def test_the_tab_bar_number_is_remembered_for_half_a_minute(self):
+        first = setuptab.progress(self.svc, NOW)
+        self.svc.settings.set("name", "Changed", NOW)  # one more step becomes done, but the number is kept
+        self.assertEqual(setuptab.progress(self.svc, NOW + 5), first)
+
+    def test_the_name_step_follows_the_computer_name(self):
+        d = setuptab.page(self.svc, NOW)
+        name = [s for s in d["steps"] if s["n"] == 6][0]
+        self.assertEqual(name["state"], "done" if d["name"]["value"] else "needs_action")
+
+
+class PathChoice(TabData):
+    def test_it_is_saved_and_only_two_values_are_taken(self):
+        self.assertEqual(self.call("POST", "/api/setup/path", {"path": "another"})[0], 200)
+        self.assertEqual(setuptab.page(self.svc, NOW)["path"], "another")
+        saved = json.loads((Path(self.svc.data) / "setup.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["path"], "another")
+        for bad in ({}, {"path": ""}, {"path": "third"}, {"path": 5}, {"path": ["first"]}):
+            self.assertEqual(self.call("POST", "/api/setup/path", bad)[0], 400, bad)
+        self.assertEqual(setuptab.page(self.svc, NOW)["path"], "another")
+
+
+class InstallForMe(TabData):
+    """Safety rule 7: the button takes nothing from the request and runs the same fixed commands."""
+
+    def fake_installer(self, fail_at=None):
+        ran = []
+
+        def runner(argv, emit):
+            ran.append(list(argv))
+            emit("running " + " ".join(str(a) for a in argv[:3]))
+            if "venv" in argv:
+                py = setupcheck.venv_python(Path(self.svc.data))
+                py.parent.mkdir(parents=True, exist_ok=True)
+                py.write_bytes(b"")
+            return 1 if fail_at and fail_at in " ".join(str(a) for a in argv) else 0
+
+        self.svc.heic_installer = setupcheck.HeicInstaller(Path(self.svc.data), python="PYTHON", runner=runner)
+        return ran
+
+    def wait(self):
+        for _ in range(100):
+            if not self.svc.heic_installer.running:
+                return
+            time.sleep(0.05)
+        self.fail("the install did not finish")
+
+    def test_the_request_body_is_ignored_and_the_commands_are_fixed(self):
+        ran = self.fake_installer()
+        status, body = self.call("POST", "/api/setup/heic-install", {"packages": ["evil"], "argv": ["rm", "-rf", "/"], "python": "x"})
+        self.assertEqual((status, body["started"]), (200, True))
+        self.wait()
+        flat = [a for argv in ran for a in argv]
+        for bad in ("evil", "rm", "-rf", "/", "x"):
+            self.assertNotIn(bad, flat)
+        self.assertEqual(ran[0][:3], ["PYTHON", "-m", "venv"])
+        self.assertEqual(ran[1][1:], ["-m", "pip", "install", "--no-cache-dir", "pillow", "pillow-heif"])
+        self.assertEqual(ran[2][1:], ["-c", "import PIL, pillow_heif"])
+        self.assertEqual(len(ran), 3)
+
+    def test_a_second_press_does_nothing_while_it_runs(self):
+        gate = threading.Event()
+        self.svc.heic_installer = setupcheck.HeicInstaller(
+            Path(self.svc.data), python="PYTHON", runner=lambda argv, emit: 0 if gate.wait(5) else 1)
+        self.assertTrue(self.call("POST", "/api/setup/heic-install", {})[1]["started"])
+        self.assertFalse(self.call("POST", "/api/setup/heic-install", {})[1]["started"])
+        gate.set()
+        self.wait()
+
+    def test_output_keeps_coming_after_the_buffer_is_full(self):
+        inst = setupcheck.HeicInstaller(Path(self.svc.data))
+        for i in range(250):
+            inst._emit("line %d" % i)
+        first = inst.status(0)
+        self.assertEqual((first["total"], len(first["lines"]), first["lines"][0]), (250, 200, "line 50"))
+        inst._emit("line 250")
+        self.assertEqual(inst.status(first["total"])["lines"], ["line 250"])
+
+    def test_the_page_polls_the_output(self):
+        self.fake_installer()
+        self.call("POST", "/api/setup/heic-install", {})
+        self.wait()
+        status, s = self.call("GET", "/api/setup/heic?since=0")
+        self.assertEqual((status, s["running"], s["ok"]), (200, False, True))
+        self.assertTrue(any("running" in line for line in s["lines"]))
+        status, later = self.call("GET", "/api/setup/heic?since=%d" % s["total"])
+        self.assertEqual(later["lines"], [])
+
+    def test_a_failed_install_says_so_with_the_fix(self):
+        self.fake_installer(fail_at="pip")
+        self.call("POST", "/api/setup/heic-install", {})
+        self.wait()
+        s = self.call("GET", "/api/setup/heic")[1]
+        self.assertEqual((s["ok"], s["step"]), (False, "pip"))
+        self.assertIn("run.py --install-heic", s["hint"])
+
+    def test_the_install_is_refused_inside_the_code_folder(self):
+        from flickrsync import config
+        inst = setupcheck.HeicInstaller(Path(config.CODE_DIR) / "somewhere", runner=lambda a, e: 0)
+        res = inst.run()
+        self.assertFalse(res.ok)
+        self.assertFalse((Path(config.CODE_DIR) / "somewhere").exists())
+
+
+class FinalCheck(TabData):
+    def test_it_runs_without_a_login_and_keeps_its_result(self):
+        status, r = self.call("POST", "/api/setup/final-check", {})
+        self.assertEqual(status, 200)
+        keys = {c["key"]: c for c in r["checks"]}
+        self.assertEqual(keys["safety"]["state"], "ok")
+        self.assertEqual(keys["login"]["state"], "fail")  # not connected to Flickr here
+        self.assertFalse(r["ok"])
+        self.assertIn("package", keys)  # the first-computer note
+        saved = json.loads((Path(self.svc.data) / "setup.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["final_check"]["t"], r["t"])
+        d = setuptab.page(self.svc, NOW)
+        self.assertEqual(d["final"]["t"], r["t"])
+        self.assertEqual([s for s in d["steps"] if s["n"] == 10][0]["state"], "needs_action")
+
+    def test_the_other_computer_path_has_no_first_computer_note(self):
+        self.call("POST", "/api/setup/path", {"path": "another"})
+        r = self.call("POST", "/api/setup/final-check", {})[1]
+        self.assertNotIn("package", {c["key"] for c in r["checks"]})
+
+    def test_nothing_is_uploaded_or_claimed(self):
+        before = self.svc.db.con.execute("SELECT count(*) FROM files WHERE status > 0").fetchone()[0]
+        self.call("POST", "/api/setup/final-check", {})
+        after = self.svc.db.con.execute("SELECT count(*) FROM files WHERE status > 0").fetchone()[0]
+        self.assertEqual(before, after)
+
+
+class ImageServer(TabData):
+    """The final check's image server item: one deleted photo must not look like an unreachable server."""
+
+    def run_with(self, sizes):
+        asked = []
+
+        class Client:
+            def head_size(self, url):
+                asked.append(url)
+                return sizes[len(asked) - 1] if len(asked) <= len(sizes) else None
+
+        for i in range(8):
+            self.svc.catalog.upsert({"id": 900000 + i, "server": "1", "originalsecret": "s", "originalformat": "jpg"}, NOW)
+        self.svc.db.con.execute("UPDATE cat.photos SET server = '1', osecret = 's', format = 'jpg'")
+        self.svc.client = Client()
+        result = setuptab.final_check(self.svc, NOW)
+        return {c["key"]: c for c in result["checks"]}["head"]["state"], len(asked)
+
+    def test_a_deleted_photo_is_passed_over(self):
+        self.assertEqual(self.run_with([None, 1234]), ("ok", 2))
+
+    def test_no_answer_for_any_of_five_fails(self):
+        self.assertEqual(self.run_with([]), ("fail", 5))
+
+
+class StartAtLogin(TabData):
+    def test_step_9_follows_the_start_up_entry_not_the_saved_setting(self):
+        self.svc.settings.set("start_at_login", True, NOW)
+        for state, want in (("out_of_date", "optional"), ("on", "done")):
+            with mock.patch.object(settingstab, "_startup", return_value={"state": state}):
+                got = {s.number: s.state for s in setuptab.steps(self.svc)}
+            self.assertEqual(got[9], want, state)
+
+
+class NoScreen(unittest.TestCase):
+    def test_only_linux_without_a_display_has_no_screen(self):
+        self.assertTrue(pickfolder.no_screen("linux", {}))
+        self.assertFalse(pickfolder.no_screen("linux", {"DISPLAY": ":0"}))
+        self.assertFalse(pickfolder.no_screen("linux", {"WAYLAND_DISPLAY": "wayland-0"}))
+        self.assertFalse(pickfolder.no_screen("win32", {}))
+        self.assertFalse(pickfolder.no_screen("darwin", {}))
+
+
+if __name__ == "__main__":
+    unittest.main()

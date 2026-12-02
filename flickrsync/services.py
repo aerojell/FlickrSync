@@ -153,6 +153,9 @@ class RealServices(Services):
         #: ``quit_ready`` ends FlickrSync for good (``__main__`` does not start a new copy); ``ending`` names which was asked.
         self.quit_ready: threading.Event = threading.Event()
         self.ending: Optional[str] = None
+        #: The Setup tab (decision #127): what it remembers (``setup.json``) and "Install for me".
+        self.setup = setupcheck.SetupState.load(self.data)
+        self.heic_installer = setupcheck.HeicInstaller(self.data)
 
         # --- what depends on the login and on the shared folder
         self.client: Any = None

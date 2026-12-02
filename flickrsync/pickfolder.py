@@ -53,6 +53,13 @@ def available(platform: Optional[str] = None, environ: Optional[Mapping[str, str
     return True
 
 
+def no_screen(platform: Optional[str] = None, environ: Optional[Mapping[str, str]] = None) -> bool:
+    """Linux with no desktop session: installing ``python3-tk`` wouldn't help, so the note says something else."""
+    platform = platform if platform is not None else sys.platform
+    environ = os.environ if environ is None else environ
+    return platform.startswith("linux") and not (environ.get("DISPLAY") or environ.get("WAYLAND_DISPLAY"))
+
+
 def _run_child() -> Tuple[int, str]:
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     done = subprocess.run([sys.executable, "-I", str(CHILD)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
