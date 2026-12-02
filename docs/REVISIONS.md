@@ -1370,14 +1370,22 @@ The same documents were also saved to the Flickr Uploader project.
 
 *Decision #110 · Code*
 
-**Result:** Built the new Backups card (tiles, interval buttons, Drive-copy switch, list, folded "How backups work"), the **Storage on this computer** table with size, budget and a bar per row, and the folded Drive-warnings section. The server now sends each database's budget (45 MB and 35 MB) and the backup cap.
-
-## R182 · Nov 30 · Code review of 9c-2: seven fixes
-
-**You said:** "go" (fix the review findings)
-
-*Decision #110 · Code*
-
+**Result:** Built the new Backups card (tiles, interval buttons, Drive-copy switch, list, folded "How backups work"), the **Storage on this computer** table with size, budget and a bar per row, and the folded Drive-warnings section. The server now sends each database's budget (45 MB and 35 MB) and the backup cap.
+
+
+
+## R182 · Nov 30 · Code review of 9c-2: seven fixes
+
+
+
+**You said:** "go" (fix the review findings)
+
+
+
+*Decision #110 · Code*
+
+
+
 **Result:** (1) database sizes are sampled, not read whole; (2) a restore request is carried out only by the copy started for it, expires after 2 minutes, and is removed if the app closes without restarting; (3) any error during a restore becomes a Recovery note and the app still starts; (4) the header reads the pending restore from memory, not the file; (5) **Check now** runs in the background; (6) the guard tests now require exactly one settings route (`/api/backups/settings`); (7) the page redraws right after a restore is accepted.
 
 ## R183 · Nov 30 · Step 9c-3: the Settings tab built
@@ -1440,3 +1448,7 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R192 · Dec 1 · All elements checked against DESIGN.md
 **Request:** "please check all the elements in all the tabs against design.md. report back to me before making any changes", then "go" (chips stay at 40).
 **Result:** reported; then padding on the scale, buttons 15 px everywhere, list margin fixed, `DESIGN.md` padding rules, a padding test (`tests/test_design.py`, 20 tests). Decision #119. Screens changed in the app: all six built tabs (small padding shifts). Not done: the mockup's own paddings, and the states the demo data doesn't show.
+
+## R193 · Dec 1 · Mockup padding on the scale, busy demo, Folders blank-list bug
+**Request:** "for item 1, could you show me fix 2 ... for item 2, go with option A and for item 3, please seed with busy demo".
+**Result:** Fix 2 shown on a comparison page (undecided); mockup paddings brought onto `DESIGN.md`'s scale (ten boards) and the canvas republished; `docs/mockup/drafts/seed_busy.py` added and every tab measured and screenshotted in light and dark with it; found and fixed the Folders list going blank for an uploading Upload-once folder (`bar` shadowed); renamed two other shadowing names; `tests/test_design.py` has 21 tests. Decision #120.

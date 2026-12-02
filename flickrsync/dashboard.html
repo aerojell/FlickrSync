@@ -351,7 +351,7 @@ function mountFolders(panel) {
     h("code", {}, "sudo apt install python3-tk"), ", then check again. Folders already added keep uploading."), h("div", { class: "toolbar" }, recheck));
   const picker = h("div", { class: "stk" });
   const lists = h("div", { class: "page" });
-  const bar = h("div", { class: "addtop" });
+  const addTop = h("div", { class: "addtop" });
   const browseNote = h("div", { class: "tiny mute" }, "Browse opens your computer's own folder window. It only picks the folder: you still choose Watch or Upload once and press Add folder.");
   panel.append(h("div", { class: "fp" },
     h("div", {}, h("h1", {}, "Folders"),
@@ -363,8 +363,8 @@ function mountFolders(panel) {
     const fs = latest; if (!fs) return;
     if (editing.size && !force) return;  // never redraw under a text box someone is typing in
     const ok = !sec("app") || sec("app").picker !== false;
-    bar.replaceChildren(h("div", { class: "pick" }, h("h2", {}, "Add a folder or drive"), h("div", { class: "pickrow" }, browse, shown)), modeBox, beside);
-    picker.replaceChildren(...(ok ? [bar, browseNote, tagsBox, below] : [note]));
+    addTop.replaceChildren(h("div", { class: "pick" }, h("h2", {}, "Add a folder or drive"), h("div", { class: "pickrow" }, browse, shown)), modeBox, beside);
+    picker.replaceChildren(...(ok ? [addTop, browseNote, tagsBox, below] : [note]));
     place();
     const detail = f => n0(f.files) + " files \u00b7 " + n0(f.uploaded) + " uploaded \u00b7 " + n0(f.on_flickr) + " already on Flickr \u00b7 " + n0(f.skipped) + " skipped" + (f.review ? " \u00b7 " + n0(f.review) + " in Review" : "") + (f.problems ? " \u00b7 " + n0(f.problems) + " problems" : "");
     // a tag another computer added is green and bold; one it removed stays in the list, struck through (decision #112)
@@ -605,7 +605,7 @@ function mountBackups(panel) {
       ),
       h("p", { class: "mute small" }, "Budgets are FlickrSync's own design limits for its files; its tests fail if they are exceeded. Sizes marked \u201cabout\u201d are estimates." + (frees.length ? " Free space inside the files: " + frees.join(", ") + "." : "")));
   };
-  const listCard = d => {
+  const backupList = d => {
     const rows = d.list.map(b => {
       const asking = confirming === b.name;
       return h("tr", {},
@@ -661,7 +661,7 @@ function mountBackups(panel) {
           h("label", { class: "check" }, h("input", { type: "checkbox", checked: d.to_drive, onchange: ev => run("/api/backups/settings", { to_drive: ev.target.checked }) }),
             h("span", {}, h("span", { class: "strong" }, "Weekly copy to Google Drive"), h("br"),
               h("span", { class: "mute small" }, d.to_drive && dc ? (dc.last ? "Last copy " + when(dc.last) + " \u00b7 " + dc.count + " kept" : "No copy yet") + (dc.last_error ? " \u00b7 problem: " + dc.last_error : "") : d.to_drive ? "" : "Off")))),
-        listCard(d),
+        backupList(d),
         folded("How backups work", h("ul", { class: "small mute" },
           h("li", {}, "Each backup holds the database (file index, Flickr library, Review decisions, skip log, statistics) and your settings. Photos and videos are never part of it or changed."),
           h("li", {}, "If the database is ever damaged, FlickrSync restores the newest good backup by itself when it starts, then replays its upload ledger so nothing is uploaded twice."),
@@ -690,7 +690,7 @@ const STARTUP_WORDS = { win32: ["sign-in", "Start FlickrSync in the background w
 function mountSettings(panel) {
   const msg = h("div", { class: "small" });
   const body = h("div", { class: "page" });
-  const bar = h("div", { class: "savebar" });
+  const saveBar = h("div", { class: "savebar" });
   const pending = pill("Unsaved changes", "warn"); pending.hidden = true;   // beside the page title while there are edits
   panel.append(body);   // the save card is the last card in the left column (draw), as wide as the others
   let data = null, base = null, draft = null, loadedAt = 0, busy = false, saved = "", errText = "", confirming = null, notes = [];
@@ -747,7 +747,7 @@ function mountSettings(panel) {
   function drawBar() {
     const d = dirty();
     pending.hidden = !d;
-    bar.replaceChildren(
+    saveBar.replaceChildren(
       h("h2", { style: "flex-basis:100%; margin:0" }, "Save settings"),
       h("div", { class: "grow small" }, errText ? h("span", { class: "err" }, errText) : saved ? h("span", { class: "okc" }, saved) : d ? h("strong", {}, "You have unsaved changes") : h("span", { class: "mute" }, "No unsaved changes"),
         notes.length ? h("div", { class: "err" }, notes.join(" ")) : ""),
@@ -863,7 +863,7 @@ function mountSettings(panel) {
       h("div", { class: "set2" },
         h("div", { class: "page" }, accountCard(), uploadsCard(), scanCard(), driveCard(), appsCard(), packageCard(),
           h("div", { class: "card" }, h("h2", {}, "Backups"), h("p", { class: "small mute2" }, "Backup schedule, restore and database size are on their own tab."), h("div", {}, h("button", { class: "act", type: "button", onclick: () => setTab("Backups") }, "Open Backups"))),
-          startupCard(), bar),
+          startupCard(), saveBar),
         h("div", { class: "card side" }, h("div", { class: "iline", style: "color:var(--good)" }, icon("shield"), h("h2", { style: "color:var(--ink)" }, "Safety guarantees")), h("p", { class: "small mute2" }, "Built into the app. There are no settings to turn these off."), h("ul", { class: "small" }, ...SAFETY.map(t => h("li", {}, t))))),
       h("p", { class: "small mute2" }, "FlickrSync version " + data.version));
     drawBar();

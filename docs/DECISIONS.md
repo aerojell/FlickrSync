@@ -924,3 +924,9 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Written into `DESIGN.md`:** padding follows the spacing scale except the status pill (2 10), tag chip (1 8) and text box (10 12); plain-button row says 15 / 500, padding 8 16.
 - **Enforced:** a test that every `padding` in the stylesheet is on the scale except those three. Chips stay 40 high (your decision).
 - **Not changed:** the mockup canvas still draws 14-wide padding in many places (about 230 spots across ten boards, with 9, 10 and 12 tall variants). Raised with you, not edited.
+
+**120. The mockup follows DESIGN.md on padding; a busy demo data set; a Folders bug found by it** (1 Dec 2026; R193).
+- **Padding, option A (your choice):** the ten mockup boards now use `DESIGN.md`'s padding: 16 sideways on buttons, tabs, notices, panels and table cells; 12 tall on cells, notices and list rows; the Toggle's buttons 8 12. About 215 paddings changed. The canvas is republished.
+- **Busy demo data (your choice):** `docs/mockup/drafts/seed_busy.py` builds a throwaway data folder with watched and upload-once folders (one offline, one uploading with tags changed on another computer, one completed), 12 Review files, 28 skipped files in nine reasons, 54 uploaded files, three Problems (two failed, one interrupted), and activity. Run it, then `FLICKRSYNC_DATA=<folder> python run.py --no-browser`. It never touches the real data folder.
+- **Bug found with it:** in `mountFolders`, a local `const bar` hid the shared `bar(percent)` helper, so any Upload-once folder that was uploading made the whole Folders list draw blank. Two more local names hid shared helpers (`listCard` in Backups, `bar` in Settings; harmless today). All three are renamed and a test now fails if any local name hides a shared function.
+- **Not decided:** the pager's disabled look (Fix 2), waiting on you.

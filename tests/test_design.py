@@ -162,6 +162,12 @@ class Structure(unittest.TestCase):
             self.assertGreater(len(body), 200, name + ": could not find the function body")
             self.assertTrue(re.search(r'pageHead\(|h\("h1"', body), name + " has no page title")
 
+    def test_no_local_name_hides_a_shared_helper(self):
+        # a local `const bar = ...` once hid the shared bar() helper and blanked the Folders list for an uploading folder
+        script = HTML[HTML.index("<script>"):]
+        for name in re.findall(r"^function (\w+)\(", script, re.M):
+            self.assertIsNone(re.search(r"\b(?:const|let|var) " + name + r"\b", script), name + " is shadowed by a local name")
+
     def test_buttons_are_at_least_44_high(self):
         self.assertIn("min-height:44px", re.sub(r"\s+", "", CSS))
 

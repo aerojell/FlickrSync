@@ -8,3 +8,5 @@
 - To look at it: put it in a copy of the repo as `flickrsync/dashboard.html` and run the demo app (`docs/STATUS.md` says how). Do not run it inside this repo's `flickrsync/` folder.
 - `screenshot-tabs.js` is the small Chrome DevTools script used for the screenshots: start headless Chrome with `--remote-debugging-port=9333`, then `TAB=Review node screenshot-tabs.js out.png` (`DARK=1` for dark, `MAXH=1500` to crop).
 - The screenshots page is private: https://claude.ai/artifact/TPKzQQ3U2XssmbtSZvLmSW
+
+- `seed_busy.py`: builds a throwaway "busy" data folder (folders in every state, Review, skipped, problems, activity) to look at every dashboard state. Usage: `python seed_busy.py <empty folder>`, then `FLICKRSYNC_DATA=<empty folder>/data python run.py --no-browser`. It never touches the real data folder.

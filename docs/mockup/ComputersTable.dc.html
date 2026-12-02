@@ -32,17 +32,17 @@ a{color:#1F5BD8}a:hover{color:#163F99}
     </div>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
-      <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 14px">
+      <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 16px">
         <div style="color: #4A5260; font-size: 12px; font-weight: 500">Computers</div>
         <div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600">6 online</div>
         <div style="color: #5B6472; font-size: 12px">3 uploading · 3 idle · 1 asleep · 1 inactive</div>
       </div>
-      <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
+      <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px">
         <div style="color: #4A5260; font-size: 12px; font-weight: 500">API calls this hour (all computers)</div>
         <div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 22px; font-weight: 600">1,538 <span style="font-size: 14px; color: #5B6472; font-weight: 500">of 2,500</span></div>
         <div role="progressbar" aria-label="API calls used by all computers" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100" style="height: 6px; border-radius: 999px; background: #E3E6EB; overflow: hidden"><div style="width: 62%; height: 100%; background: #1F5BD8"></div></div>
       </div>
-      <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 14px">
+      <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 16px">
         <div style="color: #4A5260; font-size: 12px; font-weight: 500">How it's split</div>
         <div style="font-size: 13px; color: #14171C">Fair share <strong>393</strong> each (2,360 ÷ 6 online, after the asleep computer's 140)</div>
         <div style="color: #5B6472; font-size: 12px">Idle computers keep 196 each · their spare 592 is shared by the 3 busy ones</div>
@@ -53,33 +53,33 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <table style="width: 100%; min-width: 960px; border-collapse: collapse; font-size: 13px">
         <thead>
           <tr style="background: #F6F7F9; text-align: left; color: #3D4552">
-            <th scope="col" style="padding: 10px 14px; font-weight: 600">Computer</th>
-            <th scope="col" style="padding: 10px 14px; font-weight: 600">Status</th>
-            <th scope="col" style="padding: 10px 14px; font-weight: 600">Last seen</th>
-            <th scope="col" style="padding: 10px 14px; font-weight: 600; text-align: right">Uploaded today</th>
-            <th scope="col" style="padding: 10px 14px; font-weight: 600; text-align: right">Total</th>
-            <th scope="col" style="padding: 10px 14px; font-weight: 600; min-width: 220px">API this hour</th>
-            <th scope="col" style="padding: 10px 14px; font-weight: 600">Allowance</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600">Computer</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600">Status</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600">Last seen</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600; text-align: right">Uploaded today</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600; text-align: right">Total</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600; min-width: 220px">API this hour</th>
+            <th scope="col" style="padding: 12px 16px; font-weight: 600">Allowance</th>
           </tr>
         </thead>
         <tbody>
           <sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
             <tr style="border-top: 1px solid #EEF0F3; background: {{r.rowBg}}">
-              <td style="padding: 10px 14px">
+              <td style="padding: 12px 16px">
                 <div style="font-weight: 600">{{r.name}}</div>
                 <div style="color: #5B6472; font-size: 12px">{{r.sub}}</div>
               </td>
-              <td style="padding: 10px 14px"><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 12px; white-space: nowrap; background: {{r.bg}}; color: {{r.fg}}">{{r.status}}</span></td>
-              <td style="padding: 10px 14px; color: #4A5260; white-space: nowrap">{{r.seen}}</td>
-              <td style="padding: 10px 14px; text-align: right; font-variant-numeric: tabular-nums">{{r.today}}</td>
-              <td style="padding: 10px 14px; text-align: right; font-variant-numeric: tabular-nums">{{r.total}}</td>
-              <td style="padding: 10px 14px">
+              <td style="padding: 12px 16px"><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600; font-size: 12px; white-space: nowrap; background: {{r.bg}}; color: {{r.fg}}">{{r.status}}</span></td>
+              <td style="padding: 12px 16px; color: #4A5260; white-space: nowrap">{{r.seen}}</td>
+              <td style="padding: 12px 16px; text-align: right; font-variant-numeric: tabular-nums">{{r.today}}</td>
+              <td style="padding: 12px 16px; text-align: right; font-variant-numeric: tabular-nums">{{r.total}}</td>
+              <td style="padding: 12px 16px">
                 <div style="display: flex; align-items: center; gap: 10px">
                   <div role="progressbar" aria-label="API calls used against allowance" aria-valuenow="{{r.pct}}" aria-valuemin="0" aria-valuemax="100" style="flex: 1; height: 6px; border-radius: 999px; background: #E3E6EB; overflow: hidden"><div style="width: {{r.width}}; height: 100%; background: {{r.bar}}"></div></div>
                   <span style="font-variant-numeric: tabular-nums; white-space: nowrap; color: #3D4552">{{r.api}}</span>
                 </div>
               </td>
-              <td style="padding: 10px 14px; color: #3D4552">{{r.share}}</td>
+              <td style="padding: 12px 16px; color: #3D4552">{{r.share}}</td>
             </tr>
           </sc-for>
         </tbody>
