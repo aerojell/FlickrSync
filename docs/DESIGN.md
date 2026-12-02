@@ -80,7 +80,7 @@ Each component has one look. Use it as written; do not make a second version.
 | **Bordered list** | A list inside a card: 1 px `--line` edge, radius 10, rows divided by `--soft`. A row has an optional 22 px icon in `--mute`, a body, and buttons on the right. |
 | **Status pill** | Radius 999, 12 / 600, padding 2 10. Colours: good (green), warn (amber), bad (red), rev (purple), info (blue), neutral (`--track`). |
 | **Tag chip** | Radius 999, 13, padding 1 8, `--track` fill. Added: `--goodbg` / `--good` bold. Removed: `--badbg` / `--bad`, struck through. |
-| **Button, plain** | `--card`, 1 px `--edge`, radius 8, 15 / 500 (also inside small text), padding 8 16, the shadow; hover: `--tint` fill and `--accent` edge; pressed: flat. 44 high (32 small). |
+| **Button, plain** | `--card`, 1 px `--edge`, radius 8, 15 / 500 (also inside small text), padding 8 16, the shadow; hover: `--tint` fill and `--accent` edge; pressed: flat. 44 high (32 small). A link that does a job (View on Flickr) is drawn as a small plain button, not as underlined text. |
 | **Button, blue** | `--fill` fill and edge, white text, no shadow; hover: slightly brighter. One main action per card. |
 | **Button, outlined** | Plain with an `--accent` edge and `--info` text (Rescan); or a `--revedge` edge and `--rev` text (Open Review). |
 | **Button, same-file** | A plain button with a 16 px `--good` tick icon before the label (Review's "Same file, skip" and "Mark all as already on Flickr"). No other colour; the blue button stays the one main action. |
@@ -92,10 +92,11 @@ Each component has one look. Use it as written; do not make a second version.
 | **Pull-down menu** | A native menu for choosing one of several options (Settings): the text box look (`--card`, 1 px `--field`, radius 8, padding 10 12, 44 high) with the browser's arrow; the label above it is 13 / 500 and the hint is 12 `--mute2`. A stored value that is not in the list gets its own "(current)" entry, so the menu never shows a value that is not stored. |
 | **Notice** | A banner or inline note: radius 10, 1 px edge, `--warnbg` / `--warn` (attention), `--badbg` / `--bad` (error), `--revbg` / `--rev` (review), `--tint` / `--info` (information). |
 | **Progress bar** | 6 high, radius 999, `--track` track, `--accent` fill, max 420 wide. |
-| **Table** | Header in `--mute2` 12 / 600; rows divided by `--soft`; numbers right-aligned with tabular figures; inside a card, scrolling sideways when narrow. A path or other long text goes under the item's name in its first column, never in its own narrow column; a time stays on one line. |
+| **Table** | Header in `--mute2` 12 / 600; rows divided by `--soft`; numbers right-aligned with tabular figures; inside a card, scrolling sideways when narrow. A row that holds a button (Backups) centres its cells vertically, so the text lines up with the button. A path or other long text goes under the item's name in its first column, never in its own narrow column; a time stays on one line. |
 | **Save card** | The last card on Settings, scrolling with the page, with its own title, the save status, **Discard changes** and **Save settings** (blue). While there are unsaved edits an **Unsaved changes** pill (warn) shows beside the page title. A confirmation that needs an answer (changing the Google Drive location) is a notice inside the card it belongs to, and the page scrolls to it. |
 
 Rules of thumb:
+- **A unit word after a number box** (KB/s, minutes, days) sits 12 away from the box, in a flex row, never after a space character.
 - **Space around buttons:** buttons in a row sit in a flex group with a gap of 8 (rows) and 12 (columns), never a space character; a group of buttons sits at least 12 below the text above it and 12 away from text beside it (the card's gap, or a `.toolbar`); the card's own padding keeps them off its edge. Every `gap` and `margin` comes from 4, 8, 12, 16, 20, 24 (and 40, 48 for page-level space).
 - One blue button per card at most.
 - Status is shown by a pill or a dot, never by text colour alone.

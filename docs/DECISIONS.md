@@ -936,3 +936,9 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Skipped pager (your choice):** Previous, Next and "Page n of m" appear only when there is more than one page. The "Showing 1 to n of N" line stays.
 - **Skipped Folder column:** the table's separate Folder column was squeezed to a few characters by long paths (a path breaks anywhere, so the browser made the column as narrow as it could). The mockup already had the folder under the file name, so the app now matches it: one File column with the name, the folder and the subfolder under it, and the When column on one line. Rows are about half as tall with long paths. The CSV is unchanged.
 - **Busy demo:** `docs/mockup/drafts/run_busy_demo.py` builds the demo data (first time only), starts FlickrSync on it and opens the dashboard. Ctrl+C stops it. `--reset` rebuilds it.
+
+**122. After reviewing the busy demo: link buttons, a centred Restore, room before unit words** (1 Dec 2026; R196).
+- **View on Flickr / View are small buttons** (Overview *Recent uploads*, Skipped *On Flickr*): a link that does a job is a small plain button (`a.btn.sm`, 32 high), not underlined text. It sits in the existing row, so no row got taller than its content.
+- **Backups list:** the cells of a row that holds a button are centred vertically, so the date, kind, place, size and check line up with **Restore…** (table class `mid`). The mockup already centred them; the app had top-aligned cells.
+- **Unit words (KB/s, minutes, days)** after a number box in Settings sit 12 px away in a flex row, instead of after a space character (about 4 px). Changed in the *New uploads*, *Scanning and duplicates* and *Multiple computers* cards (four boxes). The Settings mockup now shows the unit words too (it only had them in the label); `DESIGN.md` has a rule.
+- Mockup and `DESIGN.md` were changed first (Buttons row, Table row, spacing rule); `PLAN.md` needed no change.

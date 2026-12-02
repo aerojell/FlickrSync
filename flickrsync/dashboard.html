@@ -62,7 +62,7 @@
   button.act.primary, button.primary { background:var(--fill); border-color:var(--fill); color:var(--onfill); box-shadow:none; font-weight:500; }
   button.act.primary:hover:not(:disabled) { background:var(--fill); border-color:var(--fill); filter:brightness(1.1); }
   button:disabled { opacity:.5; cursor:default; }
-  button.act.sm { min-height:32px; padding:4px 12px; font-size:12px; }
+  button.act.sm, a.btn.sm { min-height:32px; padding:4px 12px; font-size:12px; }
   button.act.rescan { border-color:var(--accent); color:var(--info); } button.act.openrev { border-color:var(--revedge); color:var(--rev); }
   button.same .ico { color:var(--good); }
   .linkbtn { background:none; border:0; padding:4px; min-height:32px; font:inherit; font-size:13px; color:var(--accent); text-decoration:underline; cursor:pointer; }
@@ -81,6 +81,7 @@
   .tiles { display:flex; flex-wrap:wrap; gap:12px; } .tiles .tile { flex:1 1 200px; }
   .tlabel { font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--mute2); } .tbig { font-size:24px; font-weight:600; line-height:1.2; font-family:"Space Grotesk", Inter, system-ui, sans-serif; } .okc { color:var(--good); font-weight:500; }
   .opts { display:flex; flex-wrap:wrap; gap:16px 40px; align-items:flex-start; } .opts .chips { margin:8px 0 0; } label.check { display:flex; align-items:flex-start; gap:12px; min-height:44px; cursor:pointer; max-width:360px; } label.check input { width:20px; height:20px; margin-top:2px; accent-color:var(--accent); }
+  table.mid th, table.mid td { vertical-align:middle; } .unitrow { display:flex; align-items:center; gap:12px; }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; } tr.sub th { padding-left:24px; font-weight:400; color:var(--mute); } tr.sub td { color:var(--mute); } tr.total { border-top:2px solid var(--line); } th[scope=row] { font-weight:600; color:var(--ink); font-size:15px; }
   .meter { height:6px; min-width:120px; border-radius:999px; background:var(--track); overflow:hidden; } .meter i { display:block; height:100%; background:var(--accent); } .meter i.hot { background:var(--bad); }
   .stk { display:flex; flex-direction:column; gap:12px; }
@@ -295,7 +296,7 @@ function mountOverview(panel) {
       h("div", { class: "grow" }, h("div", { class: "strong" }, fs.watched + " watched folder" + (fs.watched === 1 ? "" : "s") + " · " + fs.once + " upload-once folder" + (fs.once === 1 ? "" : "s")),
         (fs.attention || []).map(a => h("div", { class: "small mute2" }, h("span", { class: "path" }, a.path), " is " + (a.state === "uploading" ? "uploading (" + a.percent + "%)" : a.state === "review" ? "waiting for Review" : a.state)))),
       h("button", { class: "linkbtn", type: "button", style: "font-size:15px", onclick: () => setTab("Folders") }, "Manage folders")));
-    const recent = listCard("Recent uploads", (lists.recent || []).map(r => h("div", { class: "row" }, h("span", { class: "ok" }, icon("check")), h("div", { class: "grow" }, h("div", { class: "strong" }, r.name), h("div", { class: "small mute2 path" }, r.folder)), h("span", { class: "small mute2" }, ago(r.t)), r.url ? h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View on Flickr") : "")));
+    const recent = listCard("Recent uploads", (lists.recent || []).map(r => h("div", { class: "row" }, h("span", { class: "ok" }, icon("check")), h("div", { class: "grow" }, h("div", { class: "strong" }, r.name), h("div", { class: "small mute2 path" }, r.folder)), h("span", { class: "small mute2" }, ago(r.t)), r.url ? h("a", { class: "btn sm", href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View on Flickr") : "")));
     const pr = lists.problems || { files: [], jobs: [] };
     const pkids = pr.files.map(p => h("div", { class: "prob" }, h("div", { class: "strong" }, p.name), h("div", { class: "small path" }, p.folder), h("div", { class: "small" }, p.message || "Couldn't be uploaded"),
       p.interrupted ? h("div", { class: "toolbar" }, h("div", { class: "small" }, "Flickr's answer was lost, so FlickrSync can't tell if this one arrived."),
@@ -432,7 +433,7 @@ function mountSkipped(panel) {
       ...d.reasons.map(r => h("button", { class: "chip", type: "button", "aria-pressed": String(q.reason === r.reason), onclick: () => { q.reason = r.reason; q.page = 1; load(); } }, r.text + " \u00b7 " + n0(r.count))));
     folder.replaceChildren(h("option", { value: 0 }, "All folders"), d.folders.map(f => h("option", { value: f.id, selected: f.id === q.folder }, f.path)));
     body.replaceChildren(...d.rows.map(r => h("tr", {}, h("td", {}, h("div", { class: "strong" }, r.name), h("div", { class: "small mute2 path" }, r.folder), r.sub ? h("div", { class: "small mute2 path" }, r.sub) : ""), h("td", {}, pill(r.reason_text, rk(r.reason_text))), h("td", { class: "small" }, r.detail),
-      h("td", {}, r.url ? h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View") : "\u2014"), h("td", { class: "small", style: "white-space:nowrap" }, when(r.t)))));
+      h("td", {}, r.url ? h("a", { class: "btn sm", href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View") : "\u2014"), h("td", { class: "small", style: "white-space:nowrap" }, when(r.t)))));
     const from = d.total ? (q.page - 1) * d.page_size + 1 : 0, to = Math.min(d.total, q.page * d.page_size);
     info.textContent = d.capped ? "Paging stops after " + n0(d.max_rows) + " entries. Narrow the filter, search, or download the CSV to see the rest." : d.total ? "Showing " + n0(from) + "\u2013" + n0(to) + " of " + n0(d.total) : "Nothing skipped matches.";
     const last = Math.min(Math.ceil(d.total / d.page_size), Math.ceil(d.max_rows / d.page_size));
@@ -615,7 +616,7 @@ function mountBackups(panel) {
             h("button", { class: "act", type: "button", onclick: () => { confirming = null; draw(); } }, "Cancel")))
           : h("button", { class: "act", type: "button", disabled: !!d.restore_pending, onclick: () => { confirming = b.name; draw(); } }, "Restore\u2026")) : ""));
     });
-    return h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Taken", "Kind", "Where", "Size", "Check", ""].map(t => h("th", {}, t)))),
+    return h("div", { class: "tablewrap" }, h("table", { class: "mid" }, h("thead", {}, h("tr", {}, ["Taken", "Kind", "Where", "Size", "Check", ""].map(t => h("th", {}, t)))),
       h("tbody", {}, rows.length ? rows : h("tr", {}, h("td", { colspan: 6, class: "mute" }, "No backups yet.")))));
   };
   const spaceCard = sp => {
@@ -713,7 +714,7 @@ function mountSettings(panel) {
       ...opts.map(([v, text]) => h("option", { value: String(v), selected: same(draft[k], v) }, text)));
   };
   const number = (k, text, hint, unit) => { const [lo, hi] = data.ranges[k] || []; return h("div", { class: "field" }, labelOf(text, k, hint),
-    h("div", {}, h("input", { type: "number", class: "num", "aria-labelledby": "f_" + k, min: lo, max: hi, value: String(draft[k]), oninput: ev => set(k, ev.target.value === "" ? null : Number(ev.target.value)) }), unit ? " " + unit : "")); };
+    h("div", { class: "unitrow" }, h("input", { type: "number", class: "num", "aria-labelledby": "f_" + k, min: lo, max: hi, value: String(draft[k]), oninput: ev => set(k, ev.target.value === "" ? null : Number(ev.target.value)) }), unit ? h("span", {}, unit) : "")); };
   const check = (k, text, hint, onoff) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!draft[k], onchange: ev => { set(k, ev.target.checked); if (k === "start_at_login") draw(); } }),
     h("span", {}, h("span", { class: "strong" }, text), " ", k in data.scopes ? tag(k) : "", hint ? h("br") : "", hint ? h("span", { class: "mute small" }, hint) : ""));
   const run = async (path, b, okText) => {

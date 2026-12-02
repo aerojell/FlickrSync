@@ -1460,3 +1460,7 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R195 · Dec 1 · All documentation brought up to date
 **Request:** "update all documentation".
 **Result:** the README screenshots (`docs/screenshots/`, all seven) redrawn from the current mockup (padding and half-strength disabled buttons); `CLAUDE.md` Testing says how to look at every state (the busy demo); `DESIGN.md` Table row says long paths go under the name; `RESUME_PROMPTS.md` has a "look at the dashboard with data in every state" prompt; the drafts README lists `render-mockup.js`; `render-mockup.js` is saved in `docs/mockup/drafts/`.
+
+## R196 · Dec 1 · After reviewing the busy demo: four small UI changes
+**Request:** four changes after looking at the busy demo: View on Flickr as buttons (Overview), View as a smaller button (Skipped), Restore vertically centred with its row text (Backups), more space between number boxes and their unit words (Settings: KB/s, minutes, days, minutes).
+**Result:** all four in the mockup, `DESIGN.md` and the app; checked on the busy demo (button spacing and styles, light and dark). Screens changed: Overview, Skipped, Backups, Settings. Decision #122.
