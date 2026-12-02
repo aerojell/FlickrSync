@@ -5,107 +5,119 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FlickrSync</title>
 <style>
-  :root { color-scheme: light dark; --bg:#F6F7F9; --card:#fff; --ink:#14171C; --mute:#4A5260; --line:#E3E6EB; --accent:#1F5BD8; --fill:#1F5BD8; --edge:#C3CAD5; --tint:#EEF2FB; --shadow:rgba(20,23,28,.10);
-          --good:#16603C; --goodbg:#E7F5EE; --warn:#7A4A00; --warnbg:#FFF4E0; --bad:#B42318; --badbg:#FDECEA; --rev:#4A2A93; --revbg:#F1ECFC; --track:#E3E6EB; --soft:#EEF0F3; --field:#CDD2DA; --info:#163F99; --infobg:#E8F0FE; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#14181f; --card:#1d232d; --ink:#e6e9ef; --mute:#9aa4b5; --line:#323a47; --accent:#6ea0ff; --fill:#2F6AE0; --edge:#4a5463; --tint:#26324a; --shadow:rgba(0,0,0,.5);
-          --good:#6fd6a0; --goodbg:#16352a; --warn:#fdb35a; --warnbg:#3a2a12; --bad:#ff8a80; --badbg:#3d1b18; --rev:#c3a8ff; --revbg:#2c2347; --track:#323a47; --soft:#252d39; --field:#4a5463; --info:#9dbdff; --infobg:#1f2d4a; } }
+  /* Design tokens: the single source is docs/DESIGN.md. Components below use these variables only. */
+  :root { color-scheme: light dark;
+    --bg:#F6F7F9; --card:#FFFFFF; --ink:#14171C; --mute:#4A5260; --mute2:#5B6472; --line:#E3E6EB; --soft:#EEF0F3; --edge:#C3CAD5; --field:#CDD2DA;
+    --accent:#1F5BD8; --fill:#1F5BD8; --onfill:#FFFFFF; --tint:#EAF0FC; --info:#163F99; --infobg:#E8F0FE;
+    --good:#16603C; --goodbg:#E7F5EE; --gooddot:#1E8A55; --warn:#7A4A00; --warnbg:#FFF4E0; --warndot:#B26B00; --bad:#B42318; --badbg:#FDECEA;
+    --rev:#4A2A93; --revbg:#F1ECFC; --revedge:#6B3FC9; --track:#E3E6EB; --shadow:rgba(20,23,28,.10); }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg:#14181F; --card:#1D232D; --ink:#E6E9EF; --mute:#9AA4B5; --mute2:#8791A3; --line:#323A47; --soft:#252D39; --edge:#4A5463; --field:#4A5463;
+    --accent:#6EA0FF; --fill:#2F6AE0; --onfill:#FFFFFF; --tint:#26324A; --info:#9DBDFF; --infobg:#1F2D4A;
+    --good:#6FD6A0; --goodbg:#16352A; --gooddot:#6FD6A0; --warn:#FDB35A; --warnbg:#3A2A12; --warndot:#FDB35A; --bad:#FF8A80; --badbg:#3D1B18;
+    --rev:#C3A8FF; --revbg:#2C2347; --revedge:#A58AE6; --track:#323A47; --shadow:rgba(0,0,0,.5); } }
   * { box-sizing: border-box; }
   body { margin:0; font:15px/1.45 Inter, system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
-  h1, h2, h3, .num { font-family: "Space Grotesk", Inter, system-ui, sans-serif; }
-  h2 { font-size:17px; margin:0 0 4px; } h3 { font-size:15px; margin:0 0 6px; }
+  h1, h2, h3, .num { font-family: "Space Grotesk", Inter, system-ui, sans-serif; font-weight:600; }
+  h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:18px; margin:0; } h3 { font-size:16px; margin:0 0 6px; }
+  p { margin:0; }
   code, .path { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size:13px; word-break:break-all; }
-  header { display:flex; align-items:center; gap:12px; padding:12px 24px 0; flex-wrap:wrap; }
-  header h1 { margin:0; font-size:20px; }
-  .status { display:flex; align-items:center; gap:8px; font-weight:600; }
-  .dot { width:10px; height:10px; border-radius:50%; background:var(--mute); }
-  .dot.running { background:var(--good); } .dot.paused, .dot.setup, .dot.reading { background:var(--warn); }
-  header .who { color:var(--mute); font-size:13px; }
+  .wrap { max-width:1280px; margin:0 auto; padding:0 24px; }
+  header { padding:16px 0 0; } header .wrap { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .brand { display:flex; align-items:center; gap:8px; color:var(--accent); } .brand h1 { margin:0; font-size:20px; color:var(--ink); }
+  .status { display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:600; padding:4px 12px; border-radius:999px; background:var(--soft); color:var(--mute); }
+  .status:has(.dot.running) { background:var(--goodbg); color:var(--good); } .status:has(.dot.paused), .status:has(.dot.setup), .status:has(.dot.reading) { background:var(--warnbg); color:var(--warn); }
+  .dot { width:8px; height:8px; border-radius:999px; background:var(--mute); }
+  .dot.running { background:var(--gooddot); } .dot.paused, .dot.setup, .dot.reading { background:var(--warndot); }
+  header .who { color:var(--mute2); font-size:13px; }
   .spacer { flex:1; }
-  nav { display:flex; gap:2px; padding:10px 24px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
-  nav button { background:none; border:0; border-bottom:3px solid transparent; padding:10px 12px; min-height:44px; font:inherit; color:var(--mute); cursor:pointer; }
+  nav { border-bottom:1px solid var(--line); margin-top:8px; } nav .wrap { display:flex; gap:2px; flex-wrap:wrap; }
+  nav button { background:none; border:0; border-bottom:3px solid transparent; padding:12px 14px; min-height:44px; font:inherit; font-weight:500; color:var(--mute); cursor:pointer; display:inline-flex; gap:8px; align-items:center; }
   nav button[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--accent); font-weight:600; }
-  .badge { display:inline-block; min-width:20px; padding:0 6px; margin-left:4px; border-radius:10px; background:var(--revbg); color:var(--rev); font-size:12px; text-align:center; }
-  main { padding:20px 24px 48px; max-width:1280px; margin:0 auto; }
+  .badge { display:inline-block; min-width:20px; padding:0 8px; border-radius:999px; background:var(--revbg); color:var(--rev); font-size:12px; font-weight:600; text-align:center; }
+  main { max-width:1280px; margin:0 auto; padding:24px 24px 48px; }
+  #panel, .page { display:flex; flex-direction:column; gap:20px; } .fp { display:flex; flex-direction:column; gap:20px; }
   .banner { border:1px solid; border-radius:10px; padding:10px 14px; margin:0 0 16px; }
   .banner.warn { background:var(--warnbg); color:var(--warn); border-color:var(--warn); }
   .banner.bad { background:var(--badbg); color:var(--bad); border-color:var(--bad); }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin:0 0 16px; }
-  .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); }
-  .grid.wide { grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); }
-  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
-  .tile .num { font-size:26px; font-weight:600; } .tile .lbl { color:var(--mute); font-size:13px; }
-  .mute { color:var(--mute); } .small { font-size:13px; }
-  .pill { display:inline-block; padding:1px 9px; border-radius:10px; font-size:12px; font-weight:600; background:var(--track); color:var(--mute); }
-  .pill.good { background:var(--goodbg); color:var(--good); } .pill.warn { background:var(--warnbg); color:var(--warn); }
+  .phead { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 16px; } .phead .lead { color:var(--mute); max-width:760px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin:0; display:flex; flex-direction:column; gap:12px; }
+  .head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; } .head .sub, .sub { color:var(--mute2); font-size:13px; }
+  .card.info { flex-direction:row; flex-wrap:wrap; align-items:center; gap:12px 16px; } .info .itile { width:40px; height:40px; border-radius:8px; background:var(--tint); color:var(--accent); display:flex; align-items:center; justify-content:center; flex:none; }
+  .info .grow { flex:1 1 320px; min-width:0; } .quiet { display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; background:var(--soft); color:var(--mute); font-size:12px; font-weight:600; }
+  .grid { display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); } .grid.wide { grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:4px; }
+  .tile .num { font-size:24px; line-height:1.2; } .tile .lbl { color:var(--mute); font-size:13px; font-weight:500; display:flex; align-items:center; gap:8px; }
+  .tile .lbl i { width:8px; height:8px; border-radius:999px; background:var(--mute); }
+  .tile .lbl i.accent { background:var(--accent); } .tile .lbl i.good { background:var(--gooddot); } .tile .lbl i.warn { background:var(--warndot); } .tile .lbl i.bad { background:var(--bad); } .tile .lbl i.rev { background:var(--revedge); }
+  .mute { color:var(--mute); } .mute2 { color:var(--mute2); } .small { font-size:13px; } .tiny { font-size:12px; } .strong { font-weight:600; }
+  .pill { display:inline-block; white-space:nowrap; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--track); color:var(--mute); }
+  .pill.good { background:var(--goodbg); color:var(--good); } .pill.warn { background:var(--warnbg); color:var(--warn); } .pill.info { background:var(--infobg); color:var(--info); }
   .pill.bad { background:var(--badbg); color:var(--bad); } .pill.rev { background:var(--revbg); color:var(--rev); }
-  .bar { height:8px; border-radius:4px; background:var(--track); overflow:hidden; margin:6px 0; } .bar > i { display:block; height:100%; background:var(--accent); }
+  .bar { height:6px; max-width:420px; border-radius:999px; background:var(--track); overflow:hidden; margin:0; } .bar > i { display:block; height:100%; background:var(--accent); }
   button, .btn, select, input[type=text], input[type=search], input[type=number] { font:inherit; color:var(--ink); }
-  button.act, a.btn { display:inline-block; background:var(--card); border:1px solid var(--edge); border-radius:8px; padding:8px 14px; min-height:40px; cursor:pointer; text-decoration:none; font-weight:500; box-shadow:0 1px 2px var(--shadow); transition:background .12s, border-color .12s, box-shadow .12s; }
+  button.act, a.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--card); border:1px solid var(--edge); border-radius:8px; padding:8px 14px; min-height:44px; cursor:pointer; text-decoration:none; font-weight:500; box-shadow:0 1px 2px var(--shadow); transition:background .12s, border-color .12s; }
   button.act:hover:not(:disabled), a.btn:hover { border-color:var(--accent); background:var(--tint); }
   button.act:active:not(:disabled), a.btn:active { box-shadow:none; transform:translateY(1px); }
-  button.primary, button.act.primary:hover:not(:disabled) { background:var(--fill); border-color:var(--fill); color:#fff; }
-  button.act.primary:hover:not(:disabled) { filter:brightness(1.1); }
-  button:disabled { opacity:.5; cursor:default; box-shadow:none; }
-  input[type=text], input[type=search], input[type=number], select { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-height:40px; }
-  .row { display:flex; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+  button.act.primary, button.primary { background:var(--fill); border-color:var(--fill); color:var(--onfill); box-shadow:none; font-weight:500; }
+  button.act.primary:hover:not(:disabled) { background:var(--fill); border-color:var(--fill); filter:brightness(1.1); }
+  button.act:disabled, button:disabled { background:var(--bg); border-color:var(--line); color:var(--mute); box-shadow:none; cursor:default; }
+  button.act.primary:disabled { background:var(--fill); border-color:var(--fill); color:var(--onfill); opacity:.5; }
+  button.act.sm { min-height:32px; padding:4px 10px; font-size:12px; }
+  button.act.rescan { border-color:var(--accent); color:var(--info); } button.act.openrev { border-color:var(--revedge); color:var(--rev); }
+  button.same .ico { color:var(--good); }
+  .linkbtn { background:none; border:0; padding:4px; min-height:32px; font:inherit; font-size:13px; color:var(--accent); text-decoration:underline; cursor:pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  input[type=text], input[type=search], input[type=number], select { background:var(--card); border:1px solid var(--field); border-radius:8px; padding:10px 12px; min-height:44px; }
+  .fld { display:flex; flex-direction:column; gap:4px; } .fld label, .fld .lab { font-size:13px; font-weight:500; }
+  .row { display:flex; gap:12px 16px; align-items:center; padding:12px 0; border-top:1px solid var(--soft); flex-wrap:wrap; }
   .row:first-child { border-top:0; } .row .grow { flex:1; min-width:220px; }
-  .tablewrap { overflow-x:auto; } table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:8px 10px; border-top:1px solid var(--line); vertical-align:top; }
-  th { color:var(--mute); font-weight:500; font-size:13px; border-top:0; }
-  .reason { margin-bottom:14px; }
-  .filepath { margin-bottom:10px; }
-  button.same, button.act.primary { font-weight:600; min-height:44px; padding:10px 16px; }
-  button.same { border:2px solid var(--good); color:var(--good); background:var(--goodbg); }
-  button.same:hover { border-color:var(--good); filter:brightness(.96); }
-  .pair { box-sizing:border-box; width:210px; display:inline-flex; align-items:center; justify-content:center; text-align:center; }
-  details.fold { border:1px solid var(--line); border-radius:10px; padding:8px 14px; margin:10px 0; } details.fold summary { cursor:pointer; font-weight:600; min-height:28px; } details.fold[open] summary { margin-bottom:8px; }
-  .split { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; margin-bottom:12px; } .split h2 { margin:0; }
-  .tiles { display:flex; flex-wrap:wrap; gap:12px; margin:0 0 16px; } .tile { flex:1 1 200px; border:1px solid var(--line); border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:2px; }
-  .tlabel { font-size:12px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--mute); } .tbig { font-size:24px; font-weight:600; line-height:1.2; } .okc { color:var(--good); font-weight:500; }
-  .opts { display:flex; flex-wrap:wrap; gap:16px 40px; align-items:flex-start; margin:0 0 16px; } .opts .chips { margin:6px 0 0; } label.check { display:flex; align-items:flex-start; gap:12px; min-height:44px; cursor:pointer; max-width:360px; } label.check input { width:20px; height:20px; margin-top:2px; }
-  .strong { font-weight:600; } td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; } tr.sub th { padding-left:34px; font-weight:400; color:var(--mute); } tr.sub td { color:var(--mute); } tr.total { border-top:2px solid var(--line); background:var(--bg); } th[scope=row] { font-weight:600; }
-  .meter { height:8px; min-width:120px; border-radius:999px; background:var(--track); overflow:hidden; margin:6px 0; } .meter i { display:block; height:100%; background:var(--accent); } .meter i.hot { background:var(--bad); }
-  .below { margin-top:12px; }
-  /* Folders tab (decision #114): page title outside the cards, an add card, then one card per list with bordered rows */
-  .tiny { font-size:12px; } .fp .below:empty { display:none; }
-  .fp { display:flex; flex-direction:column; gap:20px; } .fp .card { margin:0; padding:20px; display:flex; flex-direction:column; gap:12px; }
-  .fp h1 { font-size:26px; margin:0 0 4px; } .fp h2 { font-size:18px; margin:0; } .fp .lead { margin:0; max-width:760px; }
-  .fp .head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; } .fp .head .sub { color:var(--mute); font-size:13px; }
-  .fp .addtop { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:flex-end; } .fp .pick { flex:1 1 360px; min-width:0; display:flex; flex-direction:column; gap:6px; }
-  .fp .pickrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
-  .fp fieldset { margin:0; padding:0; border:0; min-width:0; } .fp legend { font-size:13px; font-weight:500; padding:0; margin-bottom:4px; }
-  .fp .seg { display:inline-flex; gap:4px; padding:4px; border-radius:10px; background:var(--soft); }
-  .fp .seg label { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; min-height:36px; box-sizing:border-box; border-radius:8px; font-size:13px; font-weight:600; color:var(--mute); cursor:pointer; }
-  .fp .seg label:has(input:checked) { background:var(--card); color:var(--ink); box-shadow:0 1px 2px var(--shadow); } .fp .seg input { accent-color:var(--accent); }
-  .fp .tagsbox { display:flex; flex-direction:column; gap:4px; max-width:520px; } .fp .tagsbox label { font-size:13px; font-weight:500; }
-  .fp input[type=text] { border-color:var(--field); padding:10px 12px; min-height:44px; box-sizing:border-box; }
-  .fp .list { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
-  .fp .item { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:14px 16px; border-bottom:1px solid var(--soft); } .fp .item:last-child { border-bottom:0; }
-  .fp .ico { color:var(--mute); display:flex; } .fp .ibody { flex:1 1 360px; min-width:0; display:flex; flex-direction:column; gap:4px; }
-  .fp .iline { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .fp .btns { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .fp .when { color:var(--mute); font-size:13px; min-width:150px; }
-  .fp .pill { padding:2px 10px; border-radius:999px; } .fp .pill.info { background:var(--infobg); color:var(--info); }
-  .fp .bar { height:6px; max-width:420px; margin:0; border-radius:999px; }
-  .fp .tags { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:13px; } .fp .tag { margin:0; }
-  .fp .news { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:12px; } .fp .editrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:4px; }
-  .fp button.act.rescan { border-color:var(--accent); color:var(--info); } .fp button.act.openrev { border-color:var(--rev); color:var(--rev); }
-  .fp button.act.sm { min-height:32px; padding:4px 10px; font-size:12px; }
-  .linkbtn { background:none; border:0; padding:4px; min-height:32px; font:inherit; color:var(--accent); text-decoration:underline; cursor:pointer; }
-  .tag { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--track); font-size:13px; margin:0 2px; }
+  .tablewrap { overflow-x:auto; } table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:12px 16px; border-top:1px solid var(--soft); vertical-align:top; }
+  th { color:var(--mute2); font-weight:600; font-size:12px; border-top:0; }
+  .tcard { padding:0; overflow:hidden; gap:0; } .tcard th { background:var(--card); border-bottom:1px solid var(--line); }
+  .reason { margin-bottom:12px; }
+  .filepath { margin-bottom:8px; }
+  details.fold { border:1px solid var(--line); border-radius:10px; padding:8px 14px; } details.fold summary { cursor:pointer; font-weight:600; min-height:28px; } details.fold[open] summary { margin-bottom:8px; }
+  .split { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; }
+  .tiles { display:flex; flex-wrap:wrap; gap:12px; } .tiles .tile { flex:1 1 200px; }
+  .tlabel { font-size:12px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:var(--mute2); } .tbig { font-size:24px; font-weight:600; line-height:1.2; font-family:"Space Grotesk", Inter, system-ui, sans-serif; } .okc { color:var(--good); font-weight:500; }
+  .opts { display:flex; flex-wrap:wrap; gap:16px 40px; align-items:flex-start; } .opts .chips { margin:6px 0 0; } label.check { display:flex; align-items:flex-start; gap:12px; min-height:44px; cursor:pointer; max-width:360px; } label.check input { width:20px; height:20px; margin-top:2px; accent-color:var(--accent); }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; } tr.sub th { padding-left:34px; font-weight:400; color:var(--mute); } tr.sub td { color:var(--mute); } tr.total { border-top:2px solid var(--line); } th[scope=row] { font-weight:600; color:var(--ink); font-size:15px; }
+  .meter { height:6px; min-width:120px; border-radius:999px; background:var(--track); overflow:hidden; } .meter i { display:block; height:100%; background:var(--accent); } .meter i.hot { background:var(--bad); }
+  .stk { display:flex; flex-direction:column; gap:12px; }
+  .below { margin-top:4px; } .below:empty { display:none; }
+  .addtop { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:flex-end; } .pick { flex:1 1 360px; min-width:0; display:flex; flex-direction:column; gap:6px; } .pickrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+  fieldset { margin:0; padding:0; border:0; min-width:0; } legend { font-size:13px; font-weight:500; padding:0; margin-bottom:4px; }
+  .seg { display:inline-flex; gap:4px; padding:4px; border-radius:10px; background:var(--soft); }
+  .seg label { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; min-height:36px; border-radius:8px; font-size:13px; font-weight:600; color:var(--mute); cursor:pointer; }
+  .seg label:has(input:checked) { background:var(--card); color:var(--ink); box-shadow:0 1px 2px var(--shadow); } .seg input { accent-color:var(--accent); }
+  .tagsbox { display:flex; flex-direction:column; gap:4px; max-width:520px; } .tagsbox label { font-size:13px; font-weight:500; }
+  .list { display:flex; flex-direction:column; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .item { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:14px 16px; border-bottom:1px solid var(--soft); } .item:last-child { border-bottom:0; }
+  .ico { color:var(--mute); display:flex; } .ibody { flex:1 1 360px; min-width:0; display:flex; flex-direction:column; gap:4px; }
+  .iline { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .btns { display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .when { color:var(--mute2); font-size:13px; min-width:150px; }
+  .tags { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:13px; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:999px; background:var(--track); font-size:13px; }
   .tag.add { background:var(--goodbg); color:var(--good); font-weight:700; } .tag.gone { background:var(--badbg); color:var(--bad); text-decoration:line-through; }
-  .savebar { position:sticky; bottom:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin:0 0 16px; box-shadow:0 -2px 8px rgba(0,0,0,.08); }
+  .news { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; font-size:12px; } .editrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:4px; }
+  .savebar { position:sticky; bottom:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; box-shadow:0 1px 2px var(--shadow); }
   .savebar .grow { flex:1; min-width:240px; } .field { margin:0 0 16px; } .fieldhead { margin:0 0 4px; } input.num { width:140px; } input.wide { width:100%; max-width:520px; } .tree { margin:8px 0 12px; display:flex; flex-direction:column; gap:2px; }
-  .stack { display:flex; height:12px; border-radius:6px; overflow:hidden; background:var(--track); margin:6px 0; }
+  .stack { display:flex; height:12px; border-radius:999px; overflow:hidden; background:var(--track); }
   .stack i { display:block; height:100%; } .stack .other { background:var(--mute); } .stack .mine { background:var(--accent); } .stack .free { background:var(--goodbg); }
-  .sidehead { font-size:14px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--ink); border-bottom:2px solid var(--accent); padding-bottom:4px; margin-bottom:8px; }
-  .review { display:grid; grid-template-columns:minmax(200px,260px) 1fr; gap:16px; }
-  .review img, .cand img, .noimg { border-radius:8px; background:var(--line); object-fit:cover; }
-  .noimg { display:flex; align-items:center; justify-content:center; text-align:center; width:96px; height:96px; flex:none; }
-  .mine .noimg, .mine img { width:160px; height:160px; margin:6px 0; }
-  .cand { display:flex; gap:12px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--line); }
-  @media (max-width:760px) { .review { grid-template-columns:1fr; } }
-  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0; }
-  .chip { border:1px solid var(--line); background:var(--card); border-radius:16px; padding:6px 12px; min-height:36px; cursor:pointer; }
-  .chip[aria-pressed="true"] { background:var(--fill); border-color:var(--fill); color:#fff; }
-  .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:8px 0; }
+  .rv .ibody .path { font-size:12px; }
+  .thumb, .noimg { width:96px; height:96px; flex:none; border-radius:8px; background:var(--soft); object-fit:cover; }
+  .noimg { display:flex; align-items:center; justify-content:center; text-align:center; padding:4px; }
+  .rvfoot { display:flex; justify-content:flex-end; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { border:1px solid var(--edge); background:var(--card); color:var(--ink); border-radius:999px; padding:8px 16px; min-height:40px; cursor:pointer; font-weight:500; box-shadow:0 1px 2px var(--shadow); }
+  .chip[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:var(--card); box-shadow:none; }
+  .toolbar { display:flex; gap:10px 12px; flex-wrap:wrap; align-items:center; }
+  .cols { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:20px; align-items:start; } .cols > div { display:flex; flex-direction:column; gap:20px; }
+  @media (max-width:900px) { .cols { grid-template-columns:1fr; } }
+  .ok { color:var(--gooddot); display:flex; } .prob { background:var(--badbg); color:var(--bad); border-radius:10px; padding:10px 14px; display:flex; flex-direction:column; gap:4px; }
+  .act-row { display:flex; gap:12px; padding:6px 0; font-size:13px; } .act-row .t { color:var(--mute2); min-width:130px; }
+  .set2 { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; align-items:start; } .set2 .side { position:sticky; top:16px; } .set2 ul { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:8px; }
+  @media (max-width:1000px) { .set2 { grid-template-columns:1fr; } .set2 .side { position:static; } }
   .err { color:var(--bad); }
   a { color:var(--accent); }
   [hidden] { display:none !important; }
@@ -113,14 +125,16 @@
 </head>
 <body>
 <header>
-  <h1>FlickrSync</h1>
-  <div class="status"><span class="dot" id="dot"></span><span id="statustext">Connecting\u2026</span></div>
-  <span class="who" id="who"></span>
-  <span class="spacer"></span>
-  <button class="act" id="pausebtn" type="button">Pause uploads</button>
-  <button class="act" id="scanbtn" type="button">Scan now</button>
+  <div class="wrap">
+    <span class="brand"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1 0 9"/><path d="M12 12v8m0-8-3 3m3-3 3 3"/></svg><h1>FlickrSync</h1></span>
+    <div class="status"><span class="dot" id="dot"></span><span id="statustext">Connecting\u2026</span></div>
+    <span class="who" id="who"></span>
+    <span class="spacer"></span>
+    <button class="act" id="pausebtn" type="button">Pause uploads</button>
+    <button class="act primary" id="scanbtn" type="button">Scan now</button>
+  </div>
 </header>
-<nav id="tabs" role="tablist"></nav>
+<nav><div class="wrap" id="tabs" role="tablist"></div></nav>
 <main>
   <div class="banner warn" id="pause" hidden></div>
   <div class="banner bad" id="findings" hidden></div>
@@ -167,6 +181,17 @@ const when = t => t ? new Date(t * 1000).toLocaleString([], { dateStyle: "medium
 const day = t => t ? new Date(t * 1000).toLocaleDateString([], { dateStyle: "medium" }) : "\u2014";
 const sec = name => state.sections[name];
 function pill(text, kind) { return h("span", { class: "pill " + (kind || "") }, text); }
+const ICONS = { stack: '<path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5"/>', folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', check: '<path d="m5 12 5 5 9-10"/>', shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>', download: '<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>' };
+function icon(name, size) {   // fixed drawings only, never data
+  const e = h("span", { class: "ico", "aria-hidden": "true" });
+  e.innerHTML = '<svg width="' + (size || 22) + '" height="' + (size || 22) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + "</svg>";
+  return e;
+}
+function pageHead(title, intro, ...actions) {   // every tab starts with a title and a short intro, outside any card (DESIGN.md)
+  return h("div", { class: "phead" }, h("div", {}, h("h1", {}, title), intro ? h("p", { class: "lead" }, intro) : ""), actions.length ? h("div", { class: "toolbar" }, ...actions) : "");
+}
 function bar(pct) { return h("div", { class: "bar" }, h("i", { style: "width:" + Math.max(0, Math.min(100, pct)) + "%" })); }
 
 // Every change goes through here: a POST always carries the custom header and a JSON body.
@@ -217,68 +242,70 @@ function renderHeader() {
 }
 
 // ---- Overview
-const TILES = [["uploaded", "Uploaded"], ["on_flickr", "Already on Flickr"], ["skipped", "Skipped"], ["review", "In Review"], ["waiting", "Waiting"], ["problems", "Problems"]];
+const TILES = [["uploaded", "Uploaded", "accent"], ["on_flickr", "Already on Flickr", "good"], ["skipped", "Skipped", "warn"], ["review", "In Review", "rev"], ["waiting", "Waiting", ""], ["problems", "Problems", "bad"]];
 function estimateCard(e) {
   const card = h("div", { class: "card" }, h("h2", {}, "Estimated time to finish on this computer"));
   if (!e) return card.append(h("p", { class: "mute" }, "Not worked out yet.")), card;
   if (e.state === "nothing_left") return card.append(h("p", {}, "Nothing is left to upload.")), card;
   const days = Math.round(e.history_s / 86400 * 10) / 10;
-  card.append(h("p", { class: "mute small" }, "Based on " + days + " days of history, " + n0(e.uploads_7d) + " uploads in the last 7 days."));
+  card.append(h("p", { class: "mute2 small" }, "Based on " + days + " days of history, " + n0(e.uploads_7d) + " uploads in the last 7 days."));
   if (e.state === "estimating") card.append(h("p", {}, "Not enough history yet for a good figure" + (e.wall_s ? ": roughly " + dur(e.wall_s) + "." : ".")));
   else {
-    card.append(h("div", { class: "num", style: "font-size:24px" }, "About " + dur(e.wall_s)));
+    card.append(h("div", { class: "num", style: "font-size:34px;line-height:1.2" }, "About " + dur(e.wall_s)));
     if (e.finish_t) card.append(h("p", {}, "Done around " + when(e.finish_t) + (e.range_s ? " (likely between " + when(e.finish_t - e.wall_s + e.range_s[0]) + " and " + when(e.finish_t - e.wall_s + e.range_s[1]) + ")" : "")));
   }
   card.append(h("p", { class: "small" }, n0(e.uploaded_total) + " uploaded so far, about " + n0(Math.round(e.expected_uploads)) + " more expected from " + n0(e.left_n) + " files left to check."));
   if (e.api_limited) card.append(h("p", { class: "small" }, "Uploads are limited by the hourly Flickr call allowance."));
-  for (const o of e.offline || []) card.append(h("p", { class: "small mute" }, n0(o.left_n) + " files on ", h("span", { class: "path" }, o.path), " (unplugged) are not counted."));
-  if (e.review_n) card.append(h("p", { class: "small mute" }, n0(e.review_n) + " files are waiting for you in Review."));
+  for (const o of e.offline || []) card.append(h("p", { class: "small mute2" }, n0(o.left_n) + " files on ", h("span", { class: "path" }, o.path), " (unplugged) are not counted."));
+  if (e.review_n) card.append(h("p", { class: "small mute2" }, n0(e.review_n) + " files are waiting for you in Review."));
   return card;
 }
 function computersCard(ov) {
   const card = h("div", { class: "card" }, h("h2", {}, "Computers"));
   const sh = ov.shared || {};
-  card.append(h("p", { class: "small " + (sh.reachable ? "mute" : "err") }, sh.reachable ? "Shared folder reachable: " : "Shared folder not reachable. ", sh.path ? h("span", { class: "path" }, sh.path) : ""));
+  card.append(h("p", { class: "small " + (sh.reachable ? "mute2" : "err") }, sh.reachable ? "Shared folder reachable: " : "Shared folder not reachable. ", sh.path ? h("span", { class: "path" }, sh.path) : ""));
   const cs = ov.computers || [];
   const mk = c => h("div", { class: "tile" },
-    h("div", {}, h("strong", {}, c.name), " ", c.me ? pill("This computer", "rev") : "", " ", pill(c.online ? c.status : "offline", c.online ? (c.status === "running" ? "good" : "") : "warn")),
-    h("div", { class: "small mute" }, c.me ? "" : "Last seen " + ago(c.last_seen_t) + " \u00b7 "), h("div", { class: "small mute" }, "Version " + c.version + (c.version !== (sec("app") || {}).version ? " (different)" : "")),
+    h("div", { class: "iline" }, icon("monitor"), h("strong", {}, c.name), c.me ? h("span", { class: "small mute2" }, "this computer") : "", h("span", { class: "spacer" }), pill(c.online ? c.status : "offline", c.online ? (c.status === "running" ? "good" : "") : "warn")),
+    h("div", { class: "small mute" }, (c.me ? "" : "Last seen " + ago(c.last_seen_t) + " · ") + "Version " + c.version + (c.version !== (sec("app") || {}).version ? " (different)" : "")),
     h("div", { class: "small" }, "API calls this hour: " + n0(c.calls_hour) + " of " + n0(c.allowance)),
     c.finish_t ? h("div", { class: "small" }, "Finish about " + when(c.finish_t)) : "");
   if (cs.length <= 4) card.append(h("div", { class: "grid wide" }, cs.map(mk)));
   else card.append(h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Computer", "Status", "Last seen", "API calls", "Version", "Finish"].map(x => h("th", {}, x)))),
     h("tbody", {}, cs.map(c => h("tr", {}, h("td", {}, c.name + (c.me ? " (this one)" : "")), h("td", {}, c.online ? c.status : "offline"), h("td", {}, c.me ? "now" : ago(c.last_seen_t)),
-      h("td", {}, n0(c.calls_hour) + " / " + n0(c.allowance)), h("td", {}, c.version), h("td", {}, c.finish_t ? when(c.finish_t) : "\u2014")))))));
+      h("td", {}, n0(c.calls_hour) + " / " + n0(c.allowance)), h("td", {}, c.version), h("td", {}, c.finish_t ? when(c.finish_t) : "—")))))));
   return card;
 }
-function listCard(title, kids, extra) { return h("div", { class: "card" }, h("div", { class: "toolbar" }, h("h2", { style: "margin:0" }, title), h("span", { class: "spacer" }), extra || ""), kids.length ? kids : h("p", { class: "mute" }, "Nothing yet.")); }
+function listCard(title, kids, extra) { return h("div", { class: "card" }, h("div", { class: "split" }, h("h2", {}, title), extra || ""), kids.length ? kids : h("p", { class: "mute2" }, "Nothing yet.")); }
 function mountOverview(panel) {
-  const root = h("div"); panel.append(root);
+  const root = h("div", { class: "page" }); panel.append(root);
   return () => {
     const ov = sec("overview"), lists = sec("lists") || {}; if (!ov) return;
     const lib = ov.library || {}, t = ov.totals || {};
     const kids = [];
-    kids.push(h("div", { class: "card" }, h("strong", {}, lib.ready ? "Flickr library: " + n0(lib.photos) + " photos and videos indexed" : "Flickr library: not read yet"),
-      h("div", { class: "small mute" }, lib.ready ? "Last change " + ago(lib.changed_t) + " \u00b7 full re-read " + ago(lib.full_read_t) + " \u00b7 used for duplicate checks, no API calls per file" : "FlickrSync reads your whole library once, then keeps it up to date."),
-      h("div", { class: "small" }, "Existing items on Flickr are never changed.")));
-    kids.push(h("div", { class: "grid" }, TILES.map(([k, l]) => h("div", { class: "tile" }, h("div", { class: "num" }, n0(t[k])), h("div", { class: "lbl" }, l)))));
-    kids.push(h("p"));
+    kids.push(h("div", { class: "card info" }, h("span", { class: "itile" }, icon("stack")),
+      h("div", { class: "grow" }, h("div", { class: "strong" }, lib.ready ? "Flickr library: " + n0(lib.photos) + " photos and videos indexed" : "Flickr library: not read yet"),
+        h("div", { class: "small mute2" }, lib.ready ? "Last change " + ago(lib.changed_t) + " · full re-read " + ago(lib.full_read_t) + " · used for duplicate checks, no API calls per file" : "FlickrSync reads your whole library once, then keeps it up to date.")),
+      h("span", { class: "quiet" }, icon("shield", 14), "Existing items on Flickr are never changed")));
+    kids.push(h("div", { class: "grid" }, TILES.map(([k, l, c]) => h("div", { class: "tile" }, h("div", { class: "lbl" }, h("i", { class: c }), l), h("div", { class: "num" }, n0(t[k]))))));
     kids.push(estimateCard(ov.estimate));
     kids.push(computersCard(ov));
     const fs = ov.folders_summary || {};
-    kids.push(h("div", { class: "card" }, h("strong", {}, fs.watched + " watched folder" + (fs.watched === 1 ? "" : "s") + " \u00b7 " + fs.once + " upload-once folder" + (fs.once === 1 ? "" : "s")),
-      (fs.attention || []).map(a => h("div", { class: "small" }, h("span", { class: "path" }, a.path), " is " + (a.state === "uploading" ? "uploading (" + a.percent + "%)" : a.state === "review" ? "waiting for Review" : a.state))),
-      h("div", {}, h("button", { class: "act", type: "button", onclick: () => setTab("Folders") }, "Manage folders"))));
-    kids.push(listCard("Recent uploads", (lists.recent || []).map(r => h("div", { class: "row" }, h("div", { class: "grow" }, h("div", {}, r.name), h("div", { class: "small mute path" }, r.folder)), h("span", { class: "small mute" }, ago(r.t)), r.url ? h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View on Flickr") : ""))));
+    kids.push(h("div", { class: "card info" }, h("span", { class: "itile" }, icon("folder")),
+      h("div", { class: "grow" }, h("div", { class: "strong" }, fs.watched + " watched folder" + (fs.watched === 1 ? "" : "s") + " · " + fs.once + " upload-once folder" + (fs.once === 1 ? "" : "s")),
+        (fs.attention || []).map(a => h("div", { class: "small mute2" }, h("span", { class: "path" }, a.path), " is " + (a.state === "uploading" ? "uploading (" + a.percent + "%)" : a.state === "review" ? "waiting for Review" : a.state)))),
+      h("button", { class: "linkbtn", type: "button", style: "font-size:15px", onclick: () => setTab("Folders") }, "Manage folders")));
+    const recent = listCard("Recent uploads", (lists.recent || []).map(r => h("div", { class: "row" }, h("span", { class: "ok" }, icon("check")), h("div", { class: "grow" }, h("div", { class: "strong" }, r.name), h("div", { class: "small mute2 path" }, r.folder)), h("span", { class: "small mute2" }, ago(r.t)), r.url ? h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View on Flickr") : "")));
     const pr = lists.problems || { files: [], jobs: [] };
-    const pkids = pr.files.map(p => h("div", { class: "row" }, h("div", { class: "grow" }, h("div", {}, p.name), h("div", { class: "small mute path" }, p.folder), h("div", { class: "small err" }, p.message || "Couldn't be uploaded")),
-      p.interrupted ? h("div", {}, h("div", { class: "small" }, "Flickr's answer was lost, so FlickrSync can't tell if this one arrived."),
-        h("button", { class: "act", type: "button", onclick: () => act("/api/problems/interrupted", { id: p.id, on_flickr: true }) }, "It's on Flickr"),
-        h("button", { class: "act", type: "button", onclick: () => act("/api/problems/interrupted", { id: p.id, on_flickr: false }) }, "Upload again"))
-        : h("button", { class: "act", type: "button", onclick: () => act("/api/retry", { id: p.id }) }, "Retry")))
-      .concat(pr.jobs.map(j => h("div", { class: "row" }, h("div", { class: "grow" }, h("div", {}, "Background job: " + j.name), h("div", { class: "small err" }, j.message)))));
-    kids.push(listCard("Problems", pkids, pr.files.length ? h("button", { class: "act", type: "button", onclick: () => act("/api/retry", {}) }, "Retry all") : ""));
-    kids.push(listCard("Activity", (lists.activity || []).map(a => h("div", { class: "row small" }, h("span", { class: "mute" }, when(a.t)), h("span", { class: a.level === "error" ? "err" : "" }, a.text)))));
+    const pkids = pr.files.map(p => h("div", { class: "prob" }, h("div", { class: "strong" }, p.name), h("div", { class: "small path" }, p.folder), h("div", { class: "small" }, p.message || "Couldn't be uploaded"),
+      p.interrupted ? h("div", { class: "toolbar" }, h("div", { class: "small" }, "Flickr's answer was lost, so FlickrSync can't tell if this one arrived."),
+        h("button", { class: "act sm", type: "button", onclick: () => act("/api/problems/interrupted", { id: p.id, on_flickr: true }) }, "It's on Flickr"),
+        h("button", { class: "act sm", type: "button", onclick: () => act("/api/problems/interrupted", { id: p.id, on_flickr: false }) }, "Upload again"))
+        : h("div", {}, h("button", { class: "act sm", type: "button", onclick: () => act("/api/retry", { id: p.id }) }, "Retry"))))
+      .concat(pr.jobs.map(j => h("div", { class: "prob" }, h("div", { class: "strong" }, "Background job: " + j.name), h("div", { class: "small" }, j.message))));
+    const problems = listCard("Problems", pkids, pr.files.length ? h("button", { class: "act", type: "button", onclick: () => act("/api/retry", {}) }, "Retry all") : "");
+    const activity = listCard("Activity", (lists.activity || []).map(a => h("div", { class: "act-row" }, h("span", { class: "t" }, when(a.t)), h("span", { class: a.level === "error" ? "err" : "" }, a.text))));
+    kids.push(h("div", { class: "cols" }, h("div", {}, recent), h("div", {}, problems, activity)));
     root.replaceChildren(...kids);
   };
 }
@@ -321,8 +348,8 @@ function mountFolders(panel) {
   const recheck = h("button", { class: "act", type: "button", onclick: async () => { await post("/api/folders/picker-check"); poll(); } }, "Check again");
   const note = h("div", { class: "small" }, "FlickrSync can't show a folder window on this computer, so folders can't be added yet. On Ubuntu or Debian, run ",
     h("code", {}, "sudo apt install python3-tk"), ", then press ", recheck, ". Folders already added keep uploading.");
-  const picker = h("div");
-  const lists = h("div");
+  const picker = h("div", { class: "stk" });
+  const lists = h("div", { class: "page" });
   const bar = h("div", { class: "addtop" });
   const browseNote = h("div", { class: "tiny mute" }, "Browse opens your computer's own folder window. It only picks the folder: you still choose Watch or Upload once and press Add folder.");
   panel.append(h("div", { class: "fp" },
@@ -388,10 +415,12 @@ function mountFolders(panel) {
 // ---- Skipped
 function mountSkipped(panel) {
   const q = { reason: 0, folder: 0, q: "", page: 1 };
-  const chips = h("div", { class: "chips" }), body = h("tbody"), pager = h("div", { class: "toolbar" }), info = h("p", { class: "mute small" });
-  const search = h("input", { type: "search", placeholder: "Search by file name or folder", "aria-label": "Search", style: "min-width:240px" });
-  const folder = h("select", { "aria-label": "Folder" });
-  const csv = h("a", { class: "btn", href: "#", text: "Download CSV" });
+  const chips = h("div", { class: "chips" }), body = h("tbody"), pager = h("div", { class: "split" }), info = h("p", { class: "mute2 small" });
+  const RKIND = [[/already on flickr/i, "good"], [/another computer/i, "info"], [/copy of/i, "info"], [/same in review/i, "rev"], [/unsupported/i, "warn"], [/too large/i, "bad"], [/deleted/i, "rev"]];
+  const rk = t => (RKIND.find(([re]) => re.test(t)) || [0, ""])[1];
+  const search = h("input", { type: "search", id: "skSearch", placeholder: "e.g. IMG_55 or Iceland", style: "width:100%" });
+  const folder = h("select", { id: "skFolder" });
+  const csv = h("a", { class: "btn", href: "#" }, icon("download", 18), "Download CSV");
   let timer = null, seq = 0;
   const qs = () => { const p = new URLSearchParams(); if (q.reason) p.set("reason", q.reason); if (q.folder) p.set("folder", q.folder); if (q.q) p.set("q", q.q); return p; };
   async function load() {
@@ -401,22 +430,26 @@ function mountSkipped(panel) {
     let d; try { d = await getJSON("/api/skipped?" + p); } catch (e) { info.textContent = "Couldn't read the skip log."; return; }
     if (my !== seq) return;
     chips.replaceChildren(h("button", { class: "chip", type: "button", "aria-pressed": String(!q.reason), onclick: () => { q.reason = 0; q.page = 1; load(); } }, "All \u00b7 " + n0(d.all)),
-      d.reasons.map(r => h("button", { class: "chip", type: "button", "aria-pressed": String(q.reason === r.reason), onclick: () => { q.reason = r.reason; q.page = 1; load(); } }, r.text + " \u00b7 " + n0(r.count))));
+      ...d.reasons.map(r => h("button", { class: "chip", type: "button", "aria-pressed": String(q.reason === r.reason), onclick: () => { q.reason = r.reason; q.page = 1; load(); } }, r.text + " \u00b7 " + n0(r.count))));
     folder.replaceChildren(h("option", { value: 0 }, "All folders"), d.folders.map(f => h("option", { value: f.id, selected: f.id === q.folder }, f.path)));
-    body.replaceChildren(...d.rows.map(r => h("tr", {}, h("td", {}, r.name, r.sub ? h("div", { class: "small mute path" }, r.sub) : ""), h("td", { class: "path" }, r.folder), h("td", {}, r.reason_text), h("td", { class: "small" }, r.detail),
+    body.replaceChildren(...d.rows.map(r => h("tr", {}, h("td", {}, h("div", { class: "strong" }, r.name), r.sub ? h("div", { class: "small mute2 path" }, r.sub) : ""), h("td", { class: "path mute2" }, r.folder), h("td", {}, pill(r.reason_text, rk(r.reason_text))), h("td", { class: "small" }, r.detail),
       h("td", {}, r.url ? h("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View") : "\u2014"), h("td", { class: "small" }, when(r.t)))));
     const from = d.total ? (q.page - 1) * d.page_size + 1 : 0, to = Math.min(d.total, q.page * d.page_size);
     info.textContent = d.capped ? "Paging stops after " + n0(d.max_rows) + " entries. Narrow the filter, search, or download the CSV to see the rest." : d.total ? "Showing " + n0(from) + "\u2013" + n0(to) + " of " + n0(d.total) : "Nothing skipped matches.";
     const last = Math.min(Math.ceil(d.total / d.page_size), Math.ceil(d.max_rows / d.page_size));
     pager.replaceChildren(h("button", { class: "act", type: "button", disabled: q.page <= 1, onclick: () => { q.page--; load(); } }, "Previous"),
-      h("span", { class: "small mute" }, "Page " + q.page + (last ? " of " + n0(last) : "")),
+      h("span", { class: "small mute2" }, "Page " + q.page + (last ? " of " + n0(last) : "")),
       h("button", { class: "act", type: "button", disabled: q.page >= last, onclick: () => { q.page++; load(); } }, "Next"));
   }
   search.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { q.q = search.value.trim(); q.page = 1; load(); }, 300); };
   folder.onchange = () => { q.folder = Number(folder.value); q.page = 1; load(); };
-  panel.append(h("div", { class: "card" }, h("div", { class: "toolbar" }, h("div", { class: "grow" }, h("h2", {}, "Skipped files"), h("div", { class: "mute small" }, "Every photo and video FlickrSync decided not to upload, and why. This log is kept permanently.")), csv),
-    chips, h("div", { class: "toolbar" }, search, folder), info,
-    h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["File", "Folder", "Reason", "Detail", "On Flickr", "When"].map(x => h("th", {}, x)))), body)), pager));
+  panel.append(h("div", { class: "page" },
+    pageHead("Skipped files", "Every photo and video FlickrSync decided not to upload, and why. This log is kept permanently.", csv),
+    chips,
+    h("div", { class: "addtop" }, h("div", { class: "fld", style: "flex:1 1 360px" }, h("label", { for: "skSearch" }, "Search by file name or folder"), search), h("div", { class: "fld" }, h("label", { for: "skFolder" }, "Folder"), folder)),
+    info,
+    h("div", { class: "card tcard" }, h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["File", "Folder", "Reason", "Detail", "On Flickr", "When"].map(x => h("th", {}, x)))), body))),
+    pager));
   load();
   return () => {};
 }
@@ -431,10 +464,10 @@ function fileMeta(x) {
 function mountReview(panel) {
   const q = { kind: "", loaded: 0 };   // loaded: how many pages are showing ("Show more" adds one)
   const msg = h("div", { class: "err small" });
-  const head = h("div", { class: "card" });
+  const head = h("div", { class: "phead" });
   const chips = h("div", { class: "chips", role: "group", "aria-label": "Filter" });
-  const list = h("div");
-  const more = h("div", { class: "small mute" });
+  const list = h("div", { class: "page" });
+  const more = h("div", { class: "small mute2" });
   panel.append(head, chips, msg, list, more);
   let counts = { all: 0, photo: 0, video: 0 };
   let running = false, again = false, seen = null;   // seen: the Overview's Review count when the list was last read
@@ -478,33 +511,35 @@ function mountReview(panel) {
     msg.className = "small";
     await reload();
   };
-  const cand = (x, f) => h("div", { class: "cand" },
-    x.thumb ? h("img", { src: x.thumb, alt: "", width: 96, height: 96, loading: "lazy", referrerpolicy: "no-referrer", onerror: ev => ev.target.replaceWith(h("div", { class: "noimg small mute" }, "No preview")) }) : h("div", { class: "noimg small mute" }, x.deleted ? "Deleted" : "No preview yet"),
-    h("div", { class: "grow" },
-      h("div", {}, h("strong", {}, x.title || "(no title)"), x.deleted ? " " : "", x.deleted ? pill("Deleted from Flickr", "bad") : ""),
-      h("div", { class: "small mute" }, fileMeta(x)), x.uploaded ? h("div", { class: "small mute" }, "Uploaded " + new Date(x.uploaded * 1000).toLocaleDateString([], { dateStyle: "medium" })) : "",
-      x.url ? h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer" }, "Open on Flickr") : ""),
-    x.deleted ? "" : h("button", { class: "act same", type: "button", onclick: () => decide("/api/review/same", { id: f.id, flickr_id: x.id }) }, "Same file, skip"));
+  const thumb = (src, w, none, extra) => src ? h("img", { class: "thumb", src, alt: "", width: 96, height: 96, loading: "lazy", ...(extra || {}), onerror: ev => ev.target.replaceWith(h("div", { class: "noimg small mute" }, "No preview")) }) : h("div", { class: "noimg small mute" }, none);
+  const sameBtn = (label, onclick) => h("button", { class: "act same", type: "button", onclick }, icon("check", 16), label);
+  const cand = (x, f) => h("div", { class: "item" },
+    thumb(x.thumb, 96, x.deleted ? "Deleted" : "No preview yet", { referrerpolicy: "no-referrer" }),
+    h("div", { class: "ibody" },
+      h("div", { class: "iline" }, h("b", {}, x.title || "(no title)"), x.deleted ? pill("Deleted from Flickr", "bad") : pill("On Flickr", "info")),
+      h("div", { class: "small mute2" }, fileMeta(x)), x.uploaded ? h("div", { class: "small mute2" }, "Uploaded " + new Date(x.uploaded * 1000).toLocaleDateString([], { dateStyle: "medium" })) : ""),
+    h("div", { class: "btns" },
+      x.url ? h("a", { class: "btn", href: x.url, target: "_blank", rel: "noopener noreferrer" }, "Open on Flickr") : "",
+      x.deleted ? "" : sameBtn("Same file, skip", () => decide("/api/review/same", { id: f.id, flickr_id: x.id }))));
+  const fileCard = f => h("section", { class: "card rv" },
+    h("div", { class: "head" }, h("h2", {}, f.name), h("span", { class: "sub path" }, f.folder + (f.sub ? "/" + f.sub : ""))),
+    h("p", { class: "small mute2" }, f.reason),
+    h("div", { class: "list" },
+      h("div", { class: "item" }, f.media === "photo" ? thumb("/api/review/preview?id=" + f.id, 96, "") : h("div", { class: "noimg small mute" }, "Video"),
+        h("div", { class: "ibody" }, h("div", { class: "iline" }, h("b", {}, "Your file"), pill("On this computer")), h("div", { class: "small mute2" }, fileMeta(f)))),
+      f.candidates.map(x => cand(x, f))),
+    h("div", { class: "rvfoot" }, h("button", { class: "act primary", type: "button", onclick: () => decide("/api/review/upload", { id: f.id }) }, "Not a duplicate, upload it")));
   const draw = (rows, total) => {
-    head.replaceChildren(h("h2", {}, "Possible duplicates"),
-      h("p", { class: "mute small" }, "These files look like something already on Flickr, but FlickrSync couldn't confirm it. They stay on hold until you decide. Nothing on Flickr is changed either way."),
+    const n = n0(q.kind ? counts[q.kind] : counts.all);
+    head.replaceChildren(h("div", {}, h("h1", {}, "Possible duplicates"),
+      h("p", { class: "lead" }, "These files look like something already on Flickr, but FlickrSync couldn't confirm it. They stay on hold until you decide. Nothing on Flickr is changed either way.")),
       counts.all ? h("div", { class: "toolbar" },
-        h("button", { class: "act same", type: "button", onclick: () => bulk("/api/review/same-all", "Mark every file that has exactly one possible match as already on Flickr?\nFiles with several possible matches are left for you.") }, "Mark all as already on Flickr"),
-        h("button", { class: "act primary", type: "button", onclick: () => bulk("/api/review/upload-all", "Upload all " + n0(q.kind ? counts[q.kind] : counts.all) + " of these anyway?\nThey will be uploaded as new photos and videos.") }, "Upload all " + n0(q.kind ? counts[q.kind] : counts.all) + " anyway")) : "");
-    chips.replaceChildren(...[["", "All", counts.all], ["photo", "Photos", counts.photo], ["video", "Videos", counts.video]].map(([k, l, n]) =>
-      h("button", { class: "chip", type: "button", "aria-pressed": String(q.kind === k), onclick: () => { q.kind = k; q.loaded = 1; reload(); } }, l + " \u00b7 " + n0(n))));
-    list.replaceChildren(...(rows.length ? rows.map(f => h("div", { class: "card review" },
-      h("div", { class: "mine" },
-        h("div", { class: "sidehead" }, "Your file"),
-        f.media === "photo" ? h("img", { src: "/api/review/preview?id=" + f.id, alt: "", width: 160, height: 160, loading: "lazy", onerror: ev => ev.target.replaceWith(h("div", { class: "noimg small mute" }, "No preview")) }) : h("div", { class: "noimg small mute" }, "Video"),
-        h("div", {}, h("strong", {}, f.name)), h("div", { class: "small mute path filepath" }, f.folder + (f.sub ? "/" + f.sub : "")),
-        h("div", { class: "small mute" }, fileMeta(f))),
-      h("div", { class: "theirs" },
-        h("div", { class: "sidehead" }, "On Flickr"),
-        h("div", { class: "small reason" }, f.reason),
-        f.candidates.map(x => cand(x, f)),
-        h("div", {}, h("button", { class: "act primary", type: "button", onclick: () => decide("/api/review/upload", { id: f.id }) }, "Not a duplicate, upload it")))))
-      : [h("div", { class: "card" }, h("p", { class: "mute" }, counts.all ? "Nothing of this kind is waiting." : "Nothing is waiting in Review."))]));
+        sameBtn("Mark all as already on Flickr", () => bulk("/api/review/same-all", "Mark every file that has exactly one possible match as already on Flickr?\nFiles with several possible matches are left for you.")),
+        h("button", { class: "act primary", type: "button", onclick: () => bulk("/api/review/upload-all", "Upload all " + n + " of these anyway?\nThey will be uploaded as new photos and videos.") }, "Upload all " + n + " anyway")) : "");
+    chips.replaceChildren(...[["", "All", counts.all], ["photo", "Photos", counts.photo], ["video", "Videos", counts.video]].map(([k, l, c]) =>
+      h("button", { class: "chip", type: "button", "aria-pressed": String(q.kind === k), onclick: () => { q.kind = k; q.loaded = 1; reload(); } }, l + " · " + n0(c))));
+    list.replaceChildren(...(rows.length ? rows.map(fileCard)
+      : [h("div", { class: "card" }, h("p", { class: "mute2" }, counts.all ? "Nothing of this kind is waiting." : "Nothing is waiting in Review."))]));
     more.replaceChildren(rows.length ? "Showing " + n0(rows.length) + " of " + n0(total) + " " : "", rows.length < total ? h("button", { class: "act", type: "button", onclick: loadMore }, "Show more") : "");
   };
   q.loaded = 1;
@@ -517,7 +552,7 @@ const sz = b => b == null ? "\u2014" : b >= 1073741824 ? (b / 1073741824).toFixe
 const SPACE = { ok: ["OK", "good"], low: ["Getting low", "warn"], almost_full: ["Almost full", "bad"], full: ["Full", "bad"] };
 function mountBackups(panel) {
   const msg = h("div", { class: "err small" });
-  const body = h("div");
+  const body = h("div", { class: "page" });
   panel.append(msg, body);
   let data = null, loadedAt = 0, confirming = null, busy = false;
   const say = (t, ok) => { msg.className = ok ? "small" : "err small"; msg.textContent = t || ""; };
@@ -612,10 +647,10 @@ function mountBackups(panel) {
     body.replaceChildren(
       d.restore_pending ? h("div", { class: "banner warn" }, "A restore of " + d.restore_pending + " is on its way. FlickrSync is closing and will start again by itself.") : "",
       st.problem ? h("div", { class: "banner bad" }, st.problem) : "",
-      h("div", { class: "card" },
-        h("div", { class: "split" }, h("h2", {}, "Backups"),
-          h("div", {}, h("button", { class: "act primary", type: "button", disabled: busy, onclick: () => run("/api/backups/now", {}, "Backed up.") }, "Back up now"), " ",
+      h("div", { class: "phead" }, h("h1", {}, "Backups"),
+          h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: busy, onclick: () => run("/api/backups/now", {}, "Backed up.") }, "Back up now"),
             h("button", { class: "act", type: "button", onclick: () => run("/api/backups/open-folder") }, "Open backups folder"))),
+      h("div", { class: "card" },
         h("div", { class: "tiles" },
           tile("Last backup", st.last ? clock(st.last.t) : "None yet", st.last ? h("span", { class: "okc" }, "\u2713 Verified \u00b7 " + dayWord(st.last.t)) : "Press Back up now"),
           tile("Next backup", st.next ? clock(st.next) : "Due now", "Every " + d.interval + (d.interval === 1 ? " hour" : " hours") + ", only if something changed"),
@@ -654,9 +689,9 @@ const STARTUP_WORDS = { win32: ["sign-in", "Start FlickrSync in the background w
   linux: ["log-in", "Start FlickrSync automatically", "Runs at low priority (nice 10)."] };
 function mountSettings(panel) {
   const msg = h("div", { class: "small" });
-  const body = h("div");
+  const body = h("div", { class: "page" });
   const bar = h("div", { class: "savebar" });
-  panel.append(body, bar);
+  panel.append(body);   // the save card sits inside the left column (draw), so it is as wide as the other cards
   let data = null, base = null, draft = null, loadedAt = 0, busy = false, saved = "", errText = "", confirming = null, notes = [];
   const clone = o => JSON.parse(JSON.stringify(o));
   const dirty = () => !!draft && JSON.stringify(draft) !== JSON.stringify(base);
@@ -669,10 +704,10 @@ function mountSettings(panel) {
     } catch (e) { body.replaceChildren(h("div", { class: "card err" }, "Couldn't read the settings.")); }
   };
   const set = (k, v) => { draft[k] = v; errText = ""; saved = ""; drawBar(); };
-  const tag = k => pill(data.scopes[k] === "shared" ? "Shared" : "This computer", data.scopes[k] === "shared" ? "rev" : "");
+  const tag = k => pill(data.scopes[k] === "shared" ? "Shared" : "This computer", data.scopes[k] === "shared" ? "info" : "");
   const labelOf = (text, k, hint) => h("div", { class: "fieldhead" }, h("span", { class: "strong small", id: "f_" + k }, text), " ", tag(k), hint ? h("div", { class: "small mute" }, hint) : "");
-  const chips = (k, options, label) => h("div", { class: "chips", role: "group", "aria-labelledby": "f_" + k },
-    ...options.map(([v, text]) => { const b = h("button", { class: "chip", type: "button", "aria-pressed": String(draft[k] === v), onclick: () => { set(k, v); for (const x of b.parentNode.children) x.setAttribute("aria-pressed", String(x === b)); } }, text); return b; }));
+  const chips = (k, options) => h("select", { "aria-labelledby": "f_" + k, onchange: ev => set(k, options[ev.target.selectedIndex][0]) },   // a pull-down menu (the name is kept from the old button groups)
+    ...options.map(([v, text]) => h("option", { value: String(v), selected: draft[k] === v }, text)));
   const number = (k, text, hint, unit) => { const [lo, hi] = data.ranges[k] || []; return h("div", { class: "field" }, labelOf(text, k, hint),
     h("div", {}, h("input", { type: "number", class: "num", "aria-labelledby": "f_" + k, min: lo, max: hi, value: String(draft[k]), oninput: ev => set(k, ev.target.value === "" ? null : Number(ev.target.value)) }), unit ? " " + unit : "")); };
   const check = (k, text, hint, onoff) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!draft[k], onchange: ev => { set(k, ev.target.checked); if (k === "start_at_login") draw(); } }),
@@ -803,7 +838,8 @@ function mountSettings(panel) {
     return h("div", { class: "card" }, h("h2", {}, "Startup"), h("p", { class: "small mute" }, "This computer: " + sysName),
       check("start_at_login", words[1], words[2]),
       draft.start_at_login && st.kinds.length > 1 ? h("div", { class: "field" }, h("span", { class: "strong small", id: "f_kind" }, "How to start"),
-        h("div", { class: "chips", role: "group", "aria-labelledby": "f_kind" }, ...st.kinds.map(k => { const b = h("button", { class: "chip", type: "button", "aria-pressed": String(draft.startup_kind === k), onclick: () => { set("startup_kind", k); for (const x of b.parentNode.children) x.setAttribute("aria-pressed", String(x === b)); } }, k === "systemd" ? "As a background service, even when nobody is logged in" : "When I log in to my desktop"); return b; }))) : "",
+        h("div", {}, h("select", { "aria-labelledby": "f_kind", onchange: ev => set("startup_kind", st.kinds[ev.target.selectedIndex]) },
+          ...st.kinds.map(k => h("option", { value: k, selected: draft.startup_kind === k }, k === "systemd" ? "As a background service, even when nobody is logged in" : "When I log in to my desktop"))))) : "",
       h("p", { class: "small" }, "Status: ", h("strong", {}, status), st.state === "out_of_date" ? [" ", h("button", { class: "act", type: "button", disabled: busy, onclick: async () => { await run("/api/settings/fix-startup", {}, "Start-up entry fixed."); await load(); } }, "Fix")] : ""),
       st.path ? h("p", { class: "small mute" }, "Installed at ", h("span", { class: "path" }, st.path)) : "",
       h("p", { class: "small mute" }, "Settings, database, logs: ", h("span", { class: "path" }, st.data)),
@@ -815,11 +851,13 @@ function mountSettings(panel) {
   function draw() {
     body.replaceChildren(
       data.problems.length ? h("div", { class: "banner warn" }, data.problems.join(" ")) : "",
-      accountCard(), uploadsCard(), scanCard(), driveCard(), appsCard(), packageCard(),
-      h("div", { class: "card" }, h("h2", {}, "Backups"), h("p", { class: "small mute" }, "Backup schedule, restore and database size are on their own tab."), h("button", { class: "act", type: "button", onclick: () => setTab("Backups") }, "Open Backups")),
-      startupCard(),
-      h("div", { class: "card" }, h("h2", {}, "Safety guarantees"), h("p", { class: "small mute" }, "Built into the app. There are no settings to turn these off."), h("ul", { class: "small" }, ...SAFETY.map(t => h("li", {}, t)))),
-      h("p", { class: "small mute" }, "FlickrSync version " + data.version));
+      pageHead("Settings"),
+      h("div", { class: "set2" },
+        h("div", { class: "page" }, accountCard(), uploadsCard(), scanCard(), driveCard(), appsCard(), packageCard(),
+          h("div", { class: "card" }, h("h2", {}, "Backups"), h("p", { class: "small mute2" }, "Backup schedule, restore and database size are on their own tab."), h("div", {}, h("button", { class: "act", type: "button", onclick: () => setTab("Backups") }, "Open Backups"))),
+          startupCard(), bar),
+        h("div", { class: "card side" }, h("div", { class: "iline", style: "color:var(--good)" }, icon("shield"), h("h2", { style: "color:var(--ink)" }, "Safety guarantees")), h("p", { class: "small mute2" }, "Built into the app. There are no settings to turn these off."), h("ul", { class: "small" }, ...SAFETY.map(t => h("li", {}, t))))),
+      h("p", { class: "small mute2" }, "FlickrSync version " + data.version));
     drawBar();
   }
   load();

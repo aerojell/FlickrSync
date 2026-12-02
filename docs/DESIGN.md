@@ -2,7 +2,7 @@
 
 This file is the **single source of truth for how the dashboard looks**. The mockup (`docs/mockup/`) is where a design is drawn and approved; this file is the same design written down as rules, so the app never drifts from it. If the app and this file disagree, the app is wrong. If a new look is needed, it goes in the mockup and in this file first (see *Changing the design*).
 
-**Status (30 Nov 2026):** written, not yet approved or enforced. The drift test, the Style guide screen in the mockup and the `CLAUDE.md` rule are still to do (decision #115). Where the mockup uses a colour outside this table (about 50 colours appear; some are one-offs such as a teal pill), this table wins and the mockup is to be tidied.
+**Status (1 Dec 2026):** approved and enforced (decisions #115 and #116). `tests/test_design.py` checks the app against this file, the mockup has a **Style guide** screen, and `CLAUDE.md` says UI changes go mockup → this file → app. Where the mockup uses a colour outside this table (about 50 colours appear; some are one-offs such as a teal pill), this table wins and the mockup is to be tidied.
 
 The mockup is drawn in the light theme only. The dark theme is derived from it by the rules in *Dark theme*.
 
@@ -25,12 +25,14 @@ The app's stylesheet defines these as CSS variables in one block at the top of `
 | `--field` | `#CDD2DA` | Text box edge |
 | `--accent` | `#1F5BD8` | Links, selected tab, progress, focus ring |
 | `--fill` | `#1F5BD8` | Blue button and selected chip (white text) |
+| `--onfill` | `#FFFFFF` | Text on the blue button |
 | `--tint` | `#EAF0FC` | Button hover, selected row, quiet blue panel |
 | `--info` / `--infobg` | `#163F99` / `#E8F0FE` | Blue pill, "Uploading" |
 | `--good` / `--goodbg` / `--gooddot` | `#16603C` / `#E7F5EE` / `#1E8A55` | Success, online, "Same file, skip" |
 | `--warn` / `--warnbg` / `--warndot` | `#7A4A00` / `#FFF4E0` / `#B26B00` | Needs attention, paused, scanning |
 | `--bad` / `--badbg` | `#B42318` / `#FDECEA` | Errors, offline, problems |
 | `--rev` / `--revbg` / `--revedge` | `#4A2A93` / `#F1ECFC` / `#6B3FC9` | Review (possible duplicates) |
+| `--track` | `#E3E6EB` | Progress track, neutral pill and tag fill |
 | `--shadow` | `rgba(20,23,28,.10)` | The one shadow colour |
 
 Text on `--bg` or `--card` uses `--ink`, `--mute` or `--mute2` only. A coloured background (`--goodbg` and so on) is always paired with its own text colour.
@@ -49,7 +51,7 @@ Text on `--bg` or `--card` uses `--ink`, `--mute` or `--mute2` only. A coloured 
 | Label (all-caps) | Inter | 11 to 12 / 600, letter-spacing .05em |
 | Paths and file names | JetBrains Mono | 13 |
 
-Allowed sizes: 11, 12, 13, 15, 16, 18, 20, 24, 26, 34. The app name in the header is 20.
+Allowed sizes (px): 11, 12, 13, 15, 16, 18, 20, 24, 26, 34. The app name in the header is 20.
 
 ### Shape and space
 
@@ -64,7 +66,7 @@ Allowed sizes: 11, 12, 13, 15, 16, 18, 20, 24, 26, 34. The app name in the heade
 1. **Header:** app mark and name (left), the status pill, the computer name, then **Pause uploads** (plain) and **Scan now** (blue) on the right.
 2. **Tab bar:** a text tab for each page; the selected tab is `--ink`, weight 600, with a 3 px `--accent` underline; a count badge (Review) or progress badge (Setup) sits after the label.
 3. **Banner row:** warnings and errors as full-width notices (below).
-4. **Page:** every tab starts with a **page title** (`h1`) and a one-or-two line intro in `--mute`, outside any card. Cards follow, 20 apart.
+4. **Page:** every tab starts with a **page title** (`h1`) and a one-or-two line intro in `--mute`, outside any card. Cards follow, 20 apart. The one exception is **Overview**, which opens with the Flickr library card.
 
 ## Components
 
@@ -81,14 +83,14 @@ Each component has one look. Use it as written; do not make a second version.
 | **Button, plain** | `--card`, 1 px `--edge`, radius 8, 500 weight, the shadow; hover: `--tint` fill and `--accent` edge; pressed: flat. 44 high (32 small). |
 | **Button, blue** | `--fill` fill and edge, white text, no shadow; hover: slightly brighter. One main action per card. |
 | **Button, outlined** | Plain with an `--accent` edge and `--info` text (Rescan); or a `--revedge` edge and `--rev` text (Open Review). |
-| **Button, same-file** | `--goodbg` fill, 2 px `--good` edge, `--good` text, 600 (Review's "Same file, skip"). |
+| **Button, same-file** | A plain button with a 16 px `--good` tick icon before the label (Review's "Same file, skip" and "Mark all as already on Flickr"). No other colour; the blue button stays the one main action. |
 | **Link button** | No box: `--accent` underlined text (Edit tags, Full rescan). |
 | **Disabled** | Plain button with `--bg` fill, `--line` edge, `--mute` text, no shadow. |
 | **Toggle (How)** | A `--soft` track, radius 10, padding 4, holding radio labels; the chosen one is a white raised tile with ink text. |
 | **Chip (filter)** | Radius 999, plain; the selected chip is `--ink` fill with white text (Review, Skipped). |
 | **Text box** | `--card`, 1 px `--field`, radius 8, padding 10 12, 44 high; the label above it is 13 / 500 and the hint below is 12 `--mute2`. |
 | **Notice** | A banner or inline note: radius 10, 1 px edge, `--warnbg` / `--warn` (attention), `--badbg` / `--bad` (error), `--revbg` / `--rev` (review), `--tint` / `--info` (information). |
-| **Progress bar** | 6 high, radius 999, `--line` track, `--accent` fill, max 420 wide. |
+| **Progress bar** | 6 high, radius 999, `--track` track, `--accent` fill, max 420 wide. |
 | **Table** | Header in `--mute2` 12 / 600; rows divided by `--soft`; numbers right-aligned with tabular figures; inside a card, scrolling sideways when narrow. |
 | **Save bar** | A card pinned to the bottom of Settings with its own title. |
 

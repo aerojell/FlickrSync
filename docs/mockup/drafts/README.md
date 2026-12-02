@@ -1,5 +1,7 @@
 # Dashboard restyle draft (30 Nov 2026, decision #115)
 
+**Applied on 1 Dec 2026 (decision #116): the approved tabs are now in `flickrsync/dashboard.html`. This folder is kept for reference only; the app's file is the one to change.**
+
 `dashboard-restyle.html` is a copy of `flickrsync/dashboard.html` with every tab except Setup restyled to the mockup's look (shell, Overview, Folders, Review, Skipped, Backups, Settings), following `docs/DESIGN.md`. **It is a draft for your approval, not the app.** The app's `flickrsync/dashboard.html` is changed only after you approve a tab.
 
 - Differences from the app's file: the stylesheet is replaced (design tokens first); the header and tab bar markup; the helpers `icon()` and `pageHead()`; `mountOverview` and its cards; the Skipped, Review, Backups and Settings tab layouts; and one bug fix: the Skipped reason chips needed `...d.reasons.map(...)` (without the spread they showed "[object HTMLButtonElement]").

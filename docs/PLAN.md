@@ -885,6 +885,7 @@ Summary of the savings built into the design. Each item is described in full in 
 
 ## Dashboard
 
+- **Look (decisions #115 and #116):** every tab follows `docs/DESIGN.md` (tokens, type, shape, components), enforced by `tests/test_design.py`; the mockup canvas has a **Style guide** screen. Each tab opens with a page title and intro outside the cards (Overview opens with the Flickr library card). Not built yet, planned later as a feature because they need new data: Overview's *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows.
 - **Overview:**
   - Status: Setup not finished / Reading library / Running / Paused (with reason) / Waiting for drive / Waiting for shared folder / Waiting for API allowance
   - Totals and current file progress and speed

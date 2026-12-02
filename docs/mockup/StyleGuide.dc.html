@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FlickrSync — Style guide</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F6F7F9;color:#14171C;font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.45}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #F6F7F9">
+<main style="max-width: 1280px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+
+  <section>
+    <h1 style="margin: 0 0 4px; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600">Style guide</h1>
+    <p style="margin: 0; color: #4A5260; max-width: 760px">The tokens and components every screen is built from. It is the picture of <code>docs/DESIGN.md</code>, which is the written source of truth; the app is checked against that file by <code>tests/test_design.py</code>. Light theme shown; the dark theme is derived by the rules in DESIGN.md. To change the look, change it here and in DESIGN.md first, then in the app.</p>
+  </section>
+
+  <section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Colour</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px">
+      <sc-for list="{{colours}}" as="c" hint-placeholder-count="12">
+        <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow: hidden">
+          <div style="height: 44px; background: {{c.hex}}; border-bottom: 1px solid #E3E6EB"></div>
+          <div style="padding: 8px 12px">
+            <div style="font-size: 13px; font-weight: 600">{{c.name}}</div>
+            <div style="font-size: 12px; color: #5B6472">{{c.hex}} · {{c.role}}</div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Type</h2>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600">Page title · Space Grotesk 26 / 600</div>
+      <div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Card title · Space Grotesk 18 / 600</div>
+      <div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 16px; font-weight: 600">Sub-title · Space Grotesk 16 / 600</div>
+      <div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 24px; font-weight: 600">24,018 · big number, 24 / 600 (34 on the Overview hero)</div>
+      <div>Body · Inter 15 / 400</div>
+      <div style="font-size: 13px">Small · Inter 13</div>
+      <div style="font-size: 12px; color: #5B6472">Tiny, hints and notes · Inter 12</div>
+      <div style="font-size: 12px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #5B6472">Label · Inter 11 to 12 / 600, spaced</div>
+      <div style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 13px">C:\Users\you\Pictures\2022\Iceland · JetBrains Mono 13</div>
+    </div>
+  </section>
+
+  <section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Buttons and chips</h2>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Plain</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Blue: one per card</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #FFFFFF; color: #163F99; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Outlined</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #6B3FC9; background: #FFFFFF; color: #4A2A93; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Open Review</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); display: inline-flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16603C" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Same file, skip</button>
+      <button type="button" disabled style="font: inherit; font-weight: 500; padding: 8px 14px; min-height: 44px; border-radius: 8px; border: 1px solid #E3E6EB; background: #F6F7F9; color: #4A5260">Disabled</button>
+      <button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 4px 10px; min-height: 32px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Small</button>
+      <button type="button" style="font: inherit; background: none; border: 0; padding: 4px; color: #1F5BD8; text-decoration: underline; cursor: pointer">Link button</button>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <button type="button" style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #14171C; background: #14171C; color: #FFFFFF; cursor: pointer">Chip · selected</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Chip</button>
+      <div style="display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: #EEF0F3">
+        <span style="padding: 6px 12px; border-radius: 8px; background: #FFFFFF; font-size: 13px; font-weight: 600; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Watch</span>
+        <span style="padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #4A5260">Upload once</span>
+      </div>
+    </div>
+  </section>
+
+  <section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Pills, tags and notices</h2>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+      <sc-for list="{{pills}}" as="p" hint-placeholder-count="6">
+        <span style="display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: {{p.bg}}; color: {{p.fg}}">{{p.text}}</span>
+      </sc-for>
+      <span style="display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 13px; background: #E3E6EB">wedding</span>
+      <span style="display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #E7F5EE; color: #16603C">2016</span>
+      <span style="display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 13px; background: #FDECEA; color: #B42318; text-decoration: line-through">trip</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px">
+      <div style="padding: 10px 14px; border-radius: 10px; border: 1px solid #7A4A00; background: #FFF4E0; color: #7A4A00; font-size: 13px">Attention: uploads are paused.</div>
+      <div style="padding: 10px 14px; border-radius: 10px; border: 1px solid #B42318; background: #FDECEA; color: #B42318; font-size: 13px">Error: the shared folder can't be reached.</div>
+      <div style="padding: 10px 14px; border-radius: 10px; border: 1px solid #6B3FC9; background: #F1ECFC; color: #4A2A93; font-size: 13px">Review: 12 files are waiting for you.</div>
+      <div style="padding: 10px 14px; border-radius: 10px; border: 1px solid #163F99; background: #EAF0FC; color: #163F99; font-size: 13px">Information: the library was read 5 min ago.</div>
+    </div>
+  </section>
+
+  <section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Tile, list, progress, text box, table</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start">
+      <div style="border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: #4A5260"><span style="width: 8px; height: 8px; border-radius: 999px; background: #1E8A55"></span>Uploaded</div>
+        <div style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 24px; font-weight: 600; line-height: 1.2">18,402</div>
+        <div style="font-size: 13px; color: #5B6472">Summary tile</div>
+      </div>
+      <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow: hidden">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #EEF0F3"><span style="color: #4A5260">▢</span><div style="flex: 1"><b>D:\Photos</b><div style="font-size: 13px; color: #5B6472">Bordered list row</div></div></div>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px"><span style="color: #4A5260">▢</span><div style="flex: 1"><b>E:\Archive</b><div style="font-size: 13px; color: #5B6472">Rows divided by a soft line</div></div></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <div style="height: 6px; max-width: 420px; border-radius: 999px; background: #E3E6EB; overflow: hidden"><div style="width: 62%; height: 100%; background: #1F5BD8"></div></div>
+        <div style="display: flex; flex-direction: column; gap: 4px; max-width: 360px">
+          <span style="font-size: 13px; font-weight: 500">Text box label</span>
+          <div style="background: #FFFFFF; border: 1px solid #CDD2DA; border-radius: 8px; padding: 10px 12px; min-height: 44px; box-sizing: border-box">Value</div>
+          <span style="font-size: 12px; color: #5B6472">Hint under the box</span>
+        </div>
+      </div>
+    </div>
+    <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow: hidden">
+      <table style="border-collapse: collapse; width: 100%">
+        <thead><tr><th style="text-align: left; padding: 12px 16px; font-size: 12px; font-weight: 600; color: #5B6472">Computer</th><th style="text-align: right; padding: 12px 16px; font-size: 12px; font-weight: 600; color: #5B6472">API calls</th></tr></thead>
+        <tbody>
+          <tr><td style="padding: 12px 16px; border-top: 1px solid #EEF0F3">LAPTOP</td><td style="padding: 12px 16px; border-top: 1px solid #EEF0F3; text-align: right; font-variant-numeric: tabular-nums">412 / 1,250</td></tr>
+          <tr><td style="padding: 12px 16px; border-top: 1px solid #EEF0F3">DESKTOP</td><td style="padding: 12px 16px; border-top: 1px solid #EEF0F3; text-align: right; font-variant-numeric: tabular-nums">96 / 1,250</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+    <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Shape and space</h2>
+    <p style="margin: 0; color: #4A5260">Radius 4, 8 (buttons, inputs, thumbnails), 10 (inner lists), 12 (cards), 999 (pills, tags, chips). One shadow, <code>0 1px 2px</code>, on white buttons and the selected toggle; cards have none. Spacing 4, 8, 12, 16, 20, 24; page gutter 24, gap between cards 20, card padding 20, gap inside a card 12. Content at most 1280 wide. Buttons and inputs at least 44 high (small 32).</p>
+  </section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      colours: [
+        { name: '--bg', hex: '#F6F7F9', role: 'page' }, { name: '--card', hex: '#FFFFFF', role: 'cards' }, { name: '--ink', hex: '#14171C', role: 'text' },
+        { name: '--mute', hex: '#4A5260', role: 'secondary text' }, { name: '--mute2', hex: '#5B6472', role: 'hints' }, { name: '--line', hex: '#E3E6EB', role: 'card edge' },
+        { name: '--soft', hex: '#EEF0F3', role: 'dividers' }, { name: '--edge', hex: '#C3CAD5', role: 'button edge' }, { name: '--field', hex: '#CDD2DA', role: 'text box edge' },
+        { name: '--accent / --fill', hex: '#1F5BD8', role: 'links, blue button' }, { name: '--tint', hex: '#EAF0FC', role: 'hover' }, { name: '--info', hex: '#163F99', role: 'blue text' },
+        { name: '--infobg', hex: '#E8F0FE', role: 'blue pill' }, { name: '--good', hex: '#16603C', role: 'success text' }, { name: '--goodbg', hex: '#E7F5EE', role: 'success fill' },
+        { name: '--gooddot', hex: '#1E8A55', role: 'online dot' }, { name: '--warn', hex: '#7A4A00', role: 'attention text' }, { name: '--warnbg', hex: '#FFF4E0', role: 'attention fill' },
+        { name: '--warndot', hex: '#B26B00', role: 'scanning dot' }, { name: '--bad', hex: '#B42318', role: 'error text' }, { name: '--badbg', hex: '#FDECEA', role: 'error fill' },
+        { name: '--rev', hex: '#4A2A93', role: 'Review text' }, { name: '--revbg', hex: '#F1ECFC', role: 'Review fill' }, { name: '--revedge', hex: '#6B3FC9', role: 'Review edge' },
+        { name: '--track', hex: '#E3E6EB', role: 'progress track' }
+      ],
+      pills: [
+        { text: 'Online', bg: '#E7F5EE', fg: '#16603C' }, { text: 'Scanning', bg: '#FFF4E0', fg: '#7A4A00' }, { text: 'Offline', bg: '#FDECEA', fg: '#B42318' },
+        { text: 'Uploading', bg: '#E8F0FE', fg: '#163F99' }, { text: 'Waiting for Review', bg: '#F1ECFC', fg: '#4A2A93' }, { text: 'Neutral', bg: '#E3E6EB', fg: '#4A5260' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
