@@ -620,7 +620,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "Start the build in Claude Code"
 
-*Commit `09b2980` · Decision #49*
+*Commit `ab8b59e` · Decision #49*
 
 **Result:** Claude summarised the project and proposed doing build step 0 in four parts (0a–0d), with three defaults: install Python natively on Windows with winget, no commits unless asked, and a `VERSION` file at `0.1.0`. The user said "go". Python 3.14.10 was installed, and part 0a was built: the repository layout, `spec/v1/` (spec copy, JSON Schemas, SQLite schemas, samples with a manifest), `cedarwoodcommon/files.py`, a test-only schema checker and contract tests (50 tests, all passing). Two open spec questions were recorded in STATUS.md. Decision #49.
 
@@ -628,7 +628,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go and add the spec two fixes"
 
-*Commit `ebc0282` · Decision #50 · 127 quick tests*
+*Commit `07fd130` · Decision #50 · 127 quick tests*
 
 **Result:**
 - **Spec v1.4:** `forget_computer` decision lines use a new `forget` field, and pairing polls can answer `denied` and `expired`. Applied to `docs/FOR-OTHER-APPS.md`, `spec/v1/`, the schemas, the samples and the version mentions in `CLAUDE.md`, `README.md` and `PLAN.md`. Decision #50.
@@ -639,7 +639,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "commit code as Build 0b", then "go" for part 0c
 
-*Commit `2149e14` · Decision #52 · 192 quick tests*
+*Commit `3822f2f` · Decision #52 · 192 quick tests*
 
 **Result:**
 - Everything from 0b and spec v1.4 was committed as **Build 0b**.
@@ -649,7 +649,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "commit code as Build 0c", then "go" for part 0d
 
-*Commit `b5cd359` · Decision #53 · 204 quick tests*
+*Commit `2063eee` · Decision #53 · 204 quick tests*
 
 **Result:**
 - Part 0c was committed as **Build 0c**.
@@ -659,7 +659,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "commit code as Build 0d", then "go" for step 1 and its three recommendations
 
-*Commit `2e77a42` · Decision #54 · 220 quick tests*
+*Commit `5cffe84` · Decision #54 · 220 quick tests*
 
 **Result:**
 - Part 0d was committed as **Build 0d**.
@@ -670,7 +670,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "commit code as Build 1a", then "for uncertain-match handling, add second option"
 
-*Commit `f791959` · Decision #56 · 221 quick tests*
+*Commit `373c129` · Decision #56 · 221 quick tests*
 
 **Result:**
 - Part 1a was committed as **Build 1a**.
@@ -680,7 +680,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "commit code as Build 1a uncertain option", then "go" for part 1b
 
-*Commit `22994a0` · Decision #57 · 240 quick tests*
+*Commit `605eeb8` · Decision #57 · 240 quick tests*
 
 **Result:**
 - The uncertain-match option was committed as **Build 1a uncertain option**.
@@ -699,7 +699,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" for part 1c
 
-*Commit `a07839c` · Decision #58 · 250 quick tests*
+*Commit `8be5931` · Decision #58 · 250 quick tests*
 
 **Result:** Part 1c built in `flickrsync/db.py`: a `totals` table kept by triggers (added to PLAN.md's Storage table first), a nightly rebuild that must match a full recount, and idle and nightly housekeeping (free-page return, WAL truncation, compaction when idle and on power, 14-day statistics roll-up, 90-day activity, 2,000-event cap, query statistics). 250 quick tests pass. Decision #58.
 
@@ -707,7 +707,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (after Build 1c)
 
-*Commit `da8ff59` · Decision #59 · 277 quick tests*
+*Commit `f2fe038` · Decision #59 · 277 quick tests*
 
 **Result:** Part 1d built: `flickrsync/scanner.py` (quick and full rescans, add/remove folder with nesting refused, size limits, unplugged-drive protection, recent-file wait, skip-log archive on removal) with 27 tests. 277 quick tests pass. Decision #59.
 
@@ -715,7 +715,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "A" (1d approved, start step 2)
 
-*Commit `b40ca4e` · 286 quick tests*
+*Commit `4d2b36c` · 286 quick tests*
 
 **Result:** 1d marked reviewed. Step 2 built: `flickrsync/flickr.py` (allowlist, write-only login, library page reads, upload fields and machine tags) with 8 tests. 286 quick tests pass. No new decisions: it follows PLAN.md's build order.
 
@@ -723,7 +723,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (after Build 2)
 
-*Commit `746942b` · Decision #60 · 313 quick tests*
+*Commit `b1ca787` · Decision #60 · 313 quick tests*
 
 **Result:** Step 3 started, as part 3a: `flickrsync/catalog.py` (windowed first read and weekly re-read, refresh from the watermark, tombstones, aliases, candidate lookups for the matcher) with 27 tests, plus three extra fields in `flickr.parse_item`. 313 quick tests pass. Decision #60. Still to do in step 3: the HEIC converter (3b) and the matcher (3c).
 
@@ -731,7 +731,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (after Build 3a)
 
-*Commit `222f5ff` · Decision #61 · 321 quick tests*
+*Commit `6b7acf7` · Decision #61 · 321 quick tests*
 
 **Result:** Part 3b built: `flickrsync/heic.py` (in-memory HEIC→JPEG at quality 95 keeping EXIF date and colour profile, orientation reset, Review thumbnails, lazy imports, no temporary files) with 8 tests. They ran for real against pillow 13.0 and pillow-heif 1.8 in a throwaway venv outside the repo; without those packages the conversion tests skip. 321 quick tests pass either way. Decision #61. Still to do in step 3: the matcher (3c).
 
@@ -739,7 +739,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (after Build 3b)
 
-*Commit `04a7eec` · Decision #62 · 351 quick tests*
+*Commit `8a130c0` · Decision #62 · 351 quick tests*
 
 **Result:** Part 3c built: `flickrsync/matcher.py` (header reads, catalog candidates, `flickrcommon.match`, size lookups when needed, Review or "Possible match" for uncertain files, HEIC/JPG local twins, the user's Review decisions, switching the uncertain setting) with 30 tests in `tests/test_matcher.py`. 351 quick tests pass. Decision #62. Step 3 is complete, pending review.
 
@@ -747,7 +747,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "HEIC" (twin rule)
 
-*Commit `0d3f5a1` · Decision #62 · 353 quick tests*
+*Commit `b39baa7` · Decision #62 · 353 quick tests*
 
 **Result:** When a HEIC and its exported JPG are both waiting, the HEIC is now always the one uploaded; the JPG is skipped as a duplicate of a local file (unless it is already claimed or uploading). Decision #62 updated, 2 tests added, 353 quick tests pass.
 
@@ -755,7 +755,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (after Build 3c)
 
-*Commit `32c9e8f` · Decision #63 · 400 quick tests*
+*Commit `f25bd56` · Decision #63 · 400 quick tests*
 
 **Result:** Part 4a built: `flickrsync/budget.py` (rolling-hour counter in 60 buckets, shared allowance for n computers) and `flickrsync/shared.py` (heartbeats with clone, API-key and duplicate-name checks; claims with resolution; shared settings, newest wins), with `tests/test_budget.py` and `tests/test_shared.py`. 400 quick tests pass. Decision #63. Still to do in step 4: other apps' files, the ledger/decision intake, drive lists and indexes, snapshots, the new-computer package, and the n-computer simulation.
 
@@ -763,7 +763,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "agree with both suggestions"
 
-*Commit `32c9e8f` · Decision #64 · 412 quick tests*
+*Commit `f25bd56` · Decision #64 · 412 quick tests*
 
 **Result:** PLAN.md updated first (claims expire after 6 hours; `peer_ledger` in the Storage table). Then built: claim expiry in `Claims.resolve`; `peer_ledger` (state.db format 2, migration, size-budget fill and query-plan checks); `shared.PeerLedger` (incremental intake, pruning, lookup, and the matcher's `peer_check` hook). 412 quick tests pass. Decision #64.
 
@@ -771,7 +771,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (after Build 4a)
 
-*Commit `7536b3b` · Decision #65 · 434 quick tests*
+*Commit `f6f468e` · Decision #65 · 434 quick tests*
 
 **Result:** Part 4b built: `flickrsync/otherapps.py` (reads other apps' `deleted` and `edited` files from `CedarwoodApps/` incrementally every 15 minutes into tombstones and aliases; per-app report for the Settings tab; copies the spec to `shared/`; publishes FlickrSync's own `app.json` and `status.json` in `CedarwoodApps-local/FlickrSync/`), plus `Catalog.tombstone_record`. 22 new tests, 434 quick tests pass. Decision #65.
 
@@ -779,7 +779,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (after Build 4b)
 
-*Commit `8641675` · Decision #66 · 465 quick tests*
+*Commit `2e2fbd1` · Decision #66 · 465 quick tests*
 
 **Result:** Part 4c built: `otherapps.LocalApps` (applies `moved` and `deleted-local`, `fingerprints.db` lookups with release, drive turns, per-app report, "files added since completion" count), `shared.Decisions` (Review decisions from every computer in a new `decisions` table, state.db format 3, with forgotten computers), and the matcher's `decision_check` hook. PLAN.md Storage updated first. 465 quick tests pass. Decision #66.
 
@@ -787,7 +787,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (after Build 4c)
 
-*Commit `d81fc3a` · Decision #67 · 499 quick tests*
+*Commit `9a24a34` · Decision #67 · 499 quick tests*
 
 **Result:** Part 4d built: `flickrsync/snapshots.py` (write rule, import of the newest, delete own once superseded), `Catalog.import_snapshot` / `snapshot_rows` / `changed_t`, `flickrsync/drives.py` (known drives shared between computers, drive file lists with one current copy per drive, prefilling a never-scanned folder from one). Fixed: tombstone source for other apps is now `app:<name>` as the spec says. 499 quick tests pass. Decision #67.
 
@@ -795,7 +795,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (4e), after "please don't commit automatically"
 
-*Commit `3e97f93` · Decision #68 · 529 quick tests*
+*Commit `ad29939` · Decision #68 · 529 quick tests*
 
 **Result:** Part 4e built, not committed: `flickrsync/transfer.py` (create, find, status, expire, delete, unpack safely, one `Importer` for the package and the shared folder, Bring-over, settings preview, verified import then delete and `package_imported`), `tests/simnet.py` (simulated computers with sync delays and half-arrived files), `tests/test_transfer.py` (21 tests) and `tests/test_simulation.py` (9 tests over 5 computers: upload history, decisions, settings, claims, budget, snapshot, joining by package or shared folder). 529 quick tests pass; the simulation also passes with 12 seeds. Plan clarified: drive indexes and known drives are not in the package. Decision #68.
 
@@ -803,7 +803,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go", "commit", "update status", "yes", "go" (before step 5)
 
-*Commit `fe3f2ee` · Decision #69 · Docs only*
+*Commit `2d23bd2` · Decision #69 · Docs only*
 
 **Result:** 4e confirmed committed and STATUS.md corrected. Step 5 planned as five parts (5a `strip.py` first); PLAN.md build order and *Uploading* (the pipeline for one file, what each failure does) updated. No code yet. Decision #69.
 
@@ -811,7 +811,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (5a), after "commit"
 
-*Commit `dbff63d` · Decision #70 · 550 quick tests*
+*Commit `e43322c` · Decision #70 · 550 quick tests*
 
 **Result:** Part 5a built, not committed: `flickrsync/strip.py` and `tests/test_strip.py` (21 tests). 550 quick tests pass. Decision #70.
 
@@ -819,7 +819,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (5b), after "commit"
 
-*Commit `778f35c` · Decision #71 · 584 quick tests*
+*Commit `f99d2f2` · Decision #71 · 584 quick tests*
 
 **Result:** Part 5b built, not committed: `flickrsync/uploader.py` and `tests/test_uploader.py` (34 tests), `Matcher.recheck`, event code `UPLOAD_PROBLEM`. PLAN.md's pipeline order corrected (fingerprint before claim). 584 quick tests pass. Decision #71.
 
@@ -827,7 +827,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "how could we do crash recovery better?", then "let's do it now as a 5b follow-up"
 
-*Commit `8ee4f6e` · Decision #72 · 595 quick tests*
+*Commit `23ef96b` · Decision #72 · 595 quick tests*
 
 **Result:** Crash recovery built into the uploader, not committed: `Uploader.recover_interrupted`, `interrupted`, `resolve_interrupted` (11 new tests, 595 quick tests pass). PLAN.md *Uploading* has a new *After a crash* item. Decision #72.
 
@@ -835,7 +835,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (5c), after "commit"
 
-*Commit `d1b41d4` · Decision #73 · 628 quick tests*
+*Commit `603d5b5` · Decision #73 · 628 quick tests*
 
 **Result:** Part 5c built, not committed: `flickrsync/parallel.py`, `flickrsync/stats.py`, a thread-safe uploader with limits and statistics, statistics rows from the matcher, `tests/test_parallel.py` and threaded tests in `tests/test_uploader.py`. 628 quick tests pass. PLAN.md *Uploading* clarified (what counts as an upload error, which windows count, the speed cap, statistics) and *Files* lists the new modules. Decision #73.
 
@@ -843,7 +843,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (5d), then "update documentation first"
 
-*Commits `2eaa5cc`, `7d3c41d` · Decision #74 · 663 quick tests*
+*Commits `09ed973`, `f05d94e` · Decision #74 · 663 quick tests*
 
 **Result:** 5d proposed (threads, scheduling, pause conditions, tests) and approved with the recommended defaults. Docs updated before any code: PLAN.md has a new *Engine scheduling* subsection under *Resource use*; decision #74; STATUS.md notes 5d as planned. No code yet.
 
@@ -853,7 +853,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "can you do a code review for all the code written so far?", then "save all the findings"
 
-*Commit `8dc3fd7` · Review only, no code changed*
+*Commit `925dda4` · Review only, no code changed*
 
 **Result:** A whole-code-base review found 10 issues (7 important, 2 minor, 1 needing the real service). None is fixed; all are recorded in STATUS.md under *Open code review findings*. Not committed.
 
@@ -861,7 +861,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go" (fix the review findings)
 
-*Commit `635b23e` · Decision #75 · 687 quick tests*
+*Commit `90a94a2` · Decision #75 · 687 quick tests*
 
 **Result:** Eight of the ten code review findings fixed with tests (1 to 6, 8 and 10); 7 and 9 left for the user. State.db is now format 4 (`files_uploaded` index); new skip reason *Photos or videos turned off in Settings*; new upload result `uncertain`. 687 quick tests pass. PLAN.md updated (skip log, database formats, uploading); decision #75. Not committed.
 
@@ -869,7 +869,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "could you give me the pros and cons for #7?", then "do it"
 
-*Commit `921bb5f` · Decision #76 · 690 quick tests*
+*Commit `a0b8c3e` · Decision #76 · 690 quick tests*
 
 **Result:** Finding 7 fixed: tombstones are also found by their earlier (alias) dates and titles (catalog and end-to-end matcher tests). 690 quick tests pass. PLAN.md *Match aliases* updated; decision #76. Finding 9 (Flickr error codes) is the only one left. Not committed.
 
@@ -877,7 +877,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "a full efficiency pass over the whole project", then "provide a plan", then "let's start with Phase 0"
 
-*Commit `bde8a6a` · Decision #77 · 690 quick tests · Review and plan, docs only*
+*Commit `55958c9` · Decision #77 · 690 quick tests · Review and plan, docs only*
 
 **Result:** A report-only review of every revision, with a coverage map (no earlier pass had looked at R62–R118), a measured baseline (690 quick tests in 62 to 76 s, 204 s slow; `state.db` 27.9 MB, `catalog.db` 20.9 MB) and 20 findings. Then a four-batch plan. **Phase 0 (docs only):** PLAN.md (weekly Drive cadences and a *Hidden space* note, two reads per upload, batched ledger writes, `peer_claims` and `head_sizes`, other-apps read gates, power gate, wake staggering, logging, local API limits, build order, the measured numbers and the new tests); spec **v1.6** (text only) in `docs/` and `spec/v1/`; decision #77; STATUS.md. No code changed. Waiting for approval before batch A.
 
@@ -885,7 +885,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go start batch A"
 
-*Commit `7411c77` · Decision #77 · 717 quick tests*
+*Commit `1002701` · Decision #77 · 717 quick tests*
 
 **Result:** Efficiency batch A built, not committed: `state.db` format 5 (`head_sizes`), other-apps read gates and chunked applies, the checksum check for replaced files, volume lookups only when needed, the drive-may-not-be-woken hook, wake-up staggering in the engine, and `flickrsync/log.py`. 27 new tests in `tests/test_efficiency_a.py` (and updates to `test_db.py`, `dbfill.py`, `test_db_budget.py`); 717 quick tests pass. Decision #77 notes the measurements.
 
@@ -893,7 +893,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go start batch B"
 
-*Commit `e244e4d` · Decision #77 · 731 quick tests*
+*Commit `76101e6` · Decision #77 · 731 quick tests*
 
 **Result:** Efficiency batch B built, not committed: `peer_claims` (format 5) and incremental claim resolution (276 → 0.9 ms per settle), batched ledger writes (one append per upload instead of two), and the `tests/drivetraffic.py` helper. 14 new tests in `tests/test_efficiency_b.py`; 731 quick tests pass. Pruning is after 24 hours (longer while an older claim of ours waits), after a review found a gap in the first 12-hour version (decision #77, batch B notes).
 
@@ -917,7 +917,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go start Batch C"
 
-*Commit `646ba45` · 753 quick tests*
+*Commit `1b2ade4` · 753 quick tests*
 
 **Result:** Efficiency batch C built, not committed. Snapshots and drive file lists are written at most weekly (were daily); `cedarwoodcommon/power.py` and `Engine.heavy_ok()` / `Job(heavy=True)` hold heavy jobs on battery until 6 hours overdue; `tests/footprint.py` models the 30-day hidden Drive space (daily 1.86 GB vs weekly 0.31 GB); the simulation's seeds run in threads (12 seeds 133 s → 52 s). 19 new tests in `tests/test_efficiency_c.py`; 753 quick tests pass. The unplug rule for drive lists was settled afterwards (see R125). The real jobs don't set `heavy=True` yet (steps 8 and 9).
 
@@ -933,7 +933,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go start batch D"
 
-*Commit `f97d68a` · 759 quick tests*
+*Commit `ed018a1` · 759 quick tests*
 
 **Result:** Efficiency batch D built, not committed. The local API's pure limiters are in `cedarwoodcommon/localapi.py`: `split_unknown` (200 unknown files per call), `LookupCache` (5,000 entries, 30 s), `ConcurrencyGate` (2 at once, then 429), `OneWaiter` (one waiting change-feed call per app) and the 50-per-second constant. Spec v1.6 text, schemas and samples already matched, so no spec change. 6 new tests; 759 quick tests pass. The server (step 9) must wire them.
 
@@ -949,15 +949,15 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "please commit batch C on its own", then "commit"
 
-*Commit `f97d68a`*
+*Commit `ed018a1`*
 
-**Result:** Batch C was already committed (`646ba45`), so only batch D was committed; the "not committed" wording about C in `STATUS.md` was corrected.
+**Result:** Batch C was already committed (`1b2ade4`), so only batch D was committed; the "not committed" wording about C in `STATUS.md` was corrected.
 
 ## R129 · Nov 24 · Weekly Google Drive backup confirmed
 
 **You said:** "I want to confirm the weekly Google Drive backup copy"
 
-*Commit `9f72101` · Decision #77 · Docs only*
+*Commit `54208de` · Decision #77 · Docs only*
 
 **Result:** Docs only. The user's sign-off is recorded in decision #77 and STATUS.md. `backup.py` (step 6) will write the Google Drive copy at most weekly; the daily backups stay on the computer. No code change.
 
@@ -965,7 +965,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "propose the plan for 5e", then "go"
 
-*Commit `47d07e0` · Decision #78 · 782 quick tests*
+*Commit `4746abc` · Decision #78 · 782 quick tests*
 
 **Result:** Part 5e built, not committed. New `cedarwoodcommon/memory.py` (process memory and free memory for Windows, macOS and Linux), `flickrsync/memwatch.py` (400 MB for 10 minutes, 1-hour cool-down, three in 24 hours is a Problem, history in `memory-restarts.json`), engine `memory` job with `restart_ready` / `on_restart` and a count of busy upload workers, and `tests/test_soak.py`. 23 new tests; 782 quick tests pass. The slow soak (3,000 uploads) passed in 261 s. Docs: PLAN.md *Memory*, *Storage*, *Files*, engine scheduling; decision #78. **Not wired:** the process re-launch and the HEIC free-memory rule (step 8/9).
 
@@ -973,7 +973,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "propose the plan for step 6", then "go"
 
-*Commit `219f3f5` · Decision #79*
+*Commit `8c74077` · Decision #79*
 
 **Result:** Part 6a built, not committed. New `flickrsync/backup.py` (local backups, verification, retention, skipping, power gate, weekly test restore, `before_migrate`) and `tests/test_backup.py` (28 tests). The plan's "nothing changed" check was corrected to use `PRAGMA data_version`; the `backup_to_drive` label now says "Weekly". PLAN.md (*Backups and recovery*, *Storage*, build order) and decision #79 are updated. 6b and 6c are next.
 
@@ -981,7 +981,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go 6b"
 
-*Commit `e45f2e3` · Decision #80*
+*Commit `e7a96a7` · Decision #80*
 
 **Result:** Part 6b built, not committed. New `flickrsync/recovery.py`: start-up checks and repair (damaged files set aside in `damaged/`, restore from the settings' last-good copy or the newest verified backup, the catalog from a snapshot, a backup or Flickr), own-ledger replay before and after the rescan, the banner and `recovery.json`, and manual restore (`restore_backup`, `restore_cli`). `Settings` now keeps and uses `settings.last-good.json`. 43 new tests in `tests/test_recovery.py` (one existing config test updated for the last-good copy); the full suite passes. PLAN.md (*Backups and recovery*, *Storage*, *Files*, build order), decision #80 and STATUS.md are updated. 6c is next. **Not wired:** steps 8 and 9 (`startup` before `Database`, the engine's use of `catch_up` / `finish` / `pause_reason`, the banner, the Restore button, `run.py --restore`).
 
@@ -989,7 +989,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "go 6c"
 
-*Commit `6fd64ae` · Decision #81*
+*Commit `34afbe8` · Decision #81*
 
 **Result:** Part 6c built, not committed. New `flickrsync/drivebackup.py` (weekly Drive copy without catalog or login, retention of 4, listing and fetching copies, the 24-hour silence rule), `flickrsync/drivespace.py` (account and FlickrSync use, the four levels, what each pauses, `drive-space.json`) and `flickrsync/footprint.py` (the report). `recovery.startup` now falls back to the Drive copy and the banner asks to connect Flickr again; `backup.py` gained `rewrite_without`, `extra` and `set_extra`. 35 new tests (`test_drivebackup.py` 33, `test_footprint.py` 2). PLAN.md (Backups, Storage, Files, build order) and decision #81 are updated.
 
@@ -997,7 +997,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "prepare plan for 7", then "go"
 
-*Commit `d6fdb47` · Decision #82 · 939 quick tests*
+*Commit `53148a2` · Decision #82 · 939 quick tests*
 
 **Result:** Step 7 built, not committed. `flickrsync/stats.py` gains `ActivityClock` (writes `activity_hours`), `Estimator` and `Estimate` (the time to finish, range, drives not plugged in, uploaded per day). 51 new tests in `tests/test_stats.py` (one slow full-scale timing test); 939 quick tests pass. PLAN.md (*Upload statistics and time estimate*, build order) and decision #82 are updated.
 
@@ -1005,7 +1005,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "create plan for step 8", then "go"
 
-*Commit `2584a09` · Decision #83 · Docs only*
+*Commit `2232298` · Decision #83 · Docs only*
 
 **Result:** Step 8 planned in five parts (8a setupcheck, 8b autostart, 8c start-up files and `__main__`, 8d `services.py` wiring, 8e end-to-end test), with all non-HTTP wiring from steps 5 to 7 moved into it. PLAN.md (build order, Files, Storage: `setup.json`) and decision #83 are updated. No code yet.
 
@@ -1013,7 +1013,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "fix all nine" (code review findings)
 
-*Commit `2584a09` · Decision #84 · 958 quick tests*
+*Commit `2232298` · Decision #84 · 958 quick tests*
 
 **Result:** Eight of the nine findings fixed (decision #84), with 19 new tests; 958 quick tests pass. `strip.py` now covers PNG and TIFF; `recovery.py` (unreadable vs damaged, offline folders don't hold recovery up, `pin` during the safety backup), `uploader.py` (ledger written outside the lock, drops `fail` first and logs), `engine.py` (`make_due` and the battery hold), `backup.py` (unique names, `pin`). The ninth (automatic parallelism never above 2 at the start) is the documented rule of decision #73, so it is left as it is and the choice is the user's.
 
@@ -1021,7 +1021,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "first settle the automatic parallelism"
 
-*Commit `746cebe` · Decision #85*
+*Commit `8853328` · Decision #85*
 
 **Result:** The user chose "probe up from 2". `parallel.py` now tries one step up at the start, keeps it only if at least 15% faster, otherwise goes back and waits an hour (decision #85, which replaces the hold rule of #73). PLAN.md updated; 2 new tests and 1 rewritten in `test_parallel.py`.
 
@@ -1029,7 +1029,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "start 8a"
 
-*Commit `f91d1a4` · Decision #86 · 1,031 quick tests*
+*Commit `849529c` · Decision #86 · 1,031 quick tests*
 
 **Result:** Part 8a built, not committed. New `flickrsync/setupcheck.py` (ten steps and the gate, path choice, HEIC status and the fixed "Install for me", Drive roots, folder creation, the seven-check Drive test, daily health check, allowlist self-test, final check), `shared.SetupEcho` and heartbeat extras for the echo, and `Matcher.dry_run`. 72 new tests (`test_setupcheck.py` 61, plus shared and matcher); 1,031 quick tests pass. PLAN.md (Storage, Files) and decision #86 updated.
 
@@ -1037,7 +1037,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "clean up status.md and find any outstanding issues"
 
-*Commit `b995392` · Docs only*
+*Commit `5e8edfb` · Docs only*
 
 **Result:** `STATUS.md` rewritten from 260 lines to a short current page: where we are, next steps, outstanding issues (waiting on the user, built but not wired by owner step, to verify on the real services, environment gaps, known limits), a one-table build history with commits and decisions, spec changes, and the setup. The step-by-step build prose it replaced is in git history and in `DECISIONS.md`. Found: `FOR-OTHER-APPS.md` line 381 still says PNG isn't cleaned (needs the user's go; `PLAN.md` line 318 fixed), `README.md` is still the handoff-kit text, the slow tests hadn't run since the code review fixes, and nothing has run on a real Python 3.10.
 
@@ -1045,7 +1045,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "spec wording next"
 
-*Commit `886b0dc` · Decision #87 · Docs only*
+*Commit `6f1d495` · Decision #87 · Docs only*
 
 **Result:** `FOR-OTHER-APPS.md` 11.6 and its change list updated (decision #87); `spec/v1/FOR-OTHER-APPS.md` copied; the 25 contract tests pass. Not committed.
 
@@ -1053,7 +1053,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "finding 9"
 
-*Commit `bb55a3b` · Decision #88*
+*Commit `96fb8e8` · Decision #88*
 
 **Result:** Flickr's documented upload error codes read from its pages (decision #88) and the uploader's lists fixed: 96 to 100 are login, 7 to 10 are no longer login, 0/3/14/105/106 and "no code" are temporary but capped at 6 tries; `flickrclient` gives a code-less failure the code -1. Tests added in `test_uploader.py` and `test_flickrclient.py`. PLAN.md and STATUS.md updated. Not committed.
 
@@ -1061,7 +1061,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "work on the IPTC keywords" / "go with option A"
 
-*Commit `bdaa72b` · Decision #89*
+*Commit `b932e5a` · Decision #89*
 
 **Result:** `strip.py` blanks IPTC keywords that name a person (found in the XMP) or start with `People|`, in a JPEG's APP13 block and a TIFF's tags 33723 and 34377, at the same size (decision #89). 13 tests added to `test_strip.py`. PLAN.md, `FOR-OTHER-APPS.md` 11.6 (both copies) and STATUS.md updated. Not committed.
 
@@ -1127,13 +1127,13 @@ The same documents were also saved to the Flickr Uploader project.
 
 *Decision #93*
 
-**Result:** `flickrsync/services.py` builds every module of steps 1 to 7 and implements `start`, `stop`, `flush`, `shutdown_backup`, `close`, `import_package` and `new_computer_package`. A file named with `--import` is checked like any package but never deleted. Uploads pause with a plain reason when the login, the Drive folder or the shared folder is missing, or a newer major format is seen. The engine has no jobs or upload workers yet (8d-2). 23 tests added in `tests/test_services.py`; all 1,158 quick tests pass. Committed as `5a1ee62`.
+**Result:** `flickrsync/services.py` builds every module of steps 1 to 7 and implements `start`, `stop`, `flush`, `shutdown_backup`, `close`, `import_package` and `new_computer_package`. A file named with `--import` is checked like any package but never deleted. Uploads pause with a plain reason when the login, the Drive folder or the shared folder is missing, or a newer major format is seen. The engine has no jobs or upload workers yet (8d-2). 23 tests added in `tests/test_services.py`; all 1,158 quick tests pass. Committed as `41d4c34`.
 
 ## R151 · Nov 25 · Docs brought up to date after 8d-1
 
 **You said:** "commit", then "update status.md and other docs"
 
-**Result:** 8d-1 is committed as `5a1ee62`. STATUS.md now shows it as done (last commit, the progress table, the next-steps list and the backlog items it finished), and REVISIONS.md records the hash. Docs only. Not committed.
+**Result:** 8d-1 is committed as `41d4c34`. STATUS.md now shows it as done (last commit, the progress table, the next-steps list and the backlog items it finished), and REVISIONS.md records the hash. Docs only. Not committed.
 
 ## R152 · Nov 25 · Step 8d-2 built: the engine's jobs
 
@@ -1162,7 +1162,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 **You said:** "please clear the stale entries"
 
-**Result:** `STATUS.md` no longer lists "Push `f91d1a4`" (it was pushed long ago; only the four newest commits are unpushed) or the 24 Nov items marked "not committed" (all committed). What is still open from them (IPTC gaps, the code 9 check) is kept under *Known gaps in finished work*. Docs only. Not committed.
+**Result:** `STATUS.md` no longer lists "Push `849529c`" (it was pushed long ago; only the four newest commits are unpushed) or the 24 Nov items marked "not committed" (all committed). What is still open from them (IPTC gaps, the code 9 check) is kept under *Known gaps in finished work*. Docs only. Not committed.
 
 ## R156 · Nov 25 · Step 8e built: the end-to-end test and the slow tests
 
@@ -1214,7 +1214,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 *Decision #101*
 
-**Result:** New `server.py` (loopback only, Host, Origin, custom-header and JSON checks, 1 MB body cap, 8 requests at once, port 8765 to 8774, changed-only state), `views.py` (the `app` section) and a shell `dashboard.html`; `RealServices` starts it and publishes `dashboard_url`. 22 new tests (19 in `tests/test_server.py`, 3 in `tests/test_services.py`); 1,233 quick tests pass. Slow tests not run yet (run after 9f). Review stop: nothing of 9b started. Committed as `6fab3ba` and pushed.
+**Result:** New `server.py` (loopback only, Host, Origin, custom-header and JSON checks, 1 MB body cap, 8 requests at once, port 8765 to 8774, changed-only state), `views.py` (the `app` section) and a shell `dashboard.html`; `RealServices` starts it and publishes `dashboard_url`. 22 new tests (19 in `tests/test_server.py`, 3 in `tests/test_services.py`); 1,233 quick tests pass. Slow tests not run yet (run after 9f). Review stop: nothing of 9b started. Committed as `e8e2efc` and pushed.
 
 ## R163 · Nov 26 · Code review of 9a: six findings fixed
 
@@ -1274,7 +1274,7 @@ The same documents were also saved to the Flickr Uploader project.
 
 ## R170 · Nov 30 · Code review of the folder picker: five findings fixed
 
-**You said:** "have we done a code review after 9b?", "yes" (review `37dd40d`), then "go, fix all five"
+**You said:** "have we done a code review after 9b?", "yes" (review `1d7fb6f`), then "go, fix all five"
 
 *Decision #106 · Code*
 
@@ -1544,3 +1544,7 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R216 · Dec 2 · Documentation brought up to date
 **Request:** "update all documentation, commit then push".
 **Result:** `STATUS.md` and `PLAN.md` mark 9d-2 done and reviewed; committed and pushed.
+
+## R217 · Dec 2 · Commit message of "Build 0a" changed
+**Request:** change that commit's message to "Initial commit", force push and update affected files.
+**Result:** history rewritten from that commit on (files unchanged, new hashes); commit hashes in the docs updated to match.
