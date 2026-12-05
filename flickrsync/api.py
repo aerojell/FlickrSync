@@ -291,6 +291,10 @@ def register(dash: server.Dashboard, services: Any) -> None:
     def setup_drive_test(_body: Any) -> Reply:
         return setup_call(lambda: setuptab.drive_test(services, int(services.clock())))
 
+    def setup_start(_body: Any) -> Reply:
+        # nothing is taken from the request
+        return setup_call(lambda: setuptab.start_uploading(services, int(services.clock())))
+
     def setup_heic_install(_body: Any) -> Reply:
         # Nothing is taken from the request: the install is always the same two commands (safety rule 7).
         return 200, {"ok": True, "started": setuptab.heic_install(services)}
@@ -326,6 +330,7 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.get("/api/settings", settings_page)
     dash.get("/api/setup", setup_page)
     dash.post("/api/setup/path", setup_path)
+    dash.post("/api/setup/start", setup_start)
     dash.post("/api/setup/key", setup_key)
     dash.post("/api/setup/connect", setup_connect)
     dash.post("/api/setup/connect/finish", setup_connect_finish)

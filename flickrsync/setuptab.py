@@ -15,9 +15,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from flickrsync import config, flickr, pickfolder, settingstab, setupcheck, setupflickr
-from flickrsync.setupcheck import ANOTHER, DONE, FIRST
+from flickrsync.db import STATUS
+from flickrsync.setupcheck import ANOTHER, DONE, FIRST, START_STEP
 
-TOTAL_STEPS = 10
+TOTAL_STEPS = 11
+#: The pause reason (and the status bar) when only the press is left.
+READY_TO_START = "Ready: press Start upload now on Setup"
 PROGRESS_KEEP_S = 30  #: the tab bar's "7/10" is recomputed at most this often
 HEAD_TRIES = 5  #: library photos the final check may ask the image server about
 
@@ -27,7 +30,8 @@ LATER_STEPS: tuple = ()
 #: "Before uploads can start" (a side card): the required steps, in the words of the mockup.
 BEFORE = ((1, "Python 3.10 or newer"), (3, "Google Drive folders tested"), (4, "Flickr API key"),
           (5, "Flickr account connected"), (6, "This computer named"), (7, "Flickr library read or imported"),
-          (8, "At least one folder (watched or upload once)"))
+          (8, "At least one folder (watched or upload once)"),
+          (11, "Start upload now pressed (step 11)"))
 
 
 class SetupError(ValueError):
@@ -41,7 +45,18 @@ def _installer(services: Any) -> setupcheck.HeicInstaller:
     return services.heic_installer
 
 
+def _note_earlier_uploads(services: Any) -> None:
+    """A computer that has already uploaded something counts as started, so an update doesn't stop it."""
+    if services.setup.uploads_started is not None:
+        return
+    # the status is written into the query so that the partial index of uploaded files answers it
+    if services.db.con.execute(f"SELECT 1 FROM files WHERE status = {STATUS.UPLOADED} LIMIT 1").fetchone():
+        services.setup.uploads_started = {"t": None}
+        services.setup.save(Path(services.data))
+
+
 def _facts(services: Any) -> setupcheck.Facts:
+    _note_earlier_uploads(services)
     login = services.login
     facts = setupcheck.gather(
         data_dir=Path(services.data), settings=services.settings, login=login, state=services.setup, db=services.db,
@@ -144,10 +159,23 @@ def page(services: Any, now: int) -> Dict[str, Any]:
         "flickr": setupflickr.page(services, now),
         "startup": settingstab._startup(services),
         "final": state.final_check,
+        "started": state.uploads_started,
     }
 
 
 # --------------------------------------------------------------------------------------------------- the buttons
+
+
+def start_uploading(services: Any, now: int) -> None:
+    """Step 11, **Start upload now**: remembered for good. Refused while another required step doesn't pass."""
+    missing = [str(s.number) for s in steps(services)
+               if s.required and s.number != START_STEP and s.state != DONE]
+    if missing:
+        raise SetupError("Finish the required steps first: step " + ", ".join(missing) + ".")
+    if services.setup.uploads_started is None:
+        services.setup.uploads_started = {"t": int(now)}
+        services.setup.save(Path(services.data))
+    _forget_progress(services)
 
 
 def set_path(services: Any, path: Any) -> None:

@@ -1580,3 +1580,19 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R225 · Dec 4 · Uploads wait for Setup
 **Request:** "fix", and whether step 10 must be pressed before uploads.
 **Result:** fixed (decision #142). Step 10 is not required.
+
+## R226 · Dec 4 · Start upload now step
+**Request:** "add a final step in the setup process (both paths) that says 'start upload now'; wait until it is pressed before starting the upload process for the first time", then "go" on the plan.
+**Result:** step 11 drawn on both Setup boards and written into the plan (decision #143), for approval; no code yet.
+
+## R227 · Dec 4 · Setup tab badge counts 11
+**Request:** the pill next to the Setup tab still says "7/10".
+**Result:** now 7/11 on the mockup boards (5/11 on the first-computer board, to match its progress bar).
+
+## R228 · Dec 4 · Start upload now built
+**Request:** "go".
+**Result:** Setup step 11 built as drawn (decision #143), with tests.
+
+## R229 · Dec 4 · Dashboard stopped answering after the library was read
+**Request:** "FlickrSync isn't answering" when starting the app.
+**Result:** fixed an error in the Overview data (from step 9b) that only happened once the library had been read; test added.

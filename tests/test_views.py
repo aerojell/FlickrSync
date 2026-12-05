@@ -81,6 +81,12 @@ class TestOverview(Data):
         self.assertEqual(a["folders_summary"]["watched"], 2)
         self.assertEqual(a["folders_summary"]["once"], 1)
 
+    def test_overview_once_the_library_has_been_read(self):
+        self.svc.catalog.set_meta("full_read_t", NOW)
+        self.svc.catalog.set_meta("changed_t", NOW - 5)
+        lib = views.overview_section(self.svc, NOW)["library"]
+        self.assertEqual((lib["ready"], lib["changed_t"], lib["full_read_t"]), (True, NOW - 5, NOW))
+
     def test_other_computers_come_from_their_heartbeats(self):
         from flickrcommon import exchange
         from flickrsync.shared import PeerInfo

@@ -62,7 +62,7 @@ def ready_facts(**kw):
     f = Facts(python=(3, 12, 1), python_path="/usr/bin/python3", heic="ready", drive_location="G:\\My Drive",
               drive_test={"ok": True, "state": "ok", "detail": "All checks passed."}, drive_folder_exists=True,
               api_key=True, connected=True, account_nsid="1@N00", name="Desk", library_ready=True, folders=2,
-              start_at_login=True, final_ok=True, path=FIRST)
+              start_at_login=True, final_ok=True, path=FIRST, started=True)
     for k, v in kw.items():
         setattr(f, k, v)
     return f
@@ -74,7 +74,7 @@ class StepsTest(unittest.TestCase):
 
     def test_everything_done(self):
         steps = SC.evaluate(ready_facts())
-        self.assertEqual([s.state for s in steps], [DONE] * 10)
+        self.assertEqual([s.state for s in steps], [DONE] * 11)
         self.assertTrue(SC.setup_complete(steps))
         self.assertEqual(SC.header(steps), "Setup finished")
 
@@ -83,7 +83,7 @@ class StepsTest(unittest.TestCase):
         steps = SC.evaluate(fresh)
         got = {s.number: s.state for s in steps}
         self.assertEqual(got, {1: DONE, 2: OPTIONAL, 3: NEEDS, 4: NEEDS, 5: NEEDS, 6: NEEDS, 7: NEEDS, 8: NEEDS,
-                               9: OPTIONAL, 10: NOT_RUN})
+                               9: OPTIONAL, 10: NOT_RUN, 11: NOT_RUN})
         self.assertFalse(SC.setup_complete(steps))
         self.assertEqual(SC.header(steps), "Setup not finished")
         optional_only = ready_facts(heic="missing", start_at_login=False, final_ok=None)

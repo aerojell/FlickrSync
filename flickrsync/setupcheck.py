@@ -29,6 +29,7 @@ from cedarwoodcommon import files, volumes
 from flickrsync import config, flickr
 
 SETUP_FILE = "setup.json"
+START_STEP = 11  #: **Start upload now** (decision #143)
 MIN_PYTHON = (3, 10)
 FOLDER_NAME = "FlickrSync"
 SHARED_DIR, BACKUPS_DIR, EXPORT_DIR, INDEX_DIR = "shared", "backups", "export", "drive-index"
@@ -61,6 +62,7 @@ class SetupState:
     final_check: Optional[dict] = None
     health: Optional[dict] = None  #: ``{"t": ..., "failed": [step numbers]}``
     offline_ack: Optional[dict] = None  #: ``{"t": ..., "location": ...}``: the user said ``shared`` is Available offline
+    uploads_started: Optional[dict] = None  #: ``{"t": ...}``: Start upload now was pressed (``t`` None: had uploaded)
 
     def shared_offline_confirmed(self, location: Optional[str]) -> bool:
         """Did the user confirm it for this Google Drive location? A different location asks again."""
@@ -81,11 +83,11 @@ class SetupState:
             return v if isinstance(v, dict) else None
         path = obj.get("path")
         return cls(path if path in (FIRST, ANOTHER) else None, dic("drive_test"), dic("final_check"), dic("health"),
-                   dic("offline_ack"))
+                   dic("offline_ack"), dic("uploads_started"))
 
     def save(self, data_dir: Path) -> bool:
         rec: Dict[str, Any] = {"v": 1}
-        for key in ("path", "drive_test", "final_check", "health", "offline_ack"):
+        for key in ("path", "drive_test", "final_check", "health", "offline_ack", "uploads_started"):
             if getattr(self, key) is not None:
                 rec[key] = getattr(self, key)
         return files.write_json_if_changed(Path(data_dir) / SETUP_FILE, rec)
@@ -130,6 +132,7 @@ class Facts:
     folders: int = 0
     start_at_login: bool = False
     final_ok: Optional[bool] = None
+    started: bool = False
     path: Optional[str] = None
 
 
@@ -144,7 +147,7 @@ def python_help(platform: Optional[str] = None) -> str:
 
 
 def evaluate(f: Facts) -> List[Step]:
-    """The ten steps and their states."""
+    """The eleven steps and their states."""
     steps: List[Step] = []
 
     def add(n: int, key: str, title: str, state: str, detail: str = "", required: bool = True) -> None:
@@ -228,11 +231,18 @@ def evaluate(f: Facts) -> List[Step]:
         add(10, "final", "Final check", NEEDS, "Something needs attention. See the result.", required=False)
     else:
         add(10, "final", "Final check", NOT_RUN, "Recommended: a dry run that uploads nothing.", required=False)
+
+    if f.started:
+        add(START_STEP, "start", "Start uploading", DONE, "Uploading has started")
+    else:
+        ready = all(s.state == DONE for s in steps if s.required)
+        add(START_STEP, "start", "Start uploading", NEEDS if ready else NOT_RUN,
+            "Press Start upload now." if ready else "Finish the required steps first.")
     return steps
 
 
 def setup_complete(steps: Sequence[Step]) -> bool:
-    """All required steps pass. **Start uploading** stays disabled until then."""
+    """All required steps pass, the press of **Start upload now** included."""
     return all(s.state == DONE for s in steps if s.required)
 
 
@@ -269,6 +279,7 @@ def gather(*, data_dir: Path, settings: Any, login: Optional[config.Login], stat
         folders=folders,
         start_at_login=bool(settings.get("start_at_login")),
         final_ok=None if not state.final_check else bool(state.final_check.get("ok")),
+        started=state.uploads_started is not None,
         path=state.path)
 
 

@@ -1038,3 +1038,8 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - **Forget library list** appears only when the approved account differs from this computer's library list and no other computer uses that account. It clears the library list in `catalog.db` (including its tombstones and aliases) after a confirmation. File history in `state.db` stays, so handled files are not uploaded to the new account.
 
 **142. Uploads really wait for the required Setup steps** (4 Dec 2026; R225). `PLAN.md` said so, but only the account, library and Drive location were enforced. Now steps 1 and 3 to 8 must pass (pause key `setup`); the header names what is missing; if the check itself fails, uploads stay paused. A required step that stops passing pauses a computer that was uploading. Step 10 stays optional.
+
+**143. Uploads wait for "Start upload now"** (4 Dec 2026; R226, R228; built). A new Setup step 11 on both paths; nothing is uploaded until it is pressed, once per computer. Why: the user wants to choose when the first upload begins. This replaces the part of #127 that said there is no Start uploading button, and adds to #142.
+- Scanning and matching run before the press; only uploading waits.
+- The final check stays optional.
+- A computer that has already uploaded counts as started, so an update doesn't stop it.

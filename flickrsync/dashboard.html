@@ -250,7 +250,8 @@ function renderHeader() {
   const pb = document.getElementById("pausebtn");
   pb.textContent = app.user_paused ? "Resume uploads" : "Pause uploads";
   const pause = document.getElementById("pause");
-  const other = app.pause && !app.user_paused;
+  // waiting only for "Start upload now" is said by the status bar, not as a warning banner
+  const other = app.pause && !app.user_paused && !(st.kind === "setup" && st.text === app.pause);
   pause.hidden = !other;
   pause.textContent = other ? "Uploads are paused: " + app.pause : "";
   const f = (ov.findings || {}), msgs = [];
@@ -970,6 +971,7 @@ function mountSetup(panel) {
     let [label, kind] = STEP_STATE[s.state] || ["", ""];
     const lib = data.flickr.library;
     if (s.n === 7 && lib.state === "waiting") label = "Next";
+    if (s.n === 11 && s.state !== "done") label = s.state === "needs_action" ? "Ready" : "Waiting for earlier steps";
     if (s.n === 7 && lib.state === "reading") label = "Reading\u2026" + (lib.total ? " " + Math.floor(lib.done * 100 / lib.total) + "%" : "");
     return h("div", { class: "card step" },
       h("div", { class: "no " + s.state, "aria-hidden": "true" }, s.state === "done" ? icon("check", 16) : String(s.n)),
@@ -1205,6 +1207,15 @@ function mountSetup(panel) {
       f && f.dry_run.length ? h("div", { class: "list" }, ...f.dry_run.map(i => h("div", { class: "item" }, h("span", { class: "small" }, h("span", { class: "path" }, i.path), h("div", { class: "mute2" }, i.what))))) : "");
   }
 
+  function startCard(s) {
+    const done = s.state === "done", ready = s.state === "needs_action", at = data.started && data.started.t;
+    return stepCard(s,
+      h("p", {}, "Nothing is uploaded from this computer until you press this button. You only press it once. Until then, FlickrSync scans your folders and checks for duplicates, so you can look at Review and Skipped first."),
+      done ? h("p", {}, h("strong", {}, at ? "Uploading started on " + when(at) + "." : "Uploading had already started on this computer."))
+        : h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: !ready || busy, onclick: async () => { const r = await run("/api/setup/start", {}, 11); if (r.ok) await load(); } }, "Start upload now"),
+            ready ? "" : h("span", { class: "small mute2" }, "Finish the required steps first (see Before uploads can start).")));
+  }
+
   const needCard = () => h("div", { class: "card" }, h("h2", {}, "What you need"),
     h("h3", {}, "Install yourself"),
     h("ul", { class: "small" }, h("li", {}, "Python 3.10 or newer (step 1)"), h("li", {}, data.drive.linux ? "A sync tool you provide that keeps a folder in step with Google Drive (step 3)" : "Google Drive for desktop (step 3)"), h("li", {}, "A web browser, for this dashboard"),
@@ -1229,11 +1240,11 @@ function mountSetup(panel) {
     const follow = !old || old.scrollTop + old.clientHeight >= old.scrollHeight - 4, top = old ? old.scrollTop : 0;
     const first = data.path === "first";
     const chip = (label, key) => h("button", { class: "chip", type: "button", "aria-pressed": String(data.path === key), onclick: async () => { const r = await run("/api/setup/path", { path: key }); if (r.ok) await load(); } }, label);
-    const cards = { 1: pythonCard, 2: heicCard, 3: driveCard, 4: keyCard, 5: connectCard, 6: nameCard, 7: libraryCard, 8: foldersCard, 9: startupCard, 10: finalCard };
+    const cards = { 1: pythonCard, 2: heicCard, 3: driveCard, 4: keyCard, 5: connectCard, 6: nameCard, 7: libraryCard, 8: foldersCard, 9: startupCard, 10: finalCard, 11: startCard };
     body.replaceChildren(
       pageHead("Set up this computer", first
-        ? "For the very first computer running FlickrSync: create the Google Drive folders and the Flickr app, and read your Flickr library. FlickrSync checks each step itself and won't start uploading until the required ones are done."
-        : "For a second or later computer: reuse the Google Drive folders and Flickr app, and import from another computer instead of re-reading Flickr. FlickrSync checks each step itself and won't start uploading until the required ones are done."),
+        ? "For the very first computer running FlickrSync: create the Google Drive folders and the Flickr app, and read your Flickr library. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press Start upload now in step 11."
+        : "For a second or later computer: reuse the Google Drive folders and Flickr app, and import from another computer instead of re-reading Flickr. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press Start upload now in step 11."),
       h("div", { class: "iline" }, h("div", { class: "chips", role: "group", "aria-label": "Setup path" }, chip("First computer", "first"), chip("Adding another computer", "another")),
         h("span", { class: "small mute2" }, "Chosen at the start. After step 3, FlickrSync switches automatically if it finds other computers in the shared folder.")),
       msg && msgAt === null ? h("div", { class: "banner bad", style: "margin:0" }, msg) : "",

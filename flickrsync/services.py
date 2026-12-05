@@ -261,10 +261,12 @@ class RealServices(Services):
             return kept[1]
         from flickrsync import setuptab  # setuptab sits above the services
         try:
-            missing = [f"{s.number} ({s.title})" for s in setuptab.steps(self)
-                       if s.required and s.state != setupcheck.DONE]
-            reason = ("Setup isn't finished: step " + ", ".join(missing) + ". Open the Setup tab."
-                      if missing else None)
+            left = [s for s in setuptab.steps(self) if s.required and s.state != setupcheck.DONE]
+            missing = [f"{s.number} ({s.title})" for s in left if s.number != setupcheck.START_STEP]
+            if missing:
+                reason = "Setup isn't finished: step " + ", ".join(missing) + ". Open the Setup tab."
+            else:
+                reason = setuptab.READY_TO_START if left else None
         except Exception:  # never upload because a check broke
             _LOG.exception("the Setup steps couldn't be checked")
             reason = "Setup couldn't be checked. Open the Setup tab."

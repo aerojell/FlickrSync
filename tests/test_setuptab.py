@@ -15,12 +15,12 @@ from flickrsync import pickfolder, settingstab, setupcheck, setuptab, views
 
 
 class Page(TabData):
-    def test_the_ten_steps_and_the_side_lists(self):
+    def test_the_eleven_steps_and_the_side_lists(self):
         d = setuptab.page(self.svc, NOW)
-        self.assertEqual([s["n"] for s in d["steps"]], list(range(1, 11)))
+        self.assertEqual([s["n"] for s in d["steps"]], list(range(1, 12)))
         self.assertEqual({s["n"] for s in d["steps"] if s["later"]}, set())
-        self.assertEqual((d["path"], d["path_chosen"], d["total"]), ("first", False, 10))
-        self.assertEqual([b["n"] for b in d["before"]], [1, 3, 4, 5, 6, 7, 8])
+        self.assertEqual((d["path"], d["path_chosen"], d["total"]), ("first", False, 11))
+        self.assertEqual([b["n"] for b in d["before"]], [1, 3, 4, 5, 6, 7, 8, 11])
         self.assertTrue(d["python"]["ok"])
         self.assertFalse(d["complete"])
         self.assertEqual(d["done"], sum(1 for s in d["steps"] if s["state"] == "done"))
@@ -31,7 +31,7 @@ class Page(TabData):
         status, d = self.call("GET", "/api/setup")
         self.assertEqual(status, 200)
         app = views.app_section(self.svc)
-        self.assertEqual(app["setup"], {"done": d["done"], "total": 10, "complete": d["complete"]})
+        self.assertEqual(app["setup"], {"done": d["done"], "total": 11, "complete": d["complete"]})
 
     def test_the_tab_bar_number_is_remembered_for_half_a_minute(self):
         first = setuptab.progress(self.svc, NOW)
@@ -42,6 +42,43 @@ class Page(TabData):
         d = setuptab.page(self.svc, NOW)
         name = [s for s in d["steps"] if s["n"] == 6][0]
         self.assertEqual(name["state"], "done" if d["name"]["value"] else "needs_action")
+
+
+class StartUploadNow(TabData):
+    def others(self, *unfinished):
+        return [setupcheck.Step(n, "k", f"T{n}", "needs_action" if n in unfinished else "done", "", True)
+                for n in (1, 3)]
+
+    def test_only_the_press_left_is_said_plainly(self):
+        from flickrsync import services as S
+        steps = self.others() + [setupcheck.Step(11, "start", "Start uploading", "needs_action")]
+        self.svc._setup_gate = None
+        with mock.patch.object(setuptab, "steps", return_value=steps), mock.patch.object(S, "REQUIRE_SETUP", True):
+            self.svc._refresh_pauses()
+        self.assertEqual(self.svc._pause_state["setup"], setuptab.READY_TO_START)
+
+    def test_the_press_is_refused_while_a_step_is_missing(self):
+        with mock.patch.object(setuptab, "steps", return_value=self.others(3)):
+            status, r = self.call("POST", "/api/setup/start", {})
+        self.assertIn("step 3", r["error"])
+        self.assertIsNone(self.svc.setup.uploads_started)
+
+    def test_the_press_is_saved_once(self):
+        with mock.patch.object(setuptab, "steps", return_value=self.others()):
+            setuptab.start_uploading(self.svc, NOW)
+            setuptab.start_uploading(self.svc, NOW + 100)
+        saved = setupcheck.SetupState.load(Path(self.svc.data))
+        self.assertEqual(saved.uploads_started, {"t": NOW})
+
+    def test_a_computer_that_has_uploaded_counts_as_started(self):
+        from flickrsync.db import STATUS
+        self.svc.setup.uploads_started = None
+        with self.svc.db.transaction() as con:
+            con.execute("INSERT INTO folders (id, path, mode, added_t) VALUES (900, 'x', 0, 1)")
+            con.execute("INSERT INTO dirs (id, folder_id, path) VALUES (900, 900, '')")
+            con.execute("INSERT INTO files (dir_id, name, size, mtime, status, status_t) VALUES (900, ?, 1, 1, ?, 1)", ("a.jpg", STATUS.UPLOADED))
+        setuptab.page(self.svc, NOW)
+        self.assertEqual(self.svc.setup.uploads_started, {"t": None})
 
 
 class UploadsWaitForSetup(TabData):

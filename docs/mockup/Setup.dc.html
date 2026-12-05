@@ -36,7 +36,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <a href="Skipped.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Skipped</a>
       <a href="Backups.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Backups</a>
       <a href="Settings.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Settings</a>
-      <a href="Setup.dc.html" aria-current="page" style="padding: 12px 16px; text-decoration: none; color: #14171C; font-weight: 600; border-bottom: 2px solid #1F5BD8; display: inline-flex; gap: 8px; align-items: center">Setup <span style="background: #FFF4E0; color: #7A4A00; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600">7/10</span></a>
+      <a href="Setup.dc.html" aria-current="page" style="padding: 12px 16px; text-decoration: none; color: #14171C; font-weight: 600; border-bottom: 2px solid #1F5BD8; display: inline-flex; gap: 8px; align-items: center">Setup <span style="background: #FFF4E0; color: #7A4A00; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600">7/11</span></a>
     </nav>
   </div>
 </header>
@@ -54,10 +54,10 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         </nav>
         <span style="color: #5B6472; font-size: 13px">Detected after step 3: LAPTOP is already using the shared folder.</span>
       </div>
-      <p style="margin: 0; color: #4A5260; max-width: 760px">For a second or later computer: reuse the Google Drive folders and Flickr app, and import from another computer instead of re-reading Flickr. FlickrSync checks each step itself and won't start uploading until the required ones are done.</p>
+      <p style="margin: 0; color: #4A5260; max-width: 760px">For a second or later computer: reuse the Google Drive folders and Flickr app, and import from another computer instead of re-reading Flickr. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press <strong>Start upload now</strong> in step 11.</p>
       <div style="display: flex; align-items: center; gap: 12px; max-width: 420px">
-        <div role="progressbar" aria-label="Setup progress" aria-valuenow="70" aria-valuemin="0" aria-valuemax="100" style="flex: 1; height: 6px; border-radius: 999px; background: #E3E6EB; overflow: hidden"><div style="width: 70%; height: 100%; background: #1F5BD8"></div></div>
-        <span style="font-weight: 600; font-size: 13px">7 of 10 done</span>
+        <div role="progressbar" aria-label="Setup progress" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" style="flex: 1; height: 6px; border-radius: 999px; background: #E3E6EB; overflow: hidden"><div style="width: 64%; height: 100%; background: #1F5BD8"></div></div>
+        <span style="font-weight: 600; font-size: 13px">7 of 11 done</span>
       </div>
     </div>
 
@@ -270,6 +270,16 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         <div><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Run final check</button></div>
       </div>
     </section>
+
+    <section aria-labelledby="s11" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
+      <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #FFFFFF; color: #4A5260; border: 2px solid #CDD2DA; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 700">11</div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s11" style="margin: 0; font-size: 16px; font-weight: 600">11. Start uploading</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 600">Waiting for earlier steps</span></div>
+        <div style="color: #4A5260">Nothing is uploaded from this computer until you press this button. You only press it once. Until then, FlickrSync scans your folders and checks for duplicates, so you can look at Review and Skipped first.</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><button type="button" disabled style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; opacity: 0.5">Start upload now</button><span style="color: #5B6472; font-size: 13px">Finish the required steps first (see Before uploads can start).</span></div>
+        <div style="border-top: 1px solid #EEF0F3; padding-top: 10px; color: #5B6472; font-size: 12px">When the required steps pass, the button is enabled. After you press it, this step shows <strong>Done</strong> and &ldquo;Uploading started on [date and time]&rdquo;, with no button.</div>
+      </div>
+    </section>
   </div>
 
   <aside aria-labelledby="req" style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px; margin-top: 140px">
@@ -299,7 +309,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4250}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4500}}'>
 class Component extends DCLogic {
   renderVals() {
     const thisOs = 'win';
@@ -382,7 +392,8 @@ class Component extends DCLogic {
         { ...ok, label: 'Flickr API key' },
         { ...ok, label: 'Flickr account connected' },
         { ...ok, label: 'Library imported from another computer' },
-        { ...ok, label: 'At least one folder (watched or upload once)' }
+        { ...ok, label: 'At least one folder (watched or upload once)' },
+        { ...no, label: 'Start upload now pressed (step 11)' }
       ]
     };
   }

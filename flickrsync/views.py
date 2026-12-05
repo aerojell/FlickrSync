@@ -63,6 +63,8 @@ def status(services: Any) -> Dict[str, str]:
     if not services.catalog.ready:
         return {"kind": "reading", "text": "Reading your Flickr library"}
     reason = services.engine.pause_reason()
+    if reason == setuptab.READY_TO_START:
+        return {"kind": "setup", "text": reason}
     if reason:
         return {"kind": "paused", "text": f"Paused: {reason}"}
     n = services.engine.busy_workers()
@@ -127,7 +129,7 @@ def overview_section(services: Any, now: int) -> Dict[str, Any]:
         "status": status(services),
         "totals": totals(services),
         "library": {"ready": ready, "photos": cat.counts()["photos"] if ready else 0,
-                    "changed_t": cat.changed_t() if ready else 0, "full_read_t": cat.full_read_t if ready else 0},
+                    "changed_t": cat.changed_t if ready else 0, "full_read_t": cat.full_read_t if ready else 0},
         "estimate": estimate_section(services.estimate),
         "computers": computers(services, now),
         "shared": {"reachable": services.shared is not None, "path": str(services.shared) if services.shared else None},

@@ -549,7 +549,7 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 
 **When checks run.** Only when needed: while the Setup tab is open, when you click a check button, and when something fails (an upload error, a missing folder). Nothing in Setup runs in the background. Once setup is complete, a quick **health check** runs at start-up and once a day: Python version, HEIC support importable (without loading it), the `FlickrSync` folder present and writable. A failure reopens the relevant step.
 
- The header shows "Setup not finished" and **Scan now** stays disabled (half strength) until all required steps pass; there is no separate "Start uploading" button, because uploads begin by themselves once nothing pauses them (decision #127).
+ The header shows "Setup not finished" and **Scan now** stays disabled (half strength) until all required steps pass. Uploads then wait for **Start upload now** (step 11, decision #143).
 
 **Two paths.** At the top of the tab you choose **First computer** or **Adding another computer**.
 - After step 3, FlickrSync double-checks: if other computers' heartbeats are already in the shared folder, it switches to *Adding another computer* and says so. If none are, a user who chose *Adding another computer* stays on it (Drive may not have brought the files over yet) and the test warns; otherwise it is *First computer* (decision #137).
@@ -567,6 +567,15 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 | 8 | Choose folders | Add folders on the Folders tab (Watch or Upload once) | Review the **known drives from your other computers**, then add any others | Yes: at least one folder |
 | 9 | Start at login | Per-system switch (see *Running in the background*) | Same | No |
 | 10 | Final check | The dry run below. A note explains that a new-computer package can be created on the Settings tab when you add your next computer | The dry run below | No (recommended) |
+| 11 | Start uploading | **Start upload now** (below) | Same | Yes, once |
+
+**Step 11: Start uploading** (button **Start upload now**; decision #143).
+- The button is disabled until every other required step passes, and the step says to finish them first. Step 10 stays optional.
+- **Until it is pressed nothing is uploaded,** including upload requests from other apps. Scanning and duplicate matching run as usual, so Review and Skipped can be checked first. When only the press is left, the status bar says *Ready: press Start upload now on Setup*.
+- **Pressed once per computer.** The time is saved on this computer, so restarts, updates and start at login don't ask again. A required step that fails later pauses uploads, which resume by themselves once it passes. A computer set up from a new-computer package needs its own press.
+- **A computer that has already uploaded something counts as started,** so an update doesn't stop it.
+- Once started, the step shows Done with the date and time (no date for a computer counted as started) and no button. The POST takes no input and is refused while a required step fails.
+- *Before uploads can start* has a line for it, and progress counts 11 steps.
 
 **What you need** (a panel beside the steps on both paths):
 - **Install yourself:**
@@ -822,7 +831,7 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | Other computers' claims (`peer_claims` in `state.db`) | ~3.6 MB (measured at 100,000 rows) | 100,000 rows (test) | One row per claim line from the other computers: 20-byte SHA-1, computer, time. Filled incrementally from their claim files (one position per file; an unchanged file isn't opened) and pruned after 24 hours, or later while one of our own claims is older than 18 hours: a claim only counts if it is within 6 hours before ours, ours are renewed at 5 hours, and a paused or sleeping computer can hold older ones |
 | HEAD size results (`head_sizes` in `state.db`) | ~0.4 MB (measured at 20,000 rows) | 20,000 rows | One row per Flickr item whose original size was looked up (ID, size). The oldest rows go first. An original never changes, because FlickrSync never edits and nothing else may replace it, so a row stays right |
 | Memory restarts (`memory-restarts.json`) | < 1 KB | 3 entries | The last three restart times with the MB at each; replaced in one step, never appended; entries older than 24 hours are ignored |
-| Setup state (`setup.json`) | < 5 KB | (fixed) | Which path was chosen, the last Google Drive test (each check with its time), the last final check and the last health check. (The chosen Drive location is the `drive_location` setting; each step's state is worked out when asked, not stored.) Replaced in one step, never appended; echo tokens are never stored here |
+| Setup state (`setup.json`) | < 5 KB | (fixed) | Which path was chosen, the last Google Drive test (each check with its time), the last final check, the last health check and when **Start upload now** was pressed. (The chosen Drive location is the `drive_location` setting; each step's state is worked out when asked, not stored.) Replaced in one step, never appended; echo tokens are never stored here |
 | Start-at-login state (`autostart.json`) | < 1 KB | (fixed) | Whether the app has started from the start-at-login entry since it was turned on, so Settings can say "On" instead of "On · from your next sign-in". Deleted whenever the entry is turned on or off |
 | Drive space notes (`drive-space.json`) | < 2 KB | 1 file | The last Google Drive space check, when a write was last refused, and one total per day for 30 days; replaced in one step, never appended. Not in backups |
 | Last good settings (`settings.last-good.json`) | < 20 KB | (fixed) | A copy of `settings.json` written at every save, replaced in one step, never appended. Not in backups (it is derived) |
