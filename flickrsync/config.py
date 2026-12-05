@@ -413,6 +413,7 @@ class Login:
     token: Optional[str] = field(default=None, repr=False)
     token_secret: Optional[str] = field(default=None, repr=False)
     user_nsid: Optional[str] = None
+    user_name: Optional[str] = None  #: the account's display name, for the Setup tab
 
     @property
     def connected(self) -> bool:
@@ -436,14 +437,14 @@ def load_login(folder: Path) -> Optional[Login]:
     def opt(k: str) -> Optional[str]:
         v = obj.get(k)
         return v if isinstance(v, str) and v else None
-    return Login(key, secret, opt("token"), opt("token_secret"), opt("user_nsid"))
+    return Login(key, secret, opt("token"), opt("token_secret"), opt("user_nsid"), opt("user_name"))
 
 
 def save_login(folder: Path, login: Login) -> None:
     """Replace ``login.json``. On macOS and Linux only the user may read it;
     on Windows the per-user profile folder already restricts it."""
     rec = {"v": 1, "api_key": login.api_key, "api_secret": login.api_secret}
-    for k in ("token", "token_secret", "user_nsid"):
+    for k in ("token", "token_secret", "user_nsid", "user_name"):
         if getattr(login, k):
             rec[k] = getattr(login, k)
     path = Path(folder) / LOGIN_FILE

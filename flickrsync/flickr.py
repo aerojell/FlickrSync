@@ -101,13 +101,16 @@ def parse_item(raw: Mapping[str, object]) -> Optional[dict]:
 
 
 def get_photos_page(client: FlickrClient, page: int = 1, *, min_upload: Optional[int] = None,
-                    max_upload: Optional[int] = None) -> Tuple[List[dict], int]:
+                    max_upload: Optional[int] = None,
+                    totals: Optional[List[int]] = None) -> Tuple[List[dict], int]:
     """One page (500 items) of the account's library, optionally within an upload-date window.
     Returns (items, number of pages). One API call."""
     params: Dict[str, object] = {"user_id": "me", "per_page": PAGE_SIZE, "page": page, "extras": EXTRAS,
                                  "min_upload_date": min_upload, "max_upload_date": max_upload}
     photos = client.call(GET_PHOTOS, params).get("photos") or {}
     items = [i for i in (parse_item(r) for r in photos.get("photo") or [] if isinstance(r, dict)) if i]
+    if totals is not None:
+        totals.append(_int(photos.get("total")))  # how many items the whole window holds
     return items, _int(photos.get("pages"), 1)
 
 

@@ -161,6 +161,7 @@ class Catalog:
     """Reads and writes the ``cat`` schema of an open :class:`flickrsync.db.Database`."""
 
     def __init__(self, database: Database):
+        self.progress: Optional[Dict[str, int]] = None  #: the first full read: items done, total, when it began
         self.db = database
         self._seen_on = False  # while a full read runs: note every listed ID in temp.seen
         self._wm = 0  # newest upload time seen by the running read
@@ -329,6 +330,15 @@ class Catalog:
             self._changed(deleted_t)
         return cur.rowcount > 0
 
+    def forget(self) -> None:
+        """Drop the whole library list, with its tombstones and aliases: it belongs to an account that is no longer
+        the one being set up (decision #141). Only this computer's rebuildable list; nothing on Flickr is touched."""
+        with self.db.transaction() as con:
+            for table in ("photos", "tombstones", "aliases"):
+                con.execute(f"DELETE FROM cat.{table}")
+            con.execute("DELETE FROM cat.meta WHERE key IN ('watermark_t', 'full_read_t', 'refresh_t', "
+                        "'secrets_pending', 'changed_t', 'account_nsid')")
+
     # ------------------------------------------------------------- reading from Flickr
 
     def _read_range(self, client, lo: int, hi: int, now: int, result: ReadResult,
@@ -341,9 +351,15 @@ class Catalog:
                 raise Stopped()
             if gate is not None:
                 gate()
-            items, pages = flickr.get_photos_page(client, 1, min_upload=a, max_upload=b)
+            totals: List[int] = []
+            items, pages = flickr.get_photos_page(client, 1, min_upload=a, max_upload=b, totals=totals)
             result.calls += 1
             self.upsert_many(items, now, result)
+            if self.progress is not None:
+                if not self.progress["total"] and totals:
+                    self.progress["total"] = totals[0]  # the first window is the whole library
+                if not (pages > MAX_PAGES and a < b):  # a window that gets split is read again, so don't count it
+                    self.progress["done"] += len(items)
             if pages > MAX_PAGES and a < b:
                 mid = (a + b) // 2
                 todo.append((mid + 1, b))
@@ -359,6 +375,8 @@ class Catalog:
                 items, _ = flickr.get_photos_page(client, page, min_upload=a, max_upload=b)
                 result.calls += 1
                 self.upsert_many(items, now, result)
+                if self.progress is not None:
+                    self.progress["done"] += len(items)
 
     def _finish(self, now: int) -> None:
         if self._wm > self.watermark:
@@ -390,6 +408,8 @@ class Catalog:
         con.execute("DELETE FROM temp.seen")
         self._seen_on = True
         self._wm = self.watermark
+        if not self.ready:  # the first read is the one Setup shows
+            self.progress = {"done": 0, "total": 0, "since": now}
         try:
             self._read_range(client, 0, now + 86400, now, result, gate, stop)
             self._finish(now)
@@ -409,6 +429,7 @@ class Catalog:
                 self.set_meta("refresh_t", now)
                 self.set_meta("secrets_pending", 0)  # every item was read again, so every secret is known
         finally:
+            self.progress = None
             self._seen_on = False
             con.execute("DELETE FROM temp.seen")
         return result

@@ -14,15 +14,15 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from flickrsync import config, flickr, pickfolder, settingstab, setupcheck
+from flickrsync import config, flickr, pickfolder, settingstab, setupcheck, setupflickr
 from flickrsync.setupcheck import ANOTHER, DONE, FIRST
 
 TOTAL_STEPS = 10
 PROGRESS_KEEP_S = 30  #: the tab bar's "7/10" is recomputed at most this often
 HEAD_TRIES = 5  #: library photos the final check may ask the image server about
 
-#: Steps whose buttons are built in a later part of 9d (9d-3 and 9d-4).
-LATER_STEPS = (4, 5, 7)
+#: Steps whose buttons are built in a later part of 9d (none left; 9d-4 adds to step 7 on another computer).
+LATER_STEPS: tuple = ()
 
 #: "Before uploads can start" (a side card): the required steps, in the words of the mockup.
 BEFORE = ((1, "Python 3.10 or newer"), (3, "Google Drive folders tested"), (4, "Flickr API key"),
@@ -92,6 +92,8 @@ def progress(services: Any, now: int) -> Dict[str, Any]:
 
 def _forget_progress(services: Any) -> None:
     services._setup_progress = None
+    services._setup_gate = None
+    services._refresh_pauses()
 
 
 # --------------------------------------------------------------------------------------------------- the page
@@ -139,6 +141,7 @@ def page(services: Any, now: int) -> Dict[str, Any]:
         "name": {"value": name, "default": config.default_computer_name(), "clash": bool(facts.name_clash)},
         "folders": facts.folders,
         "drive": _drive(services),
+        "flickr": setupflickr.page(services, now),
         "startup": settingstab._startup(services),
         "final": state.final_check,
     }

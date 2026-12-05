@@ -15,3 +15,8 @@ if str(REPO) not in sys.path:
 import flickrsync.services as _services  # noqa: E402
 
 _services.SERVE_DASHBOARD = False
+
+# Uploads wait for Setup (decision #142); tests of other things don't build a finished Setup.
+from flickrsync import services as _services  # noqa: E402
+
+_services.REQUIRE_SETUP = False

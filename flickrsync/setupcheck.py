@@ -194,9 +194,9 @@ def evaluate(f: Facts) -> List[Step]:
         add(4, "api_key", "Flickr API key", DONE, "Saved")
 
     if f.connected and f.account_nsid:
-        add(5, "connect", "Connect Flickr account", DONE, "Connected with upload-only access")
+        add(5, "connect", "Connect your Flickr account", DONE, "Connected with upload-only access")
     else:
-        add(5, "connect", "Connect Flickr account", NEEDS, "Connect FlickrSync to your Flickr account.")
+        add(5, "connect", "Connect your Flickr account", NEEDS, "Connect FlickrSync to your Flickr account.")
 
     if not f.name:
         add(6, "name", "Name this computer", NEEDS, "Give this computer a name.")
@@ -206,11 +206,11 @@ def evaluate(f: Facts) -> List[Step]:
         add(6, "name", "Name this computer", DONE, f.name)
 
     if f.library_ready:
-        add(7, "library", "Flickr library", DONE, "The library list is ready")
+        add(7, "library", "Read your Flickr library", DONE, "The library list is ready")
     elif f.library_reading:
-        add(7, "library", "Flickr library", RUNNING, "Reading your Flickr library…")
+        add(7, "library", "Read your Flickr library", RUNNING, "Reading your Flickr library…")
     else:
-        add(7, "library", "Flickr library", NEEDS,
+        add(7, "library", "Read your Flickr library", NEEDS,
             "Read the whole library from Flickr." if f.path != ANOTHER else
             "Start from another computer's new-computer package, build from the shared folder, or read the full library.")
 

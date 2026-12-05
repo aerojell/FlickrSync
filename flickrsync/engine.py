@@ -358,6 +358,10 @@ class Engine:
         for name in ([group] if group else list(self._bells)):
             self._bells[name].ring()
 
+    def job(self, name: str) -> Optional[Job]:
+        """The job called ``name``, to look at (its failures, its last error)."""
+        return next((j for jobs in self._jobs.values() for j in jobs if j.name == name), None)
+
     def make_due(self, name: str) -> bool:
         """Run job ``name`` at the next chance, and wake its thread."""
         for group, jobs in self._jobs.items():

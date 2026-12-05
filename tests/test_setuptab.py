@@ -18,7 +18,7 @@ class Page(TabData):
     def test_the_ten_steps_and_the_side_lists(self):
         d = setuptab.page(self.svc, NOW)
         self.assertEqual([s["n"] for s in d["steps"]], list(range(1, 11)))
-        self.assertEqual({s["n"] for s in d["steps"] if s["later"]}, {4, 5, 7})
+        self.assertEqual({s["n"] for s in d["steps"] if s["later"]}, set())
         self.assertEqual((d["path"], d["path_chosen"], d["total"]), ("first", False, 10))
         self.assertEqual([b["n"] for b in d["before"]], [1, 3, 4, 5, 6, 7, 8])
         self.assertTrue(d["python"]["ok"])
@@ -42,6 +42,36 @@ class Page(TabData):
         d = setuptab.page(self.svc, NOW)
         name = [s for s in d["steps"] if s["n"] == 6][0]
         self.assertEqual(name["state"], "done" if d["name"]["value"] else "needs_action")
+
+
+class UploadsWaitForSetup(TabData):
+    def reason(self):
+        from flickrsync import services as S
+        self.svc._setup_gate = None
+        with mock.patch.object(S, "REQUIRE_SETUP", True):
+            self.svc._refresh_pauses()
+        return self.svc._pause_state.get("setup")
+
+    def done(self, *unfinished):
+        return [setupcheck.Step(n, "k", f"T{n}", "needs_action" if n in unfinished else "done", "", n not in (2, 9, 10))
+                for n in range(1, 11)]
+
+    def test_a_required_step_pauses_and_the_optional_ones_do_not(self):
+        with mock.patch.object(setuptab, "steps", return_value=self.done(3, 6)):
+            self.assertIn("step 3 (T3), 6 (T6)", self.reason())
+        with mock.patch.object(setuptab, "steps", return_value=self.done(2, 9, 10)):
+            self.assertIsNone(self.reason())
+
+    def test_a_check_that_breaks_keeps_uploads_paused(self):
+        with mock.patch.object(setuptab, "steps", side_effect=OSError("x")):
+            self.assertIn("couldn't be checked", self.reason())
+
+    def test_the_real_steps_hold_back_a_computer_that_never_tested_the_drive(self):
+        self.assertIn("(Google Drive folders)", self.reason())
+
+    def test_it_is_on_unless_a_test_turns_it_off(self):
+        source = (Path(__file__).resolve().parent.parent / "flickrsync" / "services.py").read_text(encoding="utf-8")
+        self.assertIn("\nREQUIRE_SETUP = True\n", source)
 
 
 class PathChoice(TabData):

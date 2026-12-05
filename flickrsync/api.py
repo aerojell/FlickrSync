@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, Tuple
 
-from flickrsync import backuptab, pickfolder, review, scanner, server, settingstab, setuptab, views
+from flickrsync import backuptab, pickfolder, review, scanner, server, settingstab, config, setupflickr, setuptab, views
 from flickrsync.db import MODE
 
 Reply = Tuple[int, Any]
@@ -250,6 +250,35 @@ def register(dash: server.Dashboard, services: Any) -> None:
                                   "is running and has room, then try again."}
         return 200, {"ok": True}
 
+    def flickr_call(fn) -> Reply:
+        try:
+            got = fn()
+        except setupflickr.FlickrSetupError as exc:
+            return 400, dict(exc.extra, error=str(exc))
+        except (OSError, config.ConfigError) as exc:
+            return 400, {"error": f"FlickrSync couldn't save that: {exc}"}
+        return 200, {"ok": True, "url": got} if isinstance(got, str) else {"ok": True}
+
+    def setup_key(body: Any) -> Reply:
+        got = body if isinstance(body, dict) else {}
+        return flickr_call(lambda: setupflickr.save_key(services, got.get("key"), got.get("secret")))
+
+    def setup_connect(_body: Any) -> Reply:
+        return flickr_call(lambda: setupflickr.connect(services))
+
+    def setup_connect_finish(body: Any) -> Reply:
+        got = body if isinstance(body, dict) else {}
+        return flickr_call(lambda: setupflickr.finish(services, got.get("code"), int(services.clock())))
+
+    def setup_connect_cancel(_body: Any) -> Reply:
+        return flickr_call(lambda: setupflickr.cancel(services))
+
+    def setup_library_forget(_body: Any) -> Reply:
+        return flickr_call(lambda: setupflickr.forget_library(services))
+
+    def setup_library_retry(_body: Any) -> Reply:
+        return flickr_call(lambda: setupflickr.retry_library(services))
+
     def setup_drive_location(body: Any) -> Reply:
         got = body if isinstance(body, dict) else {}
         return setup_call(lambda: setuptab.set_drive_location(
@@ -297,6 +326,12 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.get("/api/settings", settings_page)
     dash.get("/api/setup", setup_page)
     dash.post("/api/setup/path", setup_path)
+    dash.post("/api/setup/key", setup_key)
+    dash.post("/api/setup/connect", setup_connect)
+    dash.post("/api/setup/connect/finish", setup_connect_finish)
+    dash.post("/api/setup/connect/cancel", setup_connect_cancel)
+    dash.post("/api/setup/library/retry", setup_library_retry)
+    dash.post("/api/setup/library/forget", setup_library_forget)
     dash.post("/api/setup/drive/location", setup_drive_location)
     dash.post("/api/setup/drive/offline", setup_drive_offline)
     dash.post("/api/setup/drive/test", setup_drive_test)

@@ -1552,3 +1552,31 @@ Then: "when tags are changed from another machine or laptop, could we change the
 ## R218 · Dec 2 · First two commits combined
 **Request:** "combine".
 **Result:** the README-only first commit and the next one are now a single "Initial commit" (21 Nov); files unchanged, new hashes, references in the docs updated.
+
+## R219 · Dec 4 · 9d-3: Flickr step states drawn
+**Request:** "go" (start 9d-3).
+**Result:** the boards lacked most states of steps 4, 5 and 7, so a proposed board (`SetupFlickr.dc.html`) was drawn for approval. No code yet.
+
+## R220 · Dec 4 · Flickr step states: last four of the key, clearer wording
+**Request:** show the key's last four (plan, 4c, 5c, 5d); reword 5b and 7c so "Flickr" and "FlickrSync" aren't close together.
+**Result:** done on the boards and in `PLAN.md` (decision #138); 4a and 5a reworded the same way. 5c shows the two account IDs instead of two keys, because the key is the same on every computer. Waiting for approval; no code.
+
+## R221 · Dec 4 · Step 5 shows the account ID
+**Request:** would the full account ID be better in 5d than the key's last four? Then "yes".
+**Result:** 5c and 5d and both Setup boards show account IDs as links (decision #139). Waiting for "go" to build.
+
+## R222 · Dec 4 · 9d-3 built
+**Request:** "go".
+**Result:** Setup steps 4, 5 and 7 built as drawn, tested against a fake Flickr (no real calls). Decision #140. Not yet code reviewed.
+
+## R223 · Dec 4 · Paid account note and Forget library list
+**Request:** say a paid account is needed for the API key; create a "forget library" button.
+**Result:** drawn on the boards for approval (decision #141); no code yet.
+
+## R224 · Dec 4 · Paid account note and Forget library list built
+**Request:** "go".
+**Result:** built as drawn; the file history is kept. README says a paid account is needed for the key.
+
+## R225 · Dec 4 · Uploads wait for Setup
+**Request:** "fix", and whether step 10 must be pressed before uploads.
+**Result:** fixed (decision #142). Step 10 is not required.

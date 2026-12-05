@@ -122,7 +122,7 @@ class NothingOffTheMenu(unittest.TestCase):
     def test_padding_is_on_the_scale_except_the_listed_components(self):
         # DESIGN.md, Shape and space: padding uses the scale; the pill (2 10), tag chip (1 8) and text box (10 12) are written in the components table
         scale = {0, 2, 4, 8, 12, 16, 20, 24, 40, 48}
-        allowed_rules = {".pill", ".tag", "input[type=text], input[type=search], input[type=number], select"}
+        allowed_rules = {".pill", ".tag", "input[type=text], input[type=password], input[type=search], input[type=number], select"}
         for rule in re.finditer(r"([^{}]+)\{([^}]*)\}", rules_outside_tokens()):
             selector = " ".join(rule.group(1).split())
             if selector in allowed_rules:

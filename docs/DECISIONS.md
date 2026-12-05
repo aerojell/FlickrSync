@@ -1022,3 +1022,19 @@ All of these decisions were made on 2026-11-20 while planning with Claude. Newes
 - A write error is shown with its reason.
 - The folder list says `shared` *should be* available offline until confirmed.
 - The path no longer switches back to *First computer* when the user chose *Adding another computer* and no heartbeats are found yet. This changes the earlier rule "none means First computer".
+
+**138. The key's last four characters are shown** (4 Dec 2026; R220), in Setup step 4, to check which key is saved. The whole key and the secret are still never shown, and nothing new is written to Google Drive. Replaces "never shown again" for the key's last four only.
+
+**139. Step 5 shows the account ID, not the key** (4 Dec 2026; R221). The ID identifies the account (the key only identifies the app, and is the same on every computer). It links to `https://www.flickr.com/photos/<ID>/`, so one click confirms it even with a custom web address (not yet tried on a real account). A different account from the other computers shows both IDs.
+
+**140. Choices made while building 9d-3** (4 Dec 2026; R222).
+- A key is saved only after Flickr accepts it; saving a different key drops the login, the same key keeps it. A half-done login is held in memory only.
+- A login is also refused when this computer's library list belongs to another account (`catalog.db` meta `account_nsid`), not only when the other computers differ. Otherwise one account's list would decide what to skip for another.
+- `login.json` gains the account's display name. `catalog.db` gains one meta value; no format change.
+- The page refreshes itself every 3 s while the library is read.
+
+**141. Paid-account note and "Forget library list"** (4 Dec 2026; R223, R224; built).
+- Step 4 and *What you need* say creating a key needs a paid (Pro) account (as the user found; not checked against Flickr's terms).
+- **Forget library list** appears only when the approved account differs from this computer's library list and no other computer uses that account. It clears the library list in `catalog.db` (including its tombstones and aliases) after a confirmation. File history in `state.db` stays, so handled files are not uploaded to the new account.
+
+**142. Uploads really wait for the required Setup steps** (4 Dec 2026; R225). `PLAN.md` said so, but only the account, library and Drive location were enforced. Now steps 1 and 3 to 8 must pass (pause key `setup`); the header names what is missing; if the check itself fails, uploads stay paused. A required step that stops passing pauses a computer that was uploading. Step 10 stays optional.

@@ -46,6 +46,9 @@ NO_SHARED = "The shared Google Drive folder isn't there yet (finish Setup, or wa
 NEWER_FORMAT = "Another computer runs a newer FlickrSync. Update this copy (git pull and restart) before uploading."
 NO_SPACE = "Google Drive is full: FlickrSync can't share its work with your other computers until there is room."
 SERVE_DASHBOARD = True  #: tests turn it off (tests/support.py) so they never bind the real ports
+#: Uploads wait for every required Setup step (decision #142). Only tests of other things turn this off.
+REQUIRE_SETUP = True
+SETUP_CHECK_S = 10  #: how long the answer is kept (a Setup button drops it at once)
 USER_PAUSE = "You paused uploads."
 NO_LOGIN = "Connect FlickrSync to your Flickr account in Setup before uploading."
 
@@ -156,6 +159,8 @@ class RealServices(Services):
         #: The Setup tab (decision #127): what it remembers (``setup.json``) and "Install for me".
         self.setup = setupcheck.SetupState.load(self.data)
         self.heic_installer = setupcheck.HeicInstaller(self.data)
+        self.setup_login: Optional[dict] = None  # a login half done (Setup step 5); never saved
+        self.setup_list_in_way = False  # the last login was refused only because of the library list
 
         # --- what depends on the login and on the shared folder
         self.client: Any = None
@@ -175,6 +180,7 @@ class RealServices(Services):
     def rewire(self) -> None:
         """(Re)build everything that depends on the login or on ``drive_location``. Call it after Setup changes
         either. Engine jobs find these through ``self``, never through a captured copy."""
+        self._setup_gate = None
         self._wire_login()
         self._wire_shared()
         if self.jobs is not None:
@@ -234,6 +240,7 @@ class RealServices(Services):
         now = int(self.clock())
         space = self.drive_space.blocks_uploads(now) if self.drive_folder is not None else False
         want = {
+            "setup": self._setup_reason() if REQUIRE_SETUP else None,
             "login": None if self.client is not None else NO_LOGIN,
             "drive": None if self.drive_folder is not None else NO_DRIVE,
             "shared": None if self.shared is not None or self.drive_folder is None else NO_SHARED,
@@ -245,6 +252,24 @@ class RealServices(Services):
             if self._pause_state.get(key, "unset") != reason:
                 self._pause_state[key] = reason
                 self.engine.set_pause(key, reason)
+
+    def _setup_reason(self) -> Optional[str]:
+        """Why Setup holds uploads back, or ``None`` when every required step passes. If it can't be worked out,
+        uploads wait."""
+        kept = getattr(self, "_setup_gate", None)
+        if kept is not None and 0 <= time.monotonic() - kept[0] < SETUP_CHECK_S:
+            return kept[1]
+        from flickrsync import setuptab  # setuptab sits above the services
+        try:
+            missing = [f"{s.number} ({s.title})" for s in setuptab.steps(self)
+                       if s.required and s.state != setupcheck.DONE]
+            reason = ("Setup isn't finished: step " + ", ".join(missing) + ". Open the Setup tab."
+                      if missing else None)
+        except Exception:  # never upload because a check broke
+            _LOG.exception("the Setup steps couldn't be checked")
+            reason = "Setup couldn't be checked. Open the Setup tab."
+        self._setup_gate = (time.monotonic(), reason)
+        return reason
 
     def note_newer_format(self, source: str) -> None:
         """Called wherever a shared file turns out to come from a newer major format (``SnapshotError.newer``,
