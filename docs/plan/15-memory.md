@@ -1,0 +1,30 @@
+## Memory
+
+FlickrSync runs for weeks without restarting, so memory use must stay flat.
+
+**Budget**
+- **Normal:** under about **150 MB** while scanning, matching and uploading.
+- **Short peaks:** HEIC conversion adds about 50 MB per image, one at a time (two only with at least 1 GB free memory). Parallel uploads stream from disk, so they add little.
+- **Shown on the dashboard:** the Overview header shows current use, e.g. "Memory 96 MB · CPU 2%".
+
+**Rules for the code**
+- **Bounded collections.** The upload queue, claim batches, the dashboard's list of changes, the in-memory activity log (last 500 events) and any cache (e.g. Review thumbnails, at most 50) have fixed maximum sizes. No list or dict grows with the number of files or library items.
+- **Big data stays in SQLite.** The 200k-item Flickr catalog and the 150k-file index are queried as needed, never loaded into Python dictionaries. Scans and catalog reads work in pages (e.g. 1,000 rows or one directory at a time).
+- **Streams, not whole files.** Uploads, hashing and HEAD checks read files in chunks. Only HEIC conversion holds one decoded image, and it's released right after.
+- **Always closed.** Pillow images, database cursors, HTTP responses and file handles are closed with `with` blocks, including on errors.
+- **Other computers' files.** Reading ledgers and claims keeps only a position per file, never the lines already read.
+- **No reference cycles from callbacks.** Threads hand work over through bounded queues, not lists of callbacks or closures that keep old objects alive.
+
+**Self-restart safety net (5e, decision #78).** Python doesn't always return freed memory to the operating system, even without a leak.
+- **What is measured:** this process's resident memory (Windows working set, `/proc/self/statm`, `ps -o rss=`), read once a minute by the engine's `memory` job (`cedarwoodcommon/memory.py`; unreadable counts as "don't know" and never restarts). `tracemalloc` is for the soak test only.
+- If memory stays above **400 MB for 10 minutes** (dropping below it starts the count again), the engine pauses new uploads ("Restarting to free memory"), lets running uploads finish, and when none is running (or after at most 30 minutes) sets `Engine.restart_ready` and calls `on_restart`. The process owner (`__main__`, step 8/9) then calls `stop()` and starts a new process; the engine never does that itself.
+- Everything resumes from the database, so nothing is lost or uploaded twice (an upload cut after the 30-minute wait is settled by crash recovery).
+- No second restart within **1 hour** of the last.
+- The restart is noted in Activity. Three restarts in 24 hours show a Problem with the memory figures, pointing to a real leak. The restart times (at most 3, with the MB at each) are kept in `memory-restarts.json` in the data folder, replaced atomically.
+- It's not a setting; the thresholds are fixed defaults.
+- **Free memory:** `memory.free_bytes()` (Windows `GlobalMemoryStatusEx`, `MemAvailable`, `vm_stat`) is there for the HEIC rule "two conversions only with 1 GB free"; step 8/9 wires it.
+
+**Checking it**
+- **Soak test** (`tests/test_soak.py`; a short run in the everyday tests, thousands of uploads with `FLICKRSYNC_SLOW_TESTS=1`): the real matcher and uploader against a fake client that discards the data, with new files, scans, claims, settles, uploads, ledger flushes, HEIC conversions and dashboard-style reads each round. After a warm-up, `tracemalloc` is read each round; it fails if the last quarter holds more than 64 KB (128 KB in the slow run, where it measured about 10 KB of drift over 3,000 uploads) above the first, and prints the ten lines that grew most. It also checks the retry and ready limits.
+- **Real use:** during the build, memory is watched on the real computers over several days, with large drives and many HEIC files.
+

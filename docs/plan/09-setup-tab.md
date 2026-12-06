@@ -1,0 +1,96 @@
+## Setup tab
+
+A dashboard tab that walks through first-run setup on each computer. Every step is checked by the app itself, and each shows Done / Needs action / In progress / Optional / Not run yet.
+
+**When checks run.** Only when needed: while the Setup tab is open, when you click a check button, and when something fails (an upload error, a missing folder). Nothing in Setup runs in the background. Once setup is complete, a quick **health check** runs at start-up and once a day: Python version, HEIC support importable (without loading it), the `FlickrSync` folder present and writable. A failure reopens the relevant step.
+
+ The header shows "Setup not finished" and **Scan now** stays disabled (half strength) until all required steps pass. Uploads then wait for **Start upload now** (step 11, decision #143).
+
+**Two paths.** At the top of the tab you choose **First computer** or **Adding another computer**.
+- After step 3, FlickrSync double-checks: if other computers' heartbeats are already in the shared folder, it switches to *Adding another computer* and says so. If none are, a user who chose *Adding another computer* stays on it (Drive may not have brought the files over yet) and the test warns; otherwise it is *First computer* (decision #137).
+- Both paths use the same step order. Google Drive comes early so the app knows which situation it's in.
+
+| # | Step | First computer | Adding another computer | Required |
+|---|---|---|---|---|
+| 1 | Python | Shows the version and location found; Python 3.10+ is required. Includes install instructions for reference (see *Getting Python*). A second line, **Folder picker**, shows whether the Browse buttons' folder window is available (`tkinter` imports and, on Linux, a screen is set). If not, it says folders can't be chosen yet and gives the fix, `sudo apt install python3-tk` on Ubuntu/Debian, with a copy button and **Check again**; on Linux with no screen it says that instead, with no fix to run (the Folders tab's note does the same, decision #129). It never stops anything already running | Same | Yes for Python; the folder picker is needed only to add or change a folder (Ubuntu/Debian) |
+| 2 | HEIC support | "Install for me" (below) | Same | No: HEIC files wait under Problems without it |
+| 3 | Google Drive folders | Install Google Drive for desktop and sign in. **Choose a location** in Google Drive; **Create folders** makes `FlickrSync` and its subfolders there. Set `FlickrSync/shared` to available offline and tick the box saying so. Then **Test access**; the cross-computer check is skipped | Sign in with the **same Google account**, **choose the same location** (the existing `FlickrSync` folder is found and reused), set `shared` to available offline and tick the box, **Test access**, including the cross-computer echo (below) | Yes |
+| 4 | Flickr API key | **Create** the app: link to Flickr's *Create an App* → non-commercial key, named FlickrSync; paste the key and secret | **Copy** the key and secret from Flickr's "your apps" page. Warns if the key doesn't match the other computers' | Yes |
+| 5 | Connect Flickr account | `flickr.test.login` succeeds with upload-only access | Same | Yes |
+| 6 | Name this computer | Set the name | Set it; must be unique among the heartbeats | Yes |
+| 7 | Flickr library | **Read the whole library** from Flickr (~15 minutes, ~450 API calls), with progress. You can carry on with later steps meanwhile | **Start from another computer:** pick the one-time new-computer package from Google Drive and tick what to bring over (the package is deleted after import). Or build from the shared folder, or read the full library. On a rebuilt computer, also "Restore this computer from a backup" | Yes |
+| 8 | Choose folders | Add folders on the Folders tab (Watch or Upload once) | Review the **known drives from your other computers**, then add any others | Yes: at least one folder |
+| 9 | Start at login | Per-system switch (see *Running in the background*) | Same | No |
+| 10 | Final check | The dry run below. A note explains that a new-computer package can be created on the Settings tab when you add your next computer | The dry run below | No (recommended) |
+| 11 | Start uploading | **Start upload now** (below) | Same | Yes, once |
+
+**Step 11: Start uploading** (button **Start upload now**; decision #143).
+- The button is disabled until every other required step passes, and the step says to finish them first. Step 10 stays optional.
+- **Until it is pressed nothing is uploaded,** including upload requests from other apps. Scanning and duplicate matching run as usual, so Review and Skipped can be checked first. When only the press is left, the status bar says *Ready: press Start upload now on Setup*.
+- **Pressed once per computer.** The time is saved on this computer, so restarts, updates and start at login don't ask again. A required step that fails later pauses uploads, which resume by themselves once it passes. A computer set up from a new-computer package needs its own press.
+- **A computer that has already uploaded something counts as started,** so an update doesn't stop it.
+- Once started, the step shows Done with the date and time (no date for a computer counted as started) and no button. The POST takes no input and is refused while a required step fails.
+- *Before uploads can start* has a line for it, and progress counts 11 steps.
+
+**What you need** (a panel beside the steps on both paths):
+- **Install yourself:**
+  - Python 3.10 or newer
+  - Google Drive for desktop
+  - A web browser
+  - On Ubuntu/Debian only, the `python3-venv` package, and `python3-tk`, which gives the **Browse** buttons (Folders tab, Google Drive location) their folder window. There is no path text box anywhere, so without it no folder can be added or changed until it is installed; uploads from folders already added keep running. Windows and macOS need nothing extra (the usual Python installers include it)
+- **Installed by Setup:** HEIC support (`pillow`, `pillow-heif`). The HEIC library is bundled with `pillow-heif` on Windows, macOS and Linux (x86-64 and ARM64), so nothing else is needed for it.
+- **Accounts:** the same Flickr account and the same Google account on every computer.
+- **Git:** required to install and update with `git clone` / `git pull`. Downloading the repository as a zip instead needs no Git.
+- **Not needed:** ffmpeg, ExifTool, compilers, separate HEIC libraries.
+
+**Getting Python** (shown by the start-up file when Python is missing, and in step 1 for reference):
+- **Windows:** in PowerShell, `winget install Python.Python.3.14`. Or download the installer from python.org and tick **"Add python.exe to PATH"**.
+- **macOS:** the installer from python.org, or `brew install python` with Homebrew.
+- **Linux:** usually already installed. On Ubuntu/Debian, `sudo apt install python3 python3-venv python3-tk` (`python3-tk` is only for the Browse buttons, but they are the only way to choose a folder).
+- The Setup tab itself needs Python to open, so the **start-up file** is what helps on a computer without it:
+  - `Start FlickrSync.cmd` on Windows, `Start FlickrSync.command` on macOS, `start-flickrsync.sh` on Linux.
+  - It checks for Python 3.10+ before starting anything. **If FlickrSync's own environment exists, it uses that Python directly** and skips searching for a system Python, so normal starts (including at login) are quick.
+  - If Python is missing or too old, it prints the steps above and waits. On Windows it offers to run the winget command, but only after you type **y**.
+  - Once Python is there, it starts FlickrSync and opens the dashboard.
+
+**Step 2: "Install for me".**
+- **FlickrSync's own Python environment.** HEIC support is installed into a private environment (a venv) inside FlickrSync's data folder, never system-wide.
+  - This works the same on every system. It's also needed on recent Ubuntu/Debian, where pip refuses installs outside a virtual environment (even `--user`).
+  - Nothing else on the computer is affected.
+- **The button does exactly two fixed things:**
+  1. Create the environment if it doesn't exist: `<python> -m venv <data folder>/venv`.
+  2. Install the two packages into it: `<venv python> -m pip install --no-cache-dir pillow pillow-heif`.
+
+  It streams the output into the page and re-checks when it finishes.
+- **No input is accepted.** The button sends no package names or arguments, and the server ignores anything in the request body. It's a POST, so the dashboard's localhost-only and custom-header protections apply.
+- **Starting from the environment.** Once the environment exists, the start-up files and the start-at-login entry run FlickrSync with the environment's Python. The app itself still needs only the standard library.
+- **Manual fallback:** `py run.py --install-heic` (`python3 run.py --install-heic` on macOS/Linux) does the same two steps from a terminal.
+- **Check again** re-runs the import check.
+- **If it fails** (no network, `python3-venv` missing on Ubuntu/Debian), the output is shown with the fix and the manual command.
+
+**Step 3: Google Drive test** (button **Test access**; results are kept with a timestamp). The step asks for one **Google Drive location**. On the first computer, **Create folders** makes `FlickrSync` with `shared`, `backups`, `export` and `drive-index` inside it; on other computers the existing `FlickrSync` folder is found there.
+- **Buttons,** in the order used: **Browse…**, the chosen path, **Create folders** (first computer only), **Test access** (decision #136).
+- **Location rules** (decision #132): without **Create folders**, a `FlickrSync` folder must already be there, so a later computer never makes a second one; choosing the `FlickrSync` folder itself uses its parent.
+- **A result belongs to one location and path:** changing either, or the tick box, drops it. After a test, other computers' heartbeats settle the path.
+- **A refusal shows in the card of the step whose button was pressed** (decision #133), on every step.
+- **Linux:** its own instructions and tick box wording (*The shared folder is kept on this computer*).
+- **Changing a saved location is confirmed first,** as on Settings. The folder list says `shared` *should be* available offline until that is confirmed. A shared folder that appears after start-up is used from the next **Test access**, and a write error says why (decision #137).
+
+1. **Google Drive for desktop is running and signed in.** Detected from its running process and the mounted drive (on Windows a drive labelled `Google Drive…`, or the account's address followed by ` - Google Drive`, cut at 32 characters, that holds a `My Drive` folder; two signed-in accounts give two places to choose from; the label holds the address, so it is shown only on this computer's Setup page and never stored or shared. On macOS the CloudStorage/Google Drive folder).
+2. **FlickrSync folder found** (or created) at the chosen location, with its subfolders. A missing subfolder is created.
+3. **Offline settings** (decision #99; titled so by #135). `shared` must be available offline, and `backups`, `export` and `drive-index` online-only. **macOS:** the file-provider status is checked; `shared` online-only blocks, an online-only folder set to offline is a warning. **Windows and Linux:** nothing can be read, so this check fails until the user ticks *I set shared to Available offline* (remembered with the time and the Google Drive location in `setup.json`; a different location asks again), and it then passes with a reminder to set the other three to Online only. The box is required, so step 3 can't be marked done without it.
+4. **Can write and remove a file.** Writes one small test file with a random token in each folder, reads it back, then deletes it. These are the only files the test creates.
+5. **Other computers found:** heartbeats of other computers, with their age. None is a warning on *Adding another computer*.
+6. **Seen by another computer** (*Adding another computer* only). This proves sync really works. The test token is also written into this computer's heartbeat. Every other running FlickrSync records in its own heartbeat which tokens it has seen, and when that echo comes back here the check passes. It waits up to 10 minutes.
+   - **Leaves no trace.** A token is written only while this computer is in Setup and expires after an hour, and echoes are dropped with it, so heartbeats never collect old tokens. Other computers look for tokens only while some heartbeat says it's in Setup.
+7. **Same Flickr account.** The other heartbeats report the same Flickr account ID. A mismatch blocks uploads with a clear message.
+
+**Step 10: Final check** (button **Run final check**; uploads nothing):
+- Safety allowlist self-test (the same check the build test runs)
+- Flickr login and API budget status
+- The Flickr image server is reachable: one HEAD request on a catalog item
+- Shared folder: re-runs checks 1–5 of the Google Drive test
+- Free memory for HEIC conversion (at least 200 MB available)
+- A dry-run match: picks a few local files, runs the full matching and claim logic without writing claims or uploading, and shows what would happen to each
+- **First computer only:** a note explains that when you add your next computer, you can create a one-time new-computer package on the Settings tab.
+

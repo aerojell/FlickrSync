@@ -4,7 +4,7 @@ Copy one of these into a new Claude session after loading the kit (see `README.m
 
 ## Start or continue the build
 
-> Read CLAUDE.md, docs/STATUS.md, docs/PLAN.md and docs/DECISIONS.md. Summarise where the project stands in a few lines, then propose how you'll do the next build step from STATUS.md. Wait for my go before writing code. After each step, run the tests, update STATUS.md, and stop for my review.
+> Read CLAUDE.md and docs/STATUS.md, then open only the docs/plan/ sections the next step needs (docs/PLAN.md is the index). Summarise where the project stands in a few lines, then propose how you'll do the next build step from STATUS.md. Wait for my go before writing code. After each step, run the tests, update STATUS.md, and stop for my review.
 
 ## Fix a bug
 
@@ -14,11 +14,11 @@ The log file is in the data folder: `%APPDATA%\FlickrSync\flickrsync.log` on Win
 
 ## Add a feature
 
-> Read CLAUDE.md, docs/PLAN.md and docs/DECISIONS.md. New feature: [describe]. Plan first: ask me about any real decisions (with a recommended default), then propose the changes to PLAN.md and the dashboard mockup. Don't write code until I approve. When it's built, update PLAN.md, DECISIONS.md and STATUS.md.
+> Read CLAUDE.md and docs/STATUS.md, then open the docs/plan/ sections the feature touches (docs/PLAN.md is the index) and search docs/DECISIONS.md for related decisions. New feature: [describe]. Plan first: ask me about any real decisions (with a recommended default), then propose the changes to the plan section and the dashboard mockup. Don't write code until I approve. When it's built, update the plan section, DECISIONS.md and STATUS.md.
 
 ## Change the dashboard design
 
-> Read docs/DESIGN.md and docs/mockup/MOCKUP.md. Recreate the dashboard mockup on a design canvas from the .dc.html files in docs/mockup/, then change [screen] to [describe]. The change goes in the mockup (and its Style guide screen if it is a new colour or component) and in DESIGN.md first; build it in the app only after I approve. Keep PLAN.md's Dashboard section in step.
+> Read docs/DESIGN.md and docs/mockup/MOCKUP.md. Recreate the dashboard mockup on a design canvas from the .dc.html files in docs/mockup/, then change [screen] to [describe]. The change goes in the mockup (and its Style guide screen if it is a new colour or component) and in DESIGN.md first; build it in the app only after I approve. Keep the plan's Dashboard section (docs/plan/18-dashboard.md) in step.
 
 ## Review the code for safety
 

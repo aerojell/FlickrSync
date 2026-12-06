@@ -90,9 +90,10 @@ Not ready yet. When released, you will install with `git clone` (or a zip) and u
 |---|---|
 | `CLAUDE.md` | Instructions for Claude: how to work on this project, the safety rules, the technical constraints |
 | `docs/STATUS.md` | Where things stand and the next step |
-| `docs/PLAN.md` | The full specification (source of truth) |
-| `docs/DECISIONS.md` | Every decision, with its reason and rejected alternatives |
-| `docs/REVISIONS.md` | Every request and what changed as a result |
+| `docs/PLAN.md` | Index of the full specification (source of truth); the sections are in `docs/plan/` |
+| `docs/DECISIONS.md` | Recent decisions, with their reason and rejected alternatives (older ones are in `docs/archive/`) |
+| `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md` | Open gaps and limits; what is still to verify on the real services |
+| `docs/archive/` | History: old decisions, old status text, every revision request |
 | `docs/FOR-OTHER-APPS.md` | Data-exchange spec and local API for the companion apps |
 | `docs/mockup/` | Dashboard design: nine screens plus `MOCKUP.md` |
 | `docs/DESIGN.md` | The design system the dashboard follows (colours, type, spacing, components) |

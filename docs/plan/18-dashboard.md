@@ -1,0 +1,51 @@
+## Dashboard
+
+- **Look (decisions #115 and #116):** every tab follows `docs/DESIGN.md` (tokens, type, shape, components), enforced by `tests/test_design.py`; the mockup canvas has a **Style guide** screen. Each tab opens with a page title and intro outside the cards (Overview opens with the Flickr library card). Not built yet, planned later as a feature because they need new data: Overview's *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows.
+- **Overview:**
+  - Status: Setup not finished / Reading library / Running / Paused (with reason) / Waiting for drive / Waiting for shared folder / Waiting for API allowance
+  - Totals and current file progress and speed
+  - **Estimated time to finish** card (see *Upload statistics and time estimate*)
+  - **Folders** summary line: counts of watched and upload-once folders, anything offline, uploading or waiting for Review, with a link to the Folders tab
+  - **Computers** card:
+    - For each computer: name, status, last seen, uploads, estimated finish, FlickrSync version (flagged when it differs)
+    - API calls used against its current allowance, including its share of idle computers' spare
+    - Shared-folder status and claims settling
+    - Up to four computers show as cards; more switch to a compact table. Inactive computers are collapsed.
+  - Catalog sync progress
+  - Recent uploads linking to Flickr
+- **Folders:** known drives from your other computers (when any are suggested), an Add-a-folder bar (press **Browse…** for the system's folder window, which shows the chosen path as plain text, then **Watch** or **Upload once**; with Upload once an optional **Tags for this folder's uploads** box appears under the Browse note and **Add folder** moves below it; with Watch the box is hidden and Add folder stays beside the choice), and two sections:
+  - **Watched:** each folder with its Online / Scanning / Offline badge, file counts, last scan, and Remove.
+  - **Upload once:** each folder with its status (Scanning, Uploading with a progress bar, Waiting for Review with an Open Review link, Completed with the date). It also shows the last rescan's date and result, the folder's tags with **Edit tags** (a text box with Save tags and Cancel; the change applies to files uploaded from then on, and files already uploaded keep their tags), **Rescan for new files** (disabled while the drive is unplugged), and Remove.
+- **Review:** local file (JPEG thumbnail, including for HEIC) next to the candidate Flickr thumbnails. Actions: "Same, skip" and "Upload anyway", one at a time or in bulk (decisions #107 and #108).
+  - **Previews.** The local preview is made in memory when shown (Pillow when installed; without it a small (up to 4 MB) JPEG, PNG or GIF is sent as it is; a video shows a placeholder), at most 50 kept, never saved. The Flickr preview is the photo's `_q` picture from Flickr's image server, built from the **secret** the catalog now keeps for every photo (`catalog.db` format 2, snapshot minor 6, spec v1.7). The dashboard's content-security policy allows `https://live.staticflickr.com` for images and nothing else outside. A photo whose secret isn't known yet, or that Flickr won't show to a browser that isn't signed in (a private photo), shows "No preview yet" or "No preview" and an **Open on Flickr** link.
+  - **Upgrading.** The first start after the upgrade adds the column and asks for one full re-read of the library (the normal weekly re-read, brought forward: about 450 API calls once, claimed by one computer, which then writes a snapshot the others import). Until it finishes, previews of Flickr photos show "No preview yet".
+  - **Deciding.** Each choice is recorded in the shared decisions (so every computer applies it) and then applied here. If the file has no fingerprint yet (files on external drives aren't fingerprinted in the background) it is read now. If the shared folder can't be written the choice is refused, not half-made. **Mark all as already on Flickr** only takes files with exactly one live candidate; files with several or a deleted candidate are left for the user. Bulk actions stop after 500 files or 20 seconds and say how many are left. Only one decision is made at a time on a computer, and a file settled in the meantime is not announced to the others (decision #109). Without Pillow a plain JPEG, PNG or GIF up to 4 MB is sent as it is.
+- **Skipped:** the skip log, with filter, search and CSV download.
+- **Problems & Activity:** errors with Retry, plus an event log.
+- **Backups:**
+  - Backup status, interval, Google Drive copy, space used, list with Restore…, Back up now, Open backups folder.
+  - The size of `state.db` and `catalog.db` by table, with their free space.
+  - **Google Drive space:** account storage used/free with FlickrSync's share, FlickrSync's use per subfolder, weekly growth, the space level (OK / Getting low / Almost full / Full) with what each means, **Check now** and **Manage Google storage**.
+  - A **Recovery** card: last start-up check, any automatic recoveries, and how to restore a rebuilt computer.
+- **Settings:**
+  - Flickr account: who's connected (upload-only access) and Disconnect. The API key and connecting are handled on the Setup tab (steps 4 and 5), which Settings links to; Settings doesn't show the key or secret
+  - Privacy, scan interval, external-drive rescan interval, speed cap, "Uploads at the same time" (Automatic up to 4, or 1–4) with the current level and photos per hour
+  - This computer's name, **Google Drive location** (with the FlickrSync subfolders it uses), claim wait, Forget computer
+  - **Version** (e.g. "Version 1.3.0 (a1b2c3d)"), with a note when another computer runs a different version
+  - **Restart or quit** (decision #125), a card at the top of the right-hand column, above *Safety guarantees* (built): **Restart** (no question; the page reloads by itself when the app is back) and **Quit** (asks first: uploads and scans stop, the page stops working, how to start again) use the app's own orderly close (the same one a memory restart and a restore use: uploads in flight finish or are retried, files are closed), never a kill. Each is a POST (`/api/restart`, `/api/quit`) with the usual custom-header and Host checks; a paired app cannot call them (the local API can only ask, never act). After Quit the page shows "FlickrSync has stopped" and how to start it again.) Each is a POST (`/api/restart`, `/api/quit`) with the usual custom-header and Host checks, and a paired app cannot call them (the local API can only ask, never act; this is the dashboard's own API). After Quit the page shows "FlickrSync has stopped" and how to start it again.
+  - **Shared automatically with your other computers:** a table of everything shared, why, and when this computer last updated it, plus a pointer to import (Setup step 7)
+  - **Prepare a new computer:** the one-time package's status (ready, expiry, or last imported and deleted), location, contents, **Create a new package** and **Delete package**
+  - A **Shared** or **This computer** tag next to every setting
+  - **Your other photo apps:** each app found (Google Drive or this computer), what FlickrSync used from it (deletions, edits, moves, local deletions, fingerprints reused, drive it's busy with) and when last checked, with links to its dashboard
+  - A link to the Backups tab
+  - **Startup:** shows the detected system with an on/off switch worded for it ("sign in to Windows", "log in to this Mac", "start automatically"), where the start-at-login entry is installed and where the data folder is, and a line saying it starts at your next sign-in (FlickrSync is already running, so turning it on opens no second copy). It shows **Out of date** with a **Fix** button when the entry points at a folder that moved. On Linux it also offers a choice between starting with the desktop session and running as a background service. macOS shows a hint about allowing drive and Pictures access
+- **Setup:** the ten-step checklist above, with a progress count in the tab label (e.g. "7/10").
+- **Tab order:** Overview · Folders · Review (count) · Skipped · Backups · Settings · Setup (progress).
+- **Lean updates:**
+  - **Polling:** every 3 seconds while the tab is visible, every 30 seconds when it's hidden, and not at all when it's closed.
+  - **Only changes are sent.** The status call sends only the parts that changed since the browser's last version number. Lists (recent uploads, problems, activity) refresh every 15 seconds.
+  - **Running totals.** Totals are kept as counters, updated by database triggers in the same transaction as each file's status change (whatever code made it), so the dashboard never recounts 150k rows. **Each folder has its own counters** too (checked, uploaded, already on Flickr, skipped, in Review, problems), which drive the Folders tab's progress bars and the move to **Completed** without any counting query. All counters are rebuilt from scratch nightly to stay exact.
+- **Folders** also lists **Requested by other apps**: each request with its app, files, progress and **Cancel the rest**.
+- **Settings › Your other photo apps** also shows pairing requests (**Allow** / **Check only** / **Deny**) and paired apps with their permissions and **Revoke**.
+- **Security:** the dashboard listens on 127.0.0.1 only, checks the Host header, and requires a custom header on every POST, which blocks other websites and DNS rebinding. Details as built (9a, decision #101): the header is `X-FlickrSync-Dashboard`; any `Origin` must be the dashboard's own; POST bodies are JSON and at most 1 MB; at most 8 requests are handled at once (a ninth gets a 503), and every answer closes its connection so no idle socket holds a slot; a failing route answers 500 with no details; the page's content-security policy allows only its own inline script and style.
+

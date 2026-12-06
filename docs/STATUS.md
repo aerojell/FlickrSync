@@ -1,141 +1,39 @@
 # Status
 
-**As of 4 Dec 2026.** Build steps 0 to 8 are done and committed; **step 9 is under way: 9a (server core) and 9b (Overview, Folders, Skipped; decisions #102, #103) are committed and pushed, and 9b was checked by hand in a browser on 27 Nov.** **9c-1 (Review) is done, and 9c-2 (Backups) is done and reviewed, and 9c-3 (Settings) and 9c-4 (tags for Upload once folders) are done: built, reviewed and fixed on 2 Dec (decision #126), and you approved how they look.** **The design system is approved and built (1 Dec, decision #116):** every tab now has the mockup's look and `tests/test_design.py` keeps it that way. **9d (Setup) is under way: 9d-1 and 9d-2 are done, reviewed and committed; 9d-3 is built and committed, awaiting its code review.** Setup step 11, **Start upload now** (decision #143), is built and committed, and an Overview error after the first library read is fixed (R229). 9d-4, 9e, 9f and step 10 are not started.
+**As of 5 Dec 2026.** Build steps 0 to 8 are done. **Step 9 (the dashboard) is under way:** 9a, 9b, 9c-1 to 9c-4 and 9d-1, 9d-2 are done, code reviewed and committed. **9d-3** (Setup: the Flickr key, connecting, the library read; decisions #138 to #142) and Setup step 11, **Start upload now** (decision #143), are built and committed but not yet code reviewed. 9d-4, 9e, 9f and step 10 are not started.
 
-**Where we stand (4 Dec):**
-- **9d-1 is done, reviewed and committed** (decisions #127 to #131): the Setup tab with its path chips, progress, steps 1, 2, 6, 8, 9 and 10, side panels and tab badge.
-- **9d-2 is done, reviewed and committed** (decisions #132 to #137, R206 to R215): step 3 Google Drive. **Browse**, **Create folders**, the offline tick box, **Test access** with its "Offline settings" and other results, the automatic path switch and Linux wording. Fixed after your first tries: refusals now show in the step's card, ticking the box no longer hangs the page, the offline message says to tick the box, and **Create folders** sits left of **Test access**. You confirmed it works; code reviewed and fixed (decision #137). Tested with fakes, a temporary folder and your test Drive folder on `H:`.
-- **9d-3 is built and committed, not yet code reviewed** (decisions #138 to #142): the Flickr key, connecting, and the library read's progress. Tested with a faked Flickr only.
-- **Not built yet:** package import, restore from a backup, the "seen by another computer" check and Known drives (9d-4). Until then that check says "Not checked yet" as a warning.
-- **Linux** (decision #130): the sync-folder wording is built; `--add-folder` and `--drive-location` for Linux with no desktop come after 9d, before 9e.
-- **Tests:** 1,479 quick tests pass (Windows, Python 3.14.10; 3 skipped). Nothing has been run on Linux or macOS.
-- **After a code change,** restart FlickrSync (**Settings → Restart**), or use `Stop FlickrSync.cmd` and start it again: a second launch only reopens the running copy's dashboard.
+## Current step
 
-**Step 9c-1 (Review) is done and committed** (decisions #107 to #109, R172 to R177): the Review tab, each photo's secret stored (`catalog.db` format 2, snapshot minor 6, spec v1.7; the first start after the upgrade asks for one full re-read, about 450 API calls once), the code review's six fixes, and the Review layout the user approved on demo data (the real data folder has no files in Review yet). Still to check on the real service: whether `people.getPhotos` returns `secret`, and whether Flickr shows a preview of a private photo to a browser that isn't signed in.
+**9d (Setup tab).** Done: 9d-1 (path chips, progress, steps 1, 2, 6, 8, 9, 10, side panels, tab badge), 9d-2 (step 3, Google Drive), 9d-3 (steps 4, 5, 7) and step 11. The plan for step 9 is in `docs/plan/22-build-order.md` (*Build order*); the reasons are in decisions #100 and #127.
 
-**Step 9c-3 (Settings) is done, reviewed (2 Dec, decision #126) and approved by you for its look (30 Nov; decision #111, R183):** `flickrsync/settingstab.py`, routes `/api/settings*`, and the Settings tab with one **Save settings** button in a card at the bottom of the page (every value is checked first; an **Unsaved changes** pill shows beside the page title while there are edits, decision #117), an in-page **Disconnect**, the Google Drive location with Browse (confirmed in the page, then `rewire()`), **Startup** with **Fix**, the one-time package buttons and the read-only other-apps table. The pairing card is 9e. Differences from the mockup are in `MOCKUP.md`. **Not yet checked: the page with a real Flickr login and Google Drive folder.**
+## Waiting on you
 
-**Step 9c-2 (Backups) is done, reviewed and fixed (30 Nov; decision #110, R178 to R182):** `flickrsync/backuptab.py`, routes `/api/backups*`, and the Backups tab: schedule (saved at once), list with **Restore…** (asks in the page; FlickrSync then closes and the next start restores before opening the databases), **Back up now**, **Open backups folder**, database sizes "about" by table, the weekly Google Drive copy switch, the Drive-space card with **Check now**, and the Recovery card. After the first look the card was redone for quick scanning (R179 to R181: three tiles, a **Storage on this computer** table with size, budget and a bar per row, folded explanations, equal-size Drive buttons). Three differences from the original mockup, now in the mockup too: the Drive copy is **weekly** (the mockup said daily), table sizes are marked **about** (no `dbstat` in Python's SQLite), and the "tidied" time is dropped. **1,350 quick tests passed then; 1,432 pass now.** The code review's seven findings are fixed (R182: sampled sizes, a restore runs only after its own restart, any restore error becomes a note, background space check). The 9c plan is in `PLAN.md` → *Build order* (decision #107); 9c-3 (Settings) and 9c-4 (folder tags) follow below.
+- **Try 9d-3 and step 11 in the app** (restart FlickrSync first): steps 4, 5 and 7 with the paid-account note and **Forget library list** (#141), and **Start upload now** (#143). Uploads now wait for every required Setup step (#142). It uses your real account (login and library listing only). Check that the account ID link in step 5 opens your photos. Step 11 has not been looked at in a browser yet.
+- **Local branches** `backup/before-reword-20261202` and `backup/before-combine-20261202` can be deleted once you are happy with the rewritten history. Any other clone needs `git fetch` and `git reset --hard origin/main` (save local work first).
+- **Real-service checks** are postponed until just before step 10 (decisions #95 and #100). The list is in `docs/REAL-SERVICE-CHECKS.md`; the Flickr code 9 question in `docs/KNOWN-ISSUES.md` is part of it.
 
 ## Next
 
-1. **8e and the 8d review fixes are done and committed** (25 Nov, `a4c7ab4`): `tests/test_e2e.py` and the six fixes of decision #97 in `services.py` and `jobs.py` (tests in `tests/test_jobs_hooks.py`). `tests/test_e2e.py`: Real engine threads and a clock 600 times faster, with the fake Flickr: start, scan, match, claim, upload, shut down in `__main__`'s order, start again, nothing uploaded twice and a new photo still uploads; a copy of an uploaded file is a local copy; a paused computer uploads nothing and then resumes; the heartbeat and snapshot reach the shared folder.
-2. **The real-service check pass** (list below; work so far is from decisions #98 and #99, committed 26 Nov as `0090f63`. Next: the read-only `drive` run on the real G: Drive, the `versions` observations, then Flickr groups 2 and 3), then the Step 9 plan for your approval.
-3. **Decision checkpoint before step 9 (answered 25 Nov, decision #95):** (a) code 9 stays a Problem until checked on the real service; (b) the real-service check pass comes before step 9, starting with how Google Drive marks online-only files; (c) a real Python 3.10 run before step 10, macOS and Linux after the Windows release. The original three questions were: (a) Flickr's code 9, *duplicate detected*: keep it a Problem or treat it as "already on Flickr" (needs one read-only check of the real service); (b) when to do the real-service check pass (the list below), and which of its items could change step 9; (c) a real Python 3.10 run, and a real macOS or Linux run, and when.
-4. **Step 9 (plan saved 26 Nov, decision #100; 9a and 9b built, 9b review fixes in decision #103, 9c plan approved in decision #107, 9c-1 Review done, 9c-2 Backups done and reviewed, 9c-3 Settings and 9c-4 folder tags done and reviewed, 9d-1 done, 9d-2 built, decisions #127 to #136):** server, dashboard and local API in six parts (9a server core, 9b Overview, Skipped and Folders, 9c Review, Backups and Settings, 9d Setup, 9e the local API, 9f the final check), a review stop after each; see `PLAN.md` → *Build order*. **The real-service checks are postponed until just before step 10** (decision #100); item 2 above stays open. **Step 10** README, version, migrations.
+1. A code review of 9d-3 and step 11, in a fresh session.
+2. **9d-4, adding another computer:** package import, restore from a backup, the "seen by another computer" check and Known drives. Until then that check says "Not checked yet" as a warning.
+3. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130), after 9d and before 9e.
+4. **9e,** the local API for the other apps (the rules are in `docs/plan/05-other-photo-apps.md`); **9f,** the final screen-by-screen check against the mockup.
+5. The real-service checks, then **step 10:** rewrite `README.md` for `git clone` / `git pull` (it still describes the handoff kit), the version, and the migrations. Run the slow tests before the release.
 
-8d-1 (`services.py`, the object graph and the `Services` methods) is committed as `2bc0856`. Each part ends with a review stop. Plan: `PLAN.md` → *Build order*; reasons: decision #83.
+## Tests
 
-## Outstanding issues
+- **1,479 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Run them with `python -m unittest discover -s tests` from the repository folder (about 3 minutes). The documents are checked too (`tools/check_docs.py`).
+- **Slow tests** (soak, footprint, full-scale timing) with `FLICKRSYNC_SLOW_TESTS=1`: all passed on 25 Nov. Run them again after step 9, before a release.
+- Never run on a real Python 3.10, Linux or macOS. See `docs/KNOWN-ISSUES.md`.
 
-### Waiting on you
-- **9d-3 is committed; try it** (restart FlickrSync first): steps 4, 5 and 7, with the paid-account note and **Forget library list** (#141). Uploads now wait for every required Setup step (#142). It uses your real account (login and library listing only). Check that the account ID link in step 5 opens your photos. Then a code review before 9d-4.
-- **After the history rewrite (2 Dec, R217, R218):** local branches `backup/before-reword-20261202` and `backup/before-combine-20261202` can be deleted once you are happy; any other clone needs `git fetch` and `git reset --hard origin/main` (save local work first).
-- **Design system, done (1 Dec; decisions #115 and #116, R187, R188):** you approved Overview, Skipped, Review, Backups, Settings and `DESIGN.md`. They are built into `flickrsync/dashboard.html` (with the Skipped chip bug fixed) and checked by `tests/test_design.py` (21 tests). The mockup canvas has a **Style guide** screen and a redrawn Review; `CLAUDE.md` has the rule. Your changes while approving are in: Review as one card per file with plain green-tick buttons, Settings with pull-down menus and a full-width Save card, the Setup mockup's Drive buttons aligned to the top. **You looked at the restyled tabs in the real app and approved them (2 Dec);** the button shadow ("soft lift", decision #113) stays as it is, and the wording under the Folders Browse button stays. **Deferred, to plan as a feature after step 9 (you agreed):** the Overview's *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows; they need new data.
-- **Design checks, 1 Dec (decisions #118 to #121, R191 to R194):** every button has the space `DESIGN.md` asks for; padding is on the spacing scale (the mockup too); a disabled button is its normal look at half strength; the Skipped table has one File column and its Previous / Next show only with more than one page; the busy demo shows every screen state, and with it a real bug was found and fixed (the Folders list went blank while an Upload-once folder was uploading). `tests/test_design.py` (21 tests) enforces gaps, margins, padding, button spacing and shadowed helpers. **Restart and Quit (2 Dec; decision #125, R199):** `Stop FlickrSync.cmd` is done (ends a running FlickrSync from outside), and Settings has a **Restart or quit** card at the top of the right-hand column, above Safety guarantees. Restart reloads the page by itself when the app is back; Quit asks first, then shows "FlickrSync has stopped". **Fonts (2 Dec; decision #123, R197):** the app now bundles Inter, Space Grotesk and JetBrains Mono (`flickrsync/fonts/`, 310 KB; Latin, Cyrillic, Greek and Vietnamese, Asian scripts left for the next version, decision #124) and serves them itself; before this it drew Segoe UI and Consolas, because the fonts were only used if installed. **Still unchecked:** the Backups space warnings (they need a connected Google Drive) and Setup's 9d-4 parts (not built).
-- **Code review of 9c-3 and 9c-4 (2 Dec; decision #126, R200):** four findings; three fixed with tests (a list inside a tag list crashed `valid_tags`; turning start at login off when the uninstall fails no longer claims it is off; a tag edit is stamped after the tags it replaces, so a computer with a fast clock cannot pin its tags). The fourth, the dropped global tags setting, you confirmed can stay dropped. 1,432 quick tests.
-- **Start upload now (decision #143) is built and committed; try it** (restart FlickrSync first): Setup step 11. If this computer has already uploaded something, the step shows Done. Not yet looked at in a browser.
-- **Next:** the 9d-3 code review (with #143), then 9d-4 (adding another computer), each with a review.
-- **To look at any tab with lots of data (the busy demo):** from the FlickrSync folder run `python docs/mockup/drafts/run_busy_demo.py`. It builds fake data in a temporary folder the first time, starts FlickrSync on it, and opens the dashboard in your browser (it prints the address; it is http://localhost:8766/ while your real FlickrSync is running, 8765 if not). Press Ctrl+C in that window to stop it; `--reset` rebuilds the data. It is not connected to Flickr, uploads nothing and never touches your real data folder. For an empty demo instead, run `python run.py --no-browser` with `FLICKRSYNC_DATA` pointing at an empty throwaway folder.
+## Working notes
 
-### Known gaps in finished work
-- **IPTC keywords (decision #89):** keywords that are a `People|` branch or match a person's name in the XMP are blanked. Still not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
-- **Flickr code 9, *duplicate detected* (decision #88, #95):** it is a Problem for now. It carries the existing item's ID, so it may be better treated as "already on Flickr"; that needs one read-only check on the real service, which is part of the real-service check pass before step 9.
+- **After a code change,** restart FlickrSync (**Settings → Restart**), or use `Stop FlickrSync.cmd` and start it again: a second launch only reopens the running copy's dashboard.
+- **To look at any tab with lots of data,** run `python docs/mockup/drafts/run_busy_demo.py` (fake data in a temporary folder, not connected to Flickr, never touches your real data). It prints the address: http://localhost:8766/ while your real FlickrSync is running, 8765 if not. Ctrl+C stops it; `--reset` rebuilds the data.
+- **Deferred design work,** to plan as a feature after step 9: the Overview's *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows (decision #116).
 
-### Wired in step 8 (end-to-end tested in 8e)
-Everything built in steps 1 to 7 is now called by `services.py` and `jobs.py` (decisions #93 to #95): start-up and shutdown order, the engine's 23 jobs, the upload step, the pause reasons (login, Drive folder, shared folder, newer major format, recovery, full Drive, unreachable shared folder, cloned computer ID), the other apps' exchange rule, the HEIC 1 GB rule, the shared drive lists, fingerprint reuse, and the re-launch after `Engine.restart_ready` (8c). The pieces are tested through the real services with a fake Flickr, and `tests/test_e2e.py` runs the whole app (start, upload, shut down, restart, no re-upload).
-- **Run options [8c, built]:** `--restore`, `--backup-now`, `--footprint`, `--install-heic`, `--install-autostart`, `--import` and `--new-computer-package` all work now.
-- **Not done on purpose, for step 9:** adding a folder from another computer's drive suggestion (`drives.prefill`), the server's calls into `RealServices` (`rewire()`, `note_newer_format()`, `setup_echo`, `estimate`, `findings`, a rescan-now call), and publishing `dashboard_url`.
-- **Dashboard [9]:**
-  - The Backups tab (Drive card, options, Restore), "Restore this computer from a backup" on Setup, and the recovery banner.
-  - The Overview estimate card.
-  - Setup endpoints (Install for me must ignore any request body).
-  - The local API server, which must follow the batch D answers in `PLAN.md` step 9: only the lookup handler holds the `LookupCache`, cache hits cost no rate budget, a per-app per-call `RateLimiter` in front of every endpoint, an ended change-feed call answers 200 with the cursor it was sent.
-- **Docs [10]:** `README.md` still describes the handoff kit; rewrite for git clone / git pull.
+## Where things are
 
-### Verify against the real services (read-only; never modify the Flickr account)
-**How (decision #98):** on a test Flickr account, a test Google Drive and a separate test data folder, with `tools/realcheck.py`. **Group 1 is built** (no Flickr account): `drive --location <test Drive> --init`, then `drive` again (process names, volume label and file system, free space, online-only attributes), `versions --step 1/2/--cleanup` (does Drive re-upload a changed file whole, how versions count toward storage), `fs --folder <folder on an NTFS or exFAT drive>` (folder times, same-second changes, files in use) and `wheels` (Pillow and pillow-heif). Each saves `realcheck-<command>.txt`; paste the output back. Group 2 (read-only Flickr) and group 3 (uploads to the test account, guarded by its account ID) come next. Run so far: `drive`, `fs` (E:, NTFS), `wheels` (Pillow 13.0.0 and pillow-heif 1.9.0 install for Python 3.14) and `readtime`; `versions` still needs its observations.
-Marked ✱ are new from step 8a.
-- **Done 26 Nov (decision #99): Drive for desktop on Windows marks online-only files with no attribute and no timing difference**, so `shared` offline is confirmed by a tick box; Drive's Windows volume label is the account's address followed by ` - Google Drive` (cut at 32 characters), and Setup now finds it. **Still to check:** the macOS dataless flag, and whether Drive keeps replaced versions for 30 days and counts them toward storage (the `versions` check; observations not yet given).
-- **Open (Drive space):** on the test Drive Windows reported 4.79 GB used for an account with 0.14 GB; the total (15 GB) matched. The Drive-space levels read the volume's figures, so run `python tools/realcheck.py drive --location "G:\My Drive"` on the real Drive (read-only) and compare with Google account → Storage before deciding whether to change them.
-- ✱ Start at login on real systems: sign out and in on Windows (the `.vbs` was run for real here, but not from the Startup folder), and on macOS and Linux (only the file texts are tested). Check the Task Manager › Startup apps entry on Windows, that a LaunchAgent with `RunAtLoad` starts at the next login, and that the systemd user service works with and without `loginctl enable-linger`.
-- ✱ The Drive process name (`GoogleDriveFS.exe`, `Google Drive`) and the volume label ("Google Drive") used to find the drive.
-- ✱ `python -m venv` and `pillow-heif` wheels for this Python, and `winget install Python.Python.3.14`.
-- Whether a quick rescan can miss a file added within the same second as the previous scan of its folder (folder times compare whole seconds; the scanner skips files changed in the last few seconds, which may already cover it). Check on a real NTFS and an exFAT drive.
-- **Review previews (decision #108):** whether `people.getPhotos` really returns each photo's `secret` (the first full re-read after the upgrade will show it), and whether Flickr shows a `_q` preview of a **private** photo to a browser that isn't signed in.
-- `url_o` HEAD sizes equal the original's size; how deep `people.getPhotos` pages before a cap; how quickly a new upload appears in the listing and in machine-tag searches; whether a deleted item leaves the listing at once (tombstones rely on it).
-- Flickr honours `Accept-Encoding: gzip`; how much 2, 3 and 4 parallel uploads help and whether Flickr pushes back (429) at 3 or 4.
-- Whether Google Drive for desktop re-uploads a changed file whole, how long it keeps replaced and deleted versions (30 days?) and whether they count toward storage (decision #77).
-- Folder modification times on the user's NTFS/exFAT drives; the free and total space reported for the Drive volume against the account's storage.
-- Which XMP fields common tools use for people (Lightroom, digiKam, Windows Photos, Picasa, Apple Photos) and that Flickr shows nothing after stripping; which video originals Flickr keeps and how it reports video date taken.
-- That a file being uploaded can't be moved or deleted on Windows, and how macOS and Linux behave.
-- The "your apps" page shows the key and secret to its owner.
-
-### Environment and test gaps
-- **Node.js 26.13.1 is installed** (26 Nov, `winget install OpenJS.NodeJS.LTS`); it is at `C:\Program Files
-odejs
-ode.exe` and may not be on PATH in an old terminal. Use it to syntax-check the dashboard's script (`node --check` on the text between `<script>` and `</script>`; passed for 9b). It is not a browser: it can't show whether the page renders. Nothing in the app needs Node.
-- **`dashboard.html` was checked by hand in a browser on 27 Nov** (9b: Overview, Folders, Skipped all worked). The 26 tests in `tests/test_views.py` cover the data and routes over real HTTP, not the page's JavaScript.
-- **Never run on a real Python 3.10** (only 3.14.10). Source scans check the syntax and the standard-library names, but a real 3.10 run is still worth doing once.
-- **Linux and macOS code is only tested with made-up system output.** WSL Debian here has no Python.
-- **Slow tests** (soak, footprint, full-scale estimate timing; `FLICKRSYNC_SLOW_TESTS=1`): all 1,201 passed on 25 Nov (692 s) after step 8e, with the engine fully wired (run them again after the review fixes of decision #97, before a release). The footprint test reached 328.9 MB locally after 70 simulated days (limit 600) and 78.1 MB per computer in Google Drive (limit 250). Run them again after step 9, before a release.
-- The 3 skipped tests here are the POSIX symlink test(s) and the slow timing test.
-
-### Known limits (by design, for awareness)
-- A damaged or unreadable JPEG, PNG or TIFF becomes a Problem instead of uploading, because the app can't tell whether it holds people data.
-- A drive file that is unplugged when recovery finishes is scanned in full when it returns; the matcher covers files the ledger replay couldn't see.
-- Google Drive's `G:` reports FAT32, so a watched folder inside it would always get full rescans.
-- The Windows Drive-root search asks each drive letter D to Z for its label, which can wake a sleeping external drive. It runs only while the Setup tab asks for it.
-
-## Build progress (details: `DECISIONS.md` by number, `REVISIONS.md` by date)
-
-| Step | What | Commit | Decision |
-|---|---|---|---|
-| 0a to 0d | Layout, `spec/v1`, `cedarwoodcommon`, `flickrcommon`, contract tests, safety and source scans | `d4693f2` `64954d1` `19b9458` `f3cff23` | |
-| 1a to 1d | Config, databases (`state.db`, `catalog.db`), running totals and housekeeping, scanner | `1c38255` `c9941d8` `e9c6f1a` `d8868f5` `88e7b19` `120ab92` | #54, #56 |
-| 2 | Flickr client layer and allowlist | `c2e5f05` | |
-| 3a to 3c | Catalog, HEIC converter, matcher | `e111cbe` `4edc7f8` `a8fb93e` `a305c32` | #60 to #62 |
-| 4a to 4e | Budget, heartbeats, claims, other apps, decisions, snapshots, drives, new-computer package, n-computer simulation | `7165fb7` `bd1b420` `cc6bf6f` `4527fd3` `ddc71a3` | #63 to #68 |
-| 5a to 5e | People-tag removal, upload pipeline and crash recovery, parallel uploads and statistics, engine threads, memory watch and soak test | `3f6f561` `b6b67ac` `85e22b0` `4135800` `1dd32f1` `ac0a737` | #69 to #74, #78 |
-| Reviews | Code review of 23 Nov (10 findings, all fixed; finding 9 in #88) | `786359a` `2752e7d` | #75, #76, #88 |
-| Efficiency A to D | Read gates, `peer_claims`, batched ledger, weekly Drive cadences, `heavy_ok`, local API limiters | `a5f2e90` `e3800f4` `84bc533` `2eeccde` | #77 |
-| 6a to 6c | Local backups, start-up recovery, weekly Drive copy, Drive space, footprint report | `1af3594` `b6f45bf` `d85b158` | #79 to #81 |
-| 7 | Activity clock and time-to-finish estimate | `4703d32` | #82 |
-| Review 24 Nov | Nine findings: PNG/TIFF people tags, recovery, ledger lock, backups, engine hold; parallelism now probes up from 2 | `3950522` `6116070` | #84, #85 |
-| 8 plan | Step 8 in five parts | `3950522` | #83 |
-| **8a** | `setupcheck.py`, `shared.SetupEcho`, `Matcher.dry_run` | `55edb09` | #86 |
-| **8b** | `autostart.py`: Windows `.vbs`, macOS LaunchAgent, Linux desktop entry and systemd user service; takes effect at the next login; out-of-date detection and fix | `179c03e` | #90 |
-| **8c** | `run.py`, `__main__.py`, `instance.py`, the three start-up files; single instance, start-up and shutdown order, every flag | `2acf623` | #91, #92 |
-| **8d-1** | `services.py`: the object graph, `rewire()`, pauses for a missing login, Drive folder or shared folder, the `Services` methods | `2bc0856` | #93 |
-| **8d-2** | `jobs.py`: every engine job by group, the upload step, `Engine.sleep` | `7865fe7` | #94 |
-| **8d-3** | pause reasons in one place, the recovery job, the other apps' exchange rule, HEIC memory rule, shared drive lists, fingerprint reuse | `7865fe7` | #95 |
-| **8e** | `tests/test_e2e.py`: the whole app with the fake Flickr; the slow tests run (1,201 pass) | `a4c7ab4` | #96, #97 |
-
-State of the data formats: `state.db` format 6 (decision #112), `catalog.db` per `snapshot.sql`, spec v1.6.
-
-## Spec changes during the build
-- **v1.4 (21 Nov 2026):** `forget_computer` decision lines name the hidden computer in a `forget` field; pairing polls can answer `denied` and `expired` (decision #50).
-- **v1.5 (21 Nov 2026):** a lookup can answer `skipped` with reason `possible_match` and the candidates in `flickr_ids` (decision #56).
-- **v1.6:** the local API's limits (decision #77).
-- The spec's example times (for example `1763740800`) are in November **2025**; harmless. The sample month files are named `2025-11`.
-- Heartbeats carry three extra FlickrSync fields for the Setup echo (`setup_token`, `setup_token_t`, `seen_tokens`). The contract allows extras, so the spec is unchanged.
-
-## Found on the real machine
-- Google Drive for desktop's `G:` reports **FAT32** (volume ID `1983-1116`, label "Google Drive").
-- `pillow` 13.0 and `pillow-heif` 1.8.1 are installed here, so the HEIC tests run for real.
-- Python 3.14.10 came from winget for the current user; open a new terminal so it's on PATH, or use `%LOCALAPPDATA%\Programs\Python\Python314\python.exe`.
-
-## The user's setup
-- Two computers today, both native Windows, each with Google Drive for desktop on the same Google account.
-- One `FlickrSync` folder, created by the app in a location the user chooses: `shared` available offline; `backups`, `export` and `drive-index` online-only.
-- A Flickr library of more than 1 TB, originally uploaded through Flickr's web uploader and Uploadr. External drives that get plugged in and out.
-
-## Defaults the user accepted without discussing
-Plain Python install (no .exe), Python 3.10+; uploads at the same time: Automatic (up to 4); new uploads private; oldest first; claim wait 10 minutes; 2 GB backup cap.
-
-## Running the tests
-- Quick: `python -m unittest discover -s tests` from the repository folder (about 3 minutes).
-- Slow (soak, footprint, full-scale timing): set `FLICKRSYNC_SLOW_TESTS=1`. Run them before a release and after changes to the engine, storage or sharing.
-- The code avoids anything newer than Python 3.10 (a test checks this).
-
-Some draft code written early in the first session was discarded; the build started again from the plan.
+- Specification: `docs/PLAN.md` (index) and `docs/plan/`. Decisions: `docs/DECISIONS.md` (100 onwards; 1 to 99 are archived). Open problems: `docs/KNOWN-ISSUES.md`. Real-service checks: `docs/REAL-SERVICE-CHECKS.md`.
+- History (the old status text with its build table and spec changes, and every revision request): `docs/archive/`.
+- The user's setup: two Windows computers with Google Drive for desktop on one account, a Flickr library of more than 1 TB, and external drives that come and go. Defaults accepted: Python 3.10+ with no installer, automatic parallel uploads (up to 4), new uploads private, oldest first, claim wait 10 minutes, 2 GB backup cap.

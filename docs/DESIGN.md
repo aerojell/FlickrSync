@@ -115,6 +115,6 @@ Every light token has a dark partner defined in the same block (`--bg #14181F`, 
 1. Draw the change in the mockup (and in the **Style guide** screen if it is a new component or token).
 2. Update this file.
 3. Build it in the app using the tokens and components above.
-4. Update `MOCKUP.md`, `DECISIONS.md` (with the date and reason), `STATUS.md` and `REVISIONS.md`.
+4. Update `MOCKUP.md`, `DECISIONS.md` (with the date and reason), and `STATUS.md`.
 
 The app must never contain a one-off colour, size, radius or shadow. If something does not fit a listed component, raise it as a design question first.
