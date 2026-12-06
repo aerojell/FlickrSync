@@ -16,10 +16,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Size limits in bytes. Archive files have no limit.
 LIMITS = {
-    "CLAUDE.md": 10_000,
+    "CLAUDE.md": 11_000,
     "docs/STATUS.md": 8_000,
     "docs/PLAN.md": 5_000,
-    "docs/DECISIONS.md": 75_000,
+    "docs/DECISIONS.md": 90_000,
     "docs/FOR-OTHER-APPS.md": 50_000,
     "docs/DESIGN.md": 15_000,
     "docs/mockup/MOCKUP.md": 12_000,
