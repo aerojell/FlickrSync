@@ -17,6 +17,9 @@ jobs:
     name: ${{ matrix.os }}, Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -30,4 +33,12 @@ jobs:
       - name: Document check
         run: python tools/check_docs.py
       - name: Quick tests
-        run: python -m unittest discover -s tests
+        id: tests
+        continue-on-error: true
+        run: python -m unittest discover -s tests > test-output.txt 2>&1
+      - name: List failures
+        if: always()
+        run: python tools/ci_annotate.py test-output.txt
+      - name: Fail if the tests failed
+        if: steps.tests.outcome == 'failure'
+        run: exit 1
