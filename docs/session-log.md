@@ -2,3 +2,4 @@
 
 One line per session, added by `/wrapup`: date | model | what we worked on | tokens and cost | time spent. When the file nears its 20 KB limit, move the oldest lines to `docs/archive/`.
 
+2026-12-05 to 2026-12-06 | Sonnet 5.5 (Haiku 5.5 for a little) | Build-process task: documents split and archived, CI on three systems, Python 3.10 package bug and Windows-only tests fixed, Stage 3 proposals and plan, `/wrapup` skill | est. $8.06 (Sonnet $8.01, Haiku $0.05); 133.8k output, 35.6m cache read | 2h 24m API, 19h 48m wall
