@@ -22,7 +22,7 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
   - When a UI change leaves a case with no way forward (for example, no folder picker on Linux), raise it with a recommended default.
 - **Stop immediately** when asked to pause, and report what's done and what isn't.
 - **Ask about real decisions,** with a recommended default for each so the user can say "go". Don't skip step 9f's screen-by-screen check against the mockup.
-- **Keep the docs in step.** After any agreed change: one `DECISIONS.md` entry (with the date and reason), the affected plan section in `docs/plan/`, and `STATUS.md`. No other log, and no commit hashes in any document (`tools/check_docs.py` fails on them).
+- **Keep the docs in step.** After any agreed change: one `DECISIONS.md` entry (with the date and reason), the affected plan section in `docs/plan/`, and `STATUS.md`. The one other record is the end-of-session `/wrapup` (a line in `docs/session-log.md`, up to 3 bullets in `docs/lessons.md`). No commit hashes in any document (`tools/check_docs.py` fails on them).
   - **Write `STATUS.md` as it will read after the commit, and commit it with the work,** so it is never stale once the user says "commit". Say "done" or "committed", never "not committed" or "waiting to be pushed". Keep "Waiting on you" to real decisions. Keep it to one page.
   - Before committing, re-read `STATUS.md`'s top section and fix anything the commit makes untrue.
 - The user is a software developer and prefers Ubuntu for their own work. The app's main target is **native Windows** (not WSL).

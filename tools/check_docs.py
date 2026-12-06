@@ -25,6 +25,8 @@ LIMITS = {
     "docs/mockup/MOCKUP.md": 12_000,
     "docs/KNOWN-ISSUES.md": 6_000,
     "docs/REAL-SERVICE-CHECKS.md": 6_000,
+    "docs/session-log.md": 20_000,
+    "docs/lessons.md": 6_000,
 }
 PLAN_FILE_LIMIT = 25_000  # each file in docs/plan/
 
