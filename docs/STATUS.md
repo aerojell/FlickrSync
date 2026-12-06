@@ -20,9 +20,15 @@
 4. **9e,** the local API for the other apps (the rules are in `docs/plan/05-other-photo-apps.md`); **9f,** the final screen-by-screen check against the mockup.
 5. The real-service checks, then **step 10:** rewrite `README.md` for `git clone` / `git pull` (it still describes the handoff kit), the version, and the migrations. Run the slow tests before the release.
 
-## Build-process improvement task (paused after Stage 2)
+## Build-process improvement task (paused after Stage 3)
 
-Stage 0 (preflight), Stage 1 (documents split and archived) and Stage 2 (CI and `.claude/` setup) are done. **Still to do:** Stage 3, proposals only (split `dashboard.html`; split `uploader.py`, `setupcheck.py` and `recovery.py` if there is a natural boundary; which real-service checks affect finished features), then Stage 4 (working habits in `CLAUDE.md`, a step log in `STATUS.md`) and a closing report with before and after document sizes. Each stage waits for "apply" or "next".
+Stages 0 (preflight), 1 (documents split and archived), 2 (CI and `.claude/` setup) and 3 (proposals, nothing applied) are done. **Still to do:** Stage 4 (working habits in `CLAUDE.md`, a step log in `STATUS.md`) and a closing report with before and after document sizes. Each stage waits for "apply" or "next".
+
+**Stage 3 proposals, recommended but not yet approved** (the details are in the 6 Dec session; none is applied):
+1. Split `flickrsync/dashboard.html` (133 KB) into a small shell, `dashboard.css` and ten plain script files, served from an allowlist, with no behaviour change and the CSP unchanged. Do it before 9d-4, as its own step in a fresh session, with a code review and a hand check of every tab in the busy demo (nothing tests the page's JavaScript automatically). `tests/test_design.py` must read the CSS file and the joined script files.
+2. Split `setupcheck.py` (the Drive checks and the HEIC installer move out) before 9d-4. `recovery.py` is optional and `uploader.py` stays as it is. Moves only, old names re-exported, and the tests that patch `setupcheck.process_running` and `setupcheck.drive_roots` pointed at the new module.
+3. Do the read-only real-service checks for the "your apps" page and for `secret` and private previews while trying 9d-3. The other read-only checks wait for just before step 10. The people-tag stripping check (safety rule 13) on a test account must come before any real upload of photos with faces.
+Suggested order: try 9d-3 and step 11 → the two splits → code review of 9d-3 and step 11 in a fresh session → 9d-4.
 
 ## Tests
 
