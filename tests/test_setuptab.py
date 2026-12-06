@@ -321,7 +321,7 @@ class Drive(TabData):
             self.assertEqual(self.post("offline", {"on": True})[0], 200)
             self.assertIsNone(setuptab.page(self.svc, NOW)["drive"]["test"])  # an old answer isn't kept
             self.post("test")
-        self.assertEqual(self.step3(), "done")
+            self.assertEqual(self.step3(), "done")  # still inside: the page's Autostart was made while "win32" was patched
         self.assertEqual(list((self.where / "FlickrSync" / "shared").glob("~flickrsync-test*")), [])
 
     def test_a_result_for_another_location_or_path_is_not_shown(self):
