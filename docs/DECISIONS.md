@@ -404,3 +404,6 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - Scanning and matching run before the press; only uploading waits.
 - The final check stays optional.
 - A computer that has already uploaded counts as started, so an update doesn't stop it.
+
+**144. Tests on three systems, and Claude Code project setup** (6 Dec 2026; the user said "apply" to the Stage 2 proposal). A GitHub Actions workflow (`.github/workflows/tests.yml`) runs the quick tests and `tools/check_docs.py` on Windows, macOS and Linux with Python 3.10 and 3.14. It uses no secrets and read-only permissions; the tests use the fake Flickr client. Why: only Windows with Python 3.14 has ever run the tests. The repository is public, so the runs should cost nothing. Also in `.claude/`: six slash commands as skills (the old `RESUME_PROMPTS.md` prompts, now one copy), a read-only `code-reviewer` agent (Read, Grep and Glob only, so it reports and never edits), and a hook that runs the document check after a `.md` edit. `.claude/settings.json` is tracked; `settings.local.json` is not.
+- Not done on purpose: installing Python 3.10 here, and pushing a branch to get Linux and macOS results; they wait for the user's go.

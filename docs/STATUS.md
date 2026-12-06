@@ -30,6 +30,7 @@
 
 - **After a code change,** restart FlickrSync (**Settings → Restart**), or use `Stop FlickrSync.cmd` and start it again: a second launch only reopens the running copy's dashboard.
 - **To look at any tab with lots of data,** run `python docs/mockup/drafts/run_busy_demo.py` (fake data in a temporary folder, not connected to Flickr, never touches your real data). It prints the address: http://localhost:8766/ while your real FlickrSync is running, 8765 if not. Ctrl+C stops it; `--reset` rebuilds the data.
+- **Automation (decision #144):** the tests run on Windows, macOS and Linux (Python 3.10 and 3.14) through `.github/workflows/tests.yml` once pushed; no result yet. Claude Code commands `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review` and `/busy-demo` are in `.claude/skills/`, a read-only `code-reviewer` agent is in `.claude/agents/`, and a hook checks the documents after a `.md` edit.
 - **Deferred design work,** to plan as a feature after step 9: the Overview's *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows (decision #116).
 
 ## Where things are

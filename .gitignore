@@ -15,6 +15,7 @@ dist/
 *.fsdb.gz
 *.log
 settings.json
+!.claude/settings.json
 secrets.json
 oauth*.json
 
@@ -27,4 +28,5 @@ desktop.ini
 
 # Claude Code local settings
 .claude/settings.local.json
+.claude/scheduled_tasks.lock
 realcheck-*.txt
