@@ -20,6 +20,10 @@
 4. **9e,** the local API for the other apps (the rules are in `docs/plan/05-other-photo-apps.md`); **9f,** the final screen-by-screen check against the mockup.
 5. The real-service checks, then **step 10:** rewrite `README.md` for `git clone` / `git pull` (it still describes the handoff kit), the version, and the migrations. Run the slow tests before the release.
 
+## Build-process improvement task (paused after Stage 2)
+
+Stage 0 (preflight), Stage 1 (documents split and archived) and Stage 2 (CI and `.claude/` setup) are done. **Still to do:** Stage 3, proposals only (split `dashboard.html`; split `uploader.py`, `setupcheck.py` and `recovery.py` if there is a natural boundary; which real-service checks affect finished features), then Stage 4 (working habits in `CLAUDE.md`, a step log in `STATUS.md`) and a closing report with before and after document sizes. Each stage waits for "apply" or "next".
+
 ## Tests
 
 - **1,479 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Run them with `python -m unittest discover -s tests` from the repository folder (about 3 minutes). The documents are checked too (`tools/check_docs.py`).
@@ -30,7 +34,7 @@
 
 - **After a code change,** restart FlickrSync (**Settings → Restart**), or use `Stop FlickrSync.cmd` and start it again: a second launch only reopens the running copy's dashboard.
 - **To look at any tab with lots of data,** run `python docs/mockup/drafts/run_busy_demo.py` (fake data in a temporary folder, not connected to Flickr, never touches your real data). It prints the address: http://localhost:8766/ while your real FlickrSync is running, 8765 if not. Ctrl+C stops it; `--reset` rebuilds the data.
-- **Automation (decision #144):** the tests run on Windows, macOS and Linux (Python 3.10 and 3.14) through `.github/workflows/tests.yml` once pushed; no result yet. Claude Code commands `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review` and `/busy-demo` are in `.claude/skills/`, a read-only `code-reviewer` agent is in `.claude/agents/`, and a hook checks the documents after a `.md` edit.
+- **Automation (decisions #144 to #146):** the quick tests and the document check run on Windows, macOS and Linux with Python 3.10 and 3.14 through `.github/workflows/tests.yml` on every push. All six combinations pass on `main`. Claude Code commands `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review` and `/busy-demo` are in `.claude/skills/`, a read-only `code-reviewer` agent is in `.claude/agents/`, and a hook checks the documents after a `.md` edit. Python 3.10.11 is also installed on this computer, for local runs.
 - **Deferred design work,** to plan as a feature after step 9: the Overview's *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows (decision #116).
 
 ## Where things are
