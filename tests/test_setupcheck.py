@@ -1,5 +1,6 @@
 """flickrsync.setupcheck: the ten steps, the fixed HEIC install, the Google Drive test, the health and final checks."""
 import os
+import sys
 import tempfile
 import threading
 import unittest
@@ -363,7 +364,8 @@ class CloudStateTest(Tmp):
     def test_local_files_and_empty_folders(self):
         self.assertEqual(SC.cloud_state(self.dir / "data"), "unknown")  # empty
         (self.data / "a.json").write_text("x")
-        self.assertEqual(SC.cloud_state(self.data), "local")
+        # Windows and macOS say whether a file is a placeholder; other systems don't, so it stays "unknown"
+        self.assertEqual(SC.cloud_state(self.data), "local" if sys.platform in ("win32", "darwin") else "unknown")
         self.assertEqual(SC.cloud_state(self.dir / "missing"), "unknown")
 
     def test_placeholders_count_as_cloud(self):

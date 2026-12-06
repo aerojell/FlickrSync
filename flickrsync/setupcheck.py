@@ -15,6 +15,7 @@ Standard library only; Python 3.10+.
 from __future__ import annotations
 
 import importlib.util
+import ntpath
 import os
 import secrets
 import subprocess
@@ -506,7 +507,7 @@ def drive_roots(platform: Optional[str] = None, *, isdir: Callable[[str], bool] 
             if not isdir(root):
                 continue
             label = label_of(root).lower()
-            mine = os.path.join(root, "My Drive")
+            mine = ntpath.join(root, "My Drive")
             if label.startswith("google drive") or (" - google" in label and isdir(mine)):
                 out.append(Path(mine if isdir(mine) else root))
     elif plat == "darwin":

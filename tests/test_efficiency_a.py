@@ -354,7 +354,8 @@ class Logging(unittest.TestCase):
         flog.setup(self.dir)
         (handler,) = [h for h in logging.getLogger(flog.LOG_NAME).handlers if getattr(h, flog._HANDLER_TAG, False)]
         self.assertEqual((handler.maxBytes, handler.backupCount), (5 << 20, 4))
-        self.assertEqual(Path(handler.baseFilename), (self.dir / "flickrsync.log").resolve())
+        # resolve both: Windows short and long names, and macOS /var and /private/var, name the same file
+        self.assertEqual(Path(handler.baseFilename).resolve(), (self.dir / "flickrsync.log").resolve())
 
     def test_debug_lines_are_not_written_at_info_and_nothing_is_written_before_setup(self):
         flog.get("x").info("before set-up")  # no handler yet: dropped quietly

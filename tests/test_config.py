@@ -23,8 +23,9 @@ class TmpTest(unittest.TestCase):
 
 class DataDirTest(unittest.TestCase):
     def test_per_platform(self):
-        self.assertEqual(C.data_dir("win32", {"APPDATA": r"C:\Users\u\AppData\Roaming"}),
-                         Path(r"C:\Users\u\AppData\Roaming") / "FlickrSync")
+        if os.name == "nt":  # elsewhere a C:\ path is a relative name, which lands in the code folder
+            self.assertEqual(C.data_dir("win32", {"APPDATA": r"C:\Users\u\AppData\Roaming"}),
+                             Path(r"C:\Users\u\AppData\Roaming") / "FlickrSync")
         self.assertEqual(C.data_dir("darwin", {}), Path.home() / "Library" / "Application Support" / "FlickrSync")
         self.assertEqual(C.data_dir("linux", {}), Path.home() / ".config" / "flickrsync")
         with self.assertRaises(C.ConfigError):

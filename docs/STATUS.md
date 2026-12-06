@@ -24,7 +24,7 @@
 
 - **1,479 quick tests pass** (Windows, Python 3.14.10; 3 skipped). Run them with `python -m unittest discover -s tests` from the repository folder (about 3 minutes). The documents are checked too (`tools/check_docs.py`).
 - **Slow tests** (soak, footprint, full-scale timing) with `FLICKRSYNC_SLOW_TESTS=1`: all passed on 25 Nov. Run them again after step 9, before a release.
-- Never run on a real Python 3.10, Linux or macOS. See `docs/KNOWN-ISSUES.md`.
+- **Python 3.10, macOS and Linux** now run on GitHub (decisions #144 and #145). The first runs found a Python 3.10 bug in creating a new-computer package (fixed) and tests that only suited Windows (fixed). Real use on macOS and Linux is still untried; see `docs/KNOWN-ISSUES.md`.
 
 ## Working notes
 

@@ -30,7 +30,7 @@ import plistlib
 import subprocess
 import sys
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Callable, List, Mapping, Optional, Sequence, Tuple
 
 from cedarwoodcommon import files
@@ -97,7 +97,7 @@ def run_script(code_dir: str) -> str:
 
 def render(kind: str, code_dir: str, python: str) -> bytes:
     """The exact bytes of the entry for this system, folder and interpreter."""
-    script = run_script(code_dir)
+    script = str(PureWindowsPath(code_dir) / "run.py") if kind == WINDOWS else run_script(code_dir)
     mark = MARKER + " " + _marker_json(code_dir, python)
     if kind == WINDOWS:
         lines = ["' " + mark,

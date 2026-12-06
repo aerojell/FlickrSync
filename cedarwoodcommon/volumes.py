@@ -224,13 +224,15 @@ def _linux_removable(device: str, sys_block: str = "/sys/class/block") -> bool:
     return False
 
 
-def _linux_volume(path: str, mountinfo: str = "/proc/self/mountinfo", dev_disk: str = "/dev/disk") -> Optional[VolumeInfo]:
+def _linux_volume(path: str, mountinfo: str = "/proc/self/mountinfo", dev_disk: str = "/dev/disk",
+                  dev_prefix: str = "/dev/") -> Optional[VolumeInfo]:
     mount = mount_point(path)
     with open(mountinfo, "r", encoding="utf-8", errors="replace") as f:
         fs, source = parse_mountinfo(f.read()).get(mount, ("", ""))
-    uuids = _link_names(os.path.join(dev_disk, "by-uuid"), source) if source.startswith("/dev/") else []
-    labels = _link_names(os.path.join(dev_disk, "by-label"), source) if source.startswith("/dev/") else []
+    is_device = source.startswith(dev_prefix)
+    uuids = _link_names(os.path.join(dev_disk, "by-uuid"), source) if is_device else []
+    labels = _link_names(os.path.join(dev_disk, "by-label"), source) if is_device else []
     label = _unescape_udev(labels[0]) if labels else os.path.basename(mount)
     network = fs in {"nfs", "nfs4", "cifs", "smb3", "sshfs", "fuse.sshfs"}
-    removable = _linux_removable(source) if source.startswith("/dev/") else False
+    removable = _linux_removable(source) if is_device else False
     return VolumeInfo(uuids[0] if uuids else "", label, fs, removable, mount, network)

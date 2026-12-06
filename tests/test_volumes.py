@@ -103,7 +103,7 @@ class LinuxTest(unittest.TestCase):
             os.symlink(dev / "sdb1", dev / "disk" / "by-label" / "Photo\\x20Archive")
             root = os.path.abspath(os.sep)
             (d / "mountinfo").write_text(f"95 22 8:17 / {root} rw - exfat {dev / 'sdb1'} rw\n")
-            info = V._linux_volume(root, str(d / "mountinfo"), str(dev / "disk"))
+            info = V._linux_volume(root, str(d / "mountinfo"), str(dev / "disk"), str(dev) + os.sep)
             self.assertEqual((info.id, info.label, info.fs), ("64E1-2F0A", "Photo Archive", "exfat"))
 
 

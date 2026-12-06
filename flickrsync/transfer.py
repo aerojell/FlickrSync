@@ -20,6 +20,7 @@ ever written (and only they are accepted on import).
 """
 import contextlib
 import copy
+import gzip
 import json
 import os
 import re
@@ -263,7 +264,8 @@ class Packages:
                                 {k: int(counts[k]) for k in ("photos", "tombstones", "aliases")}, sizes)
             raw = files.dumps_json(manifest.to_json()) + b"\n"
             with files.atomic_writer(self.path()) as out:
-                with tarfile.open(fileobj=out, mode="w|gz", compresslevel=6, format=tarfile.PAX_FORMAT) as tf:
+                # gzip it here: tarfile's own "w|gz" only takes compresslevel from Python 3.12, and 3.10 is supported
+                with gzip.GzipFile(fileobj=out, mode="wb", compresslevel=6, mtime=now) as gz,                         tarfile.open(fileobj=gz, mode="w|", format=tarfile.PAX_FORMAT) as tf:
                     self._add(tf, MANIFEST, now, len(raw), _BytesReader(raw))
                     for name, p in sources:
                         with open(p, "rb") as f:

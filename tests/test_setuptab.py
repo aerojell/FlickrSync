@@ -1,5 +1,6 @@
 """Step 9d-1: the Setup tab's data, the path choice, "Install for me" and the final check (decision #127)."""
 import json
+import os
 import threading
 import time
 import unittest
@@ -312,6 +313,7 @@ class Drive(TabData):
     def test_the_test_needs_the_box_where_it_cannot_be_checked(self):
         self.create()
         with mock.patch.object(setupcheck.sys, "platform", "win32"), \
+                mock.patch.dict(os.environ, {"APPDATA": str(self.where)}), \
                 mock.patch.object(setupcheck, "process_running", return_value=True), \
                 mock.patch.object(setupcheck, "drive_roots", return_value=[self.where]):
             self.assertEqual(self.post("test")[0], 200)
