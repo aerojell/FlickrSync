@@ -17,10 +17,10 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, List, Optional, Sequence
+from typing import Any, Callable, Collection, List, Optional, Sequence
 
 from cedarwoodcommon import volumes
-from flickrsync import config
+from flickrsync import config, shared
 
 FOLDER_NAME = "FlickrSync"
 SHARED_DIR, BACKUPS_DIR, EXPORT_DIR, INDEX_DIR = "shared", "backups", "export", "drive-index"
@@ -189,7 +189,7 @@ def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequ
                    running: Callable[[str], Optional[bool]] = process_running,
                    roots: Optional[Sequence[Path]] = None, cloud: Callable[[Path], str] = cloud_state,
                    token: Callable[[], str] = lambda: secrets.token_hex(8),
-                   offline_ack: bool = False) -> DriveTestResult:
+                   offline_ack: bool = False, forgotten: Collection[str] = frozenset()) -> DriveTestResult:
     """The seven checks of Setup step 3. ``peers`` are the heartbeats read from ``shared/computers``,
     ``echo_state`` is ``SetupEcho.observe``'s answer (only used on the *another* path); ``offline_ack`` is the user's
     confirmation that ``shared`` is Available offline (``SetupState.shared_offline_confirmed``)."""
@@ -294,7 +294,7 @@ def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequ
 
     # 7. same Flickr account
     mine = my_nsid
-    theirs = sorted({p.hb.account_nsid for p in others if p.hb.account_nsid})
+    theirs = shared.accounts_in_use(others, me, int(now), forgotten)
     if mine is None:
         add("account", "Same Flickr account", SKIPPED, "Connect Flickr (step 5) and test again.")
     elif any(t != mine for t in theirs):

@@ -150,6 +150,9 @@ _SELECT = ("SELECT f.id, f.name, f.size, f.mtime, f.kind, f.fmt, f.sha1, f.statu
            "o.tags FROM files f JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id ")
 
 
+UNCONFIRMED = "Upload was interrupted and couldn't be confirmed on Flickr"
+
+
 def sha1_of(path: str, stop: Optional[Callable[[], bool]] = None) -> Optional[bytes]:
     """SHA-1 of a file, read in pieces. ``None`` if ``stop`` says so part-way."""
     h = hashlib.sha1()
@@ -744,6 +747,14 @@ class Uploader:
         return [r[0] for r in self.db.con.execute("SELECT id FROM files WHERE status = ? ORDER BY status_t",
                                                   (STATUS.UPLOADING,)) if r[0] not in self._inflight]
 
+    def set_aside_interrupted(self, now: int) -> int:
+        """Make every interrupted upload a Problem, for the user to decide: the account is being switched, so the new
+        library list can't say whether it arrived."""
+        rows = [r for r in (self._row(i) for i in self.interrupted()) if r is not None]
+        for r in rows:
+            self._problem(r, now, UNCONFIRMED, reason=REASON.INTERRUPTED)
+        return len(rows)
+
     def _ledger_done(self, rows: List[_Row], now: int) -> Dict[bytes, int]:
         """Flickr IDs from our own history for these files' fingerprints (its ``done`` lines)."""
         wanted = {r.sha1 for r in rows if r.sha1}
@@ -818,7 +829,7 @@ class Uploader:
                 self._write_ledger(self._line("fail", r, now, err="interrupted"))
                 result.requeued += 1
             elif not result.refreshed and age >= give_up_s:
-                self._problem(r, now, "Upload was interrupted and couldn't be confirmed on Flickr",
+                self._problem(r, now, UNCONFIRMED,
                               reason=REASON.INTERRUPTED)
                 result.problems += 1
             else:

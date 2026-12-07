@@ -194,6 +194,10 @@ class RealServices(Services):
             self.client = self._client_factory(login, on_call=self._on_call)
         else:
             self.client = None
+        seen = (login.api_key, login.token) if self.client is not None else None
+        if seen != getattr(self, "_login_seen", None):
+            self._login_seen = seen
+            self.catalog.abandon()  # after the new client is in place: a read for the old one stops
         if self.uploader is not None:
             self.uploader.client = self.client
 

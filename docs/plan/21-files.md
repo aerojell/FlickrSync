@@ -112,7 +112,7 @@ flickrsync/
   dashboard.html  the dashboard page's shell: header, tab bar, banners and two markers for the files in `ui/`
   ui/             `dashboard.css`, in the look of `docs/DESIGN.md` (tokens first, then the components; `tests/test_design.py` keeps it that way), and ten scripts that are one program, in this order:
                   `core` (shared helpers), `header`, `overview`, `folders`, `skipped`, `review`, `backups`, `settings`, `setup`, `app` (tabs, restart and quit, polling, start-up).
-                  `server.py` puts them all into the shell and serves one page; its policy lets only that script run, by its SHA-256, so handlers are never written as attributes (decision #150)
+                  `server.py` puts them all into the shell when it starts and serves one page; its policy lets only that script run, by its SHA-256, so handlers are never written as attributes (decision #150)
   fonts/          the design's three fonts (Inter, Space Grotesk, JetBrains Mono; Latin, Latin Extended, Cyrillic, Greek and Vietnamese, 16 woff2 files, 310 KB in all) with their SIL Open Font
                   Licence texts. `server.py` serves exactly these sixteen files at `/fonts/<name>` and nothing else from the disk; the page's policy has
                   `font-src 'self'`, so the dashboard looks the same on every computer, online or off, and never asks a font host for anything (decision #123)

@@ -12,7 +12,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from flickrcommon import flickrclient as fc
-from flickrsync import config, flickr
+from flickrsync import config, flickr, shared
+from flickrsync.db import REASON, STATUS
 
 _CREDENTIAL = re.compile(r"^[0-9A-Za-z]{8,128}$")
 _CODE = re.compile(r"^[0-9A-Za-z-]{4,64}$")
@@ -112,19 +113,33 @@ def cancel(services: Any) -> None:
 
 def forget_library(services: Any) -> None:
     """Switch this computer to another account (decision #141). Only after a login was refused for no other reason
-    than this computer's library list; the user then connects again. The file history stays."""
+    than this computer's library list; the user then connects again. The file history stays. **Start upload now** has
+    to be pressed again, and an upload cut off under the old account becomes a Problem rather than being queued for the
+    new one (decision #151)."""
     if not getattr(services, "setup_list_in_way", False) or services.client is not None:
         raise FlickrSetupError("There is nothing to forget. Press Connect to Flickr first.")
     services.catalog.forget()
+    _set_aside_interrupted(services, int(services.clock()))
+    services.setup.ask_to_start_again()
+    services.setup.save(Path(services.data))
     services.setup_list_in_way = False
     services._setup_progress = None
     services._setup_gate = None
+    services._refresh_pauses()
+
+
+def _set_aside_interrupted(services: Any, now: int) -> None:
+    if services.uploader is not None:
+        services.uploader.set_aside_interrupted(now)
+        return
+    with services.db.transaction() as con:  # no shared folder just now, so no history line to write
+        con.execute("UPDATE files SET status = ?, status_t = ?, reason = ? WHERE status = ?",
+                    (STATUS.PROBLEM, now, REASON.INTERRUPTED, STATUS.UPLOADING))
 
 
 def _other_accounts(services: Any, now: int) -> List[str]:
     from flickrsync import setuptab
-    return sorted({p.hb.account_nsid for p in setuptab._peers(services, now)
-                   if p.id != services.me and p.hb.account_nsid})
+    return shared.accounts_in_use(setuptab._peers(services, now), services.me, now, setuptab.forgotten(services))
 
 
 def finish(services: Any, code: Any, now: int) -> None:

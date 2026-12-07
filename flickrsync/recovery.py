@@ -704,7 +704,7 @@ class Recovery:
                 return
             before = snapshots.catalog.changed_t
             with exchange.open_snapshot(path, snapshots.workdir / "read") as con:
-                snapshots.catalog.import_snapshot(con, now)
+                snapshots.catalog.import_snapshot(con, now, account=nsid)
             snapshots.catalog.set_meta("changed_t", before)  # what a snapshot holds is already shared
             db.set_state(_snap.IMPORTED_KEY, f"{meta.get('written_t')}:{meta.get('written_by')}")
         except (exchange.SnapshotError, OSError, sqlite3.Error) as exc:

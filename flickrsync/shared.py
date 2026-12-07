@@ -41,6 +41,7 @@ PEER_CLAIM_KEEP_S = 24 * 3600  #: other computers' claim rows are dropped after 
 DECISION_POSITIONS_KEY = "decision_positions"
 FORGOTTEN_KEY = "forgotten_computers"
 MAX_FORGOTTEN = 200
+INACTIVE_S = 30 * 86400  #: a computer not seen for this long no longer says which account is in use
 _CLAIM_KEY_RE = re.compile(r"^[0-9a-z-]{1,64}$")
 _CLAIM_FILE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.jsonl$")
 _SHA1_HEX_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -472,6 +473,13 @@ class SettingsSync:
 
 
 # --------------------------------------------------------------------------- other computers' upload history
+
+
+def accounts_in_use(peers, me: str, now: int, forgotten=frozenset()) -> list:
+    """The Flickr accounts of the other computers that still count: not forgotten, and seen in the last 30 days."""
+    return sorted({p.hb.account_nsid for p in peers
+                   if p.id != me and p.id not in forgotten and p.hb.account_nsid
+                   and now - p.hb.last_seen_t < INACTIVE_S})
 
 
 class PeerLedger:

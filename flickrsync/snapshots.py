@@ -70,8 +70,8 @@ class SharedSnapshots:
 
     # ---- reading
 
-    def import_newest(self, account_nsid: str, now: int, imported: Optional[str] = None
-                      ) -> Tuple[Optional[ImportResult], Optional[str]]:
+    def import_newest(self, account_nsid: str, now: int, imported: Optional[str] = None,
+                      generation: Optional[int] = None) -> Tuple[Optional[ImportResult], Optional[str]]:
         """Import the newest snapshot unless it is ours or already imported (``imported`` is the
         marker returned last time). Returns ``(result or None, new marker)``."""
         path, meta = self.newest(account_nsid)
@@ -82,7 +82,7 @@ class SharedSnapshots:
             return None, marker if meta.get("written_by") == self.me else imported
         before = self.catalog.changed_t
         with exchange.open_snapshot(path, self.workdir / "read") as con:
-            result = self.catalog.import_snapshot(con, now)
+            result = self.catalog.import_snapshot(con, now, generation=generation, account=account_nsid)
         # What came from a snapshot is already in the shared folder: it doesn't make our library "changed".
         self.catalog.set_meta("changed_t", before)
         return result, marker

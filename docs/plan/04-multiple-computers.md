@@ -60,7 +60,7 @@ FlickrSync/drive-index/
 **Computer identity.**
 - On first run each computer creates a random ID and stores it locally. Its display name defaults to the computer's name and is editable. The name appears in the dashboard and in the `flickrsync:by=` tag on new uploads.
 - **Clone protection.** If two computers end up with the same ID (for example, the app's data folder was copied to a new machine), they would write the same files. Each heartbeat therefore includes a machine fingerprint. If a computer sees its own ID with a different fingerprint, it pauses uploads and asks you to make it a new computer. Duplicate display names are flagged too.
-- **Retired computers.** Computers not seen for 30 days are shown as *Inactive*. **Settings → Forget computer** hides one from the dashboard; the choice is recorded in this computer's own `decisions` file. Its ledger is never ignored, so its uploads still count for duplicate checks.
+- **Retired computers.** Computers not seen for 30 days are shown as *Inactive*. **Settings → Forget computer** hides one from the dashboard; the choice is recorded in this computer's own `decisions` file. A **Forgotten computers** list has **Undo**, recorded the same way; the newest choice about a computer wins, on every computer (decision #152). Its ledger is never ignored, so its uploads still count for duplicate checks. A forgotten or inactive computer's Flickr account is no longer compared (decision #151).
 
 **Upload protocol (per file, after matching says "upload"):**
 1. Read all other computers' ledgers. If the file is already uploaded by any of them, skip it and log "Uploaded by <computer>".

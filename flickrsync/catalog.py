@@ -163,6 +163,7 @@ class Catalog:
     def __init__(self, database: Database):
         self.progress: Optional[Dict[str, int]] = None  #: the first full read: items done, total, when it began
         self.db = database
+        self.generation = 0  #: goes up when the list stops belonging to what a running read was told
         self._seen_on = False  # while a full read runs: note every listed ID in temp.seen
         self._wm = 0  # newest upload time seen by the running read
 
@@ -330,10 +331,29 @@ class Catalog:
             self._changed(deleted_t)
         return cur.rowcount > 0
 
+    def abandon(self) -> None:
+        """Stop every read and import that is running: the login changed, or the list is being dropped. What they
+        have not written yet is never written."""
+        self.generation += 1
+
+    def _check(self, generation: int) -> None:
+        """Raise :class:`Stopped` if :meth:`abandon` ran since ``generation``. Inside a write transaction the answer
+        holds until the commit, because :meth:`forget` needs the same write lock."""
+        if generation != self.generation:
+            raise Stopped()
+
+    def _claim(self, generation: int, account: Optional[str]) -> None:
+        """Say whose library this list is, as soon as anything is about to go into it."""
+        with self.db.transaction():
+            self._check(generation)
+            if account:
+                self.set_meta("account_nsid", account)
+
     def forget(self) -> None:
         """Drop the whole library list, with its tombstones and aliases: it belongs to an account that is no longer
         the one being set up (decision #141). Only this computer's rebuildable list; nothing on Flickr is touched."""
         with self.db.transaction() as con:
+            self.abandon()
             for table in ("photos", "tombstones", "aliases"):
                 con.execute(f"DELETE FROM cat.{table}")
             con.execute("DELETE FROM cat.meta WHERE key IN ('watermark_t', 'full_read_t', 'refresh_t', "
@@ -342,7 +362,7 @@ class Catalog:
     # ------------------------------------------------------------- reading from Flickr
 
     def _read_range(self, client, lo: int, hi: int, now: int, result: ReadResult,
-                    gate: Optional[Callable[[], None]], stop: Optional[Callable[[], bool]]) -> None:
+                    gate: Optional[Callable[[], None]], stop: Optional[Callable[[], bool]], generation: int) -> None:
         """Every item uploaded in ``[lo, hi]``, splitting windows that are too big."""
         todo: List[Tuple[int, int]] = [(lo, hi)]
         while todo:
@@ -351,10 +371,13 @@ class Catalog:
                 raise Stopped()
             if gate is not None:
                 gate()
+            self._check(generation)  # no more calls with a login that was just removed
             totals: List[int] = []
             items, pages = flickr.get_photos_page(client, 1, min_upload=a, max_upload=b, totals=totals)
             result.calls += 1
-            self.upsert_many(items, now, result)
+            with self.db.transaction():
+                self._check(generation)
+                self.upsert_many(items, now, result)
             if self.progress is not None:
                 if not self.progress["total"] and totals:
                     self.progress["total"] = totals[0]  # the first window is the whole library
@@ -372,9 +395,12 @@ class Catalog:
                     raise Stopped()
                 if gate is not None:
                     gate()
+                self._check(generation)
                 items, _ = flickr.get_photos_page(client, page, min_upload=a, max_upload=b)
                 result.calls += 1
-                self.upsert_many(items, now, result)
+                with self.db.transaction():
+                    self._check(generation)
+                    self.upsert_many(items, now, result)
                 if self.progress is not None:
                     self.progress["done"] += len(items)
 
@@ -383,25 +409,33 @@ class Catalog:
             self.set_meta("watermark_t", self._wm)
 
     def refresh(self, client, now: int, *, gate: Optional[Callable[[], None]] = None,
-                stop: Optional[Callable[[], bool]] = None) -> ReadResult:
+                stop: Optional[Callable[[], bool]] = None, generation: Optional[int] = None,
+                account: Optional[str] = None) -> ReadResult:
         """Fetch what was uploaded since the watermark (with some overlap). Needs a finished first read."""
         if not self.ready:
             raise CatalogError("the first full read hasn't finished")
+        generation = self.generation if generation is None else generation
+        self._claim(generation, account)
         result = ReadResult()
         self._wm = self.watermark
         self._seen_on = False
         lo = max(0, self._wm - OVERLAP)
-        self._read_range(client, lo, now + 86400, now, result, gate, stop)
-        self._finish(now)
-        self.set_meta("refresh_t", now)
+        self._read_range(client, lo, now + 86400, now, result, gate, stop, generation)
+        with self.db.transaction():
+            self._check(generation)
+            self._finish(now)
+            self.set_meta("refresh_t", now)
         result.complete = True
         return result
 
     def read_all(self, client, now: int, *, gate: Optional[Callable[[], None]] = None,
-                 stop: Optional[Callable[[], bool]] = None) -> ReadResult:
+                 stop: Optional[Callable[[], bool]] = None, generation: Optional[int] = None,
+                 account: Optional[str] = None) -> ReadResult:
         """Read the whole library. The first time this makes matching possible; later (weekly) it
         also notices items that disappeared from Flickr and turns them into tombstones, but only
         after a complete and plausible read."""
+        generation = self.generation if generation is None else generation
+        self._claim(generation, account)
         result = ReadResult()
         con = self.db.con
         con.execute("CREATE TEMP TABLE IF NOT EXISTS seen (id INTEGER PRIMARY KEY)")
@@ -411,23 +445,25 @@ class Catalog:
         if not self.ready:  # the first read is the one Setup shows
             self.progress = {"done": 0, "total": 0, "since": now}
         try:
-            self._read_range(client, 0, now + 86400, now, result, gate, stop)
-            self._finish(now)
-            result.complete = True
-            was_ready = self.ready
-            cutoff = now - GRACE
-            missing = [r[0] for r in con.execute(
-                "SELECT id FROM cat.photos WHERE uploaded <= ? AND id NOT IN (SELECT id FROM temp.seen)", (cutoff,))]
-            total = con.execute("SELECT COUNT(*) FROM cat.photos").fetchone()[0]
-            if was_ready and len(missing) > SUSPICIOUS_MIN and len(missing) > SUSPICIOUS_SHARE * total:
-                result.suspicious = True  # keep the catalog as it was; try again later
-            elif was_ready:
-                for fid in missing:
-                    result.tombstoned += self.tombstone(fid, now, "reread")
-            if not result.suspicious:
-                self.set_meta("full_read_t", now)
-                self.set_meta("refresh_t", now)
-                self.set_meta("secrets_pending", 0)  # every item was read again, so every secret is known
+            self._read_range(client, 0, now + 86400, now, result, gate, stop, generation)
+            with self.db.transaction():
+                self._check(generation)
+                self._finish(now)
+                result.complete = True
+                was_ready = self.ready
+                cutoff = now - GRACE
+                missing = [r[0] for r in con.execute(
+                    "SELECT id FROM cat.photos WHERE uploaded <= ? AND id NOT IN (SELECT id FROM temp.seen)", (cutoff,))]
+                total = con.execute("SELECT COUNT(*) FROM cat.photos").fetchone()[0]
+                if was_ready and len(missing) > SUSPICIOUS_MIN and len(missing) > SUSPICIOUS_SHARE * total:
+                    result.suspicious = True  # keep the catalog as it was; try again later
+                elif was_ready:
+                    for fid in missing:
+                        result.tombstoned += self.tombstone(fid, now, "reread")
+                if not result.suspicious:
+                    self.set_meta("full_read_t", now)
+                    self.set_meta("refresh_t", now)
+                    self.set_meta("secrets_pending", 0)  # every item was read again, so every secret is known
         finally:
             self.progress = None
             self._seen_on = False
@@ -457,7 +493,8 @@ class Catalog:
         return (stream("photos", x.PHOTO_COLUMNS, "id"), stream("tombstones", x.TOMBSTONE_COLUMNS, "id"),
                 stream("aliases", x.ALIAS_COLUMNS, "id, seen_t"))
 
-    def import_snapshot(self, snap: sqlite3.Connection, now: int) -> "ImportResult":
+    def import_snapshot(self, snap: sqlite3.Connection, now: int, *, generation: Optional[int] = None,
+                        account: Optional[str] = None) -> "ImportResult":
         """Merge another computer's snapshot into this catalog (rows are read in pages).
 
         * Items, tombstones and aliases we don't have are added.
@@ -473,6 +510,8 @@ class Catalog:
             snap_wm = int(meta.get("watermark_t", 0))
         except ValueError:
             raise CatalogError("the snapshot's meta is damaged")
+        generation = self.generation if generation is None else generation
+        self._claim(generation, account)
         con = self.db.con
         result = ImportResult()
         result.newer_read = snap_full > self.full_read_t
@@ -484,6 +523,7 @@ class Catalog:
             marks = ",".join("?" * len(exchange.PHOTO_COLUMNS))
             for page in _pages(exchange.iter_rows(snap, "photos", exchange.PHOTO_COLUMNS)):
                 with self.db.transaction():
+                    self._check(generation)
                     for row in page:
                         fid = row[0]
                         con.execute("INSERT OR IGNORE INTO temp.seen (id) VALUES (?)", (fid,))
@@ -493,6 +533,7 @@ class Catalog:
                         result.photos += self._merge_photo(row, now, cols, marks)
             for page in _pages(exchange.iter_rows(snap, "tombstones", exchange.TOMBSTONE_COLUMNS)):
                 with self.db.transaction():
+                    self._check(generation)
                     for row in page:
                         tcols = ",".join(exchange.TOMBSTONE_COLUMNS)
                         got = con.execute(
@@ -501,25 +542,28 @@ class Catalog:
                         result.tombstones += got.rowcount
             for page in _pages(exchange.iter_rows(snap, "aliases", exchange.ALIAS_COLUMNS)):
                 with self.db.transaction():
+                    self._check(generation)
                     for _id, taken, title, seen_t in page:
                         result.aliases += self.add_alias(_id, seen_t, taken=taken, title=title)
-            if result.newer_read and was_ready:
-                cutoff = snap_full - GRACE
-                missing = [r[0] for r in con.execute(
-                    "SELECT id FROM cat.photos WHERE uploaded <= ? AND id NOT IN (SELECT id FROM temp.seen)",
-                    (cutoff,))]
-                total = con.execute("SELECT COUNT(*) FROM cat.photos").fetchone()[0]
-                if len(missing) > SUSPICIOUS_MIN and len(missing) > SUSPICIOUS_SHARE * total:
-                    result.suspicious = True
-                else:
-                    for fid in missing:
-                        result.missing += self.tombstone(fid, now, "reread")
-            if result.newer_read and not result.suspicious:
-                self.set_meta("full_read_t", snap_full)
-                if int(meta.get("format_minor") or 0) >= 6 and self._secrets_known():
-                    self.set_meta("secrets_pending", 0)  # a full read that really carries the secrets
-            if snap_wm > self.watermark:
-                self.set_meta("watermark_t", snap_wm)
+            with self.db.transaction():
+                self._check(generation)
+                if result.newer_read and was_ready:
+                    cutoff = snap_full - GRACE
+                    missing = [r[0] for r in con.execute(
+                        "SELECT id FROM cat.photos WHERE uploaded <= ? AND id NOT IN (SELECT id FROM temp.seen)",
+                        (cutoff,))]
+                    total = con.execute("SELECT COUNT(*) FROM cat.photos").fetchone()[0]
+                    if len(missing) > SUSPICIOUS_MIN and len(missing) > SUSPICIOUS_SHARE * total:
+                        result.suspicious = True
+                    else:
+                        for fid in missing:
+                            result.missing += self.tombstone(fid, now, "reread")
+                if result.newer_read and not result.suspicious:
+                    self.set_meta("full_read_t", snap_full)
+                    if int(meta.get("format_minor") or 0) >= 6 and self._secrets_known():
+                        self.set_meta("secrets_pending", 0)  # a full read that really carries the secrets
+                if snap_wm > self.watermark:
+                    self.set_meta("watermark_t", snap_wm)
         finally:
             con.execute("DELETE FROM temp.seen")
         if result.photos or result.tombstones or result.aliases or result.missing:

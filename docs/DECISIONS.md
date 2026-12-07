@@ -429,3 +429,16 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - This replaces #147's "served from an allowlist; CSP unchanged", which could not both hold: the policy allowed only inline script and style. Separate files were rejected: they need new routes, a different policy and about a dozen requests per page load against a limit of 8 at once.
 - The policy's `script-src 'unsafe-inline'` is now the SHA-256 of the script being sent, so markup that slips into the page can't run script. Styles stay `'unsafe-inline'`: removing every inline `style` is much work for little benefit.
 - So `h()` now sets every `on...` handler as a property. Before, `onerror` and `ontoggle` were written as attributes that did nothing: a Review picture that failed to load never became "No preview", and Setup's "Don't have Python yet?" did not stay open across a redraw. Both work now.
+
+**151. Fixes from the review of 9d-3, step 11 and the two splits** (7 Dec 2026; the user said "go with all three" on the old-computer question).
+- **A running library read stops** when the login changes or the list is forgotten, and writes nothing more. Before, it could mark part of the wrong account's list as complete.
+- **The list is stamped with its account** whenever it is read or imported, not only on connect.
+- **Which computers' accounts count:** not forgotten, and seen in the last 30 days. A 30-day rule alone was rejected: a computer retired yesterday would block for a month, so **Settings → Forget computer** (already planned) is to be built, mockup first.
+- **After Forget library list,** Start upload now has to be pressed again, and an upload cut off under the old account becomes a Problem instead of being queued for the new one.
+- **The dashboard page is put together when the server starts,** not on each request (changes #150), so a `git pull` can't serve new pieces to old code. A byte-order mark is dropped, and a file that can't be read is named in the log.
+- **New wording waits for approval** (mockup first): the pause for a different account, the refusal naming the other computer, a connection lost after the code was accepted, and why the library read failed.
+
+**152. Forgetting a computer can be undone** (7 Dec 2026; the user asked for a list of forgotten computers with an undo button). This replaces the "can't be undone" proposed with #151.
+- Settings shows **Forgotten computers** with **Undo**. Undo is a new `restore_computer` line in the writer's `decisions` file; the newest line about a computer wins.
+- It is an additive format change, so `docs/FOR-OTHER-APPS.md` becomes v1.8 when it is built (`v` stays 1). A computer still on an older FlickrSync ignores the line and keeps that computer hidden until updated.
+- The refusal for a different account, and the upload pause, also give the account ID of the computer they name.

@@ -121,6 +121,7 @@ class Connect(Setup):
     def test_a_different_account_from_the_other_computers_is_refused(self):
         peer = mock.Mock(id="other")
         peer.hb.account_nsid = "22222222@N00"
+        peer.hb.last_seen_t = NOW
         with mock.patch.object(setuptab, "_peers", return_value=[peer]):
             status, body = self.connect()
         self.assertEqual(status, 400)
@@ -143,6 +144,7 @@ class Connect(Setup):
         self.post("key", {"key": "a" * 32, "secret": SECRET})
         peer = mock.Mock(id="other")
         peer.hb.account_nsid = NSID
+        peer.hb.last_seen_t = NOW
         Fake.nsid = "33333333@N00"
         with mock.patch.object(setuptab, "_peers", return_value=[peer]):
             self.post("connect")

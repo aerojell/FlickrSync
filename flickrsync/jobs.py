@@ -282,21 +282,25 @@ class Jobs:
         svc = self.svc
         if svc.snapshots is not None and svc.nsid:
             self._import_snapshot(now)
-        if self.catalog.ready or svc.client is None:
+        generation, client = self.catalog.generation, svc.client  # in this order (Catalog.abandon)
+        if self.catalog.ready or client is None:
             return
         try:
-            res = self.catalog.read_all(svc.client, now, gate=self.gate, stop=self.stopping)
+            res = self.catalog.read_all(client, now, gate=self.gate, stop=self.stopping,
+                                        generation=generation, account=svc.nsid)
         except catalog_mod.Stopped:
-            return
+            return None if self.stopping() else AGAIN  # another login: don't wait for the next turn
         if res.complete:
             self.engine.make_due("snapshot-write")
             self.engine.wake("uploader")
 
     def library_refresh(self, now: int):
-        if not self.catalog.refresh_due(now) or self.svc.client is None:
+        generation, client = self.catalog.generation, self.svc.client
+        if not self.catalog.refresh_due(now) or client is None:
             return
         try:
-            self.catalog.refresh(self.svc.client, now, gate=self.gate, stop=self.stopping)
+            self.catalog.refresh(client, now, gate=self.gate, stop=self.stopping,
+                                 generation=generation, account=self.svc.nsid)
         except catalog_mod.Stopped:
             return
         self.engine.wake("uploader")
@@ -332,8 +336,12 @@ class Jobs:
             if not won:
                 self._hold_until = now + REREAD_HOLD_S
                 return
+        generation, client = self.catalog.generation, svc.client
+        if client is None:
+            return
         try:
-            res = self.catalog.read_all(svc.client, now, gate=self.gate, stop=self.stopping)
+            res = self.catalog.read_all(client, now, gate=self.gate, stop=self.stopping,
+                                        generation=generation, account=svc.nsid)
         except catalog_mod.Stopped:
             return
         if not res.complete or res.suspicious:
@@ -343,12 +351,16 @@ class Jobs:
 
     def _import_snapshot(self, now: int) -> None:
         svc = self.svc
+        generation = self.catalog.generation
         snaps, nsid = svc.snapshots, svc.nsid  # a rewire may replace them while this runs: use one copy
         if snaps is None or not nsid:
             return
         try:
-            result, marker = snaps.import_newest(nsid, now, self.db.get_state(snapshots_mod.IMPORTED_KEY))
+            result, marker = snaps.import_newest(nsid, now, self.db.get_state(snapshots_mod.IMPORTED_KEY),
+                                                generation)
             snaps.drop_superseded(nsid)
+        except catalog_mod.Stopped:
+            return
         except exchange.SnapshotError as exc:
             if exc.newer:
                 svc.note_newer_format("snapshot")
@@ -586,7 +598,9 @@ class Jobs:
 
         def refresh() -> bool:
             try:
-                self.catalog.refresh(svc.client, int(svc.clock()), gate=self.gate, stop=self.stopping)
+                generation, client = self.catalog.generation, svc.client
+                self.catalog.refresh(client, int(svc.clock()), gate=self.gate, stop=self.stopping,
+                                     generation=generation, account=svc.nsid)
                 return True
             except Exception as exc:  # the answer is "couldn't confirm"; the uploader decides what that means
                 _LOG.info("library refresh for recovery failed: %s", exc)

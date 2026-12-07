@@ -56,6 +56,15 @@ class SetupState:
     offline_ack: Optional[dict] = None  #: ``{"t": ..., "location": ...}``: the user said ``shared`` is Available offline
     uploads_started: Optional[dict] = None  #: ``{"t": ...}``: Start upload now was pressed (``t`` None: had uploaded)
 
+    @property
+    def started(self) -> bool:
+        """Is Start upload now in force? A record without ``t`` says it has to be pressed again."""
+        return self.uploads_started is not None and "t" in self.uploads_started
+
+    def ask_to_start_again(self) -> None:
+        """After switching accounts. Not ``None``: that would let earlier uploads count as a press again."""
+        self.uploads_started = {"again": True}
+
     def shared_offline_confirmed(self, location: Optional[str]) -> bool:
         """Did the user confirm it for this Google Drive location? A different location asks again."""
         ack = self.offline_ack or {}
@@ -271,7 +280,7 @@ def gather(*, data_dir: Path, settings: Any, login: Optional[config.Login], stat
         folders=folders,
         start_at_login=bool(settings.get("start_at_login")),
         final_ok=None if not state.final_check else bool(state.final_check.get("ok")),
-        started=state.uploads_started is not None,
+        started=state.started,
         path=state.path)
 
 

@@ -159,7 +159,7 @@ def page(services: Any, now: int) -> Dict[str, Any]:
         "flickr": setupflickr.page(services, now),
         "startup": settingstab._startup(services),
         "final": state.final_check,
-        "started": state.uploads_started,
+        "started": state.uploads_started if state.started else None,
     }
 
 
@@ -172,7 +172,7 @@ def start_uploading(services: Any, now: int) -> None:
                if s.required and s.number != START_STEP and s.state != DONE]
     if missing:
         raise SetupError("Finish the required steps first: step " + ", ".join(missing) + ".")
-    if services.setup.uploads_started is None:
+    if not services.setup.started:
         services.setup.uploads_started = {"t": int(now)}
         services.setup.save(Path(services.data))
     _forget_progress(services)
@@ -236,6 +236,12 @@ def set_offline(services: Any, on: Any, now: int) -> None:
     _forget_progress(services)
 
 
+def forgotten(services: Any) -> set:
+    """The computers the user has forgotten, as far as they are known."""
+    decisions = services.decisions
+    return decisions.forgotten() if decisions is not None else set()
+
+
 def _peers(services: Any, now: int) -> List[Any]:
     """The heartbeats as they are now (the regular job may not have read a newly chosen folder yet)."""
     beats = services.heartbeats
@@ -269,7 +275,7 @@ def drive_test(services: Any, now: int) -> Dict[str, Any]:
         _path, note = setupcheck.choose_path(state, sum(1 for p in peers if p.id != services.me))
     result = setupcheck.run_drive_test(
         Path(loc), now, path=state.path or FIRST, peers=peers, me=services.me, my_nsid=services.nsid,
-        echo_state="later", offline_ack=state.shared_offline_confirmed(loc))
+        echo_state="later", offline_ack=state.shared_offline_confirmed(loc), forgotten=forgotten(services))
     _connect_shared(services)  # the test may just have made the folder
     state.drive_test = dict(result.to_json(), location=loc, note=note)
     state.save(Path(services.data))
@@ -327,7 +333,7 @@ def final_check(services: Any, now: int) -> Dict[str, Any]:
         loc = services.settings.get("drive_location")
         res = setupcheck.run_drive_test(
             Path(loc) if loc else None, now, path=state.path or FIRST, peers=list(services.peer_info), me=services.me,
-            my_nsid=services.nsid, offline_ack=state.shared_offline_confirmed(loc))
+            my_nsid=services.nsid, offline_ack=state.shared_offline_confirmed(loc), forgotten=forgotten(services))
         return res.checks[:5]
 
     from cedarwoodcommon import memory

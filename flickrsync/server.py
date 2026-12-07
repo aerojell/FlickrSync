@@ -11,7 +11,7 @@ At most :data:`MAX_CONNECTIONS` requests are handled at once; one more is answer
 
 The page is plain HTML, CSS and script with no framework and no outside files. It is kept as a shell
 (``dashboard.html``) with a stylesheet and ten scripts in ``ui/``, which :func:`assemble_page` puts back into one page
-on each request, so the browser asks for one file. ``GET /api/state`` sends only
+when the server starts, so the browser asks for one file. ``GET /api/state`` sends only
 the sections that changed since the version the browser last saw. Later parts add routes with :meth:`Dashboard.get`
 and :meth:`Dashboard.post`; no route here can change anything on Flickr (safety rule 1).
 """
@@ -136,7 +136,10 @@ def assemble_page(shell: Path) -> bytes:
     Line endings are made LF (a Windows checkout has CR LF). A page without markers is returned as it is.
     """
     def text(path: Path) -> str:
-        t = path.read_text(encoding="utf-8")  # universal newlines: CR LF is read as LF
+        try:  # universal newlines: CR LF is read as LF. A byte-order mark in a piece would break the style sheet.
+            t = path.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"{path.name} isn't UTF-8 text ({exc.reason})") from exc
         return t if t.endswith("\n") else t + "\n"  # or a piece's last comment could swallow the next one's first line
 
     page = text(shell)
@@ -286,8 +289,9 @@ class _Handler(BaseHTTPRequestHandler):
     def _send_page(self) -> None:
         try:
             body = self.server.dash.page_bytes()
-        except OSError:
-            self._refuse(500, "The dashboard page is missing")
+        except (OSError, ValueError) as exc:
+            _LOG.error("the dashboard page couldn't be read: %s", exc)
+            self._refuse(500, "The dashboard page couldn't be read. The log says which file.")
             return
         self._send(200, body, "text/html; charset=utf-8", [("Content-Security-Policy", policy(body))])
 
@@ -414,6 +418,7 @@ class Dashboard:
         self.gets: Dict[str, GetRoute] = {"/api/state": self._state}
         self.posts: Dict[str, PostRoute] = {}
         self.port: Optional[int] = None
+        self._page: Optional[bytes] = None
         self._server: Optional[_Server] = None
         self._thread: Optional[threading.Thread] = None
 
@@ -429,7 +434,11 @@ class Dashboard:
         return [f"127.0.0.1:{self.port}", f"localhost:{self.port}"]
 
     def page_bytes(self) -> bytes:
-        return assemble_page(self.page)
+        """The page as put together when the server started, so it always matches the code that serves it: a
+        ``git pull`` takes effect at the next restart."""
+        if self._page is None:
+            self._page = assemble_page(self.page)
+        return self._page
 
     def font_bytes(self, name: str) -> bytes:
         """One of the ``FONTS`` (the caller has checked the name), read from the ``fonts`` folder beside the page."""
@@ -454,6 +463,11 @@ class Dashboard:
         port is taken (FlickrSync then runs without a dashboard, and says so in its log)."""
         if self._server is not None:
             return self.url
+        self._page = None
+        try:
+            self.page_bytes()
+        except (OSError, ValueError) as exc:  # tried again, and reported, when the page is asked for
+            _LOG.error("the dashboard page couldn't be read: %s", exc)
         for port in self.ports:
             try:
                 server = _Server((HOST, port), _Handler, self)

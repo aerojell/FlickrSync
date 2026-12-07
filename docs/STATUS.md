@@ -1,10 +1,10 @@
 # Status
 
-**As of 7 Dec 2026.** Build steps 0 to 8 are done. **Step 9 (the dashboard) is under way:** 9a, 9b, 9c-1 to 9c-4 and 9d-1, 9d-2 are done, code reviewed and committed. **9d-3** (Setup: the Flickr key, connecting, the library read; decisions #138 to #142) and Setup step 11, **Start upload now** (decision #143), are built, tried in the app (7 Dec) and committed, but not yet code reviewed. 9d-4, 9e, 9f and step 10 are not started.
+**As of 7 Dec 2026.** Build steps 0 to 8 are done. **Step 9 (the dashboard) is under way:** 9a, 9b, 9c-1 to 9c-4 and 9d-1, 9d-2 are done, code reviewed and committed. **9d-3** (Setup: the Flickr key, connecting, the library read; decisions #138 to #142), Setup step 11, **Start upload now** (decision #143), and the two file splits are built, code reviewed and committed. 9d-4, 9e, 9f and step 10 are not started.
 
 ## Current step
 
-**Splitting the big files, before 9d-4** (decision #147): both splits are done and committed. Next is the code review (item 4 below). Nothing is half done.
+**Review fixes** (decision #151): the code fixes are done and committed. **Waiting for your OK on the mockup** (Settings, and the Flickr step states board) before building **Forget computer** with its undo (decision #152) and the new wording, including the upload pause for a different account.
 
 **9d (Setup tab).** Done: 9d-1 (path chips, progress, steps 1, 2, 6, 8, 9, 10, side panels, tab badge), 9d-2 (step 3, Google Drive), 9d-3 (steps 4, 5, 7) and step 11. The plan for step 9 is in `docs/plan/22-build-order.md` (*Build order*); the reasons are in decisions #100 and #127.
 
@@ -12,6 +12,7 @@
 
 ## Waiting on you
 
+- **The mockup** for Forget computer and the new Setup wording (decisions #151 and #152): say "go" to build it.
 - **Local branches** `backup/before-reword-20261202` and `backup/before-combine-20261202` can be deleted once you are happy with the rewritten history. Any other clone needs `git fetch` and `git reset --hard origin/main` (save local work first).
 - **Real-service checks** are postponed until just before step 10 (decisions #95 and #100). The list is in `docs/REAL-SERVICE-CHECKS.md`; the Flickr code 9 question in `docs/KNOWN-ISSUES.md` is part of it.
 
@@ -22,7 +23,7 @@ Order agreed on 6 Dec 2026 (decision #147). Each item is its own step, in a fres
 1. ~~Try 9d-3 and step 11 in the app~~ **Done 7 Dec,** with the "your apps" page and private-preview checks (`docs/REAL-SERVICE-CHECKS.md`). **Start upload now** has not been pressed.
 2. ~~Split `setupcheck.py`~~ **Done 7 Dec** (decision #149): `drivecheck.py` and `heicinstall.py`.
 3. ~~Split `dashboard.html`~~ **Done 7 Dec** (decision #150): `flickrsync/ui/`, still served as one page, and only its own script may run. Every tab was compared before and after in light and dark, and the real app was restarted on it.
-4. **A code review of 9d-3, step 11 and the two splits,** in a fresh session.
+4. ~~A code review of 9d-3, step 11 and the two splits~~ **Done 7 Dec;** left: build what the mockup proposes (decision #151).
 5. **9d-4, adding another computer:** package import, restore from a backup, the "seen by another computer" check and Known drives. Until then that check says "Not checked yet" as a warning.
 6. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130), after 9d and before 9e.
 7. **9e,** the local API for the other apps (the rules are in `docs/plan/05-other-photo-apps.md`); **9f,** the final screen-by-screen check against the mockup.
@@ -36,7 +37,7 @@ Stages 0 (preflight), 1 (documents split and archived), 2 (CI and `.claude/` set
 
 ## Tests
 
-- **1,487 quick tests pass** (Windows, Python 3.14.10; 3 skipped). GitHub runs them on all six combinations on every push. Run them with `python -m unittest discover -s tests` from the repository folder (about 5 minutes). The documents are checked too (`tools/check_docs.py`).
+- **1,500 quick tests pass** (Windows, Python 3.14.10; 3 skipped). GitHub runs them on all six combinations on every push. Run them with `python -m unittest discover -s tests` from the repository folder (about 5 minutes). The documents are checked too (`tools/check_docs.py`).
 - **Slow tests** (soak, footprint, full-scale timing) with `FLICKRSYNC_SLOW_TESTS=1`: all passed on 25 Nov. Run them again after step 9, before a release.
 - **Python 3.10, macOS and Linux** now run on GitHub (decisions #144 and #145). The first runs found a Python 3.10 bug in creating a new-computer package (fixed) and tests that only suited Windows (fixed). Real use on macOS and Linux is still untried; see `docs/KNOWN-ISSUES.md`.
 
