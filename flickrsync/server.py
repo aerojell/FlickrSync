@@ -9,7 +9,9 @@ Standard library only. It listens on 127.0.0.1 and nothing else, and every reque
 
 At most :data:`MAX_CONNECTIONS` requests are handled at once; one more is answered 503 at once, so memory stays flat.
 
-The page is one plain HTML file (``dashboard.html``, no framework, no outside files). ``GET /api/state`` sends only
+The page is plain HTML, CSS and script with no framework and no outside files. It is kept as a shell
+(``dashboard.html``) with a stylesheet and ten scripts in ``ui/``, which :func:`assemble_page` puts back into one page
+on each request, so the browser asks for one file. ``GET /api/state`` sends only
 the sections that changed since the version the browser last saw. Later parts add routes with :meth:`Dashboard.get`
 and :meth:`Dashboard.post`; no route here can change anything on Flickr (safety rule 1).
 """
@@ -36,6 +38,10 @@ HEADER = "X-FlickrSync-Dashboard"  #: required on every POST
 MAX_BODY = 1 << 20
 MAX_CONNECTIONS = 8
 PAGE = "dashboard.html"
+#: The pieces of the page, in the ``ui`` folder beside the shell. The scripts are one program: the order matters.
+STYLE = "dashboard.css"
+SCRIPTS = ("core.js", "header.js", "overview.js", "folders.js", "skipped.js", "review.js", "backups.js", "settings.js",
+           "setup.js", "app.js")
 #: The only files served besides the page and the API: the three fonts of the design (docs/DESIGN.md, *Type*), from
 #: ``flickrsync/fonts``. A request is answered only for a name in this list; nothing is looked up from the request.
 FONTS = frozenset({"Inter-cyrillic-ext.woff2", "Inter-cyrillic.woff2", "Inter-greek-ext.woff2", "Inter-greek.woff2",
@@ -119,6 +125,23 @@ class StateTracker:
                     "sections": {n: json.loads(t) for n, t in self._text.items()
                                  if everything or self._at[n] > version},
                     "removed": [] if everything else [n for n, v in self._gone.items() if v > version]}
+
+
+def assemble_page(shell: Path) -> bytes:
+    """The page as it is served: the shell with the stylesheet and the scripts in place of its two markers.
+
+    Line endings are made LF (a Windows checkout has CR LF). A page without markers is returned as it is.
+    """
+    def text(path: Path) -> str:
+        t = path.read_text(encoding="utf-8")  # universal newlines: CR LF is read as LF
+        return t if t.endswith("\n") else t + "\n"  # or a piece's last comment could swallow the next one's first line
+
+    page = text(shell)
+    ui = shell.parent / "ui"
+    for marker, names in (("@@STYLE@@\n", (STYLE,)), ("@@SCRIPT@@\n", SCRIPTS)):
+        if marker in page:
+            page = page.replace(marker, "".join(text(ui / n) for n in names), 1)
+    return page.encode("utf-8")
 
 
 class _Server(ThreadingHTTPServer):
@@ -395,7 +418,7 @@ class Dashboard:
         return [f"127.0.0.1:{self.port}", f"localhost:{self.port}"]
 
     def page_bytes(self) -> bytes:
-        return self.page.read_bytes()
+        return assemble_page(self.page)
 
     def font_bytes(self, name: str) -> bytes:
         """One of the ``FONTS`` (the caller has checked the name), read from the ``fonts`` folder beside the page."""

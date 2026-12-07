@@ -1,0 +1,31 @@
+// ---- header and banners
+function renderHeader() {
+  const app = sec("app") || {}, ov = sec("overview") || {};
+  const st = ov.status || { kind: "", text: "Connecting\u2026" };
+  document.getElementById("dot").className = "dot " + st.kind;
+  document.getElementById("statustext").textContent = st.text;
+  document.getElementById("who").textContent = app.computer ? app.computer + " \u00b7 version " + app.version : "";
+  const pb = document.getElementById("pausebtn");
+  pb.textContent = app.user_paused ? "Resume uploads" : "Pause uploads";
+  const pause = document.getElementById("pause");
+  // waiting only for "Start upload now" is said by the status bar, not as a warning banner
+  const other = app.pause && !app.user_paused && !(st.kind === "setup" && st.text === app.pause);
+  pause.hidden = !other;
+  pause.textContent = other ? "Uploads are paused: " + app.pause : "";
+  const f = (ov.findings || {}), msgs = [];
+  if (f.clone) msgs.push("Another computer is using this computer's ID (a copied FlickrSync data folder). Close one of them.");
+  if (f.key_mismatch) msgs.push(f.key_mismatch + " other computer(s) use a different Flickr API key. All computers must use the same key.");
+  if (f.duplicate_names) msgs.push("Two computers have the same name. Rename one in Settings.");
+  if (f.crowded) msgs.push("More than 10 computers are online; uploads share the API allowance thinly.");
+  if (app.restart_pending) msgs.push(app.ending === "quit" ? "FlickrSync is quitting." : app.ending === "restart" ? "FlickrSync is restarting." : app.restoring ? "FlickrSync is closing to restore a backup and will start again by itself." : "FlickrSync is restarting itself to free memory.");
+  const fb = document.getElementById("findings");
+  fb.hidden = !msgs.length; fb.textContent = msgs.join(" ");
+  const review = ((ov.totals || {}).review) || 0;
+  document.querySelectorAll("#tabs button").forEach(b => {
+    b.setAttribute("aria-selected", String(b.dataset.tab === state.tab));
+    const badge = b.querySelector(".badge");
+    if (b.dataset.tab === "Review") { if (badge) badge.remove(); if (review) b.append(h("span", { class: "badge" }, n0(review))); }
+    if (b.dataset.tab === "Setup") { if (badge) badge.remove(); const sp = app.setup; if (sp && !sp.complete) b.append(h("span", { class: "badge prog" }, sp.done + "/" + sp.total)); }
+  });
+}
+

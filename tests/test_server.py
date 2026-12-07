@@ -2,6 +2,7 @@
 import http.client
 import json
 import socket
+import tempfile
 import threading
 import unittest
 from pathlib import Path
@@ -306,7 +307,7 @@ class Fonts(Base):
 
     def test_the_page_and_the_folder_agree(self):
         root = Path(__file__).resolve().parent.parent / "flickrsync"
-        page = (root / S.PAGE).read_text(encoding="utf-8")
+        page = S.assemble_page(root / S.PAGE).decode("utf-8")
         import re
         used = set(re.findall(r"url\(/fonts/([^)]+)\)", page))
         self.assertEqual(used, set(S.FONTS), "the page and the server's list name different font files")
@@ -321,10 +322,38 @@ class Fonts(Base):
 
 class Page(unittest.TestCase):
     def test_the_real_page_has_no_outside_files_or_forms(self):
-        text = (Path(__file__).resolve().parent.parent / "flickrsync" / S.PAGE).read_text(encoding="utf-8")
+        text = S.assemble_page(Path(__file__).resolve().parent.parent / "flickrsync" / S.PAGE).decode("utf-8")
         for bad in ("http://", "https://", "<form", "<link", "src=", "@import", "eval("):
             self.assertNotIn(bad, text, bad)
         self.assertIn("X-FlickrSync-Dashboard", text)
+
+
+class Pieces(unittest.TestCase):
+    """The page is kept as a shell, a stylesheet and scripts (decision #150)."""
+
+    root = Path(__file__).resolve().parent.parent / "flickrsync"
+
+    def test_the_list_and_the_folder_agree(self):
+        self.assertEqual(sorted(p.name for p in (self.root / "ui").iterdir()), sorted((S.STYLE,) + S.SCRIPTS))
+
+    def test_the_assembled_page_holds_every_piece_in_order_and_no_marker(self):
+        page = S.assemble_page(self.root / S.PAGE).decode("utf-8")
+        self.assertNotIn("@@", page)
+        self.assertEqual((page.count("<style>"), page.count("</style>"), page.count("<script>"), page.count("</script>")), (1, 1, 1, 1))
+        at = [page.index((self.root / "ui" / n).read_text(encoding="utf-8")) for n in (S.STYLE,) + S.SCRIPTS]
+        self.assertEqual(at, sorted(at))
+        self.assertTrue(page[page.index("<script>") + len("<script>"):].startswith('\n"use strict";\n'))
+
+    def test_windows_line_endings_and_a_missing_last_newline(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "ui").mkdir()
+            (root / "page.html").write_bytes(b"<style>\r\n@@STYLE@@\r\n</style><script>\r\n@@SCRIPT@@\r\n</script>\r\n")
+            for name in (S.STYLE,) + S.SCRIPTS:
+                (root / "ui" / name).write_bytes(b"// " + name.encode() + b"\r\nx();")
+            page = S.assemble_page(root / "page.html")
+            self.assertNotIn(b"\r", page)
+            self.assertIn(b"x();\n// header.js\n", page)
 
 
 if __name__ == "__main__":

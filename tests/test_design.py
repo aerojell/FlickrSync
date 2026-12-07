@@ -1,16 +1,20 @@
 """The dashboard must match docs/DESIGN.md (decisions #115 and #116).
 
 DESIGN.md is the single source of truth for how the dashboard looks. These tests read the colour table from it
-and check the stylesheet in flickrsync/dashboard.html: the tokens match, the dark theme has the same names,
+and check the stylesheet in flickrsync/ui/dashboard.css, as it is served inside the page: the tokens match, the dark theme has the same names,
 and nothing outside the token block uses a colour, font size, radius or shadow that DESIGN.md does not list.
 A failure means the app drifted from the design. Change the mockup and DESIGN.md first, then the app."""
 import re
 import unittest
 from pathlib import Path
 
+import support  # noqa: F401  (makes the repository importable)
+
+from flickrsync import server
+
 ROOT = Path(__file__).resolve().parent.parent
 DESIGN = (ROOT / "docs" / "DESIGN.md").read_text(encoding="utf-8")
-HTML = (ROOT / "flickrsync" / "dashboard.html").read_text(encoding="utf-8")
+HTML = server.assemble_page(ROOT / "flickrsync" / server.PAGE).decode("utf-8")  # the page the browser gets
 CSS = re.search(r"<style>(.*?)</style>", HTML, re.S).group(1)
 
 ALLOWED_RADIUS = {"0", "4px", "8px", "10px", "12px", "999px"}
