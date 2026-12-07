@@ -16,7 +16,7 @@
 Order agreed on 6 Dec 2026 (decision #147). Each item is its own step, in a fresh session, with a code review after the splits.
 
 1. ~~Try 9d-3 and step 11 in the app~~ **Done 7 Dec,** with the "your apps" page and private-preview checks (`docs/REAL-SERVICE-CHECKS.md`). **Start upload now** has not been pressed.
-2. **Split `setupcheck.py`:** the Drive checks and the HEIC installer move into their own modules. Moves only, old names re-exported, the tests' patches pointed at the new modules.
+2. ~~Split `setupcheck.py`~~ **Done 7 Dec** (decision #149): `drivecheck.py` and `heicinstall.py`.
 3. **Split `dashboard.html`:** a small shell, `dashboard.css` and ten script files served from an allowlist; no behaviour change and the CSP unchanged; `tests/test_design.py` reads the new files. Needs a hand check of every tab in the busy demo, in light and dark.
 4. **A code review of 9d-3, step 11 and the two splits,** in a fresh session.
 5. **9d-4, adding another computer:** package import, restore from a backup, the "seen by another computer" check and Known drives. Until then that check says "Not checked yet" as a warning.
@@ -28,7 +28,7 @@ Order agreed on 6 Dec 2026 (decision #147). Each item is its own step, in a fres
 
 Stages 0 (preflight), 1 (documents split and archived), 2 (CI and `.claude/` setup) and 3 (proposals, nothing applied) are done. **Still to do:** Stage 4 (two lines in `CLAUDE.md`: a fresh session for each build step, and code reviews in a fresh session; the step log is `docs/session-log.md`, decision #148) and a closing report with before and after document sizes. Each stage waits for "apply" or "next".
 
-**Stage 3 is approved as the plan** (decision #147): the two splits, the real-service checks and the order are under "Next"; none is applied yet.
+**Stage 3 is approved as the plan** (decision #147): the two splits, the real-service checks and the order are under "Next"; the first split is done.
 
 ## Tests
 

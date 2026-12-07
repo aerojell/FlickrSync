@@ -86,9 +86,12 @@ flickrsync/
   recovery.py     start-up recovery (files set aside in `damaged/`, restore, catalog from a snapshot or a
                   backup), own-ledger replay, the banner and what is left to do (`recovery.json`),
                   manual restore (CLI and Backups tab)
-  setupcheck.py   Setup tab checks for both paths: the ten steps and their states, Python, packages, fixed venv + pip install,
-                  Google Drive test and folder creation, path detection, daily health check, final check (the echo token
-                  lives in `shared.SetupEcho`; the dry run is `Matcher.dry_run`)
+  setupcheck.py   Setup tab checks for both paths: the eleven steps and their states, `setup.json`, path detection,
+                  daily health check, final check (the echo token lives in `shared.SetupEcho`; the dry run is
+                  `Matcher.dry_run`); re-exports the public names of the next two
+  drivecheck.py   Setup step 3: finding Google Drive, creating the folders, the Google Drive test (and the check
+                  result type the final check uses too)
+  heicinstall.py  Setup step 2: whether HEIC support is there, and "Install for me" (fixed venv + pip install)
   engine.py       background threads, bounded work queues, the `memory` job and the idle restart request; after a gap it starts due jobs a few seconds apart
   services.py     builds the object graph from the modules above, owns start-up and shutdown order, and gives the server plain methods to call (no HTTP)
   jobs.py         the engine's jobs by group (which method runs when), with their intervals as named constants (decision #94)

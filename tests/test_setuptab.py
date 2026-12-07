@@ -12,7 +12,7 @@ import support  # noqa: F401  (makes the repository importable)
 from test_backuptab import TabData
 from test_services import NOW
 
-from flickrsync import pickfolder, settingstab, setupcheck, setuptab, views
+from flickrsync import drivecheck, pickfolder, settingstab, setupcheck, setuptab, views
 
 
 class Page(TabData):
@@ -314,8 +314,7 @@ class Drive(TabData):
         self.create()
         with mock.patch.object(setupcheck.sys, "platform", "win32"), \
                 mock.patch.dict(os.environ, {"APPDATA": str(self.where)}), \
-                mock.patch.object(setupcheck, "process_running", return_value=True), \
-                mock.patch.object(setupcheck, "drive_roots", return_value=[self.where]):
+                mock.patch.object(drivecheck, "drive_roots", return_value=[self.where]):
             self.assertEqual(self.post("test")[0], 200)
             self.assertEqual(self.step3(), "needs_action")
             self.assertEqual(self.post("offline", {"on": True})[0], 200)
