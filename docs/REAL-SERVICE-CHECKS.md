@@ -7,12 +7,12 @@ Marked ✱ are new from step 8a.
 - ✱ The Drive process name (`GoogleDriveFS.exe`, `Google Drive`) and the volume label ("Google Drive") used to find the drive.
 - ✱ `python -m venv` and `pillow-heif` wheels for this Python, and `winget install Python.Python.3.14`.
 - Whether a quick rescan can miss a file added within the same second as the previous scan of its folder (folder times compare whole seconds; the scanner skips files changed in the last few seconds, which may already cover it). Check on a real NTFS and an exFAT drive.
-- **Review previews (decision #108):** whether `people.getPhotos` really returns each photo's `secret` (the first full re-read after the upgrade will show it), and whether Flickr shows a `_q` preview of a **private** photo to a browser that isn't signed in.
+- **Done 7 Dec (decision #108):** `people.getPhotos` returns each photo's `secret`, and Flickr shows a **private** photo's `_q` preview to a browser that isn't signed in, to anyone who has the address.
 - `url_o` HEAD sizes equal the original's size; how deep `people.getPhotos` pages before a cap; how quickly a new upload appears in the listing and in machine-tag searches; whether a deleted item leaves the listing at once (tombstones rely on it).
 - Flickr honours `Accept-Encoding: gzip`; how much 2, 3 and 4 parallel uploads help and whether Flickr pushes back (429) at 3 or 4.
 - Whether Google Drive for desktop re-uploads a changed file whole, how long it keeps replaced and deleted versions (30 days?) and whether they count toward storage (decision #77).
 - Folder modification times on the user's NTFS/exFAT drives; the free and total space reported for the Drive volume against the account's storage.
 - Which XMP fields common tools use for people (Lightroom, digiKam, Windows Photos, Picasa, Apple Photos) and that Flickr shows nothing after stripping; which video originals Flickr keeps and how it reports video date taken.
 - That a file being uploaded can't be moved or deleted on Windows, and how macOS and Linux behave.
-- The "your apps" page shows the key and secret to its owner.
+- **Done 7 Dec:** the "your apps" page shows the key and secret to its owner.
 

@@ -1,6 +1,6 @@
 # Status
 
-**As of 6 Dec 2026.** Build steps 0 to 8 are done. **Step 9 (the dashboard) is under way:** 9a, 9b, 9c-1 to 9c-4 and 9d-1, 9d-2 are done, code reviewed and committed. **9d-3** (Setup: the Flickr key, connecting, the library read; decisions #138 to #142) and Setup step 11, **Start upload now** (decision #143), are built and committed but not yet code reviewed. 9d-4, 9e, 9f and step 10 are not started.
+**As of 7 Dec 2026.** Build steps 0 to 8 are done. **Step 9 (the dashboard) is under way:** 9a, 9b, 9c-1 to 9c-4 and 9d-1, 9d-2 are done, code reviewed and committed. **9d-3** (Setup: the Flickr key, connecting, the library read; decisions #138 to #142) and Setup step 11, **Start upload now** (decision #143), are built, tried in the app (7 Dec) and committed, but not yet code reviewed. 9d-4, 9e, 9f and step 10 are not started.
 
 ## Current step
 
@@ -8,7 +8,6 @@
 
 ## Waiting on you
 
-- **Try 9d-3 and step 11 in the app** (item 1 under Next; restart FlickrSync first): steps 4, 5 and 7 with the paid-account note and **Forget library list** (#141). Uploads wait for every required Setup step (#142). It uses your real account (login and library listing only). Check that the account ID link in step 5 opens your photos. **Don't press Start upload now (#143) unless you want uploads to begin;** it has not been looked at in a browser yet.
 - **Local branches** `backup/before-reword-20261202` and `backup/before-combine-20261202` can be deleted once you are happy with the rewritten history. Any other clone needs `git fetch` and `git reset --hard origin/main` (save local work first).
 - **Real-service checks** are postponed until just before step 10 (decisions #95 and #100). The list is in `docs/REAL-SERVICE-CHECKS.md`; the Flickr code 9 question in `docs/KNOWN-ISSUES.md` is part of it.
 
@@ -16,7 +15,7 @@
 
 Order agreed on 6 Dec 2026 (decision #147). Each item is its own step, in a fresh session, with a code review after the splits.
 
-1. **You try 9d-3 and step 11 in the app** (restart first), and while doing so check the "your apps" page against Setup step 4's wording, and whether `people.getPhotos` returns `secret` and whether a private photo's preview shows to a browser that isn't signed in (read-only; `docs/REAL-SERVICE-CHECKS.md`).
+1. ~~Try 9d-3 and step 11 in the app~~ **Done 7 Dec,** with the "your apps" page and private-preview checks (`docs/REAL-SERVICE-CHECKS.md`). **Start upload now** has not been pressed.
 2. **Split `setupcheck.py`:** the Drive checks and the HEIC installer move into their own modules. Moves only, old names re-exported, the tests' patches pointed at the new modules.
 3. **Split `dashboard.html`:** a small shell, `dashboard.css` and ten script files served from an allowlist; no behaviour change and the CSP unchanged; `tests/test_design.py` reads the new files. Needs a hand check of every tab in the busy demo, in light and dark.
 4. **A code review of 9d-3, step 11 and the two splits,** in a fresh session.
