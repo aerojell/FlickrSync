@@ -8,7 +8,7 @@ The mockup is drawn in the light theme only. The dark theme is derived from it b
 
 ## Tokens
 
-The app's stylesheet defines these as CSS variables in one block at the top of `flickrsync/dashboard.html`. Components use the variables, never the literal values. A test (`tests/test_design.py`) checks that the block matches this table and that nothing outside the block uses a colour, font size, radius or shadow that is not listed here.
+The app's stylesheet defines these as CSS variables in one block at the top of `flickrsync/ui/dashboard.css`. Components use the variables, never the literal values. A test (`tests/test_design.py`) checks that the block matches this table and that nothing outside the block uses a colour, font size, radius or shadow that is not listed here.
 
 ### Colour (light)
 
@@ -108,7 +108,7 @@ Rules of thumb:
 
 ## Dark theme
 
-Every light token has a dark partner defined in the same block (`--bg #14181F`, `--card #1D232D`, `--ink #E6E9EF`, and so on, as in `dashboard.html`). Rules: the same roles map to the same variables; coloured backgrounds become dark tints of their hue with a light text colour; `--fill` is `#2F6AE0` so white text stays readable; shadows are black at .5. Dark values may change only in this file and in `dashboard.html` together.
+Every light token has a dark partner defined in the same block (`--bg #14181F`, `--card #1D232D`, `--ink #E6E9EF`, and so on, as in `dashboard.css`). Rules: the same roles map to the same variables; coloured backgrounds become dark tints of their hue with a light text colour; `--fill` is `#2F6AE0` so white text stays readable; shadows are black at .5. Dark values may change only in this file and in `dashboard.css` together.
 
 ## Changing the design
 

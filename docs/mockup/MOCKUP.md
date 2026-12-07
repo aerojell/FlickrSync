@@ -37,7 +37,7 @@ All numbers, filenames and folders in the mockup are **sample data**.
 
 The `.dc.html` files are the sources of Claude's design canvas. They need the canvas runtime, so opening them straight in a browser won't render them properly. To edit or re-create the mockup, give them to Claude and ask for a design canvas built from them. `canvas.json` holds the artboard layout.
 
-When building the real dashboard (`flickrsync/dashboard.html`), treat these as the visual spec. The real page is plain HTML/CSS/JS that polls the local API, not canvas markup. It must work offline on localhost, so bundle the fonts or fall back to `system-ui` instead of loading Google Fonts.
+When building the real dashboard (`flickrsync/dashboard.html` and `flickrsync/ui/`), treat these as the visual spec. The real page is plain HTML/CSS/JS that polls the local API, not canvas markup. It must work offline on localhost, so bundle the fonts or fall back to `system-ui` instead of loading Google Fonts.
 
 **Built dashboard compared with the mockup (decision #116).** The built Overview does not draw the mockup's *Now uploading* card, the estimate card's stat tiles and per-day strip, or the progress bars on the Computers rows: they need data the app does not produce yet, and are planned later as a feature. Settings keeps stacked fields (the mockup puts three across) and has no "Connected as" initials block or file-tree box for the Google Drive folder. Every choice in Settings is a pull-down menu, as in the mockup.
 

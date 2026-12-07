@@ -17,9 +17,12 @@ and :meth:`Dashboard.post`; no route here can change anything on Flickr (safety 
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import random
+import re
 import socket
 import threading
 import time
@@ -286,7 +289,7 @@ class _Handler(BaseHTTPRequestHandler):
         except OSError:
             self._refuse(500, "The dashboard page is missing")
             return
-        self._send(200, body, "text/html; charset=utf-8", [("Content-Security-Policy", CSP)])
+        self._send(200, body, "text/html; charset=utf-8", [("Content-Security-Policy", policy(body))])
 
     def _send_font(self, name: str) -> None:
         if name not in FONTS:
@@ -384,10 +387,18 @@ class _Handler(BaseHTTPRequestHandler):
     do_PUT = do_DELETE = do_PATCH = do_OPTIONS = _unsupported
 
 
-#: One inline script and one inline style, no framing, no forms. The one outside address is Flickr's image server,
+#: The page's own script and one inline style, no framing, no forms. The one outside address is Flickr's image server,
 #: for the Review tab's previews of photos that are already on Flickr (decision #108).
-CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; "
+CSP = ("default-src 'none'; script-src {script}; style-src 'unsafe-inline'; connect-src 'self'; "
        "img-src 'self' data: https://live.staticflickr.com; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+
+def policy(page: bytes) -> str:
+    """The page's Content-Security-Policy. The browser runs only the scripts whose SHA-256 is named here, taken from
+    the very bytes being sent, so a script that got into the page any other way does not run (decision #150)."""
+    hashes = ["'sha256-%s'" % base64.b64encode(hashlib.sha256(s).digest()).decode("ascii")
+              for s in re.findall(rb"<script>(.*?)</script>", page, re.S)]
+    return CSP.format(script=" ".join(hashes) or "'none'")
 
 
 class Dashboard:

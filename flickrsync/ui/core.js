@@ -10,8 +10,8 @@ function h(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === null || v === undefined || v === false) continue;
-    if (k === "class") e.className = v; else if (k === "onclick") e.onclick = v; else if (k === "onchange") e.onchange = v;
-    else if (k === "oninput") e.oninput = v; else if (k === "text") e.textContent = v; else if (v === true) e.setAttribute(k, ""); else e.setAttribute(k, v);
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e[k] = v;   // never as an attribute: that is inline script
+    else if (k === "text") e.textContent = v; else if (v === true) e.setAttribute(k, ""); else e.setAttribute(k, v);
   }
   for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
   return e;

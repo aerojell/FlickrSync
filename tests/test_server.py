@@ -1,6 +1,9 @@
 """Step 9a: the dashboard's server: the request checks, the port choice, the connection cap, the changed-only state."""
+import base64
+import hashlib
 import http.client
 import json
+import re
 import socket
 import tempfile
 import threading
@@ -326,6 +329,32 @@ class Page(unittest.TestCase):
         for bad in ("http://", "https://", "<form", "<link", "src=", "@import", "eval("):
             self.assertNotIn(bad, text, bad)
         self.assertIn("X-FlickrSync-Dashboard", text)
+
+
+class Policy(Base):
+    """Only the page's own script may run (decision #150)."""
+
+    def test_the_header_names_the_hash_of_the_script_that_is_sent(self):
+        _status, headers, body = self.call("GET", "/")
+        headers = dict(headers)
+        script = body.split(b"<script>", 1)[1].split(b"</script>", 1)[0]
+        self.assertNotIn(b"\r", script)  # the browser hashes the text with LF endings
+        wanted = "script-src 'sha256-%s';" % base64.b64encode(hashlib.sha256(script).digest()).decode("ascii")
+        self.assertIn(wanted, headers["Content-Security-Policy"])
+
+    def test_no_script_may_be_run_for_being_inline(self):
+        csp = dict(self.call("GET", "/")[1])["Content-Security-Policy"]
+        script_src = [d for d in csp.split(";") if d.strip().startswith("script-src")][0]
+        for bad in ("unsafe-inline", "unsafe-eval", "unsafe-hashes", "'self'", "http"):
+            self.assertNotIn(bad, script_src)
+        self.assertEqual(S.policy(b"<p>no script</p>").split(";")[1].strip(), "script-src 'none'")
+
+    def test_the_page_sets_no_handler_as_an_attribute(self):
+        page = S.assemble_page(Path(S.__file__).parent / S.PAGE).decode("utf-8")
+        self.assertIsNone(re.search(r"<[a-z][^<>\n]*\son[a-z]+=", page), "an on...= attribute in markup is blocked")
+        self.assertIn('else if (k.startsWith("on")) e[k] = v;', page)  # h() sets every handler as a property
+        self.assertIsNone(re.search(r"setAttribute\(\s*[\"']on", page))
+        self.assertNotIn("javascript:", page)
 
 
 class Pieces(unittest.TestCase):

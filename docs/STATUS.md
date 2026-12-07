@@ -4,7 +4,7 @@
 
 ## Current step
 
-**Splitting the big files, before 9d-4** (decision #147). `setupcheck.py` is split and committed; `dashboard.html` is next (item 3 below). Nothing is half done.
+**Splitting the big files, before 9d-4** (decision #147): both splits are done and committed. Next is the code review (item 4 below). Nothing is half done.
 
 **9d (Setup tab).** Done: 9d-1 (path chips, progress, steps 1, 2, 6, 8, 9, 10, side panels, tab badge), 9d-2 (step 3, Google Drive), 9d-3 (steps 4, 5, 7) and step 11. The plan for step 9 is in `docs/plan/22-build-order.md` (*Build order*); the reasons are in decisions #100 and #127.
 
@@ -19,7 +19,7 @@ Order agreed on 6 Dec 2026 (decision #147). Each item is its own step, in a fres
 
 1. ~~Try 9d-3 and step 11 in the app~~ **Done 7 Dec,** with the "your apps" page and private-preview checks (`docs/REAL-SERVICE-CHECKS.md`). **Start upload now** has not been pressed.
 2. ~~Split `setupcheck.py`~~ **Done 7 Dec** (decision #149): `drivecheck.py` and `heicinstall.py`.
-3. **Split `dashboard.html`:** a small shell, `dashboard.css` and ten script files served from an allowlist; no behaviour change and the CSP unchanged; `tests/test_design.py` reads the new files. Needs a hand check of every tab in the busy demo, in light and dark.
+3. ~~Split `dashboard.html`~~ **Done 7 Dec** (decision #150): `flickrsync/ui/`, still served as one page, and only its own script may run. Every tab was compared before and after in light and dark.
 4. **A code review of 9d-3, step 11 and the two splits,** in a fresh session.
 5. **9d-4, adding another computer:** package import, restore from a backup, the "seen by another computer" check and Known drives. Until then that check says "Not checked yet" as a warning.
 6. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130), after 9d and before 9e.
@@ -30,11 +30,11 @@ Order agreed on 6 Dec 2026 (decision #147). Each item is its own step, in a fres
 
 Stages 0 (preflight), 1 (documents split and archived), 2 (CI and `.claude/` setup) and 3 (proposals, nothing applied) are done. **Still to do:** Stage 4 (two lines in `CLAUDE.md`: a fresh session for each build step, and code reviews in a fresh session; the step log is `docs/session-log.md`, decision #148) and a closing report with before and after document sizes. Each stage waits for "apply" or "next".
 
-**Stage 3 is approved as the plan** (decision #147): the two splits, the real-service checks and the order are under "Next"; the first split is done.
+**Stage 3 is approved as the plan** (decision #147): the two splits, the real-service checks and the order are under "Next"; both splits are done.
 
 ## Tests
 
-- **1,481 quick tests pass** (Windows, Python 3.14.10; 3 skipped), and the same on all six combinations on GitHub. Run them with `python -m unittest discover -s tests` from the repository folder (about 5 minutes). The documents are checked too (`tools/check_docs.py`).
+- **1,487 quick tests pass** (Windows, Python 3.14.10; 3 skipped). GitHub runs them on all six combinations on every push. Run them with `python -m unittest discover -s tests` from the repository folder (about 5 minutes). The documents are checked too (`tools/check_docs.py`).
 - **Slow tests** (soak, footprint, full-scale timing) with `FLICKRSYNC_SLOW_TESTS=1`: all passed on 25 Nov. Run them again after step 9, before a release.
 - **Python 3.10, macOS and Linux** now run on GitHub (decisions #144 and #145). The first runs found a Python 3.10 bug in creating a new-computer package (fixed) and tests that only suited Windows (fixed). Real use on macOS and Linux is still untried; see `docs/KNOWN-ISSUES.md`.
 
