@@ -551,6 +551,7 @@ class Failures(UploaderBase):
         self.assertEqual(len(self.client.calls), 1)  # never sent again
         self.assertEqual(len(self.up.interrupted()), 1)
         # crash recovery settles it: once the wait has passed and the library doesn't have it
+        self.up.recover_interrupted(t, lambda: True)
         r = self.up.recover_interrupted(t + U.RECOVER_WAIT_S, lambda: True)
         self.assertEqual(r.requeued, 1)
         self.assertEqual(self.status("a.jpg"), ST.QUEUED)
@@ -722,7 +723,9 @@ class Recovery(UploaderBase):
 
     def test_not_on_flickr_after_the_wait_it_goes_back_to_the_queue(self):
         self.crash()
-        later = NOW + WAIT + U.RECOVER_WAIT_S
+        found = NOW + WAIT + 60
+        self.recover(found)
+        later = found + U.RECOVER_WAIT_S
         r = self.recover(later)
         self.assertEqual(r.requeued, 1)
         self.assertEqual(self.status("a.jpg"), ST.QUEUED)
@@ -731,6 +734,15 @@ class Recovery(UploaderBase):
         self.assertEqual(self.up.claim_next(later).claimed, 1)  # and it goes through the normal steps again
         self.up.settle(later + WAIT)
         self.assertEqual(self.up.upload_next(later + WAIT).kind, "uploaded")
+
+    def test_the_wait_counts_from_when_the_interruption_was_found_not_from_the_start(self):
+        self.crash()
+        found = NOW + WAIT + 5 * U.RECOVER_WAIT_S  # e.g. it stopped near the end of a very long upload
+        r = self.recover(found)
+        self.assertEqual((r.waiting, r.requeued), (1, 0))
+        self.assertEqual(self.recover(found + U.RECOVER_WAIT_S - 1).requeued, 0)
+        self.assertEqual(self.recover(found + U.RECOVER_WAIT_S).requeued, 1)
+        self.assertEqual(self.up._lost, {})
 
     def test_when_the_library_cant_be_read_it_never_guesses(self):
         self.crash()

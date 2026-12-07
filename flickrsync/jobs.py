@@ -127,7 +127,7 @@ class Jobs:
         e("shared", Job("heartbeat", self.heartbeat, HEARTBEAT_EVERY, ready=shared_ok))
         e("shared", Job("ledgers", self.ledgers, LEDGERS_EVERY, ready=shared_ok))
         e("shared", Job("shared-settings", self.shared_settings, SETTINGS_EVERY, ready=shared_ok))
-        e("shared", Job("flush-ledger", self.flush_ledger, FLUSH_EVERY, ready=lambda: svc.uploader is not None))
+        e("shared", Job("flush-ledger", self.flush_ledger, FLUSH_EVERY))
         e("shared", Job("pause-check", self.pause_check, PAUSES_EVERY))
         e("shared", Job("estimate", self.estimate, ESTIMATE_EVERY))
         e("shared", Job("activity", self.activity, ACTIVITY_EVERY))
@@ -540,9 +540,7 @@ class Jobs:
         sync.publish(self.settings)
 
     def flush_ledger(self, now: int):
-        uploader = self.svc.uploader
-        if uploader is not None:
-            uploader.flush_ledger(force=False)
+        self.svc.flush(force=False)
 
     def estimate(self, now: int):
         svc = self.svc

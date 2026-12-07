@@ -169,7 +169,8 @@ class RealServices(Services):
         self.login: Optional[config.Login] = None
         self.drive_folder: Optional[Path] = None
         self.shared: Optional[Path] = None
-        self.uploader: Optional[uploader_mod.Uploader] = None
+        self.uploader: Optional[uploader_mod.Uploader] = None  # None while there is no shared folder
+        self._uploader: Optional[uploader_mod.Uploader] = None  # the one object, kept for as long as we run (#155)
         self.claims = self.ledger = self.decisions = self.peer_ledger = self.heartbeats = None
         self.settings_sync = self.snapshots = self.packages = self.importer = None
         self.remote_apps = self.local_apps = self.drive_space = self.drive_backups = None
@@ -200,8 +201,8 @@ class RealServices(Services):
         if seen != getattr(self, "_login_seen", None):
             self._login_seen = seen
             self.catalog.abandon()  # after the new client is in place: a read for the old one stops
-        if self.uploader is not None:
-            self.uploader.client = self.client
+        if self._uploader is not None:
+            self._uploader.client = self.client
 
     def _wire_shared(self) -> None:
         loc = self.settings.get("drive_location")
@@ -230,11 +231,19 @@ class RealServices(Services):
         self.snapshots = snapshots.SharedSnapshots(sh, me, self.work, self.catalog)
         self.packages = transfer.Packages(drive, sh, me, self.work)
         self.importer = transfer.Importer(self.db, self.catalog, me, self.work)
-        self.uploader = uploader_mod.Uploader(
-            self.db, self.matcher, self.client, self.claims, self.ledger, me, self.computer_name,
-            self.settings.get, pause_reason=self.engine.pause_reason, budget_wait=self.budget_wait,
-            parallel=self.parallelism, limiter=self.limiter, cap_kbs=self._cap_kbs,
-            is_removable=self.is_removable, fingerprint=self.fingerprint_for)
+        if self._uploader is None:
+            self._uploader = uploader_mod.Uploader(
+                self.db, self.matcher, self.client, self.claims, self.ledger, me, self.computer_name,
+                self.settings.get, pause_reason=self.engine.pause_reason, budget_wait=self.budget_wait,
+                parallel=self.parallelism, limiter=self.limiter, cap_kbs=self._cap_kbs,
+                is_removable=self.is_removable, fingerprint=self.fingerprint_for)
+        else:
+            self._uploader.rewire(self.client, self.claims, self.ledger, self.computer_name)
+        self.uploader = self._uploader
+        try:
+            self.uploader.move_claims(int(self.clock()))  # at once: an upload under way needs its claim there too
+        except OSError as exc:  # tried again before anything is claimed or settled
+            _LOG.info("claims could not be written to the shared folder yet: %s", exc)
 
     def _refresh_pauses(self) -> None:
         """Set or clear every basic pause reason. The engine is told only when one changes (a change wakes the
@@ -389,6 +398,10 @@ class RealServices(Services):
             return None
         return local.fingerprint(row.vol, rel, row.size, row.mtime)
 
+    def sending(self) -> bool:
+        """Is a file on its way to Flickr (or about to be), even if the shared folder has gone meanwhile?"""
+        return self._uploader is not None and self._uploader.active_count() > 0
+
     def upload_step(self, now: int) -> Any:
         """What each upload worker runs: start the next ready file and finish it."""
         up = self.uploader
@@ -524,9 +537,10 @@ class RealServices(Services):
         if self._started:
             self.engine.stop()
 
-    def flush(self) -> None:
-        if self.uploader is not None:
-            self.uploader.flush_ledger()
+    def flush(self, force: bool = True) -> None:
+        """Write the waiting history, also while the shared folder is unwired (it may be back)."""
+        if self._uploader is not None:
+            self._uploader.flush_ledger(force=force)
 
     def shutdown_backup(self) -> None:
         res = self.backups.backup(int(self.clock()), "shutdown")  # skipped when nothing changed, or on battery

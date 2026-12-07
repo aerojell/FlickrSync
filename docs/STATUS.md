@@ -4,15 +4,15 @@
 
 ## Current step
 
-**Forget computer** is done and committed (decisions #151 to #154; code reviewed with the #151 fixes, except the last change, the strict one-account rule, #154): **Your other computers** and **Forgotten computers** with **Undo** in Settings, the one-account rule (uploads pause while any computer in use is on another Flickr account), the new connect and library-read wording, and `FOR-OTHER-APPS.md` v1.8. **Next:** the rewire gap below, then 9d-4.
+**Forget computer** is done and committed (decisions #151 to #154; code reviewed with the #151 fixes, except the last change, the strict one-account rule, #154): **Your other computers** and **Forgotten computers** with **Undo** in Settings, the one-account rule (uploads pause while any computer in use is on another Flickr account), the new connect and library-read wording, and `FOR-OTHER-APPS.md` v1.8. **Three ways to upload a file twice are fixed** (decisions #155 and #156, code reviewed): a change of Drive location, key or login during an upload, claims left behind in an old shared folder, and a long upload whose answer was lost. **Next:** the claims redesign, then 9d-4.
 
 **9d (Setup tab).** Done: 9d-1 (path chips, progress, steps 1, 2, 6, 8, 9, 10, side panels, tab badge), 9d-2 (step 3, Google Drive), 9d-3 (steps 4, 5, 7) and step 11. The plan for step 9 is in `docs/plan/22-build-order.md` (*Build order*); the reasons are in decisions #100 and #127.
 
-**Open bugs:** a rewire during a long upload could upload it twice (found in review, not reproduced); it and the other open problems are in `docs/KNOWN-ISSUES.md`.
+**Open problems** are in `docs/KNOWN-ISSUES.md`. The claims between computers need a redesign (a temporary "Claimed by" skip was tried and withdrawn, decision #157).
 
 ## Waiting on you
 
-- **"Go"** to fix the rewire gap before 9d-4 (recommended).
+- **Before uploading from two computers,** the claims redesign (recommended next, in a fresh session, plan first).
 - **Local branches** `backup/before-reword-20261202` and `backup/before-combine-20261202` can be deleted once you are happy with the rewritten history. Any other clone needs `git fetch` and `git reset --hard origin/main` (save local work first).
 - **Real-service checks** are postponed until just before step 10 (decisions #95 and #100). The list is in `docs/REAL-SERVICE-CHECKS.md`; the Flickr code 9 question in `docs/KNOWN-ISSUES.md` is part of it.
 
@@ -24,10 +24,11 @@ Order agreed on 6 Dec 2026 (decision #147). Each item is its own step, in a fres
 2. ~~Split `setupcheck.py`~~ **Done 7 Dec** (decision #149): `drivecheck.py` and `heicinstall.py`.
 3. ~~Split `dashboard.html`~~ **Done 7 Dec** (decision #150): `flickrsync/ui/`, still served as one page, and only its own script may run. Every tab was compared before and after in light and dark, and the real app was restarted on it.
 4. ~~A code review of 9d-3, step 11 and the two splits~~ **Done 7 Dec** (decision #151); what was left (Forget computer) is done.
-5. **9d-4, adding another computer:** package import, restore from a backup, the "seen by another computer" check and Known drives. Until then that check says "Not checked yet" as a warning.
-6. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130), after 9d and before 9e.
-7. **9e,** the local API for the other apps (the rules are in `docs/plan/05-other-photo-apps.md`); **9f,** the final screen-by-screen check against the mockup.
-8. The other read-only real-service checks, then **step 10:** rewrite `README.md` for `git clone` / `git pull`, the version, and the migrations. Run the slow tests before the release. The people-tag stripping check on a test account (safety rule 13) must come before any real upload of photos with faces.
+5. **Claims redesign** (added 7 Dec): plan first, with a two-computer simulation (`docs/KNOWN-ISSUES.md`, *Claims between computers*).
+6. **9d-4, adding another computer:** package import, restore from a backup, the "seen by another computer" check and Known drives. Until then that check says "Not checked yet" as a warning.
+7. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130), after 9d and before 9e.
+8. **9e,** the local API for the other apps (the rules are in `docs/plan/05-other-photo-apps.md`); **9f,** the final screen-by-screen check against the mockup.
+9. The other read-only real-service checks, then **step 10:** rewrite `README.md` for `git clone` / `git pull`, the version, and the migrations. Run the slow tests before the release. The people-tag stripping check on a test account (safety rule 13) must come before any real upload of photos with faces.
 
 ## Build-process improvement task (paused after Stage 3)
 
@@ -37,9 +38,9 @@ Stages 0 (preflight), 1 (documents split and archived), 2 (CI and `.claude/` set
 
 ## Tests
 
-- **1,518 quick tests pass** (Windows, Python 3.14.10; 3 skipped). GitHub runs them on all six combinations on every push. Run them with `python -m unittest discover -s tests` from the repository folder (about 5 minutes). The documents are checked too (`tools/check_docs.py`).
+- **1,536 tests pass, slow ones included** (Windows, Python 3.14.10, 7 Dec, after those fixes; 2 skipped). GitHub runs them on all six combinations on every push. Run them with `python -m unittest discover -s tests` from the repository folder (about 5 minutes). The documents are checked too (`tools/check_docs.py`).
 - **Noise in the output:** "Logging error" tracebacks appear although everything passes; they seem to come from `test_run.py` leaving a log handler on a deleted temporary folder. Not fixed.
-- **Slow tests** (soak, footprint, full-scale timing) with `FLICKRSYNC_SLOW_TESTS=1`: all passed on 7 Dec, after Forget computer. Run them again before a release.
+- **Slow tests** (soak, footprint, full-scale timing) run with `FLICKRSYNC_SLOW_TESTS=1`. Run them again before a release.
 - **Python 3.10, macOS and Linux** now run on GitHub (decisions #144 and #145). The first runs found a Python 3.10 bug in creating a new-computer package (fixed) and tests that only suited Windows (fixed). Real use on macOS and Linux is still untried; see `docs/KNOWN-ISSUES.md`.
 
 ## Working notes

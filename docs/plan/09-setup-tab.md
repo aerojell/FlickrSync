@@ -85,7 +85,7 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
    - **Leaves no trace.** A token is written only while this computer is in Setup and expires after an hour, and echoes are dropped with it, so heartbeats never collect old tokens. Other computers look for tokens only while some heartbeat says it's in Setup.
 7. **Same Flickr account.** The other heartbeats report the same Flickr account ID. If any of them is on another account the check fails and uploads pause with a message naming the computer (decision #154). A computer that was forgotten, or not seen for 30 days, isn't compared; the same rule applies when connecting (decision #151).
 
-**Switching accounts** (**Forget library list**, decision #141): any running library read stops, the list is dropped, **Start upload now** has to be pressed again, and an interrupted upload becomes a Problem (decision #151).
+**Switching accounts** (**Forget library list**, decision #141): any running library read stops, the list is dropped, **Start upload now** has to be pressed again, and an interrupted upload becomes a Problem (decision #151). While a file is still being sent it is refused: "An upload is still being sent. Wait for it to finish, then try again." (decision #155).
 
 **Step 10: Final check** (button **Run final check**; uploads nothing):
 - Safety allowlist self-test (the same check the build test runs)

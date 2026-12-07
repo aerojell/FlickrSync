@@ -456,3 +456,19 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - **Rejected:** pausing only the computer that no other agrees with (the first form of #153). With two computers on each of two accounts, all four would have kept uploading.
 - **Forget library list stays,** so a wrong account signed in the first time can be put right.
 - With two or more computers on the wrong account, press **Disconnect** on each before connecting any of them again; one still on the wrong account refuses the others.
+
+**155. A change of Drive location, key or login never loses track of an upload** (7 Dec 2026; the user said "go" on the proposed fix). It could upload a long file twice.
+- **One uploader while FlickrSync runs.** A rewire gives it the new login and shared folder instead of building another, so it still knows what it is sending and what history is waiting to be written. **Rejected:** keeping the old uploader alongside a new one until it finished (two objects writing one history file).
+- **As at a start,** claims are settled again, retry waits are forgotten and a "Flickr rejected the login" or "upload limit" block is cleared. A refusal of the old login that arrives afterwards doesn't block the new one.
+- **Forget library list is refused while a file is being sent,** so a lost answer can't queue it for the new account. **Rejected:** allowing it and making the file a Problem.
+- **From the code review:** history is never written into a shared folder that has gone (that made it again, empty); it waits until the folder is back.
+
+**156. Two more ways to upload a file twice, closed** (7 Dec 2026; the user said "go"; both found while fixing #155).
+- **A new shared folder gets our claims, with their original times,** so its computers reach the same winner as before. A file being sent is recorded there as started. Nothing settles until a claim wait has passed. Two `state.db` entries remember the folder and when it changed. The first run of this version only records the folder. **Rejected:** sending claimed files back to waiting to upload (it would miss a file being sent), and claiming again with a new time (found in review: after moving back, or when two computers both move, each could give way to the other and nobody upload the file).
+- **The 30 minutes for a file to show on Flickr count from the first recovery check,** not from when the upload began: a long upload used up the whole wait. The same rule covers a lost answer, a crash and a computer that slept. The 6 hours before it becomes a Problem still count from the start.
+- **A claim is never written into a shared folder that has gone** (from the review).
+
+**157. Withdrawn: "Claimed by another computer" as a temporary skip** (7 Dec 2026; built, reviewed and removed the same day before any commit; the user said "go" to removing it). The aim stands: no file should be left for no computer to upload.
+- **What was tried:** after 6 hours the skipped file went back to waiting to upload.
+- **Why not:** with an **Upload anyway** or **Upload again** choice, which comes before the "already uploaded" checks, the second computer would have sent a second copy; two running computers could still give way to each other for ever (simulated: 4 days, no upload); and a computer waking from sleep, or a restore, could send a file twice.
+- **Next:** redesign claims as one step, with a written plan and a simulation of two computers over several days first (`docs/KNOWN-ISSUES.md` lists what it must cover).

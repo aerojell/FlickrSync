@@ -26,6 +26,7 @@ MY_APPS = "https://www.flickr.com/services/apps/by/me"
 PHOTOS = "https://www.flickr.com/photos/"
 
 NO_CONNECTION = "The connection to Flickr failed. Nothing was saved. Try again in a moment."
+STILL_SENDING = "An upload is still being sent. Wait for it to finish, then try again."
 LOST_AFTER_CODE = ("Flickr accepted the code, but the connection failed before the account could be checked. "
                    "Nothing was saved. Press Connect to Flickr to get a new code.")
 CODE_REFUSED = ("That code wasn't accepted. Check it, or press Cancel and then Connect to Flickr to get a new one. "
@@ -134,6 +135,8 @@ def forget_library(services: Any) -> None:
     new one (decision #151)."""
     if not getattr(services, "setup_list_in_way", False) or services.client is not None:
         raise FlickrSetupError("There is nothing to forget. Press Connect to Flickr first.")
+    if services.sending():  # if its answer were lost, it could be queued again for the new account (#155)
+        raise FlickrSetupError(STILL_SENDING)
     services.setup.ask_to_start_again()  # first: if a later line fails, nothing starts without a new press
     services.setup.save(Path(services.data))
     _set_aside_interrupted(services, int(services.clock()))

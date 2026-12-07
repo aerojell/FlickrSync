@@ -3,12 +3,20 @@
 Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed or a new one is found.
 
 ## Known gaps in finished work
-- **A rewire during a long upload could upload it twice** (found in review, 7 Dec; not reproduced). Changing the Google Drive location, the key or the login builds a new uploader that doesn't know what the old one is sending, so the recovery job can take that file for an interrupted one and queue it again once its wait has passed. To fix before step 10.
+- **An interrupted upload waits for 30 minutes of continuous running.** The time is kept in memory, so a computer that never runs that long leaves the file *Uploading*. Nothing is uploaded twice.
 - **IPTC keywords (decision #89):** keywords that are a `People|` branch or match a person's name in the XMP are blanked. Still not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
 - **Flickr code 9, *duplicate detected* (decision #88, #95):** it is a Problem for now. It carries the existing item's ID, so it may be better treated as "already on Flickr"; that needs one read-only check on the real service, which is part of the real-service check pass before step 9.
 
 
+## Claims between computers (redesign before uploading from two computers)
+- **A file can be left for no computer to upload** (reproduced, 7 Dec). A claim gets a new time when renewed after 5 hours or when its upload is retried, so two computers can each give way to the other. Also, "Claimed by" is final: if the winner never comes back, the file stays skipped. A temporary skip was tried and withdrawn (decision #157).
+- **Upload anyway / Upload again skips the "already uploaded" checks** (confirmed in the code, 7 Dec). A copy that turns up on another computer more than 6 hours after the upload could be sent again.
+- **A retried upload doesn't renew its claim in the shared folder** (found in review): its time is reset here only, so the others may take it over while this computer still means to send it.
+- **A computer waking from a long sleep could start an upload before renewing its claim** (found in review), before it has seen what the others did meanwhile.
+- **A winner that can't finish holds the file** (found in review): one that stops for good mid-upload leaves it "Uploaded by" that computer, and one blocked by a rejected login keeps claiming.
+
 ## Environment and test gaps
+- **The slow soak test fails on Python 3.10 on Windows** (7 Dec; also without that day's changes; it passes on 3.14): one 1.3 MB allocation inside `pathlib`, which looks like an internal table growing once rather than a leak. To look at before a release. In this computer's Git Bash, `python` is 3.10; use `py -3.14`.
 - **Node.js 26.13.1 is installed** (26 Nov, `winget install OpenJS.NodeJS.LTS`); it is at `C:\Program Files\nodejs\node.exe` and may not be on PATH in an old terminal. Use it to syntax-check the dashboard's script (`node --check` on the text between `<script>` and `</script>`; passed for 9b). It is not a browser: it can't show whether the page renders. Nothing in the app needs Node.
 - **`dashboard.html` was checked by hand in a browser on 27 Nov** (9b: Overview, Folders, Skipped all worked). The 26 tests in `tests/test_views.py` cover the data and routes over real HTTP, not the page's JavaScript.
 - **Never run on a real Python 3.10** (only 3.14.10). Source scans check the syntax and the standard-library names, but a real 3.10 run is still worth doing once.
