@@ -13,3 +13,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** a fix was recommended before checking the plan, which already had *Forget computer*. Search `docs/plan/` for the feature before proposing one.
 - **Watch for:** a test that sets what the engine reads (another computer's details) in memory is overwritten by the running engine. Write a real heartbeat file in the temp shared folder.
 - **Watch for:** a result that is stored (the Drive test) or a line that is read once (this computer's own decisions) goes stale when a new rule can change it. For each new rule, list what keeps the old answer.
+- **Slowed us down:** three claim changes each passed their own tests and were then found wrong in review. Before changing claims, simulate both computers acting over several days; a second computer that only writes one claim proves little.
+- **Worked well:** a read-only review after each change to upload safety. It found serious problems every round, including a file nobody would upload and a duplicate on every run.
+- **Watch for:** in this computer's Git Bash, `python` is 3.10. Use `py -3.14` and check the version before recording a test result.
