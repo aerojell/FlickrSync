@@ -3,6 +3,7 @@
 Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed or a new one is found.
 
 ## Known gaps in finished work
+- **A rewire during a long upload could upload it twice** (found in review, 7 Dec; not reproduced). Changing the Google Drive location, the key or the login builds a new uploader that doesn't know what the old one is sending, so the recovery job can take that file for an interrupted one and queue it again once its wait has passed. To fix before step 10.
 - **IPTC keywords (decision #89):** keywords that are a `People|` branch or match a person's name in the XMP are blanked. Still not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
 - **Flickr code 9, *duplicate detected* (decision #88, #95):** it is a Problem for now. It carries the existing item's ID, so it may be better treated as "already on Flickr"; that needs one read-only check on the real service, which is part of the real-service check pass before step 9.
 

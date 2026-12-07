@@ -97,6 +97,40 @@ function mountSettings(panel) {
     number("reread_days", "Re-read whole Flickr library every (days)", "New items are picked up every rescan. A full re-read notices deletions.", "days"),
     h("div", { class: "field" }, labelOf("Uncertain matches", "uncertain", "Either way they are never uploaded automatically."), pulldown("uncertain", [["review", "Hold for Review"], ["skip", "Skip as a possible match"]])));
   const treeRow = (name, ok, text) => h("div", { class: "small path" }, (ok ? "✓ " : "– ") + name + "\\", h("span", { class: "mute" }, " " + text));
+  const setForgotten = async (id, on) => {
+    confirming = null;
+    const r = await run(on ? "/api/settings/forget-computer" : "/api/settings/restore-computer", { id });
+    if (!dirty()) await load();
+    else try { const d = await getJSON("/api/settings"); data.computers = d.computers; data.drive = d.drive; draw(); } catch (e) { draw(); }   // never throw away unsaved edits
+    if (r && !r.ok) { errText = r.body.error || "That didn't work."; drawBar(); }
+  };
+  const computersBlock = () => {
+    const c = data.computers, off = !data.drive.reachable;
+    if (!c.others.length && !c.forgotten.length) return "";
+    const ACCOUNT = { same: "Same as this computer", different: "A different account", none: "Not connected yet" };
+    const table = (heads, rows) => h("div", { class: "tablewrap" }, h("table", { class: "mid" }, h("thead", {}, h("tr", {}, ...heads.map(t => h("th", {}, t)))), h("tbody", {}, ...rows)));
+    const nameCell = x => h("th", { scope: "row", style: "white-space:nowrap" }, x.name);
+    const actCell = (...k) => h("td", { class: "num", style: "white-space:nowrap" }, act(...k));
+    const act = (text, onclick) => h("button", { class: "act", type: "button", disabled: off || busy, onclick }, text);
+    const asked = c.others.find(x => confirming === "forget:" + x.id);
+    return h("div", { class: "page", style: "gap:12px; margin:0 0 12px" },
+      c.others.length ? [h("span", { class: "strong" }, "Your other computers"),
+        table(["Computer", "Last seen", "Flickr account", ""], c.others.map(x => h("tr", {}, nameCell(x),
+          h("td", {}, (x.inactive ? "Inactive · " : "") + ago(x.seen_t)),
+          h("td", {}, (ACCOUNT[x.account] || "—") + (x.inactive && x.account === "different" ? " (not compared after 30 days)" : "")),
+          actCell("Forget computer", () => { confirming = "forget:" + x.id; draw(); }))))] : "",
+      asked ? h("div", { class: "banner warn", role: "alert", style: "margin:0" }, h("p", { style: "margin:0 0 8px" }, h("strong", {}, "Forget " + asked.name + "?"),
+          " It leaves the dashboard on every computer, and its Flickr account is no longer compared. Its uploads still count for duplicate checks. You can undo this under Forgotten computers."),
+        h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: off || busy, onclick: () => setForgotten(asked.id, true) }, "Forget it"),
+          h("button", { class: "act", type: "button", onclick: () => { confirming = null; draw(); } }, "Back"))) : "",
+      c.forgotten.length ? [h("span", { class: "strong" }, "Forgotten computers"),
+        table(["Computer", "Last seen", "Forgotten", ""], c.forgotten.map(x => h("tr", {}, nameCell(x),
+          h("td", {}, x.seen_t ? day(x.seen_t) : "—"),
+          h("td", {}, (x.t ? day(x.t) : "—") + (x.by ? ", on " + x.by : "")),
+          actCell("Undo", () => setForgotten(x.id, false))))),
+        h("p", { class: "small mute", style: "margin:0" }, "Undo puts a computer back on every computer's dashboard. Its Flickr account is compared again if it was seen in the last 30 days.")] : "",
+      off ? h("p", { class: "small err", style: "margin:0" }, "The shared folder can't be reached, so computers can't be forgotten or brought back just now.") : "");
+  };
   const driveCard = () => {
     const dr = data.drive;
     const notes = { shared: "available offline · heartbeats, upload history, claims, decisions, settings, drives", backups: "online-only · weekly Google Drive backup copies", export: "online-only · one-time new-computer packages", "drive-index": "online-only · file lists of external drives" };
@@ -120,6 +154,7 @@ function mountSettings(panel) {
         ...["shared", "backups", "export", "drive-index"].map(s => treeRow(s, dr.subfolders[s], notes[s])),
         h("div", { class: "small " + (dr.reachable ? "okc" : "err") }, dr.reachable ? "✓ Reachable" + (dr.others.length ? " · " + dr.others.length + " other computer" + (dr.others.length === 1 ? "" : "s") + " (" + dr.others.join(", ") + "), last heard from " + ago(dr.seen_t) : " · no other computers yet") : "The shared folder can't be reached, so uploads are paused on this computer until it is.")) : h("p", { class: "small mute" }, "No Google Drive location is set yet. Browse to choose one, or set it up on the Setup tab."),
       h("p", { class: "small mute" }, "API budget: 2,500 calls an hour across all computers, split automatically between the ones online. Idle computers' spare share can be borrowed."),
+      computersBlock(),
       folded("Shared automatically with your other computers", h("p", { class: "small mute" }, "Through the Google Drive folders, all the time. Nothing to do."),
         h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "What"), h("th", {}, "Why"), h("th", {}, "Last update from this computer"))),
           h("tbody", {}, ...dr.shares.map(x => h("tr", {}, h("th", { scope: "row" }, x.what), h("td", {}, x.why), h("td", {}, x.t ? when(x.t) : "—")))))),

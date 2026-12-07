@@ -116,7 +116,8 @@ function mountSetup(panel) {
     const m = mismatch && mismatch.mismatch;
     if (m && forgetAsk) return stepCard(s,
       h("div", { class: "banner warn", style: "margin:0", role: "alert" }, h("strong", {}, "Forget the library list?"), " This computer drops its list of what is on account ", ...m.others.map(accountLink),
-        " and reads the new account's list from the start. Nothing on Flickr and none of your files change. Files this computer has already dealt with are not uploaded to the new account."),
+        " and reads the new account's list from the start. Nothing on Flickr and none of your files change. Files this computer has already dealt with are not uploaded to the new account.",
+        h("div", {}, "You'll press Start upload now again afterwards, and any upload that was cut off is listed under Problems.")),
       h("div", { class: "toolbar" },
         h("button", { class: "act primary", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("forget", "/api/setup/library/forget", {}, 5) }, "Forget list"),
         h("button", { class: "act", type: "button", onclick: () => { forgetAsk = false; draw(); } }, "Back")));
@@ -124,17 +125,21 @@ function mountSetup(panel) {
       m ? h("div", { class: "banner bad", style: "margin:0", role: "alert" }, h("div", {}, mismatch.error),
           h("div", {}, "You just approved: ", h("strong", {}, m.name || "an account"), ", account ID ", accountLink(m.nsid)),
           h("div", {}, m.peers ? "Your other computers: account ID " : "The library list: account ID ", ...m.others.map(accountLink)),
-          h("div", {}, m.peers ? "Sign in to that account, then try again." : "Sign in to that account and try again, or forget the list to switch accounts."))
+          h("div", {}, m.computer ? [h("strong", {}, m.computer.name), " uses that account (" + m.computer.nsid + ", last seen " + ago(m.computer.seen_t) + "). Connect it to this account, or if you no longer use it, forget it in Settings."]
+            : "Sign in to that account and try again, or forget the list to switch accounts."))
         : h("p", {}, "You'll be asked to approve upload access. Delete access is never requested."),
       h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: !!flickrBusy || !f.key_tail, onclick: start }, flickrBusy === "connect" ? "Opening\u2026" : "Connect to Flickr"),
         m && !m.peers ? h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => { forgetAsk = true; draw(); } }, "Forget library list") : ""));
   }
+  const LIBRARY_FAILED = { connection: "The connection to Flickr failed. Another try happens by itself within an hour.",
+    login: "Flickr no longer accepts this computer's login. Press Disconnect on Settings, then connect again in step 5.",
+    other: "The library couldn't be read. The log says why. Another try happens by itself within an hour." };
   function libraryCard(s) {
     const l = data.flickr.library;
     if (l.state === "done") return stepCard(s, h("p", {}, l.count.toLocaleString() + " items listed."));
     if (l.state === "waiting") return stepCard(s, h("p", {}, "Starts by itself once your account is connected (step 5)."));
     if (l.state === "failed") return stepCard(s,
-      h("div", { class: "banner bad", style: "margin:0" }, "The connection to Flickr failed. Another try happens by itself in a few minutes."),
+      h("div", { class: "banner bad", style: "margin:0" }, LIBRARY_FAILED[l.why] || LIBRARY_FAILED.other),
       h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("retry", "/api/setup/library/retry", {}, 7) }, "Try again now")));
     return stepCard(s,
       h("p", {}, "Reading the list of everything already on Flickr, so nothing gets uploaded twice. No uploads start until it finishes."),

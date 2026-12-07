@@ -18,6 +18,7 @@ from flickrsync import pickfolder
 from flickrsync import db as db_mod
 from flickrsync import scanner as scanner_mod
 from flickrsync import setuptab
+from flickrsync import shared
 from flickrsync import stats
 from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS, WORKING_MAX
 
@@ -111,8 +112,9 @@ def computers(services: Any, now: int) -> List[Dict[str, Any]]:
            "allowance": services.allowance(now, True),
            "finish_t": services.estimate.finish_t if services.estimate is not None else None}
     rows = [own]
+    gone = shared.forgotten_computers(services.db)
     for p in sorted(services.peer_info, key=lambda p: -p.hb.last_seen_t):
-        if p.id == me:
+        if p.id == me or p.id in gone:
             continue
         rows.append({"id": p.id, "name": p.hb.name, "me": False, "online": p.hb.online(now),
                      "version": p.hb.app_version, "status": p.hb.status, "last_seen_t": p.hb.last_seen_t,

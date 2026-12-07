@@ -184,6 +184,20 @@ class DriveTestResult:
                 "checks": [c.to_json() for c in self.checks]}
 
 
+def account_check(peers: Sequence[Any], me: str, mine: Optional[str], now: int,
+                  forgotten: Collection[str] = frozenset()) -> Check:
+    """Check 7, from the heartbeats given. The Setup tab asks again each time it is shown, so a stored test never goes
+    on saying what is no longer true (decision #153)."""
+    theirs = shared.accounts_in_use(peers, me, int(now), forgotten)
+    if mine is None:
+        state, detail = SKIPPED, "Connect Flickr (step 5) and test again."
+    elif any(t != mine for t in theirs):
+        state, detail = FAIL, "Another computer uses a different Flickr account. Uploads are blocked until that is fixed."
+    else:
+        state, detail = OK, "Matches the other computers." if theirs else "No other computer to compare with."
+    return Check("account", "Same Flickr account", state, detail)
+
+
 def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequence[Any] = (), me: str = "",
                    my_nsid: Optional[str] = None, echo_state: str = "idle", platform: Optional[str] = None,
                    running: Callable[[str], Optional[bool]] = process_running,
@@ -271,7 +285,7 @@ def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequ
     add("write", "Can write and remove a file", FAIL if problems else OK, "; ".join(problems) or "All four folders.")
 
     # 5. other computers
-    others = [p for p in peers if p.id != me]
+    others = [p for p in peers if p.id != me and p.id not in forgotten]
     if others:
         add("others", "Other computers found", OK,
             ", ".join(f"{p.hb.name} ({_age(now - p.hb.last_seen_t)})" for p in others))
@@ -292,15 +306,7 @@ def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequ
     else:
         add("echo", "Seen by another computer", SKIPPED, "Not needed on the first computer.")
 
-    # 7. same Flickr account
-    mine = my_nsid
-    theirs = shared.accounts_in_use(others, me, int(now), forgotten)
-    if mine is None:
-        add("account", "Same Flickr account", SKIPPED, "Connect Flickr (step 5) and test again.")
-    elif any(t != mine for t in theirs):
-        add("account", "Same Flickr account", FAIL, "Another computer uses a different Flickr account. Uploads are blocked until that is fixed.")
-    else:
-        add("account", "Same Flickr account", OK, "Matches the other computers." if theirs else "No other computer to compare with.")
+    checks.append(account_check(peers, me, my_nsid, now, forgotten))  # 7. same Flickr account
     return DriveTestResult(int(now), checks, path)
 
 

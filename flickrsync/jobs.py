@@ -88,6 +88,7 @@ class Jobs:
         self._uncertain: Optional[str] = None
         self._claim_t: Optional[int] = None  #: when we claimed the weekly re-read
         self._hold_until = 0  #: no weekly re-read attempt before this time
+        self.library_error: Optional[str] = None  #: why the first library read last failed (Setup step 7)
         self._decisions_changed = True
         self._last_clean = 0
         self._pauses: Dict[str, Optional[str]] = {}
@@ -282,6 +283,7 @@ class Jobs:
         svc = self.svc
         if svc.snapshots is not None and svc.nsid:
             self._import_snapshot(now)
+        self.library_error = None
         generation, client = self.catalog.generation, svc.client  # in this order (Catalog.abandon)
         if self.catalog.ready or client is None:
             return
@@ -290,6 +292,10 @@ class Jobs:
                                         generation=generation, account=svc.nsid)
         except catalog_mod.Stopped:
             return None if self.stopping() else AGAIN  # another login: don't wait for the next turn
+        except Exception as exc:  # the engine backs off and logs it; Setup step 7 says why
+            from flickrsync import setupflickr
+            self.library_error = setupflickr.read_failure(exc)
+            raise
         if res.complete:
             self.engine.make_due("snapshot-write")
             self.engine.wake("uploader")
@@ -501,7 +507,7 @@ class Jobs:
             return
         space.write_ok(now)
         self._pause("unreachable", None)
-        peers, found = beats.read(now, key_fp, svc.computer_name)
+        peers, found = beats.read(now, key_fp, svc.computer_name, shared_mod.forgotten_computers(self.db))
         svc.peers = [p.budget_peer() for p in peers if p.id != svc.me]
         svc.peer_info = list(peers)
         svc.peers_fresh = True

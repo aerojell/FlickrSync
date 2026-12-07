@@ -11,3 +11,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** an agreed plan can be impossible as written (#147's separate files with an unchanged policy). Check it against the code before building.
 - **Worked well:** two read-only reviewers in parallel, one for behaviour and one for moved code, each given the diffs as files. They found a race (a library read outliving Forget library list) that passing tests had missed; a ten-line script confirmed it before anything was changed.
 - **Slowed us down:** a fix was recommended before checking the plan, which already had *Forget computer*. Search `docs/plan/` for the feature before proposing one.
+- **Watch for:** a test that sets what the engine reads (another computer's details) in memory is overwritten by the running engine. Write a real heartbeat file in the temp shared folder.
+- **Watch for:** a result that is stored (the Drive test) or a line that is read once (this computer's own decisions) goes stale when a new rule can change it. For each new rule, list what keeps the old answer.

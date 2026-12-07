@@ -442,3 +442,17 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - Settings shows **Forgotten computers** with **Undo**. Undo is a new `restore_computer` line in the writer's `decisions` file; the newest line about a computer wins.
 - It is an additive format change, so `docs/FOR-OTHER-APPS.md` becomes v1.8 when it is built (`v` stays 1). A computer still on an older FlickrSync ignores the line and keeps that computer hidden until updated.
 - The refusal for a different account, and the upload pause, also give the account ID of the computer they name.
+
+**153. Forget computer and the different-account pause, as built** (7 Dec 2026; the user said "go" on the proposed defaults).
+- **When uploads pause** is settled by #154. The Google Drive test's account check is made afresh each time Setup is shown, so a stored failure can't hold uploads after the cause has gone.
+- **A forgotten computer** isn't compared by name or API key either, so a retired one can't hold Setup back. Its claims, uploads and API calls still count.
+- **After an update the decisions files are read once more from the start.** This corrects #152: an older version moves past a line it doesn't know, so without this the computer would have stayed hidden even after updating.
+- **Undo always wins over the Forget it undoes,** even if the other computer's clock is ahead: its time is at least one second later.
+- Forget and Undo are off while the shared folder can't be reached; what was forgotten stays hidden meanwhile.
+- **From the code review:** a computer now reads its own decisions file too, so a restored or rebuilt database gets its own later choices back (Review decisions as well as Forget and Undo). **Forget library list** asks for a new **Start upload now** before it drops anything. A bad API key (Flickr code 100) is not worded as a lost login.
+
+**154. One Flickr account, strictly** (7 Dec 2026; the user: "we should restrict FlickrSync to one Flickr account").
+- **Any computer in use on another account is a mismatch:** uploads pause on every computer that sees it, connecting is refused, and the Google Drive test fails. Forgotten computers and ones not seen for 30 days still aren't compared.
+- **Rejected:** pausing only the computer that no other agrees with (the first form of #153). With two computers on each of two accounts, all four would have kept uploading.
+- **Forget library list stays,** so a wrong account signed in the first time can be put right.
+- With two or more computers on the wrong account, press **Disconnect** on each before connecting any of them again; one still on the wrong account refuses the others.

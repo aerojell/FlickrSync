@@ -39,8 +39,10 @@ PEER_POSITIONS_KEY = "peer_ledger_positions"
 PEER_CLAIM_POSITIONS_KEY = "peer_claim_positions"
 PEER_CLAIM_KEEP_S = 24 * 3600  #: other computers' claim rows are dropped after this, or later if one of our own claims is older (see Claims.prune)
 DECISION_POSITIONS_KEY = "decision_positions"
-FORGOTTEN_KEY = "forgotten_computers"
+FORGOTTEN_KEY = "forgotten_computers"  #: {computer: [time, who decided, 1 forgotten / 0 undone]}
 MAX_FORGOTTEN = 200
+DECISION_READER_KEY = "decision_reader"
+DECISION_READER = "2"  #: raise it when a new ``e`` value must be looked for in lines already passed (v1.8)
 INACTIVE_S = 30 * 86400  #: a computer not seen for this long no longer says which account is in use
 _CLAIM_KEY_RE = re.compile(r"^[0-9a-z-]{1,64}$")
 _CLAIM_FILE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.jsonl$")
@@ -226,9 +228,12 @@ class Heartbeats:
 
     # ---- reading
 
-    def read(self, now: int, my_key_fp: Optional[str] = None, my_name: Optional[str] = None
-             ) -> Tuple[List[PeerInfo], Findings]:
-        """Every computer's heartbeat (this one's included, if its file exists), and what they tell us."""
+    def read(self, now: int, my_key_fp: Optional[str] = None, my_name: Optional[str] = None,
+             forgotten=frozenset()) -> Tuple[List[PeerInfo], Findings]:
+        """Every computer's heartbeat (this one's included, if its file exists), and what they tell us.
+
+        A forgotten computer's name and key are not compared. It is still returned, and still counts for
+        ``crowded`` and the API budget."""
         peers: List[PeerInfo] = []
         found = Findings()
         for p in files.list_files(self.shared / COMPUTERS_DIR, (".json",)):
@@ -246,11 +251,12 @@ class Heartbeats:
         mine = next((p for p in peers if p.id == self.me), None)
         # Another machine with our ID writes our file with its own machine fingerprint.
         found.clone = mine is not None and mine.machine is not None and mine.machine != self.machine
-        online = [p for p in peers if p.id != self.me and p.hb.online(now)]
+        compared = [p for p in peers if p.id == self.me or p.id not in forgotten]
+        online = [p for p in compared if p.id != self.me and p.hb.online(now)]
         if my_key_fp is not None:
             found.key_mismatch = sorted(p.id for p in online if p.key_fp is not None and p.key_fp != my_key_fp)
         names: Dict[str, List[str]] = {}
-        for p in peers:
+        for p in compared:
             names.setdefault(p.hb.name.casefold(), []).append(p.id)
         if my_name is not None and not any(p.id == self.me for p in peers):
             names.setdefault(my_name.casefold(), []).append(self.me)
@@ -475,11 +481,45 @@ class SettingsSync:
 # --------------------------------------------------------------------------- other computers' upload history
 
 
+def _compared(peers, me: str, now: int, forgotten) -> list:
+    """The other computers whose account counts: not forgotten, connected, and seen in the last 30 days."""
+    return [p for p in peers if p.id != me and p.id not in forgotten and p.hb.account_nsid
+            and now - p.hb.last_seen_t < INACTIVE_S]
+
+
 def accounts_in_use(peers, me: str, now: int, forgotten=frozenset()) -> list:
-    """The Flickr accounts of the other computers that still count: not forgotten, and seen in the last 30 days."""
-    return sorted({p.hb.account_nsid for p in peers
-                   if p.id != me and p.id not in forgotten and p.hb.account_nsid
-                   and now - p.hb.last_seen_t < INACTIVE_S})
+    """The Flickr accounts of the other computers that still count."""
+    return sorted({p.hb.account_nsid for p in _compared(peers, me, now, forgotten)})
+
+
+def different_accounts(peers, me: str, my_nsid: Optional[str], now: int, forgotten=frozenset()) -> list:
+    """The counted computers that are not on ``my_nsid``, most recently seen first. FlickrSync works with one Flickr
+    account (decision #154), so any one of them is a mismatch."""
+    if not my_nsid:
+        return []
+    return sorted((p for p in _compared(peers, me, now, forgotten) if p.hb.account_nsid != my_nsid),
+                  key=lambda p: (p.hb.last_seen_t, p.id), reverse=True)
+
+
+def forgotten_state(database: Database) -> Dict[str, Tuple[int, str, bool]]:
+    """What is known about forgetting, ``computer -> (time, who decided, forgotten)``. Read from this computer's own
+    database, so it holds while the shared folder is away."""
+    raw = database.get_state(FORGOTTEN_KEY)
+    try:
+        got = json.loads(raw) if raw else {}
+    except ValueError:
+        return {}
+    if isinstance(got, list):  # written before v1.8: just the IDs
+        got = {c: [0, "", 1] for c in got if isinstance(c, str)}
+    if not isinstance(got, dict):
+        return {}
+    return {c: (v[0], v[1], bool(v[2])) for c, v in got.items()
+            if isinstance(v, list) and len(v) == 3 and isinstance(v[0], int) and isinstance(v[1], str)}
+
+
+def forgotten_computers(database: Database) -> set:
+    """Computers hidden from the dashboard, by any computer's choice."""
+    return {c for c, v in forgotten_state(database).items() if v[2]}
 
 
 class PeerLedger:
@@ -586,20 +626,25 @@ class Decisions:
             return default
 
     def poll(self, now: int, limit: int = 20_000) -> int:
-        """Read the other computers' new decision lines. Returns how many lines were read."""
-        positions = self._state(DECISION_POSITIONS_KEY, {})
+        """Read the new decision lines, this computer's own included: after a database is restored or rebuilt, that is
+        where its later choices come back from. Returns how many lines were read."""
+        # An older version skipped lines it didn't know and moved past them, so after an update they are all read
+        # once more. Safe: the newest decision still wins.
+        current = self.db.get_state(DECISION_READER_KEY) == DECISION_READER
+        positions = self._state(DECISION_POSITIONS_KEY, {}) if current else {}
         reader = exchange.DecisionReader(self.shared, {k: v for k, v in positions.items() if isinstance(v, int)})
-        forgotten = set(self._state(FORGOTTEN_KEY, []))
         n = 0
         with self.db.transaction() as con:
-            for _key, d in reader.read(exchange.decision_paths(self.shared, exclude=[self.me]), limit):
+            forgotten = forgotten_state(self.db)  # inside the transaction: a button press must not be written over
+            for _key, d in reader.read(exchange.decision_paths(self.shared), limit):
                 n += 1
-                if d.e == "forget_computer":
-                    forgotten.add(d.forget)
+                if d.e in ("forget_computer", "restore_computer"):
+                    self._note(forgotten, d.forget or d.restore, d.t, d.computer, d.e == "forget_computer")
                 else:
                     self._upsert(con, d.sha1, _DECISION_CODE[d.e], d.id, d.t, d.computer)
             self.db.set_state(DECISION_POSITIONS_KEY, json.dumps(reader.positions, sort_keys=True, separators=(",", ":")))
             self._save_forgotten(forgotten)
+            self.db.set_state(DECISION_READER_KEY, DECISION_READER)
         return n
 
     @staticmethod
@@ -640,18 +685,45 @@ class Decisions:
                 changed += matcher.decide_upload(fid, now)
         return changed
 
-    # ---- forgotten computers (v1.4)
+    # ---- forgotten computers (v1.4; undo v1.8)
 
     def forgotten(self) -> set:
-        """Computers hidden from the dashboard, by any computer's choice."""
-        return set(self._state(FORGOTTEN_KEY, []))
+        return forgotten_computers(self.db)
 
-    def forget(self, computer: str, now: int) -> None:
+    def forget(self, computer: str, now: int) -> bool:
+        """Hide a computer everywhere. Returns False if it was forgotten already."""
+        return self._set_forgotten(computer, now, True)
+
+    def restore(self, computer: str, now: int) -> bool:
+        """Undo that. Returns False if it wasn't forgotten."""
+        return self._set_forgotten(computer, now, False)
+
+    def _set_forgotten(self, computer: str, now: int, on: bool) -> bool:
         if not valid_computer_id(computer) or computer == self.me:
             raise ValueError("can't forget that computer")
-        self._writer.append([exchange.Decision(now, "forget_computer", self.me, forget=computer)])
         with self.db.transaction():
-            self._save_forgotten(self.forgotten() | {computer})
+            state = forgotten_state(self.db)
+            before = state.get(computer)
+            if (before is not None and before[2]) == on:
+                return False
+            if before is not None:
+                now = max(now, before[0] + 1)  # this press is the newest, even if the other computer's clock is ahead
+            name = "forget_computer" if on else "restore_computer"
+            self._writer.append([exchange.Decision(now, name, self.me, forget=computer if on else None,
+                                                   restore=None if on else computer)])
+            self._note(state, computer, now, self.me, on)
+            self._save_forgotten(state)
+        return True
 
-    def _save_forgotten(self, forgotten: set) -> None:
-        self.db.set_state(FORGOTTEN_KEY, json.dumps(sorted(forgotten)[:MAX_FORGOTTEN]))
+    @staticmethod
+    def _note(state: dict, computer: str, t: int, by: str, on: bool) -> None:
+        """The newest line about a computer wins (ties go to the larger writer, so every computer agrees)."""
+        before = state.get(computer)
+        if before is None or (t, by) >= (before[0], before[1]):
+            state[computer] = (t, by, on)
+
+    def _save_forgotten(self, state: dict) -> None:
+        """At most ``MAX_FORGOTTEN`` rows: the forgotten ones are kept before the undone, newer before older."""
+        keep = sorted(state.items(), key=lambda kv: (kv[1][2], kv[1][0], kv[0]), reverse=True)[:MAX_FORGOTTEN]
+        self.db.set_state(FORGOTTEN_KEY, json.dumps({c: [v[0], v[1], int(v[2])] for c, v in sorted(keep)},
+                                                    separators=(",", ":")))

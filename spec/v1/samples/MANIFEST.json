@@ -90,12 +90,12 @@
    "path": "FlickrSync/shared/decisions/c7f3a1.jsonl",
    "kind": "jsonl",
    "schema": "decision-line.schema.json",
-   "records": 5,
+   "records": 6,
    "invalid": 0,
    "newer": 0,
    "ignored_e": 0,
    "partial_tail": false,
-   "note": "the four public e values plus one FlickrSync-internal value readers ignore"
+   "note": "the five public e values plus one FlickrSync-internal value readers ignore"
   },
   {
    "path": "FlickrSync/shared/ledger/c7f3a1/2025-11 [Conflict].jsonl",

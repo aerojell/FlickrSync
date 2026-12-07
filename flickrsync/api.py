@@ -189,6 +189,16 @@ def register(dash: server.Dashboard, services: Any) -> None:
             return 409, {"error": "There is no saved Flickr login on this computer."}
         return 200, {"ok": True}
 
+    def settings_computer(forget: bool) -> Any:
+        def run(body: Any) -> Reply:
+            computer = body.get("id") if isinstance(body, dict) else None
+            try:
+                settingstab.set_forgotten(services, computer, forget, int(services.clock()))
+            except settingstab.SettingsError as exc:
+                return 409, {"error": str(exc)}
+            return 200, {"ok": True}
+        return run
+
     def settings_fix_startup(body: Any) -> Reply:
         res = settingstab.fix_startup(services)
         return (200, {"ok": True, "message": res.message}) if res.ok else (500, {"error": res.message})
@@ -348,6 +358,8 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/settings/save", settings_save)
     dash.post("/api/settings/disconnect", settings_disconnect)
     dash.post("/api/settings/fix-startup", settings_fix_startup)
+    dash.post("/api/settings/forget-computer", settings_computer(True))
+    dash.post("/api/settings/restore-computer", settings_computer(False))
     dash.post("/api/settings/make-package", settings_make_package)
     dash.post("/api/settings/remove-package", settings_remove_package)
     dash.get("/api/review", review_page)

@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from flickrcommon import exchange
 from flickrsync import autostart as auto
-from flickrsync import config, log, setupcheck
+from flickrsync import config, log, setupcheck, shared
 
 _LOG = log.get("settingstab")
 
@@ -85,11 +85,37 @@ def _account(services: Any) -> Dict[str, Any]:
             "has_key": login is not None}
 
 
+def _computers(services: Any) -> Dict[str, Any]:
+    """"Your other computers" and "Forgotten computers" (decisions #151 to #153)."""
+    me, mine, now = services.me, services.nsid, int(services.clock())
+    peers = {p.id: p for p in services.peer_info if p.id != me}
+    state = shared.forgotten_state(services.db)
+    others = []
+    for p in sorted(peers.values(), key=lambda p: -p.hb.last_seen_t):
+        if p.id in state and state[p.id][2]:
+            continue
+        theirs = p.hb.account_nsid
+        account = "none" if not theirs else None if not mine else "same" if theirs == mine else "different"
+        others.append({"id": p.id, "name": p.hb.name, "seen_t": p.hb.last_seen_t, "account": account,
+                       "inactive": now - p.hb.last_seen_t >= shared.INACTIVE_S})
+
+    def name_of(computer: str) -> str:
+        if computer == me:
+            return services.computer_name
+        return peers[computer].hb.name if computer in peers else computer
+
+    gone = [{"id": c, "name": name_of(c), "seen_t": peers[c].hb.last_seen_t if c in peers else None,
+             "t": t or None, "by": name_of(by) if by else None}
+            for c, (t, by, on) in sorted(state.items(), key=lambda kv: -kv[1][0]) if on and c != me]
+    return {"others": others, "forgotten": gone}
+
+
 def _drive(services: Any, now: int) -> Dict[str, Any]:
     loc = services.settings.get("drive_location")
     folder = services.drive_folder
     me = services.me
-    others = [p for p in services.peer_info if p.id != me]
+    gone = shared.forgotten_computers(services.db)
+    others = [p for p in services.peer_info if p.id != me and p.id not in gone]
     seen = max((p.hb.last_seen_t for p in others), default=None)
     subs = {}
     if folder is not None:
@@ -165,7 +191,7 @@ def page(services: Any, now: int) -> Dict[str, Any]:
                 changed[k] = {"t": sv.t, "me": sv.by == services.me}
     heic = setupcheck.heic_status(Path(services.data))
     return {"values": values, "scopes": scopes, "ranges": {k: list(v) for k, v in RANGES.items()}, "changed": changed,
-            "account": _account(services), "drive": _drive(services, now), "package": _package(services, now),
+            "account": _account(services), "drive": _drive(services, now), "computers": _computers(services), "package": _package(services, now),
             "apps": _apps(services), "startup": _startup(services), "heic": heic, "version": services.version,
             "default_name": config.default_computer_name(), "problems": list(s.problems)}
 
@@ -261,6 +287,25 @@ def disconnect(services: Any) -> bool:
     config.save_login(Path(services.data), config.Login(login.api_key, login.api_secret))
     services.rewire()
     return True
+
+
+def set_forgotten(services: Any, computer: Any, on: bool, now: int) -> None:
+    """**Forget computer** (``on``) and **Undo**: one line in this computer's own decisions file. Nothing of the other
+    computer's is touched; its uploads still count for duplicate checks and its API calls for the budget."""
+    if services.decisions is None or services.shared is None or not services.shared.is_dir():
+        raise SettingsError("The shared folder can't be reached. Try again when it is.")
+    state = shared.forgotten_state(services.db)
+    known = {p.id for p in services.peer_info} if on else set(state)
+    if not isinstance(computer, str) or computer == services.me or computer not in known:
+        raise SettingsError("That computer isn't in the list any more.")
+    try:
+        (services.decisions.forget if on else services.decisions.restore)(computer, now)
+    except OSError as exc:
+        raise SettingsError(f"The shared folder couldn't be written: {exc.strerror or exc}") from exc
+    services._setup_gate = None  # warnings, the account pause and Setup follow at once
+    services._setup_progress = None
+    services.engine.make_due("heartbeat")
+    services._refresh_pauses()
 
 
 def create_package(services: Any) -> Dict[str, Any]:

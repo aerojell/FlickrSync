@@ -1,6 +1,6 @@
-# FlickrSync data exchange: specification v1.7
+# FlickrSync data exchange: specification v1.8
 
-**Status:** v1.7, 30 Nov 2026 (see *Versions* for what changed since v1.0). FlickrSync reads and writes these files as specified, and contract tests check its files against the schemas and samples here. The local API in section 12 is specified but not built yet. FlickrOrganizer and the local photo app are not built yet, so no other app has been checked against this spec. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
+**Status:** v1.8, 7 Dec 2026 (see *Versions* for what changed since v1.0). FlickrSync reads and writes these files as specified, and contract tests check its files against the schemas and samples here. The local API in section 12 is specified but not built yet. FlickrOrganizer and the local photo app are not built yet, so no other app has been checked against this spec. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
 
 **Who it's for:** your other photo apps:
 - **FlickrOrganizer**, which organises (and may delete) items on Flickr
@@ -139,6 +139,7 @@ Examples:
 | `upload` | `sha1` | You said "Upload anyway" in Review |
 | `upload_again` | `sha1`, `id` (the deleted item) | You chose **Upload again** for a file whose Flickr copy was deleted. The new Flickr item is the next `done` line for this `sha1` in the ledger; **treat it as kept by the user** and never propose deleting it |
 | `forget_computer` | `forget` (the hidden computer's ID) | A retired computer was hidden from the dashboard. `computer` is still the computer that wrote the line (v1.4) |
+| `restore_computer` | `restore` (that computer's ID) | The hiding was undone (v1.8). Of the `forget_computer` and `restore_computer` lines about one computer, the newest `t` wins; ties go to the larger writer ID |
 
 Other `e` values are FlickrSync-internal; ignore them. Every line also has `v`, `t` and `computer`.
 
@@ -576,3 +577,4 @@ If your app is built first, there's no snapshot or ledger yet. Read the library 
 - **v1.6 (23 Nov 2026):** efficiency changes found in a whole-project review (decision #77). Guidance and limits only; no file format changes, so `v` and `meta.format_minor` stay as they are. The ledger's `done`, `fail` and `match` lines may be written up to about 10 seconds late (4.2). The library snapshot (4.4) and each drive file list (11.7) are written at most once a week instead of once a day. FlickrSync skips unchanged app files (6). Retention guidance for `moved` and `deleted-local` (11.3, 11.4). Local API: at most 200 unknown files checked per call, a 30-second cache that uploads never use, lookups at low priority, one waiting change-feed call per app (12.4, 12.7).
 - **v1.6 (24 Nov 2026, clarification):** 11.6 now says people-tag removal also applies to PNG and TIFF uploads (the XMP is replaced in place at the same size), which FlickrSync does since decision #84, and that IPTC keywords naming a person found in the XMP are blanked at the same size (decision #89). No file format or API changed, so `v`, `user_version` and `meta.format_minor` stay as they are.
 - **v1.7 (30 Nov 2026):** `photos.secret` (the photo's ordinary secret) so a preview image can be shown, for the Review tab (decision #108). Additive: `meta.format_minor` becomes 6, `v` and `user_version` stay 1. A reader that doesn't know the column ignores it; a snapshot written before v1.7 simply has no `secret` column.
+- **v1.8 (7 Dec 2026):** `restore_computer` decision lines undo `forget_computer` (4.3; decisions #152, #153). Additive: `meta.format_minor` becomes 7, `v` and `user_version` stay 1. A reader that doesn't know the value ignores it and keeps that computer hidden. FlickrSync reads the decisions files once more from the start after updating, so it sees lines an older copy passed over.

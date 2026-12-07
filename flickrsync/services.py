@@ -50,6 +50,8 @@ SERVE_DASHBOARD = True  #: tests turn it off (tests/support.py) so they never bi
 REQUIRE_SETUP = True
 SETUP_CHECK_S = 10  #: how long the answer is kept (a Setup button drops it at once)
 USER_PAUSE = "You paused uploads."
+OTHER_ACCOUNT = ("{name} uses a different Flickr account ({nsid}). Connect both computers to the same one, "
+                 "or forget it in Settings.")
 NO_LOGIN = "Connect FlickrSync to your Flickr account in Setup before uploading."
 
 
@@ -244,6 +246,7 @@ class RealServices(Services):
         now = int(self.clock())
         space = self.drive_space.blocks_uploads(now) if self.drive_folder is not None else False
         want = {
+            "account": self._account_reason(now),
             "setup": self._setup_reason() if REQUIRE_SETUP else None,
             "login": None if self.client is not None else NO_LOGIN,
             "drive": None if self.drive_folder is not None else NO_DRIVE,
@@ -256,6 +259,17 @@ class RealServices(Services):
             if self._pause_state.get(key, "unset") != reason:
                 self._pause_state[key] = reason
                 self.engine.set_pause(key, reason)
+
+    def _account_reason(self, now: int) -> Optional[str]:
+        """Uploads wait while any computer in use is on another Flickr account (decision #154)."""
+        peers = self.peer_info
+        if not self.peers_fresh and self.heartbeats is not None:  # just started: look before anything is uploaded
+            try:
+                peers = self.heartbeats.read(now)[0]
+            except OSError:
+                pass
+        odd = shared_mod.different_accounts(peers, self.me, self.nsid, now, shared_mod.forgotten_computers(self.db))
+        return OTHER_ACCOUNT.format(name=odd[0].hb.name, nsid=odd[0].hb.account_nsid) if odd else None
 
     def _setup_reason(self) -> Optional[str]:
         """Why Setup holds uploads back, or ``None`` when every required step passes. If it can't be worked out,

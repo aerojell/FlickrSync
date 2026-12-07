@@ -83,7 +83,7 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 5. **Other computers found:** heartbeats of other computers, with their age. None is a warning on *Adding another computer*.
 6. **Seen by another computer** (*Adding another computer* only). This proves sync really works. The test token is also written into this computer's heartbeat. Every other running FlickrSync records in its own heartbeat which tokens it has seen, and when that echo comes back here the check passes. It waits up to 10 minutes.
    - **Leaves no trace.** A token is written only while this computer is in Setup and expires after an hour, and echoes are dropped with it, so heartbeats never collect old tokens. Other computers look for tokens only while some heartbeat says it's in Setup.
-7. **Same Flickr account.** The other heartbeats report the same Flickr account ID. A mismatch blocks uploads with a clear message. A computer that was forgotten, or not seen for 30 days, isn't compared; the same rule applies when connecting (decision #151).
+7. **Same Flickr account.** The other heartbeats report the same Flickr account ID. If any of them is on another account the check fails and uploads pause with a message naming the computer (decision #154). A computer that was forgotten, or not seen for 30 days, isn't compared; the same rule applies when connecting (decision #151).
 
 **Switching accounts** (**Forget library list**, decision #141): any running library read stops, the list is dropped, **Start upload now** has to be pressed again, and an interrupted upload becomes a Problem (decision #151).
 

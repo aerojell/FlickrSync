@@ -30,7 +30,7 @@ FlickrSync/shared/
                                           → Flickr ID), plus one per confirmed match; exact fields in docs/FOR-OTHER-APPS.md
   claims/<computer-id>/<YYYY-MM-DD>.jsonl "I intend to upload fingerprint X" + time; one file per day, and the owner
                                           deletes its own files older than 2 days
-  decisions/<computer-id>.jsonl           Review decisions (keyed by file content) and "forget computer" choices
+  decisions/<computer-id>.jsonl           Review decisions (keyed by file content) and "forget computer" choices and their undo
   settings/<computer-id>.json             this computer's copy of the shared settings, each with the time it was changed
   drives/<computer-id>.jsonl              known external drives (volume ID, label), folders on them and their mode,
                                           upload-once results; one line per change, rewritten in one step
@@ -60,7 +60,7 @@ FlickrSync/drive-index/
 **Computer identity.**
 - On first run each computer creates a random ID and stores it locally. Its display name defaults to the computer's name and is editable. The name appears in the dashboard and in the `flickrsync:by=` tag on new uploads.
 - **Clone protection.** If two computers end up with the same ID (for example, the app's data folder was copied to a new machine), they would write the same files. Each heartbeat therefore includes a machine fingerprint. If a computer sees its own ID with a different fingerprint, it pauses uploads and asks you to make it a new computer. Duplicate display names are flagged too.
-- **Retired computers.** Computers not seen for 30 days are shown as *Inactive*. **Settings → Forget computer** hides one from the dashboard; the choice is recorded in this computer's own `decisions` file. A **Forgotten computers** list has **Undo**, recorded the same way; the newest choice about a computer wins, on every computer (decision #152). Its ledger is never ignored, so its uploads still count for duplicate checks. A forgotten or inactive computer's Flickr account is no longer compared (decision #151).
+- **Retired computers.** Computers not seen for 30 days are shown as *Inactive*. **Settings → Forget computer** hides one from the dashboard; the choice is recorded in this computer's own `decisions` file. A **Forgotten computers** list has **Undo**, recorded the same way; the newest choice about a computer wins, on every computer (decision #152). Its ledger is never ignored, so its uploads still count for duplicate checks. A forgotten or inactive computer's Flickr account is no longer compared (decision #151). A forgotten computer's name and API key aren't compared either, but its claims and API calls still count. FlickrSync works with one Flickr account: uploads pause while any computer in use is on another one, and connecting to it is refused (decision #154).
 
 **Upload protocol (per file, after matching says "upload"):**
 1. Read all other computers' ledgers. If the file is already uploaded by any of them, skip it and log "Uploaded by <computer>".

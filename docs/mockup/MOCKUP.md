@@ -41,7 +41,7 @@ When building the real dashboard (`flickrsync/dashboard.html` and `flickrsync/ui
 
 **Built dashboard compared with the mockup (decision #116).** The built Overview does not draw the mockup's *Now uploading* card, the estimate card's stat tiles and per-day strip, or the progress bars on the Computers rows: they need data the app does not produce yet, and are planned later as a feature. Settings keeps stacked fields (the mockup puts three across) and has no "Connected as" initials block or file-tree box for the Google Drive folder. Every choice in Settings is a pull-down menu, as in the mockup.
 
-**Proposed, not built (decision #151):** Settings lists **Your other computers** with **Forget computer** and its confirmation, and a **Forgotten computers** list with **Undo**; the Flickr step states board has the new wording (5c, 5f, 5g, 5h, 7c, 7e, 7f).
+**Built (decisions #151 to #154):** **Your other computers**, **Forgotten computers** and the Flickr step wording (5c, 5f, 5g, 5h, 7c, 7e, 7f). Not drawn on the boards: the whole section is hidden with no other computers; the account column can also say *A different account* (seen in the last 30 days) or *Not connected yet*; and with the shared folder unreachable the buttons are off and a line says why. When only some computers are on the approved account, the step 5 refusal starts *Not all your computers are on this account.*
 
 **Folder picker with no screen (Linux, decision #129):** Setup step 1 and the Folders tab's note say there is no screen to show the folder window on, with no command to run and no Check again button. The boards show the `python3-tk` case only.
 

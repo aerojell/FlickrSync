@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from flickrcommon import flickrclient as fc
 from flickrsync import config, flickr, shared
@@ -26,6 +26,8 @@ MY_APPS = "https://www.flickr.com/services/apps/by/me"
 PHOTOS = "https://www.flickr.com/photos/"
 
 NO_CONNECTION = "The connection to Flickr failed. Nothing was saved. Try again in a moment."
+LOST_AFTER_CODE = ("Flickr accepted the code, but the connection failed before the account could be checked. "
+                   "Nothing was saved. Press Connect to Flickr to get a new code.")
 CODE_REFUSED = ("That code wasn't accepted. Check it, or press Cancel and then Connect to Flickr to get a new one. "
                 "Nothing was saved.")
 
@@ -36,6 +38,20 @@ class FlickrSetupError(ValueError):
     def __init__(self, message: str, extra: Optional[Dict[str, Any]] = None):
         super().__init__(message)
         self.extra = extra or {}
+
+
+def _lost(exc: Exception) -> bool:
+    """Did the connection or Flickr's server fail?"""
+    return isinstance(exc, (fc.TransientError, fc.RateLimited, fc.HttpError, OSError))
+
+
+def read_failure(exc: BaseException) -> str:
+    """Why a library read failed, for step 7: ``login``, ``connection`` or ``other``."""
+    if isinstance(exc, fc.HttpError) and exc.status == 401:
+        return "login"
+    if isinstance(exc, fc.FlickrError) and exc.code in (96, 97, 98, 99):  # not 100, a bad key: connecting again can't help
+        return "login"
+    return "connection" if _lost(exc) else "other"
 
 
 def _refused(exc: Exception) -> bool:
@@ -118,10 +134,10 @@ def forget_library(services: Any) -> None:
     new one (decision #151)."""
     if not getattr(services, "setup_list_in_way", False) or services.client is not None:
         raise FlickrSetupError("There is nothing to forget. Press Connect to Flickr first.")
-    services.catalog.forget()
-    _set_aside_interrupted(services, int(services.clock()))
-    services.setup.ask_to_start_again()
+    services.setup.ask_to_start_again()  # first: if a later line fails, nothing starts without a new press
     services.setup.save(Path(services.data))
+    _set_aside_interrupted(services, int(services.clock()))
+    services.catalog.forget()
     services.setup_list_in_way = False
     services._setup_progress = None
     services._setup_gate = None
@@ -137,9 +153,18 @@ def _set_aside_interrupted(services: Any, now: int) -> None:
                     (STATUS.PROBLEM, now, REASON.INTERRUPTED, STATUS.UPLOADING))
 
 
-def _other_accounts(services: Any, now: int) -> List[str]:
+def _other_computers(services: Any, nsid: str, now: int) -> Optional[Dict[str, Any]]:
+    """When a computer in use is on another account than ``nsid``: those accounts, the computer to name, and whether
+    some others are on ``nsid``."""
     from flickrsync import setuptab
-    return shared.accounts_in_use(setuptab._peers(services, now), services.me, now, setuptab.forgotten(services))
+    peers, gone = setuptab._peers(services, now), setuptab.forgotten(services)
+    odd = shared.different_accounts(peers, services.me, nsid, now, gone)
+    if not odd:
+        return None
+    named = odd[0].hb
+    return {"others": sorted({p.hb.account_nsid for p in odd}),
+            "mixed": nsid in shared.accounts_in_use(peers, services.me, now, gone),
+            "computer": {"name": named.name, "nsid": named.account_nsid, "seen_t": named.last_seen_t}}
 
 
 def finish(services: Any, code: Any, now: int) -> None:
@@ -152,13 +177,18 @@ def finish(services: Any, code: Any, now: int) -> None:
     if not _CODE.match(code):
         raise FlickrSetupError("Type the code Flickr showed you.")
     client = _client(services, config.Login(login.api_key, login.api_secret))
+    got = None
     try:
         got = flickr.finish_login(client, pending["token"], pending["secret"], code)
         nsid, user = flickr.test_login(client)
     except (fc.FlickrClientError, OSError) as exc:
+        if got is not None:  # the code is used up: only a new one will do
+            services.setup_login = None
+            raise FlickrSetupError(LOST_AFTER_CODE if _lost(exc) and not _refused(exc)
+                                   else f"{exc}. Nothing was saved.") from exc
         if _refused(exc):
             raise FlickrSetupError(CODE_REFUSED) from exc
-        if isinstance(exc, (fc.TransientError, fc.RateLimited, fc.HttpError, OSError)):
+        if _lost(exc):
             raise FlickrSetupError(NO_CONNECTION) from exc
         raise FlickrSetupError(f"{exc}. Nothing was saved.") from exc
     finally:
@@ -167,16 +197,19 @@ def finish(services: Any, code: Any, now: int) -> None:
     user = user or got.get("username", "")
     if not nsid:
         raise FlickrSetupError("Flickr didn't say which account this is. Nothing was saved. Try again.")
-    others = _other_accounts(services, now)
+    theirs = _other_computers(services, nsid, now)
     listed = services.catalog.meta("account_nsid")  # whose library this computer's list is
-    wanted = others if others and nsid not in others else ([listed] if listed and listed != nsid else [])
+    wanted = theirs["others"] if theirs else ([listed] if listed and listed != nsid else [])
     if wanted:
         services.setup_login = None
-        peers = bool(others and nsid not in others)  # other computers on another account can't be overridden
+        peers = theirs is not None  # other computers on another account can't be overridden
         services.setup_list_in_way = not peers
         whose = "your other computers use" if peers else "this computer's library list belongs to"
-        raise FlickrSetupError(f"This is a different account from the one {whose}. Nothing was saved.",
-                               {"mismatch": {"name": user, "nsid": nsid, "others": wanted, "peers": peers}})
+        said = ("Not all your computers are on this account." if theirs and theirs["mixed"]
+                else f"This is a different account from the one {whose}.")
+        raise FlickrSetupError(f"{said} Nothing was saved.",
+                               {"mismatch": {"name": user, "nsid": nsid, "others": wanted, "peers": peers,
+                                             "computer": theirs["computer"] if theirs else None}})
     config.save_login(Path(services.data), config.Login(
         login.api_key, login.api_secret, got["oauth_token"], got["oauth_token_secret"], nsid, user or None))
     services.catalog.set_meta("account_nsid", nsid)
@@ -204,7 +237,7 @@ def library(services: Any, now: int) -> Dict[str, Any]:
     if got is None:
         job = services.engine.job("library-first")
         if job is not None and job.failures:
-            return {"state": "failed"}
+            return {"state": "failed", "why": getattr(services.jobs, "library_error", None) or "other"}
         return {"state": "reading", "done": 0, "total": 0, "left_s": None}
     done, total, since = got["done"], got["total"], got["since"]
     if total:

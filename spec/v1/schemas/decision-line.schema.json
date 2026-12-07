@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "decision-line.schema.json",
   "title": "One line of FlickrSync/shared/decisions/<computer-id>.jsonl (spec 4.3)",
-  "description": "e values other than the four listed are FlickrSync-internal; readers ignore them. 'computer' is always the writer; forget_computer names the hidden computer in 'forget' (v1.4).",
+  "description": "e values other than the five listed are FlickrSync-internal; readers ignore them. 'computer' is always the writer; forget_computer names the hidden computer in 'forget' (v1.4) and restore_computer the one shown again in 'restore' (v1.8).",
   "type": "object",
   "required": ["v", "t", "e", "computer"],
   "properties": {
@@ -12,11 +12,13 @@
     "computer": {"$ref": "common.schema.json#/$defs/computer_id"},
     "sha1": {"$ref": "common.schema.json#/$defs/sha1"},
     "id": {"$ref": "common.schema.json#/$defs/flickr_id"},
-    "forget": {"$ref": "common.schema.json#/$defs/computer_id"}
+    "forget": {"$ref": "common.schema.json#/$defs/computer_id"},
+    "restore": {"$ref": "common.schema.json#/$defs/computer_id"}
   },
   "allOf": [
     {"if": {"properties": {"e": {"enum": ["same", "upload_again"]}}}, "then": {"required": ["sha1", "id"]}},
     {"if": {"properties": {"e": {"const": "upload"}}}, "then": {"required": ["sha1"]}},
-    {"if": {"properties": {"e": {"const": "forget_computer"}}}, "then": {"required": ["forget"]}}
+    {"if": {"properties": {"e": {"const": "forget_computer"}}}, "then": {"required": ["forget"]}},
+    {"if": {"properties": {"e": {"const": "restore_computer"}}}, "then": {"required": ["restore"]}}
   ]
 }

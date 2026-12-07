@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from flickrsync import config, flickr, pickfolder, settingstab, setupcheck, setupflickr
+from flickrsync import config, drivecheck, flickr, pickfolder, settingstab, setupcheck, setupflickr
+from flickrsync import shared as shared_mod
 from flickrsync.db import STATUS
 from flickrsync.setupcheck import ANOTHER, DONE, FIRST, START_STEP
 
@@ -63,8 +64,7 @@ def _facts(services: Any) -> setupcheck.Facts:
         catalog=services.catalog, findings=services.findings, me=services.me,
         library_reading=services.client is not None and not services.catalog.ready,
         installing=_installer(services).running)
-    if facts.drive_test and not _test_is_current(services, facts.drive_test):
-        facts = dataclasses.replace(facts, drive_test=None)  # another location or path since it ran
+    facts = dataclasses.replace(facts, drive_test=_last_test(services))
     # Step 9 is judged from the start-up entry itself, so its pill can't disagree with the status under it.
     return dataclasses.replace(facts, start_at_login=settingstab._startup(services)["state"] == "on")
 
@@ -74,19 +74,33 @@ def _test_is_current(services: Any, test: Dict[str, Any]) -> bool:
             and test.get("path") == (services.setup.path or FIRST))
 
 
+def _last_test(services: Any) -> Optional[Dict[str, Any]]:
+    """The stored Google Drive test, if it was for this location and path. Its account check is made again from the
+    computers as they are now: they change without anyone pressing Test access here."""
+    test = services.setup.drive_test
+    if not test or not _test_is_current(services, test):
+        return None
+    checks = [drivecheck.Check(c["key"], c["title"], c["state"], c.get("detail", "")) for c in test.get("checks", ())]
+    if not any(c.key == "account" for c in checks):
+        return test
+    live = drivecheck.account_check(services.peer_info, services.me, services.nsid, int(services.clock()),
+                                    forgotten(services))
+    checks = [live if c.key == "account" else c for c in checks]
+    return dict(test, **drivecheck.DriveTestResult(test.get("t", 0), checks, test.get("path", FIRST)).to_json())
+
+
 def _drive(services: Any) -> Dict[str, Any]:
     """Step 3: the chosen location, what is in it, the tick box and the last test."""
     loc = services.settings.get("drive_location")
     root = Path(loc) / setupcheck.FOLDER_NAME if loc else None
     exists = bool(root and root.is_dir())
-    test = services.setup.drive_test
     return {"location": loc, "exists": exists,
             "folders": [{"name": n, "there": bool(exists and (root / n).is_dir())} for n in setupcheck.SUBFOLDERS],
             "root": str(root) if root else None,
             "needs_box": sys.platform != "darwin",  # macOS can be asked, so it isn't
             "linux": sys.platform.startswith("linux"),
             "confirmed": services.setup.shared_offline_confirmed(loc),
-            "test": test if test and _test_is_current(services, test) else None}
+            "test": _last_test(services)}
 
 
 def steps(services: Any) -> List[setupcheck.Step]:
@@ -238,8 +252,7 @@ def set_offline(services: Any, on: Any, now: int) -> None:
 
 def forgotten(services: Any) -> set:
     """The computers the user has forgotten, as far as they are known."""
-    decisions = services.decisions
-    return decisions.forgotten() if decisions is not None else set()
+    return shared_mod.forgotten_computers(services.db)
 
 
 def _peers(services: Any, now: int) -> List[Any]:
@@ -272,7 +285,8 @@ def drive_test(services: Any, now: int) -> Dict[str, Any]:
     note = None
     shared = Path(loc) / setupcheck.FOLDER_NAME / setupcheck.SHARED_DIR
     if shared.is_dir():  # only a folder that is there can say who else uses it
-        _path, note = setupcheck.choose_path(state, sum(1 for p in peers if p.id != services.me))
+        gone = forgotten(services)
+        _path, note = setupcheck.choose_path(state, sum(1 for p in peers if p.id != services.me and p.id not in gone))
     result = setupcheck.run_drive_test(
         Path(loc), now, path=state.path or FIRST, peers=peers, me=services.me, my_nsid=services.nsid,
         echo_state="later", offline_ack=state.shared_offline_confirmed(loc), forgotten=forgotten(services))

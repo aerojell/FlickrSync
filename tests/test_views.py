@@ -425,7 +425,8 @@ class TestHTTP(Data):
         # and the actions that need no Save). Nothing else may.
         self.assertEqual(sorted(n for n in names.split() if "settings" in n),
                          ["/api/backups/settings", "/api/settings", "/api/settings/disconnect", "/api/settings/fix-startup",
-                          "/api/settings/make-package", "/api/settings/remove-package", "/api/settings/save"])
+                          "/api/settings/forget-computer", "/api/settings/make-package", "/api/settings/remove-package",
+                          "/api/settings/restore-computer", "/api/settings/save"])
         for n in names.split():
             if n.startswith("/api/settings"):
                 names = names.replace(n, "")

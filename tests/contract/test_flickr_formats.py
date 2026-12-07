@@ -35,7 +35,8 @@ class WritersTest(unittest.TestCase):
     def test_decision_lines(self):
         for d in [X.Decision(1, "same", "c7f3a1", SHA, 3), X.Decision(1, "upload", "c7f3a1", SHA),
                   X.Decision(1, "upload_again", "c7f3a1", SHA, 3), X.Decision(1, "forget_computer", "c7f3a1",
-                                                                             forget="a0b1c2")]:
+                                                                             forget="a0b1c2"),
+                  X.Decision(1, "restore_computer", "c7f3a1", restore="a0b1c2")]:
             self.assertValid(d.to_json(), "decision-line.schema.json#")
 
     def test_heartbeat(self):
@@ -108,8 +109,9 @@ class SampleReadingTest(unittest.TestCase):
     def test_decisions(self):
         r = X.DecisionReader(SHARED)
         got = [v for _, v in r.read(X.decision_paths(SHARED))]
-        self.assertEqual([d.e for d in got], ["same", "upload", "upload_again", "forget_computer"])
-        self.assertEqual((got[-1].computer, got[-1].forget), ("c7f3a1", "a0b1c2"))
+        self.assertEqual([d.e for d in got], ["same", "upload", "upload_again", "forget_computer", "restore_computer"])
+        self.assertEqual((got[-2].computer, got[-2].forget), ("c7f3a1", "a0b1c2"))
+        self.assertEqual((got[-1].computer, got[-1].restore), ("c7f3a1", "a0b1c2"))
         self.assertEqual(r.skipped, 1)  # FlickrSync-internal value
 
     def test_heartbeats(self):

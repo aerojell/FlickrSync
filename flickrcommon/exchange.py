@@ -47,7 +47,7 @@ LEDGER_EVENTS = ("start", "done", "fail", "match")
 #: How a ledger ``match`` was found (4.2); the same names as :mod:`flickrcommon.match` results.
 MATCH_HOW = ("exact", "strong", "size", "heic", "video", "review")
 #: Public decision events (4.3). Other values are FlickrSync-internal.
-DECISION_EVENTS = ("same", "upload", "upload_again", "forget_computer")
+DECISION_EVENTS = ("same", "upload", "upload_again", "forget_computer", "restore_computer")
 HEARTBEAT_STATUSES = ("running", "paused", "idle", "setup")
 MEDIA = ("photo", "video")
 
@@ -200,6 +200,7 @@ class Decision:
     sha1: Optional[bytes] = None
     id: Optional[int] = None
     forget: Optional[str] = None  #: for ``forget_computer``: the hidden computer (v1.4)
+    restore: Optional[str] = None  #: for ``restore_computer``: the computer shown again (v1.8)
 
     def to_json(self) -> dict:
         rec: dict = {"v": 1, "t": self.t, "e": self.e, "computer": self.computer}
@@ -209,6 +210,8 @@ class Decision:
             rec["id"] = id_to_str(self.id)
         if self.forget is not None:
             rec["forget"] = self.forget
+        if self.restore is not None:
+            rec["restore"] = self.restore
         if parse_decision(rec) != self:
             raise ValueError(f"not a valid decision line: {rec!r}")
         return rec
@@ -225,6 +228,9 @@ def parse_decision(rec: Mapping) -> Optional[Decision]:
     if e == "forget_computer":
         forget = rec.get("forget")
         return Decision(t, e, computer, forget=forget) if valid_computer_id(forget) else None
+    if e == "restore_computer":
+        restore = rec.get("restore")
+        return Decision(t, e, computer, restore=restore) if valid_computer_id(restore) else None
     sha1 = _sha1(rec)
     if sha1 is None:
         return None
@@ -526,7 +532,7 @@ class DecisionReader(FolderReader):
 
 SNAPSHOT_USER_VERSION = 1
 #: The snapshot's minor format, written to ``meta.format_minor``.
-SNAPSHOT_FORMAT_MINOR = 6  #: 6: photos.secret (spec v1.7, decision #108)
+SNAPSHOT_FORMAT_MINOR = 7  #: 6: photos.secret (spec v1.7); 7: restore_computer decision lines (spec v1.8)
 SNAPSHOT_META_KEYS = ("account_nsid", "written_by", "written_t", "watermark_t", "full_read_t", "format_minor")
 
 #: The snapshot tables, exactly as in spec/v1/schemas/snapshot.sql (a contract test compares them).

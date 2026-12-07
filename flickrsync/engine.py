@@ -181,9 +181,12 @@ class Engine:
         self.wake()  # the workers, and the jobs that were held back
 
     def pause_reason(self) -> Optional[str]:
-        """Why uploads are paused, or ``None``. The first reason set wins; a running upload finishes."""
+        """Why uploads are paused, or ``None``. The first reason set wins; a running upload finishes. A different
+        Flickr account is told in place of "Setup isn't finished", which it can be the cause of."""
         with self._lock:
-            return next(iter(self._pauses.values()), None)
+            for key, reason in self._pauses.items():
+                return self._pauses.get("account", reason) if key == "setup" else reason
+            return None
 
     def problems(self) -> Dict[str, str]:
         """Jobs that failed three times in a row, with the last error (name -> text)."""

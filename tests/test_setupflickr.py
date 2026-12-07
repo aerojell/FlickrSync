@@ -172,7 +172,7 @@ class Library(Setup):
                              {"state": "reading", "done": 500, "total": 2000, "left_s": 180})
             self.svc.catalog.progress = None
         job.failures = 1
-        self.assertEqual(setupflickr.library(self.svc, NOW), {"state": "failed"})
+        self.assertEqual(setupflickr.library(self.svc, NOW), {"state": "failed", "why": "other"})
         self.assertEqual(self.post("library/retry")[0], 200)
         self.svc.catalog.set_meta("full_read_t", NOW)
         self.assertEqual(setupflickr.library(self.svc, NOW)["state"], "done")
