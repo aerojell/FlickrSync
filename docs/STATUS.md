@@ -8,6 +8,8 @@
 
 **9d (Setup tab).** Done: 9d-1 (path chips, progress, steps 1, 2, 6, 8, 9, 10, side panels, tab badge), 9d-2 (step 3, Google Drive), 9d-3 (steps 4, 5, 7) and step 11. The plan for step 9 is in `docs/plan/22-build-order.md` (*Build order*); the reasons are in decisions #100 and #127.
 
+**Open bugs:** none new; the open problems are in `docs/KNOWN-ISSUES.md`.
+
 ## Waiting on you
 
 - **Local branches** `backup/before-reword-20261202` and `backup/before-combine-20261202` can be deleted once you are happy with the rewritten history. Any other clone needs `git fetch` and `git reset --hard origin/main` (save local work first).
@@ -19,7 +21,7 @@ Order agreed on 6 Dec 2026 (decision #147). Each item is its own step, in a fres
 
 1. ~~Try 9d-3 and step 11 in the app~~ **Done 7 Dec,** with the "your apps" page and private-preview checks (`docs/REAL-SERVICE-CHECKS.md`). **Start upload now** has not been pressed.
 2. ~~Split `setupcheck.py`~~ **Done 7 Dec** (decision #149): `drivecheck.py` and `heicinstall.py`.
-3. ~~Split `dashboard.html`~~ **Done 7 Dec** (decision #150): `flickrsync/ui/`, still served as one page, and only its own script may run. Every tab was compared before and after in light and dark.
+3. ~~Split `dashboard.html`~~ **Done 7 Dec** (decision #150): `flickrsync/ui/`, still served as one page, and only its own script may run. Every tab was compared before and after in light and dark, and the real app was restarted on it.
 4. **A code review of 9d-3, step 11 and the two splits,** in a fresh session.
 5. **9d-4, adding another computer:** package import, restore from a backup, the "seen by another computer" check and Known drives. Until then that check says "Not checked yet" as a warning.
 6. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130), after 9d and before 9e.
@@ -42,7 +44,7 @@ Stages 0 (preflight), 1 (documents split and archived), 2 (CI and `.claude/` set
 
 - **After a code change,** restart FlickrSync (**Settings → Restart**), or use `Stop FlickrSync.cmd` and start it again: a second launch only reopens the running copy's dashboard.
 - **To look at any tab with lots of data,** run `python docs/mockup/drafts/run_busy_demo.py` (fake data in a temporary folder, not connected to Flickr, never touches your real data). It prints the address: http://localhost:8766/ while your real FlickrSync is running, 8765 if not. Ctrl+C stops it; `--reset` rebuilds the data.
-- **Automation (decisions #144 to #146):** the quick tests and the document check run on Windows, macOS and Linux with Python 3.10 and 3.14 through `.github/workflows/tests.yml` on every push. All six combinations pass on `main`. Claude Code commands `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review` and `/busy-demo` are in `.claude/skills/`, a read-only `code-reviewer` agent is in `.claude/agents/`, and a hook checks the documents after a `.md` edit. Python 3.10.11 is also installed on this computer, for local runs. At the end of a session run `/wrapup` (a personal skill in `~/.claude/skills/`, decision #148): it adds a line to `docs/session-log.md`, refreshes this file and proposes a commit.
+- **Automation (decisions #144 to #146):** the quick tests and the document check run on Windows, macOS and Linux with Python 3.10 and 3.14 through `.github/workflows/tests.yml` on every push. GitHub's macOS runners are sometimes short, and a run then shows as failed without having run any test there (7 Dec). Claude Code commands `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review` and `/busy-demo` are in `.claude/skills/`, a read-only `code-reviewer` agent is in `.claude/agents/`, and a hook checks the documents after a `.md` edit. Python 3.10.11 is also installed on this computer, for local runs. At the end of a session run `/wrapup` (a personal skill in `~/.claude/skills/`, decision #148): it adds a line to `docs/session-log.md`, refreshes this file and proposes a commit.
 - **Deferred design work,** to plan as a feature after step 9: the Overview's *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows (decision #116).
 
 ## Where things are
