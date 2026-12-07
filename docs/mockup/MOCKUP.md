@@ -43,6 +43,8 @@ When building the real dashboard (`flickrsync/dashboard.html` and `flickrsync/ui
 
 **Built (decisions #151 to #154):** **Your other computers**, **Forgotten computers** and the Flickr step wording (5c, 5f, 5g, 5h, 7c, 7e, 7f). Not drawn on the boards: the whole section is hidden with no other computers; the account column can also say *A different account* (seen in the last 30 days) or *Not connected yet*; and with the shared folder unreachable the buttons are off and a line says why. When only some computers are on the approved account, the step 5 refusal starts *Not all your computers are on this account.*
 
+**Setup step 10's results (decision #158):** both Setup boards show what follows the check results after a run: a line saying the dry run is a sample (**A sample of 5 of 1,240 files waiting.** See the Folders, Review and Skipped tabs for the rest.), then the five files and what would happen to each. With five or fewer waiting the line reads **All 3 files waiting.** (**The only file waiting.** for one); with none waiting, **A sample of 5 files already handled.**
+
 **Folder picker with no screen (Linux, decision #129):** Setup step 1 and the Folders tab's note say there is no screen to show the folder window on, with no command to run and no Check again button. The boards show the `python3-tk` case only.
 
 **Setup step 3 on Linux (decision #130):** its own instructions (a sync tool the user provides), the box reads "The shared folder is kept on this computer", and the folder list says "kept on this computer". The boards show the Windows wording only.

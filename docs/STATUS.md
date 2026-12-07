@@ -6,6 +6,8 @@
 
 - **Step 9:** 9a, 9b, 9c, 9d-1 to 9d-3, Setup step 11 with **Start upload now** (not yet pressed), the two file splits, and **Forget computer** with the one-account rule (decisions #138 to #154). All committed.
 - **Three ways to upload a file twice are fixed** (decisions #155 and #156, code reviewed, committed): a change of Drive location, key or login during an upload; claims left behind in an old shared folder; and a long upload whose answer was lost.
+- **Setup step 10 says its dry run is a sample** (decision #158), from trying it on the second computer.
+- **Restart picks up newly installed HEIC support** (decision #159).
 
 ## In progress
 
@@ -35,7 +37,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **1,536 tests pass, slow ones included** (Windows, Python 3.14.10, 7 Dec; 2 skipped). Quick tests: `python -m unittest discover -s tests`, about 5 minutes. Slow ones add `FLICKRSYNC_SLOW_TESTS=1`; run them before a release.
+- **1,541 quick tests pass** (Windows, Python 3.14.10, 7 Dec; 3 skipped); the slow ones last passed on 7 Dec, before decisions #158 and #159. Quick tests: `python -m unittest discover -s tests`, about 5 minutes. Slow ones add `FLICKRSYNC_SLOW_TESTS=1`; run them before a release.
 - GitHub runs the quick tests and the document check on Windows, macOS and Linux with Python 3.10 and 3.14 on every push. Its macOS runners are sometimes short, and a run then shows as failed without having run there.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

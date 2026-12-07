@@ -14,7 +14,7 @@ import support  # noqa: F401  (makes the repository importable)
 from support import REPO
 
 from flickrsync import __main__ as M
-from flickrsync import config, db, recovery
+from flickrsync import config, db, recovery, setupcheck
 from flickrsync.autostart import Result as AutoResult
 from flickrsync.instance import INSTANCE_FILE, Instance
 from flickrsync.setupcheck import InstallResult
@@ -610,6 +610,47 @@ class TestStartFiles(unittest.TestCase):
                            timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout.strip(), "FlickrSync " + (REPO / "VERSION").read_text().strip())
+
+
+class RestartInterpreter(unittest.TestCase):
+    """A restart picks up HEIC support installed while FlickrSync was running (decision #159)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.data = Path(tmp.name)
+        self.venv_py = setupcheck.venv_python(self.data)
+
+    def install(self):
+        site = (self.data / "venv" / "Lib" / "site-packages" if os.name == "nt"
+                else self.data / "venv" / "lib" / "python3" / "site-packages")
+        for name in ("PIL", "pillow_heif"):
+            (site / name).mkdir(parents=True)
+        self.venv_py.parent.mkdir(parents=True, exist_ok=True)
+        self.venv_py.write_bytes(b"")
+
+    def choose(self, **run):
+        with mock.patch.object(M.subprocess, "run", **run):
+            return M.restart_interpreter(self.data)
+
+    def test_without_the_packages_it_is_the_python_running_now(self):
+        self.assertEqual(self.choose(side_effect=AssertionError("not asked")), sys.executable)
+
+    def test_once_installed_it_is_flickrsyncs_own(self):
+        self.install()
+        self.assertEqual(self.choose(return_value=mock.Mock(returncode=0)), str(self.venv_py))
+
+    def test_an_environment_that_does_not_work_is_not_used(self):
+        self.install()
+        self.assertEqual(self.choose(return_value=mock.Mock(returncode=1)), sys.executable)
+        self.assertEqual(self.choose(side_effect=OSError("no base Python")), sys.executable)
+
+    def test_relaunch_starts_with_it(self):
+        with mock.patch.object(M, "restart_interpreter", return_value="the-venv-python"), \
+                mock.patch.object(M.subprocess, "Popen") as popen:
+            M.relaunch(["--debug"])
+        cmd = popen.call_args[0][0]
+        self.assertEqual((cmd[0], cmd[2:]), ("the-venv-python", ["--after-restart", "--debug"]))
 
 
 if __name__ == "__main__":

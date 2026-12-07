@@ -354,7 +354,7 @@ def final_check(services: Any, now: int) -> Dict[str, Any]:
     result = setupcheck.final_check(
         now, first_computer=(state.path or FIRST) == FIRST, login_check=login_check, budget_status=budget_status,
         head_check=head_check, drive_checks=drive_checks, free_memory=memory.free_bytes,
-        dry_run=lambda: services.matcher.dry_run(now))
+        dry_run=lambda: services.matcher.dry_run(now), waiting=services.matcher.waiting_count)
     state.final_check = result.to_json()
     state.save(Path(services.data))
     _forget_progress(services)

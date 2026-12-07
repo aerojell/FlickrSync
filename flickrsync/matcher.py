@@ -194,6 +194,10 @@ class Matcher:
         self._set(file_id, now, status, kind=kind, fmt=fmt, taken=taken, width=width, height=height, **extra)
         return status
 
+    def waiting_count(self) -> int:
+        """How many files are still waiting: what :meth:`dry_run` takes its sample from."""
+        return self.db.con.execute(f"SELECT count(*) FROM files WHERE status <= {WORKING_MAX}").fetchone()[0]
+
     def dry_run(self, now: int, limit: int = 5) -> List[DryRunItem]:
         """Run the full check on a few of the local files and say what would happen, without changing anything:
         no status, claim or ledger line is written and nothing is uploaded (Setup step 10). Files still waiting

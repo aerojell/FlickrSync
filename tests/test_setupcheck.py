@@ -618,6 +618,11 @@ class FinalCheckTest(unittest.TestCase):
     def states(self, res):
         return {c.key: c.state for c in res.checks}
 
+    def test_the_number_waiting_is_kept_with_the_sample(self):
+        res = SC.final_check(NOW, **self.kw(waiting=lambda: 1240))
+        self.assertEqual(res.to_json()["waiting"], 1240)
+        self.assertIsNone(SC.final_check(NOW, **self.kw()).to_json()["waiting"])
+
     def test_everything_passes_and_the_dry_run_is_listed(self):
         res = SC.final_check(NOW, **self.kw())
         self.assertTrue(res.ok)

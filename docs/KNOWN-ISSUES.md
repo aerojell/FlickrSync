@@ -16,6 +16,7 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **A winner that can't finish holds the file** (found in review): one that stops for good mid-upload leaves it "Uploaded by" that computer, and one blocked by a rejected login keeps claiming.
 
 ## Environment and test gaps
+- **`test_waiting_reading_failed_and_done` (`test_setupflickr.py`) failed once** (7 Dec: "failed" instead of "reading") and passed on the next four runs. Probably the running engine's library job getting in the way.
 - **The slow soak test fails on Python 3.10 on Windows** (7 Dec; also without that day's changes; it passes on 3.14): one 1.3 MB allocation inside `pathlib`, which looks like an internal table growing once rather than a leak. To look at before a release. In this computer's Git Bash, `python` is 3.10; use `py -3.14`.
 - **Node.js 26.13.1 is installed** (26 Nov, `winget install OpenJS.NodeJS.LTS`); it is at `C:\Program Files\nodejs\node.exe` and may not be on PATH in an old terminal. Use it to syntax-check the dashboard's script (`node --check` on the text between `<script>` and `</script>`; passed for 9b). It is not a browser: it can't show whether the page renders. Nothing in the app needs Node.
 - **`dashboard.html` was checked by hand in a browser on 27 Nov** (9b: Overview, Folders, Skipped all worked). The 26 tests in `tests/test_views.py` cover the data and routes over real HTTP, not the page's JavaScript.

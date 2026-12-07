@@ -472,3 +472,12 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - **What was tried:** after 6 hours the skipped file went back to waiting to upload.
 - **Why not:** with an **Upload anyway** or **Upload again** choice, which comes before the "already uploaded" checks, the second computer would have sent a second copy; two running computers could still give way to each other for ever (simulated: 4 days, no upload); and a computer waking from sleep, or a restore, could send a file twice.
 - **Next:** redesign claims as one step, with a written plan and a simulation of two computers over several days first (`docs/KNOWN-ISSUES.md` lists what it must cover).
+
+**158. Setup step 10 says its dry run is a sample** (7 Dec 2026; the user, trying it on the second computer, expected the list to grow with the folder, and said "go" on the mockup).
+- A line above the five results gives the number of files waiting and points to the Folders, Review and Skipped tabs.
+- **Rejected:** totals per outcome in step 10 (the other tabs already show them).
+
+**159. Restart uses FlickrSync's own environment once HEIC support is in it** (7 Dec 2026; the user hit it on the second computer and said "fix it").
+- **Restart** started the new copy with the Python already running, so after **Install for me** Setup went on asking for a restart. Only quitting and using the start-up file worked.
+- The environment is tried first (it must load both packages); if it can't, the restart uses the Python running now, so FlickrSync always comes back.
+

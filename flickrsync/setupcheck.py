@@ -351,19 +351,21 @@ class FinalResult:
     t: int
     checks: List[Check]
     dry_run: List[dict]
+    waiting: Optional[int] = None  #: files waiting when the dry run took its sample (0: it sampled handled files)
 
     @property
     def ok(self) -> bool:
         return not any(c.state == FAIL for c in self.checks)
 
     def to_json(self) -> dict:
-        return {"t": self.t, "ok": self.ok, "checks": [c.to_json() for c in self.checks], "dry_run": self.dry_run}
+        return {"t": self.t, "ok": self.ok, "checks": [c.to_json() for c in self.checks], "dry_run": self.dry_run,
+                "waiting": self.waiting}
 
 
 def final_check(now: int, *, first_computer: bool, login_check: Callable[[], str],
                 budget_status: Callable[[], str], head_check: Callable[[], Optional[bool]],
                 drive_checks: Callable[[], Sequence[Check]], free_memory: Callable[[], Optional[int]],
-                dry_run: Callable[[], Sequence[Any]],
+                dry_run: Callable[[], Sequence[Any]], waiting: Callable[[], Optional[int]] = lambda: None,
                 selftest: Callable[[], Tuple[bool, str]] = allowlist_selftest) -> FinalResult:
     """Step 10. Uploads nothing and writes no claim. Each item is independent: one failing doesn't stop the rest."""
     checks: List[Check] = []
@@ -401,8 +403,10 @@ def final_check(now: int, *, first_computer: bool, login_check: Callable[[], str
     guard("memory", "Free memory for HEIC conversion", memory)
 
     items: List[dict] = []
+    total: List[Optional[int]] = [None]
 
     def dry() -> Tuple[str, str]:
+        total[0] = waiting()
         got = list(dry_run())
         items.extend({"path": i.path, "what": i.what, "would_upload": bool(i.would_upload)} for i in got)
         if not got:
@@ -413,4 +417,4 @@ def final_check(now: int, *, first_computer: bool, login_check: Callable[[], str
     if first_computer:
         checks.append(Check("package", "Adding your next computer", OK,
                             "When you add another computer, create a one-time new-computer package on the Settings tab."))
-    return FinalResult(int(now), checks, items)
+    return FinalResult(int(now), checks, items, total[0])

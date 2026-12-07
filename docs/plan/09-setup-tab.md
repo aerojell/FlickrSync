@@ -63,7 +63,7 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 
   It streams the output into the page and re-checks when it finishes.
 - **No input is accepted.** The button sends no package names or arguments, and the server ignores anything in the request body. It's a POST, so the dashboard's localhost-only and custom-header protections apply.
-- **Starting from the environment.** Once the environment exists, the start-up files and the start-at-login entry run FlickrSync with the environment's Python. The app itself still needs only the standard library.
+- **Starting from the environment.** Once the environment exists, the start-up files and the start-at-login entry run FlickrSync with the environment's Python, and so does **Restart** once the packages are in it and load (decision #159; otherwise it keeps the Python running now). The app itself still needs only the standard library.
 - **Manual fallback:** `py run.py --install-heic` (`python3 run.py --install-heic` on macOS/Linux) does the same two steps from a terminal.
 - **Check again** re-runs the import check.
 - **If it fails** (no network, `python3-venv` missing on Ubuntu/Debian), the output is shown with the fix and the manual command.
@@ -93,6 +93,6 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 - The Flickr image server is reachable: one HEAD request on a catalog item
 - Shared folder: re-runs checks 1–5 of the Google Drive test
 - Free memory for HEIC conversion (at least 200 MB available)
-- A dry-run match: picks a few local files, runs the full matching and claim logic without writing claims or uploading, and shows what would happen to each
+- A dry-run match: picks a few local files, runs the full matching and claim logic without writing claims or uploading, and shows what would happen to each. Five files at most, with a line above them saying so (decision #158): **A sample of 5 of 1,240 files waiting.** See the Folders, Review and Skipped tabs for the rest. With five or fewer waiting: **All 3 files waiting.** (or **The only file waiting.**); with none: **A sample of 5 files already handled.** and the same pointer
 - **First computer only:** a note explains that when you add your next computer, you can create a one-time new-computer package on the Settings tab.
 

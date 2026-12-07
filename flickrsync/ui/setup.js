@@ -282,6 +282,14 @@ function mountSetup(panel) {
     return h("div", { class: "item" }, h("span", { class: "chk" }, h("span", { class: "mk " + mk[1] }, mk[0]), h("span", {}, h("strong", {}, c.title), h("div", { class: "small mute2" }, c.detail))));
   }
 
+  function sampleLine(n, waiting) {   // the dry run only tries a few files: say how many there are
+    if (waiting === null || waiting === undefined) return "";   // a result saved by an older version
+    const rest = " See the Folders, Review and Skipped tabs for the rest.";
+    const files = c => n0(c) + (c === 1 ? " file" : " files");
+    if (waiting > 0 && waiting <= n) return h("p", {}, h("strong", {}, waiting === 1 ? "The only file waiting." : "All " + files(waiting) + " waiting."));
+    return h("p", {}, h("strong", {}, waiting ? "A sample of " + n0(n) + " of " + files(waiting) + " waiting." : "A sample of " + files(n) + " already handled."), rest);
+  }
+
   function finalCard(s) {
     const f = data.final;
     return stepCard(s,
@@ -294,6 +302,7 @@ function mountSetup(panel) {
         await load(); } }, finalBusy ? "Checking…" : "Run final check"),
         f ? h("span", { class: "small mute2" }, "Last run " + when(f.t)) : ""),
       f ? h("div", { class: "list" }, ...f.checks.map(checkRow)) : "",
+      f && f.dry_run.length ? sampleLine(f.dry_run.length, f.waiting) : "",
       f && f.dry_run.length ? h("div", { class: "list" }, ...f.dry_run.map(i => h("div", { class: "item" }, h("span", { class: "small" }, h("span", { class: "path" }, i.path), h("div", { class: "mute2" }, i.what))))) : "");
   }
 

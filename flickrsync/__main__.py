@@ -112,9 +112,26 @@ def lower_priority() -> None:
         pass
 
 
+def restart_interpreter(data: Path) -> str:
+    """What a restart should run: FlickrSync's own environment once HEIC support is installed in it, else the Python
+    running now (decision #159). An environment that can't load the packages isn't used: the app must come back."""
+    py = setupcheck.venv_python(data)
+    if setupcheck.venv_has_packages(data) and py.is_file():
+        try:
+            done = subprocess.run([str(py), "-c", "import PIL, pillow_heif"], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60,
+                                  creationflags=0x08000000 if os.name == "nt" else 0)  # NO_WINDOW
+            if done.returncode == 0:
+                return str(py)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        _LOG.warning("FlickrSync's own Python environment doesn't work; restarting with %s", sys.executable)
+    return sys.executable
+
+
 def relaunch(extra: Sequence[str] = ()) -> None:
     """Start a new copy that waits for the lock (the caller has released it)."""
-    cmd = [sys.executable, str(config.CODE_DIR / "run.py"), "--after-restart", *extra]
+    cmd = [restart_interpreter(config.data_dir()), str(config.CODE_DIR / "run.py"), "--after-restart", *extra]
     kw: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     if os.name == "nt":
         kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000  # DETACHED, NEW_PROCESS_GROUP, NO_WINDOW
