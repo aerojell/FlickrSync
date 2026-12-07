@@ -4,7 +4,10 @@
 
 ## Current step
 
-**Review fixes** (decision #151): the code fixes are done and committed. **Waiting for your OK on the mockup** (Settings, and the Flickr step states board) before building **Forget computer** with its undo (decision #152) and the new wording, including the upload pause for a different account.
+**Review fixes** (decisions #151 and #152): the code fixes are done, committed and pushed; the mockup is drawn with your changes. **Next, on your "go", in a fresh session:**
+- **Forget computer** and the **Forgotten computers** list with **Undo** (Settings; `FOR-OTHER-APPS.md` becomes v1.8 with a `restore_computer` line, and the plan's *Storage* row for forgotten computers is updated).
+- The upload pause for a different account, and the wording on the Flickr step states board (5c, 5f, 5g, 5h, 7c, 7e, 7f).
+- A code review of that and of the #151 fixes, which have had no independent review.
 
 **9d (Setup tab).** Done: 9d-1 (path chips, progress, steps 1, 2, 6, 8, 9, 10, side panels, tab badge), 9d-2 (step 3, Google Drive), 9d-3 (steps 4, 5, 7) and step 11. The plan for step 9 is in `docs/plan/22-build-order.md` (*Build order*); the reasons are in decisions #100 and #127.
 
@@ -12,7 +15,7 @@
 
 ## Waiting on you
 
-- **The mockup** for Forget computer and the new Setup wording (decisions #151 and #152): say "go" to build it.
+- **"Go"** to build Forget computer and the new wording (decisions #151 and #152).
 - **Local branches** `backup/before-reword-20261202` and `backup/before-combine-20261202` can be deleted once you are happy with the rewritten history. Any other clone needs `git fetch` and `git reset --hard origin/main` (save local work first).
 - **Real-service checks** are postponed until just before step 10 (decisions #95 and #100). The list is in `docs/REAL-SERVICE-CHECKS.md`; the Flickr code 9 question in `docs/KNOWN-ISSUES.md` is part of it.
 
@@ -23,7 +26,7 @@ Order agreed on 6 Dec 2026 (decision #147). Each item is its own step, in a fres
 1. ~~Try 9d-3 and step 11 in the app~~ **Done 7 Dec,** with the "your apps" page and private-preview checks (`docs/REAL-SERVICE-CHECKS.md`). **Start upload now** has not been pressed.
 2. ~~Split `setupcheck.py`~~ **Done 7 Dec** (decision #149): `drivecheck.py` and `heicinstall.py`.
 3. ~~Split `dashboard.html`~~ **Done 7 Dec** (decision #150): `flickrsync/ui/`, still served as one page, and only its own script may run. Every tab was compared before and after in light and dark, and the real app was restarted on it.
-4. ~~A code review of 9d-3, step 11 and the two splits~~ **Done 7 Dec;** left: build what the mockup proposes (decision #151).
+4. ~~A code review of 9d-3, step 11 and the two splits~~ **Done 7 Dec** (decision #151); what is left is under *Current step*, before 9d-4.
 5. **9d-4, adding another computer:** package import, restore from a backup, the "seen by another computer" check and Known drives. Until then that check says "Not checked yet" as a warning.
 6. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130), after 9d and before 9e.
 7. **9e,** the local API for the other apps (the rules are in `docs/plan/05-other-photo-apps.md`); **9f,** the final screen-by-screen check against the mockup.
@@ -38,6 +41,7 @@ Stages 0 (preflight), 1 (documents split and archived), 2 (CI and `.claude/` set
 ## Tests
 
 - **1,500 quick tests pass** (Windows, Python 3.14.10; 3 skipped). GitHub runs them on all six combinations on every push. Run them with `python -m unittest discover -s tests` from the repository folder (about 5 minutes). The documents are checked too (`tools/check_docs.py`).
+- **Noise in the output:** "Logging error" tracebacks appear although everything passes; they seem to come from `test_run.py` leaving a log handler on a deleted temporary folder. Not fixed.
 - **Slow tests** (soak, footprint, full-scale timing) with `FLICKRSYNC_SLOW_TESTS=1`: all passed on 25 Nov. Run them again after step 9, before a release.
 - **Python 3.10, macOS and Linux** now run on GitHub (decisions #144 and #145). The first runs found a Python 3.10 bug in creating a new-computer package (fixed) and tests that only suited Windows (fixed). Real use on macOS and Linux is still untried; see `docs/KNOWN-ISSUES.md`.
 
