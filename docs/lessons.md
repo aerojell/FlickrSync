@@ -16,3 +16,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** three claim changes each passed their own tests and were then found wrong in review. Before changing claims, simulate both computers acting over several days; a second computer that only writes one claim proves little.
 - **Worked well:** a read-only review after each change to upload safety. It found serious problems every round, including a file nobody would upload and a duplicate on every run.
 - **Watch for:** in this computer's Git Bash, `python` is 3.10. Use `py -3.14` and check the version before recording a test result.
+- **Worked well:** setting up the second computer for real, up to step 10. It found two problems the tests had not: **Restart** never switching to the new HEIC environment, and a dry-run list that looked unbounded.
+- **Watch for:** headless Edge follows the system's dark theme, so a "light" screenshot can be dark. Set the colour scheme both ways (`screenshot-tabs.js` only forces dark).

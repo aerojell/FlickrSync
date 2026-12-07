@@ -4,10 +4,11 @@
 
 ## Done
 
-- **Step 9:** 9a, 9b, 9c, 9d-1 to 9d-3, Setup step 11 with **Start upload now** (not yet pressed), the two file splits, and **Forget computer** with the one-account rule (decisions #138 to #154). All committed.
+- **Step 9:** 9a, 9b, 9c, 9d-1 to 9d-3, Setup step 11 with **Start upload now**, the two file splits, and **Forget computer** with the one-account rule (decisions #138 to #154). All committed.
 - **Three ways to upload a file twice are fixed** (decisions #155 and #156, code reviewed, committed): a change of Drive location, key or login during an upload; claims left behind in an old shared folder; and a long upload whose answer was lost.
 - **Setup step 10 says its dry run is a sample** (decision #158), from trying it on the second computer.
 - **Restart picks up newly installed HEIC support** (decision #159).
+- **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## In progress
 
