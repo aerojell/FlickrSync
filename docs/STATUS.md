@@ -4,6 +4,8 @@
 
 ## Current step
 
+**Splitting the big files, before 9d-4** (decision #147). `setupcheck.py` is split and committed; `dashboard.html` is next (item 3 below). Nothing is half done.
+
 **9d (Setup tab).** Done: 9d-1 (path chips, progress, steps 1, 2, 6, 8, 9, 10, side panels, tab badge), 9d-2 (step 3, Google Drive), 9d-3 (steps 4, 5, 7) and step 11. The plan for step 9 is in `docs/plan/22-build-order.md` (*Build order*); the reasons are in decisions #100 and #127.
 
 ## Waiting on you
@@ -32,7 +34,7 @@ Stages 0 (preflight), 1 (documents split and archived), 2 (CI and `.claude/` set
 
 ## Tests
 
-- **1,481 quick tests pass** (Windows, Python 3.14.10; 3 skipped), and the same on all six combinations on GitHub. Run them with `python -m unittest discover -s tests` from the repository folder (about 3 minutes). The documents are checked too (`tools/check_docs.py`).
+- **1,481 quick tests pass** (Windows, Python 3.14.10; 3 skipped), and the same on all six combinations on GitHub. Run them with `python -m unittest discover -s tests` from the repository folder (about 5 minutes). The documents are checked too (`tools/check_docs.py`).
 - **Slow tests** (soak, footprint, full-scale timing) with `FLICKRSYNC_SLOW_TESTS=1`: all passed on 25 Nov. Run them again after step 9, before a release.
 - **Python 3.10, macOS and Linux** now run on GitHub (decisions #144 and #145). The first runs found a Python 3.10 bug in creating a new-computer package (fixed) and tests that only suited Windows (fixed). Real use on macOS and Linux is still untried; see `docs/KNOWN-ISSUES.md`.
 
