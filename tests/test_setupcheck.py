@@ -10,6 +10,7 @@ from unittest import mock
 
 import support  # noqa: F401
 from flickrsync import config
+from flickrsync import drivecheck
 from flickrsync import setupcheck as SC
 from flickrsync import shared as S
 from flickrsync.setupcheck import (ANOTHER, DONE, FAIL, FIRST, NEEDS, NOT_RUN, OK, OPTIONAL, RUNNING, SKIPPED, WAITING,
@@ -497,17 +498,26 @@ class DriveTestTest(DriveTestBase):
 
     def test_another_computer_waits_for_the_echo(self):
         peers = [peer("bbbbbb")]
-        waiting = self.run_test(path=ANOTHER, peers=peers, echo_state="waiting", my_nsid="12345678@N00")
+        waiting = self.run_test(path=ANOTHER, peers=peers, my_nsid="12345678@N00")
         self.assertEqual(waiting.state, WAITING)
         self.assertFalse(waiting.ok)
         self.assertIn("10 minutes", waiting.detail())
-        seen = self.run_test(path=ANOTHER, peers=peers, echo_state="seen", my_nsid="12345678@N00")
-        self.assertTrue(seen.ok)
-        late = self.run_test(path=ANOTHER, peers=peers, echo_state="expired")
+
+    def test_the_echo_waits_ten_minutes_then_fails_only_for_a_running_computer(self):
+        def judge(after, last_seen, **kw):
+            p = peer("bbbbbb", "Laptop", last_seen)
+            return drivecheck.echo_check("tok", NOW, NOW + after, [p], "aaaaaa", **kw)
+
+        self.assertEqual(judge(599, NOW + 590).state, WAITING)
+        late = judge(600, NOW + 590)
         self.assertEqual(late.state, FAIL)
+        self.assertIn("Laptop", late.detail)
+        self.assertEqual(judge(600, NOW - 60).state, WARN)  # silent for 11 minutes: not running
+        self.assertEqual(judge(600, NOW + 590, forgotten={"bbbbbb"}).state, WARN)
+        self.assertEqual(judge(600, NOW + 590, confirmed=True).state, OK)
 
     def test_no_other_computers_found_on_the_another_path_is_a_warning(self):
-        res = self.run_test(path=ANOTHER, echo_state="waiting")
+        res = self.run_test(path=ANOTHER)
         self.assertEqual(self.state(res, "others"), WARN)
 
     def test_a_different_flickr_account_fails(self):
@@ -548,7 +558,7 @@ class EchoRoundTripTest(DriveTestBase):
         self.assertEqual(beat(theirs, echo_b, t + 5), "idle")  # b sees a's token...
         self.assertEqual(beat(theirs, echo_b, t + 70), "idle")  # ...and echoes it in its next heartbeat
         self.assertEqual(beat(mine, echo_a, t + 80, "setup"), "seen")
-        res = self.run_test(path=ANOTHER, peers=mine.read(t + 80)[0], echo_state="seen", my_nsid="12345678@N00")
+        res = self.run_test(path=ANOTHER, peers=mine.read(t + 80)[0], echo=drivecheck.echo_check("t", NOW, NOW, confirmed=True), my_nsid="12345678@N00")
         self.assertTrue(res.ok, res.detail())
         # leaving Setup withdraws the token, and the echo disappears from b's file at its next beat
         echo_a.stop()

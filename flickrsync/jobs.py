@@ -489,7 +489,8 @@ class Jobs:
         if beats is None:
             return
         busy = self._has_work() or self.engine.busy_workers() > 0
-        if svc.setup_echo.token is not None:
+        echo = svc.setup_echo.heartbeat_fields(now)
+        if "setup_token" in echo:  # only while the token is live
             status = "setup"
         elif self.engine.pause_reason():
             status = "paused"
@@ -501,7 +502,7 @@ class Jobs:
         try:
             beats.write(now, svc.computer_name, status, key_fp, svc.calls_hour(now), busy,
                                  svc.allowance(now, busy), svc.nsid, finish_t,
-                                 extra=svc.setup_echo.heartbeat_fields(now))
+                                 extra=echo)
         except OSError as exc:
             _LOG.warning("heartbeat not written: %s", exc)
             space.write_failed(now, exc)  # a full Drive is told apart from a missing folder

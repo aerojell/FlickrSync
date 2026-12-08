@@ -28,6 +28,8 @@ SUBFOLDERS = (SHARED_DIR, BACKUPS_DIR, EXPORT_DIR, INDEX_DIR)
 
 # A check's state.
 OK, WARN, FAIL, SKIPPED, WAITING = "ok", "warn", "fail", "skipped", "waiting"
+ECHO_TITLE = "Seen by another computer"
+ECHO_WAIT_S = 600  #: how long "Seen by another computer" waits before it judges
 
 FIRST, ANOTHER = "first", "another"
 
@@ -199,13 +201,13 @@ def account_check(peers: Sequence[Any], me: str, mine: Optional[str], now: int,
 
 
 def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequence[Any] = (), me: str = "",
-                   my_nsid: Optional[str] = None, echo_state: str = "idle", platform: Optional[str] = None,
+                   my_nsid: Optional[str] = None, echo: Optional[Check] = None, platform: Optional[str] = None,
                    running: Callable[[str], Optional[bool]] = process_running,
                    roots: Optional[Sequence[Path]] = None, cloud: Callable[[Path], str] = cloud_state,
                    token: Callable[[], str] = lambda: secrets.token_hex(8),
                    offline_ack: bool = False, forgotten: Collection[str] = frozenset()) -> DriveTestResult:
     """The seven checks of Setup step 3. ``peers`` are the heartbeats read from ``shared/computers``,
-    ``echo_state`` is ``SetupEcho.observe``'s answer (only used on the *another* path); ``offline_ack`` is the user's
+    ``echo`` is :func:`echo_check`'s answer (only used on the *another* path); ``offline_ack`` is the user's
     confirmation that ``shared`` is Available offline (``SetupState.shared_offline_confirmed``)."""
     plat = platform or sys.platform
     checks: List[Check] = []
@@ -295,19 +297,33 @@ def run_drive_test(location: Optional[Path], now: int, *, path: str, peers: Sequ
 
     # 6. seen by another computer
     if path == ANOTHER:
-        if echo_state == "later":
-            add("echo", "Seen by another computer", WARN, "Not checked yet: this check is built in a later part.")
-        elif echo_state == "seen":
-            add("echo", "Seen by another computer", OK, "Sync works both ways.")
-        elif echo_state == "expired":
-            add("echo", "Seen by another computer", FAIL, "No other computer saw this one in time. Check Google Drive on both.")
-        else:
-            add("echo", "Seen by another computer", WAITING, "Waiting for another computer that is running FlickrSync (up to 10 minutes).")
+        checks.append(echo or echo_check(None, now, now, peers, me, forgotten))
     else:
         add("echo", "Seen by another computer", SKIPPED, "Not needed on the first computer.")
 
     checks.append(account_check(peers, me, my_nsid, now, forgotten))  # 7. same Flickr account
     return DriveTestResult(int(now), checks, path)
+
+
+def echo_check(token: Optional[str], started: int, now: int, peers: Sequence[Any] = (), me: str = "",
+               forgotten=frozenset(), confirmed: bool = False) -> Check:
+    """Check 6 (decision #166): has another computer seen this one's test token? Waits :data:`ECHO_WAIT_S`; after
+    that it fails only if another computer is running and still hasn't seen it, else it is only a warning."""
+    def made(state: str, detail: str) -> Check:
+        return Check("echo", ECHO_TITLE, state, detail)
+
+    others = [p for p in peers if p.id != me and p.id not in forgotten]
+    seen = [p.hb.name for p in others if token and token in p.seen_tokens]
+    if confirmed or seen:
+        return made(OK, (f"{', '.join(seen)} saw this computer. " if seen else "") + "Sync works both ways.")
+    if now - started < ECHO_WAIT_S:
+        return made(WAITING, "Waiting for another computer that is running FlickrSync to see this one "
+                             "(usually a few minutes, at most 10 minutes).")
+    online = [p.hb.name for p in others if p.hb.online(now)]
+    if online:
+        return made(FAIL, f"{', '.join(online)}: running, but has not seen this computer. Check that Google Drive is "
+                          "syncing on both, then press Test access again.")
+    return made(WARN, "No other computer is running, so this couldn't be checked. Press Test access again when one is.")
 
 
 def _age(seconds: int) -> str:

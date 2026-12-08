@@ -121,112 +121,24 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - **HEIC:** two conversions at a time only with 1 GB of free memory.
 - **Open items from the checkpoint, answered:** (a) Flickr code 9 stays a Problem until it has been checked on the real service. (b) The real-service check pass comes before step 9, starting with how Google Drive marks online-only files. (c) A real Python 3.10 run before step 10; a real macOS or Linux run after the Windows release.
 
-## Current decisions (100 onwards)
+## Index of archived decisions (100 to 111)
 
-**100. Step 9 starts before the rest of the real-service checks; step 9 in six parts** (26 Nov 2026; the user asked to postpone the checks and move on, being away from home).
-- **Overrides #95(b)** ("the real-service check pass comes before step 9"). The checks are postponed, not dropped: they resume just before step 10, together with the real Python 3.10 run. Still owed from them: the read-only Drive run on the real G: Drive and the account's used storage (the Drive-space levels), the `versions` observations, Flickr groups 2 and 3 (read-only checks, then uploads to the test account), the macOS dataless flag.
-- **What step 9 depends on them for:** only the Backups tab's Drive card, built on the current Drive-space logic and revisited after the real-Drive check. Code 9 (*duplicate detected*) stays a Problem (#95a).
-- **Six parts, a review stop after each:** 9a server core, 9b Overview, Skipped and Folders, 9c Review, Backups and Settings, 9d Setup, 9e the local API, 9f the final check. The local API comes last because nothing depends on it.
-- **Defaults taken for the design:** one plain `dashboard.html` (no framework, build step or outside files, so it works offline); the page polls and the server sends only what changed, with polling paused while the tab is hidden (no websockets: the standard library server doesn't suit them); the standard library's threaded server with a cap on simultaneous requests (memory stays flat); a new `views.py` holds each tab's read-only data so it is testable without HTTP; capped paging on Skipped; each screen is checked against the mockup, using a browser tool only after asking.
+In `docs/archive/DECISIONS-100-111.md`.
 
-**101. Step 9a, the server core** (26 Nov 2026; the user said "go" to the saved plan).
-- **`server.py`:** standard-library threaded server on 127.0.0.1 only; the first free port from 8765 to 8774 (none free: FlickrSync runs without a dashboard and logs it). Every request needs a Host of `127.0.0.1:<port>` or `localhost:<port>`, and any `Origin` must be our own. Every POST needs the header `X-FlickrSync-Dashboard`, a JSON content type and a body of at most 1 MB (refused unread when larger). At most 8 requests are handled at once; the ninth gets a bare 503. A failing route answers 500 with no details. Responses carry `no-store`, `nosniff`, no framing and a policy that allows only the page's own inline script and style.
-- **State:** `GET /api/state?since=<version>&epoch=<id>` sends only sections whose JSON changed since that version; a different `epoch` (the app started again) sends everything. The server keeps only each section's JSON text. 9a has one section, `app` (`views.py`: version, computer name, whether the engine runs, the pause reason, restart pending).
-- **Port reuse:** `SO_REUSEADDR` is off on Windows, where it would let another program share the port.
-- **Wiring:** `RealServices.start()` starts the dashboard after the engine and sets `dashboard_url`, which `__main__` already publishes in `instance.json` and opens; `stop()` closes it first. Tests set `services.SERVE_DASHBOARD = False` in `tests/support.py` so they never bind the real ports.
-- **Page:** `dashboard.html` is a shell (seven tab names, the pause and "not answering" banners, polling every 3 s visible and 30 s hidden, one poll chain only). The tabs' content arrives in 9b to 9d.
-- **Not here:** the local API's `/api/v1` (9e, with its own header and token checks); `/api/v1/...` answers 404 for now.
-- **Review of 9a (26 Nov, six findings, all fixed):** (1) every answer now sends `Connection: close`, so no idle keep-alive socket can hold one of the 8 slots and make a second tab see 503 (the page polls every 3 s, so keep-alive saved almost nothing); a refused POST's small body (up to 64 KB) is read first so closing can't reset the reply, and the 503 path reads the request before answering; (2) more than 20 query fields answers 400; (3) the state reply carries `full` and a `removed` list, so a section that goes away is dropped by the page; (4) reading the state and recording it is one step under the tracker's lock, so two tabs can't apply an older reading over a newer; (5) a failed start frees the port, both in `Dashboard.start` and in `_start_dashboard`.
+- #100 Step 9 starts before the rest of the real-service checks; step 9 in six parts
+- #101 Step 9a, the server core
+- #102 Step 9b, Overview, Folders and Skipped
+- #103 Code review of 9b: six findings
+- #104 Folder picker: Browse opens the system's own folder window (option A)
+- #105 No path text boxes: Browse is the only way to choose a folder
+- #106 Folder picker: code review fixes
+- #107 Step 9c plan: three parts, Review then Backups then Settings
+- #108 Review previews: store each photo's secret (option 3), spec v1.7
+- #109 Code review of 9c-1 (30 Nov 2026): six fixes
+- #110 Step 9c-2, the Backups tab: how it was built
+- #111 Step 9c-3, the Settings tab: how it was built
 
-**102. Step 9b, Overview, Folders and Skipped** (26 Nov 2026; "go").
-- **Data and routes:** `views.py` (read-only: `app`, `overview`, `folders` and the cached `lists` are the state's sections; the skip log is paged by `GET /api/skipped` and streamed by `/api/skipped.csv`) and `api.py` (the routes). Routes: `pause`, `scan-now`, `retry`, `folders/add`, `folders/remove`, `folders/rescan`. None can delete or edit anything on Flickr, change a setting or touch a file; a test checks the route names.
-- **Lean:** totals come from the running counters; the folder counts from the `totals` table; the recent, problem and activity lists are read at most every 15 s however many tabs ask; the skip log counts come from the counters plus the archive, and a count query runs only for a text search. The page builds everything with `textContent` (a file name can never become markup).
-- **Skipped:** 50 rows a page, paging stops at 10,000 entries (narrow the filter or download the CSV); the CSV is written in pieces of 1,000 rows with keyset paging (never the whole log in memory), with a byte-order mark so Excel reads it as UTF-8. `server.Download` sends it without a length and ends the connection.
-- **A request thread's database connection is closed** when the request ends (`Dashboard(cleanup=db.close_thread)`), because the database keeps one connection per thread and each request runs in a new thread.
-- **Pause uploads** is a pause reason (`user`) held in memory only: a restart resumes. **Scan now** makes the scan jobs due. **Retry** puts a Problem file back to *waiting to be checked*, so it goes through every normal check again.
-- **Rescan for new files** is a *full* scan, done by the scan job (the folder's own time can't be trusted to the second, and nothing else watches an upload-once folder).
-- **Found while building:** nothing ever set `folders.completed_t`; the scan job now sets it once, when an upload-once folder is scanned and has nothing waiting, in a problem or in Review.
-- **Not in 9b (deferred on purpose):** the *Known drives from your other computers* card on Folders (with `drives.prefill`) and *Requested by other apps* (there are no requests until the local API, 9e) go to 9d and 9e. The "Now uploading" card's per-file progress and speed need a live-progress object the uploader doesn't keep yet; Overview shows the status line's count of files uploading instead. Memory and CPU in the status bar are not shown.
-- **Checked:** the server, data and routes are tested through real services and HTTP (26 tests). **The page itself has not been opened in a browser** (the plan says to ask before using a browser tool; 9f). Node.js was installed afterwards and the script passes `node --check`, which finds typos only.
-
-**103. Code review of 9b: six findings** (26 Nov 2026; the user said "fix all six").
-- **Retry never touches an interrupted upload.** A Problem from an interrupted upload (Flickr's answer was lost) now carries the reason code 12 (*Upload interrupted*), and `retry_problems` skips it, by ID too. Only "It's on Flickr" or "Upload again" (`resolve_interrupted`) settles it, so a blind retry can't upload the same file twice (safety rule 8's spirit; PLAN.md, *interrupted uploads*). No schema change: `reason` already existed.
-- **Completed date stays (not changed).** PLAN.md already says the first completion date is kept, and the Folders tab's state comes from the counters, so a rescan that finds new files already shows "Uploading" and hides the date. The review's finding is answered by a test, not a change.
-- **A rescan request is kept until a scan finishes OK** (an offline drive or a stopped scan keeps it; it is tried again at the usual interval) and the request set has a lock.
-- **CSV skip-log paging:** not a bug: `t` is NOT NULL in both tables. A comment says so.
-- **CSV cells** starting with `=`, `+`, `-`, `@`, tab or return get a leading `'` so spreadsheets show text.
-- **Downloads** that break part-way end with a visible "EXPORT INCOMPLETE" line, and one that runs over 10 minutes is ended the same way; a stalled reader was already cut off by the 15 s socket timeout.
-
-**104. Folder picker: Browse opens the system's own folder window (option A)** (27 Nov 2026; **changed by #105: no path box, and `python3-tk` is no longer optional**; the user asked for File Explorer-style folder selection, saw both options, and chose A).
-- **Chosen:** **Browse…** on the Folders tab opens the operating system's folder dialog (on Windows the "Select Folder" window File Explorer uses), through `tkinter` from the standard library. **Rejected (B):** a folder browser drawn inside the page. It needs no `tkinter` and looks the same everywhere, but it adds a route that lists folder names and looks less like Explorer. It stays the fallback idea if the system dialog ever proves unreliable.
-- **A child process, not a thread.** `POST /api/folders/browse` (no body accepted, the usual POST checks) starts `python -m flickrsync.pickfolder`, which opens the dialog in front of the browser and prints the path. This keeps `tkinter` out of the main process (memory stays flat, no import at start-up) and gives the dialog its own main thread (macOS needs that). One dialog at a time, closed after 5 minutes.
-- **It only selects.** The route returns a path as text or "cancelled". The path is shown as plain text; the user still presses Watch or Upload once, and the normal folder checks run. Nothing is listed, read, created or changed by the dialog (safety rule 4 unchanged).
-- **`python3-tk` is optional and never installed by FlickrSync.** It is a system package; "Install for me" stays limited to FlickrSync's own venv with `pillow` and `pillow-heif` (safety rule 7 unchanged). Setup step 1 gets an optional **Folder picker** line (`tkinter` imports and, on Linux, `DISPLAY` or `WAYLAND_DISPLAY` is set) with the fix `sudo apt install python3-tk` and **Check again**. If it isn't available, Browse is hidden and typing the path works as before. Windows and macOS need nothing extra.
-- **Documents changed:** `PLAN.md` (dependencies, *What you need*, *Getting Python*, *Folders and drives*, the Folders tab, Setup step 1, Files list), `CLAUDE.md` (module list), the Folders, Setup and Setup-first mockup pages, `MOCKUP.md`.
-
-**105. No path text boxes: Browse is the only way to choose a folder** (29 Nov 2026; the user asked to remove the Folders tab's path box, and chose to apply it to every path box).
-- **Chosen:** the Folders tab's Add-a-folder bar, Setup step 3 (both boards) and Settings' **Google Drive location** have no path text box. A **Browse…** button opens the system's folder window (decision #104); the chosen path is shown as plain text. It changes #104's fallback: **Rejected:** keeping a typed-path box when Browse isn't available.
-- **Linux without `python3-tk`:** Browse is replaced by a note with the fix (`sudo apt install python3-tk`) and a **Check again** button, as on Setup step 1. The Setup **Folder picker** line is no longer "optional": it is needed only to add or change a folder, and it never stops anything already running. Windows and macOS are unaffected.
-- **Safety:** unchanged. The route still only returns a chosen path, which then goes through the normal folder checks (safety rule 4). Not built yet: `dashboard.html` and the picker code come later.
-- **Documents changed:** `PLAN.md` (dependencies, *What you need*, *Getting Python*, *Folders and drives*, Setup step 1, the Folders tab), the Folders, Settings, Setup and Setup-first mockups, `MOCKUP.md`.
-
-**106. Folder picker: code review fixes** (30 Nov 2026; `/code-review` of the folder picker found one real issue and four small ones; the user said "go, fix all five").
-- **A window that can't use `tkinter` turns the note on.** The quick check can pass (`find_spec`) while the real import or screen fails. The child now exits with code 2 in that case, and the picker treats it as *unavailable*: the page shows the `python3-tk` note and Check again, instead of a 500 "closed unexpectedly" on every press.
-- **A timeout is not a cancel.** A window nobody answered in 5 minutes now answers 408 "The folder window timed out…" and the page shows it.
-- **The Browse button catches a failed request** (for example the server restarting) and says so.
-- **The add-folder error** now says "Choose a folder with Browse" (there is no path box).
-- **The child is a standalone script,** `flickrsync/folderwindow.py`, run with `python -I`: it imports only `tkinter`, so nothing in FlickrSync (config, log) runs in a second process, and our `PYTHONPATH` no longer replaces the user's. A test checks the command and that the script mentions no FlickrSync import.
-- **Documents changed:** `PLAN.md` (Folders and drives, Files list), `CLAUDE.md` (module list).
-
-**107. Step 9c plan: three parts, Review then Backups then Settings** (30 Nov 2026; the user approved the plan as written).
-- **Chosen:** 9c is split into **9c-1 Review, 9c-2 Backups, 9c-3 Settings**, each with a review stop and a `/code-review` (the same habit as 9a and 9b). **Rejected:** one review stop for all of 9c (too much to review at once).
-- **Order:** Review first (the tab the user will use most), Settings last (the biggest).
-- **Settings are saved with a Save button,** not the moment a value changes, so there is a clear "saved" state. **Rejected:** applying each setting as it is changed.
-- **Disconnect and Restore ask for confirmation in the page.** Disconnect only removes this computer's saved Flickr login; it never touches Flickr. Restore restarts FlickrSync the way `--restore` does.
-- **Also in 9c-1:** the interrupted-upload buttons "It's on Flickr" and "Upload again". **Left to later parts:** Browse on Setup step 3 and the Setup *Folder picker* line (9d), the pairing card for other apps (9e).
-- **Documents changed:** `PLAN.md` (*Build order*).
-
-**108. Review previews: store each photo's secret (option 3), spec v1.7** (30 Nov 2026; the user saw the three options and the costs, and chose option 3).
-- **The problem:** the library list kept only the *original* secret, which builds the original's address but not a small preview's. Showing the Flickr candidates next to the local file (the plan for the Review tab) needs the photo's ordinary secret.
-- **Chosen (option 3):** store `photos.secret` in `catalog.db` (format 2, forward-only migration with the usual backup first) and in the shared snapshot (spec v1.7, `meta.format_minor` 6, `v` and `user_version` stay 1; a snapshot written before it simply has no such column, and importing one never removes a known secret). **Rejected:** (1) no Flickr previews, only details and an **Open on Flickr** link (cheapest, kept as the fallback state); (2) loading each candidate's full original and shrinking it in the page (megabytes per candidate, likely to fail for private photos).
-- **No extra API calls.** `people.getPhotos` already returns `secret` with each photo; `parse_item` now keeps it. The migration sets `secrets_pending`, which brings the weekly full re-read forward once (about 450 calls, one computer, the existing claim protocol); a full read or a newer snapshot with minor 6 clears it. A newly learned secret also makes the shared snapshot worth rewriting.
-- **Footprint:** `catalog.db` 23.1 MB at full scale (limit 35); the snapshot grows about 1 MB; the footprint test still passes (78.1 MB per computer in Drive, limit 250).
-- **The page may load images from `https://live.staticflickr.com`,** the one outside address in the content-security policy (images only, no scripts or connections). Whether Flickr serves a preview of a **private** photo to a browser that isn't signed in is unchecked; the page shows "No preview" and an **Open on Flickr** link if not. Added to the real-service checks.
-- **Review decisions:** recorded in the shared decisions first (so the other computers apply them), then applied here; refused if the shared folder can't be written. Files on external drives are fingerprinted at decision time. **Mark all as already on Flickr** takes only files with exactly one live candidate. Bulk stops after 500 files or 20 seconds.
-- **The interrupted-upload buttons** ("It's on Flickr", "Upload again") are on the Problems list; Retry still never touches an interrupted file.
-- **Documents changed:** `FOR-OTHER-APPS.md` (and its copy in `spec/v1/`, the schema and sample), `PLAN.md` (Review tab, Files, Build order, Storage), `CLAUDE.md`, `MOCKUP.md`.
-
-**109. Code review of 9c-1 (30 Nov 2026): six fixes** (R173).
-- **A snapshot without secrets can't end the wait for them.** A computer that upgraded but hasn't re-read the library writes snapshots stamped minor 6 with empty secrets. Importing one now clears `secrets_pending` only if at most 1% of photos still lack a secret (`Catalog._secrets_known`).
-- **Review decisions are made one at a time, and checked again just before they are shared.** A file settled while it was being read (a double click, another thread) is no longer announced to the other computers.
-- **"Same, skip" needs a live photo.** A candidate deleted from Flickr is refused with 400 (the page already hid the button).
-- **A preview never causes an error page.** Any decoder error means "No preview". Without Pillow the raw picture is sent only up to 4 MB (was 8) and under the same two-at-a-time limit as decoding, so memory stays flat.
-- **The Review tab reloads only when the Overview's count changes, and one reload at a time**, so a mismatch between the two counts can't cause a reload every 3 seconds and a slow answer can't overwrite a newer one.
-- **Not changed:** the review worried that a failed full read for the secrets would retry every tick. It doesn't: the existing hold after a failed or suspicious read (`_hold_until`) is checked first. A test now covers it.
-
-**110. Step 9c-2, the Backups tab: how it was built** (30 Nov 2026; R178).
-- **Restore happens at the next start, not inside the running app.** Windows can't replace an open database, so **Restore and restart** writes `restore-request.json` (one small file, deleted as soon as it is read, ignored if over two minutes old) and closes FlickrSync the same orderly way as a memory restart. The new copy applies it before opening the databases, then runs the normal catch-up (ledger replay, rescan). A failed restore is removed first (no loop) and leaves a note on the Recovery card. **Rejected:** closing the databases inside the running app (races with the engine and the server).
-- **A restore is carried out only by the copy FlickrSync starts for it** (`--after-restart`). A request found by a start the user made by hand is removed and ignored, and the app removes the request if it closes without starting again (quit, shutdown, failed relaunch), so a restore can never fire later by surprise (code review 30 Nov). Any error while restoring, not only the expected ones, becomes a Recovery note and the app starts normally.
-- **Sizes are sampled, not read whole** (code review): up to 500 rows per table are measured and scaled by the row count, so the tab never reads millions of file-index rows on the shared connection. **Check now** measures Google Drive in a background thread (the button shows "Checking…" and the page reloads until it is done) so a slow Drive can't hang a request.
-- **The in-page confirmation says what happens:** FlickrSync closes, puts the backup back and starts again; the current database is kept aside, not deleted.
-- **Only this computer's local backups can be restored from the tab.** The weekly Google Drive copies are listed but restored from Setup on a new or rebuilt computer.
-- **The Drive copy is weekly,** as decision #77 set and as the code does. The mockup still said "daily" in several places; the mockup and the page now say weekly.
-- **Layout (R179, R181):** after the first look the user asked for a quicker-to-scan card. The Backups card has three tiles (last, next, stored), the interval as buttons, the Drive-copy switch, the list, and a folded "How backups work"; the database numbers moved to a **Storage on this computer** table with *Size now*, *Budget* and a bar per row. The budgets are FlickrSync's own: state.db 45 MB and catalog.db 35 MB (the size-budget tests), the data folder 600 MB (the footprint test) and the user's backup cap. The Drive card's "What the warnings mean" is folded too, and its two buttons are the same size.
-- **Table sizes are marked "about".** Python's SQLite has no `dbstat`, so the real size per table can't be read. The page estimates each table from its data and scales the estimate to the file's real size less its free pages. The "tidied" time in the mockup is dropped: nothing records when the database was last compacted.
-- **The schedule is saved at once** (no Save button; two controls on this tab only). Interval and the Drive switch are shared settings, so the other computers adopt them. The rest of Settings follows in 9c-3 with its own Save button.
-- **Open backups folder** opens FlickrSync's own folder only; nothing from the request is used.
-- **Footprint:** one new file, `restore-request.json` (< 1 KB, exists only between the click and the restart).
-
-**111. Step 9c-3, the Settings tab: how it was built** (30 Nov 2026; R183; the general tags setting and the bar's look were changed afterwards in #112 and #113).
-- **One Save button.** Nothing is written until **Save settings** is pressed; the bar stays at the bottom of the window and says "You have unsaved changes", the error, or "Saved ✓ 2:41 PM". **Discard changes** puts the page back. Leaving the tab with unsaved changes asks first. Every value is checked before anything is written, so one bad value saves nothing. **Rejected:** saving each box as it changes (the plan says Save).
-- **What acts at once, not through Save:** **Disconnect** (with an in-page confirmation), **Fix** for a start-at-login entry that is out of date, and **Create / Replace / Delete package** (delete asks first). These are actions, not choices.
-- **Disconnect removes the token, its secret and the account ID from this computer, and keeps the API key,** so Setup can connect again. It never contacts Flickr; the page says the permission stays in the user's Flickr account until they remove it there.
-- **The Google Drive location changes only on Save, after an in-page confirmation** that says FlickrSync will use (and, if needed, make) its folder there, uploads pause until it is reachable and nothing in the old place is moved or deleted. The server checks it is a real folder outside the code folder, makes FlickrSync's four subfolders, then calls `rewire()`.
-- **Startup is applied on Save** (as chosen at the plan stage); on Linux the choice between a desktop entry and a background service appears when the switch is on. A file that isn't FlickrSync's is never touched; the failure is shown and the setting is not recorded as on.
-- **The route set that touches settings is exact and tested:** `/api/backups/settings` (decision #110) and the six `/api/settings*` routes. No route can change a Flickr, delete or login setting, or turn a safety rule off.
-- **Not on this tab, on purpose:** the backup schedule and cap (Backups tab), the largest photo and video sizes and the photo/video switches (the mockup has no controls for them; they keep their defaults), and the pairing card (9e).
-- **Differences from the mockup** (listed in `MOCKUP.md`): a bar with Discard changes and Save replaces Cancel and Save at the bottom; *Uncertain matches* is a two-choice control instead of text; the account line shows the Flickr account ID, because the login file doesn't keep the user name; the Windows / macOS / Linux preview tabs are dropped (the page shows this system only); *Shared automatically* is folded.
-- **Footprint:** no new file and no new table.
+## Current decisions (112 onwards)
 
 **112. Tags belong to Upload once folders, not to Settings** (30 Nov 2026; R184; the user's request, then the three questions below).
 - **Why:** the user does not want one tag list for every upload. Tags are useful per archive ("wedding, 2016"), which is what Upload once folders are for.
@@ -520,3 +432,12 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - **Windows uses the runner's own temporary folder (`D:`).** Every file had been slow there. In one run the test step fell from about 5 minutes to 47 s (Python 3.10) and 125 s (3.14).
 - **macOS runs Python 3.14 only.** Windows and Linux still test 3.10, so a fault special to macOS with 3.10 would be missed.
 - **Rejected:** skipping runs when only documents change, since some tests read the documents and the mockup.
+
+**166. Step 9d-4 in four parts, and its choices** (8 Dec 2026; the user took recommendations 1, 2, 4 and 5 and asked for a file picker instead of 3).
+- **Parts, with a review stop after each:** a) *seen by another computer*; b) the step 7 import; c) the Known drives card; d) restore from a backup.
+- **1. Seen by another computer** waits up to 10 minutes, then fails only if another computer is running and has not seen this one; with none running it warns. Why: a rebuilt computer whose partner is off or gone could never finish step 3.
+- **2. No Bring over list and no Use these settings?** (changed the same day: the user asked why computers would differ). Shared settings and Review decisions are meant to be the same everywhere, and the running app already takes them from the shared folder, so a choice would have no effect. Step 7 says so instead. The unused preview and part choices in `transfer.py` go in part b.
+- **3. Choose another…** stays and opens the computer's own file window (part b). A file chosen outside `FlickrSync/export` is never deleted, as with `--import <file>`. **Rejected:** removing the button.
+- **4. Restore from a backup** is in step 7, only before **Start upload now**, after 24 hours of silence from the old computer and a confirmation. It keeps this computer's Google Drive location, key and login, and removes the heartbeat this install wrote.
+- **5. Dismiss** on a known drive is remembered on this computer only, at most 200, oldest dropped.
+

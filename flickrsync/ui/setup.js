@@ -364,9 +364,10 @@ function mountSetup(panel) {
     if (a && body.contains(a) && a.tagName === "INPUT") return;   // never redraw under someone typing
     load();
   };
-  const timer = setInterval(() => {   // the library read moves on its own, whether or not anything else changed
+  const echoOpen = () => !!data.drive.test && data.drive.test.checks.some(c => c.key === "echo" && (c.state === "waiting" || c.state === "fail"));
+  const timer = setInterval(() => {   // the library read and the "seen by another computer" check move on their own
     if (!body.isConnected) clearInterval(timer);
-    else if (data && (data.flickr.library.state === "reading" || data.flickr.library.state === "failed")) update();
+    else if (data && (data.flickr.library.state === "reading" || data.flickr.library.state === "failed" || echoOpen())) update();
   }, 3000);
   return update;
 }

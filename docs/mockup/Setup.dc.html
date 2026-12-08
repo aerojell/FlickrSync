@@ -189,7 +189,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s7" style="margin: 0; font-size: 16px; font-weight: 600">7. Import from another computer</h2><span style="padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 12px; font-weight: 600">Done</span></div>
 
-        <div style="color: #4A5260">Imported LAPTOP's new-computer package from Google Drive and deleted it, then fetched 38 newer items from Flickr. 214,382 items indexed using 3 API calls instead of about 450. Settings applied; 2 folder suggestions are waiting on the <a href="Folders.dc.html">Folders tab</a>.</div>
+        <div style="color: #4A5260">Imported LAPTOP's new-computer package from Google Drive and deleted it, then fetched 38 newer items from Flickr. 214,382 items indexed using 3 API calls instead of about 450. 2 folder suggestions are waiting on the <a href="Folders.dc.html">Folders tab</a>.</div>
         <fieldset style="margin: 4px 0 0; padding: 12px 16px; border: 1px solid #E3E6EB; border-radius: 10px; display: flex; flex-direction: column; gap: 8px">
           <legend style="padding: 0 8px; font-size: 13px; font-weight: 600; color: #3D4552">Start from another computer</legend>
           <div style="color: #5B6472; font-size: 12px">New-computer packages found in G:\My Drive\Apps\FlickrSync\export\</div>
@@ -199,20 +199,25 @@ a{color:#1F5BD8}a:hover{color:#163F99}
               <span>{{m.label}}<br><span style="color: #5B6472; font-size: 12px">{{m.detail}}</span></span>
             </label>
           </sc-for>
-          <div style="font-size: 13px; font-weight: 600; color: #3D4552; margin-top: 4px">Bring over</div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 16px">
-            <sc-for list="{{bring}}" as="g" hint-placeholder-count="6">
-              <label style="display: flex; align-items: flex-start; gap: 10px; min-height: 40px; cursor: pointer; font-size: 13px">
-                <input type="checkbox" checked disabled="{{g.locked}}" style="width: 18px; height: 18px; margin-top: 1px; accent-color: #1F5BD8">
-                <span>{{g.label}}<br><span style="color: #5B6472; font-size: 12px">{{g.detail}}</span></span>
-              </label>
-            </sc-for>
-          </div>
+          <div style="color: #4A5260; font-size: 13px">Settings and Review decisions come from your other computers and stay the same on all of them.</div>
           <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+            <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Import</button>
             <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Choose another…</button>
-            <span style="color: #5B6472; font-size: 12px">Importing merges into this computer's data and never replaces it. Only packages from your Flickr account are accepted. After a successful import the package is deleted from Google Drive.</span>
+            <span style="color: #5B6472; font-size: 12px">Choose another… opens your computer's file window for a package kept somewhere else.</span>
           </div>
+          <div style="color: #5B6472; font-size: 12px">Importing merges into this computer's data and never replaces it. Only packages from your Flickr account are accepted. After a successful import the package is deleted from Google Drive; a file chosen from somewhere else is left alone.</div>
         </fieldset>
+        <div style="margin-top: 4px; border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px">
+          <div style="font-size: 13px; font-weight: 600; color: #3D4552">Rebuilding a computer?</div>
+          <div style="color: #4A5260; font-size: 13px">Restore this computer from a backup in Google Drive, to carry on as the computer it was. Offered only before you press Start upload now.</div>
+          <label style="display: flex; align-items: flex-start; gap: 10px; min-height: 44px; cursor: pointer"><input type="radio" name="restorePick" checked style="width: 18px; height: 18px; margin-top: 2px; accent-color: #1F5BD8"><span>OLD-DESKTOP<br><span style="color: #5B6472; font-size: 12px">Newest backup Dec 1, 9:00 PM · last seen 7 days ago</span></span></label>
+          <label style="display: flex; align-items: flex-start; gap: 10px; min-height: 44px"><input type="radio" name="restorePick" disabled style="width: 18px; height: 18px; margin-top: 2px"><span style="color: #5B6472">LAPTOP<br><span style="color: #5B6472; font-size: 12px">In use: seen 1 min ago. A computer can be taken over only after 24 hours of silence.</span></span></label>
+          <div><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Restore…</button></div>
+          <div style="padding: 12px 16px; border-radius: 8px; background: #FFF4E0; color: #7A4A00; font-size: 13px; display: flex; flex-direction: column; gap: 8px">
+            <div><strong>Carry on as OLD-DESKTOP?</strong> FlickrSync restarts and restores its backup of Dec 1, 9:00 PM. Your Google Drive location, key and login here are kept. Do this only if OLD-DESKTOP will never run FlickrSync again.</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Restore and restart</button><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Back</button></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -318,7 +323,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4500}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":4900}}'>
 class Component extends DCLogic {
   renderVals() {
     const thisOs = 'win';
@@ -370,14 +375,6 @@ class Component extends DCLogic {
     const wait = { icon: '…', color: '#7A4A00' };
     const no = { icon: '✕', color: '#B42318' };
     return {
-      bring: [
-        { label: 'Flickr library and fingerprints', detail: 'Required', locked: true },
-        { label: 'Review decisions', detail: '41 decisions', locked: false },
-        { label: 'Shared settings', detail: 'Privacy, tags, upload order, schedules, limits', locked: false },
-        { label: 'Folder suggestions for external drives', detail: '2 drives: ARCHIVE-4TB, WEDDING-2TB', locked: false },
-        { label: 'Upload-once results', detail: '2 completed archives on external drives', locked: false },
-        { label: 'File index for external drives', detail: '152,031 files · skips re-reading them over USB', locked: false }
-      ],
       imports: [
         { label: 'LAPTOP · package created today 11:40 AM', detail: 'New-computer package · 214,301 library items · 17 MB · imported today 11:48 AM, then deleted', checked: true },
         { label: 'Build it from the shared folder instead', detail: 'No package needed · same import, reading the shared folder directly · slower, about 5 minutes', checked: false },
@@ -392,7 +389,7 @@ class Component extends DCLogic {
         { ...ok, title: 'Offline settings', detail: 'You confirmed that shared is Available offline. Set backups, export and drive-index to Online only to save space (not checked here).' },
         { ...ok, title: 'Can write and remove a file', detail: 'Wrote and deleted computers\\_test-desktop-office.tmp in 0.2 s.' },
         { ...ok, title: 'Other computers found', detail: 'LAPTOP (heartbeat 1 min ago). The same Google account is in use.' },
-        { ...wait, title: 'Seen by another computer', detail: 'Waiting for LAPTOP to report this computer’s test file through Drive (usually under 2 min). Skipped automatically if this is the first computer.' },
+        { ...wait, title: 'Seen by another computer', detail: 'Waiting for LAPTOP to report this computer’s test file through Drive (usually under 2 min). Waits up to 10 minutes: then a failure if LAPTOP is running and still has not seen this computer, or only a warning if no other computer is running.' },
         { ...ok, title: 'Same Flickr account', detail: 'LAPTOP is connected to the same Flickr account.' }
       ],
       required: [

@@ -75,18 +75,51 @@ def _test_is_current(services: Any, test: Dict[str, Any]) -> bool:
 
 
 def _last_test(services: Any) -> Optional[Dict[str, Any]]:
-    """The stored Google Drive test, if it was for this location and path. Its account check is made again from the
-    computers as they are now: they change without anyone pressing Test access here."""
+    """The stored Google Drive test, if it was for this location and path. Its account check, and a "seen by another
+    computer" check still under way, are made again from the computers as they are now: they change without anyone
+    pressing Test access here."""
     test = services.setup.drive_test
     if not test or not _test_is_current(services, test):
         return None
-    checks = [drivecheck.Check(c["key"], c["title"], c["state"], c.get("detail", "")) for c in test.get("checks", ())]
+    test = _follow_echo(services, test)
+    checks = _checks(test)
     if not any(c.key == "account" for c in checks):
         return test
     live = drivecheck.account_check(services.peer_info, services.me, services.nsid, int(services.clock()),
                                     forgotten(services))
-    checks = [live if c.key == "account" else c for c in checks]
+    return _with_check(test, live)
+
+
+def _checks(test: Dict[str, Any]) -> List[drivecheck.Check]:
+    return [drivecheck.Check(c["key"], c["title"], c["state"], c.get("detail", "")) for c in test.get("checks", ())]
+
+
+def _with_check(test: Dict[str, Any], new: drivecheck.Check) -> Dict[str, Any]:
+    checks = [new if c.key == new.key else c for c in _checks(test)]
     return dict(test, **drivecheck.DriveTestResult(test.get("t", 0), checks, test.get("path", FIRST)).to_json())
+
+
+def _follow_echo(services: Any, test: Dict[str, Any]) -> Dict[str, Any]:
+    """Bring "seen by another computer" up to date. A pass or a warning is final and saved; a failure stays open, so
+    a late answer still passes it."""
+    run = test.get("echo")
+    stored = next((c for c in _checks(test) if c.key == "echo"), None)
+    if not run or stored is None or stored.state not in (drivecheck.WAITING, drivecheck.FAIL):
+        return test
+    echo = services.setup_echo
+    if echo.token is None or echo.started != run["started"]:  # FlickrSync was closed, or the check was dropped
+        if stored.state == drivecheck.FAIL:
+            return test
+        return _with_check(test, drivecheck.Check("echo", drivecheck.ECHO_TITLE, drivecheck.FAIL,
+                                                  "The check was interrupted. Press Test access again."))
+    live = drivecheck.echo_check(echo.token, run["started"], int(services.clock()), services.peer_info,
+                                 services.me, forgotten(services), echo.confirmed_t is not None)
+    test = _with_check(test, live)
+    if live.state in (drivecheck.OK, drivecheck.WARN):
+        services.setup.drive_test = test
+        services.setup.save(Path(services.data))
+        echo.stop()
+    return test
 
 
 def _drive(services: Any) -> Dict[str, Any]:
@@ -196,6 +229,8 @@ def set_path(services: Any, path: Any) -> None:
     """First computer / Adding another computer. After step 3 FlickrSync may correct it (9d-2)."""
     if path not in (FIRST, ANOTHER):
         raise SetupError("Choose First computer or Adding another computer.")
+    if path != services.setup.path:
+        services.setup_echo.stop()
     services.setup.path = path
     services.setup.save(Path(services.data))
 
@@ -224,6 +259,7 @@ def set_drive_location(services: Any, location: Any, create: bool, now: int) -> 
         except settingstab.SettingsError as exc:
             raise SetupError(str(exc)) from exc
         services.setup.drive_test = None
+        services.setup_echo.stop()
         services.setup.save(Path(services.data))
     elif create:
         try:
@@ -246,6 +282,7 @@ def set_offline(services: Any, on: Any, now: int) -> None:
     else:
         services.setup.offline_ack = None
     services.setup.drive_test = None  # test again with the new answer
+    services.setup_echo.stop()
     services.setup.save(Path(services.data))
     _forget_progress(services)
 
@@ -287,11 +324,20 @@ def drive_test(services: Any, now: int) -> Dict[str, Any]:
     if shared.is_dir():  # only a folder that is there can say who else uses it
         gone = forgotten(services)
         _path, note = setupcheck.choose_path(state, sum(1 for p in peers if p.id != services.me and p.id not in gone))
+    services.setup_echo.stop()  # each press is a new test
+    token = services.setup_echo.start(now) if (state.path or FIRST) == ANOTHER else None
     result = setupcheck.run_drive_test(
         Path(loc), now, path=state.path or FIRST, peers=peers, me=services.me, my_nsid=services.nsid,
-        echo_state="later", offline_ack=state.shared_offline_confirmed(loc), forgotten=forgotten(services))
+        echo=drivecheck.echo_check(token, now, now, peers, services.me, forgotten(services)) if token else None,
+        offline_ack=state.shared_offline_confirmed(loc), forgotten=forgotten(services))
     _connect_shared(services)  # the test may just have made the folder
-    state.drive_test = dict(result.to_json(), location=loc, note=note)
+    test = dict(result.to_json(), location=loc, note=note)
+    if token and any(c.key == "echo" for c in result.checks):
+        test["echo"] = {"started": int(now)}  # the token itself is never stored
+        services.engine.make_due("heartbeat")  # publish the token without waiting for the next turn
+    else:
+        services.setup_echo.stop()
+    state.drive_test = test
     state.save(Path(services.data))
     _forget_progress(services)
     return state.drive_test

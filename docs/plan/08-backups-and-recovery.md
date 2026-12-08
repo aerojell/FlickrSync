@@ -58,6 +58,7 @@ Not backed up because they already live elsewhere:
 **Recovering on a new or rebuilt computer**
 - Setup offers **"Restore this computer from a backup"** and lists the computers whose backups are in the `FlickrSync/backups` folder. Only the chosen backup is downloaded.
 - Taking over a computer's identity is allowed only if that computer's heartbeat has been silent for at least 24 hours, and you confirm it. This avoids two live computers sharing one ID (see *Clone protection*).
+- **Where and when** (decision #166): in Setup step 7, only before **Start upload now** has been pressed here. FlickrSync restarts to carry it out, keeps this computer's Google Drive location, key and login, and removes the heartbeat this new install wrote, so no extra computer is left.
 - If there's no backup at all, nothing is lost that matters for duplicates. The shared snapshots, every computer's ledger and the hidden tags on Flickr still let the new install recognise everything already uploaded. Only this computer's skip log, statistics and Review decisions would start fresh.
 
 **Manual control** (the **Backups** tab)

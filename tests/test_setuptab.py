@@ -11,6 +11,7 @@ import support  # noqa: F401  (makes the repository importable)
 
 from test_backuptab import TabData
 from test_services import NOW
+from test_setupcheck import peer
 
 from flickrsync import drivecheck, pickfolder, settingstab, setupcheck, setuptab, views
 
@@ -43,6 +44,67 @@ class Page(TabData):
         d = setuptab.page(self.svc, NOW)
         name = [s for s in d["steps"] if s["n"] == 6][0]
         self.assertEqual(name["state"], "done" if d["name"]["value"] else "needs_action")
+
+
+class SeenByAnotherComputer(TabData):
+    """Step 3, check 6 (decision #166)."""
+
+    def setUp(self):
+        super().setUp()
+        loc = Path(self.svc.data).parent / "echo-drive"
+        loc.mkdir()
+        setupcheck.create_folders(loc)
+        self.svc.settings.set("drive_location", str(loc), NOW)
+        self.svc.setup.path = setupcheck.ANOTHER
+        self.svc.rewire()
+        self.now = NOW
+        self.svc.clock = lambda: self.now
+
+    def laptop(self, seen_t, tokens=()):
+        self.svc.peer_info = [peer("bbbbbb", "Laptop", seen_t, seen_tokens=list(tokens))]
+
+    def echo(self):
+        test = setuptab.page(self.svc, self.now)["drive"]["test"]
+        return next(c["state"] for c in test["checks"] if c["key"] == "echo")
+
+    def press(self):
+        setuptab.drive_test(self.svc, self.now)
+        return self.svc.setup_echo.token
+
+    def test_it_passes_when_the_token_comes_back_and_stays_passed(self):
+        token = self.press()
+        self.assertEqual(self.echo(), "waiting")
+        self.assertIn("setup_token", self.svc.setup_echo.heartbeat_fields(self.now))
+        self.laptop(NOW + 60, [token])
+        self.now = NOW + 90
+        self.assertEqual(self.echo(), "ok")
+        self.assertIsNone(self.svc.setup_echo.token)  # withdrawn from the heartbeat
+        self.now, self.svc.peer_info = NOW + 5000, []
+        self.assertEqual(self.echo(), "ok")
+
+    def test_a_running_computer_that_never_answers_fails_it_until_it_does(self):
+        token = self.press()
+        self.now = NOW + 700
+        self.laptop(NOW + 690)
+        self.assertEqual(self.echo(), "fail")
+        self.laptop(NOW + 690, [token])
+        self.assertEqual(self.echo(), "ok")
+
+    def test_nobody_running_is_only_a_warning(self):
+        self.press()
+        self.now = NOW + 700
+        self.laptop(NOW - 100)
+        self.assertEqual(self.echo(), "warn")
+
+    def test_a_restart_during_the_wait_asks_for_another_test(self):
+        self.press()
+        self.svc.setup_echo.stop()  # what a new process starts with
+        self.assertEqual(self.echo(), "fail")
+
+    def test_the_first_computer_publishes_no_token(self):
+        self.svc.setup.path = setupcheck.FIRST
+        self.svc.peer_info = []
+        self.assertIsNone(self.press())
 
 
 class StartUploadNow(TabData):
