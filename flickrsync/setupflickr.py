@@ -229,11 +229,22 @@ def retry_library(services: Any) -> None:
     services.engine.make_due("library-first")
 
 
+def _source(services: Any) -> Dict[str, Optional[str]]:
+    """Where the library list first came from: ``flickr``, ``shared`` or ``package``, with the other computer's name
+    if it is one we hear from. Both are ``None`` for a list made before this was remembered, or our own."""
+    kind, _, computer = (services.catalog.meta("source") or "").partition(":")
+    if kind not in ("flickr", "shared", "package") or computer == services.me:
+        return {"source": None, "computer": None}
+    name = next((p.hb.name for p in services.peer_info if p.id == computer), None)
+    return {"source": kind, "computer": name}
+
+
 def library(services: Any, now: int) -> Dict[str, Any]:
     """``waiting`` (not connected), ``reading``, ``failed`` or ``done``, with what the progress bar needs."""
     catalog = services.catalog
     if catalog.ready:
-        return {"state": "done", "count": services.db.con.execute("SELECT COUNT(*) FROM cat.photos").fetchone()[0]}
+        count = services.db.con.execute("SELECT COUNT(*) FROM cat.photos").fetchone()[0]
+        return {"state": "done", "count": count, **_source(services)}
     if services.client is None:
         return {"state": "waiting"}
     got = catalog.progress

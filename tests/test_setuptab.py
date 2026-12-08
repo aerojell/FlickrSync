@@ -51,6 +51,7 @@ class SeenByAnotherComputer(TabData):
 
     def setUp(self):
         super().setUp()
+        self.svc.engine.stop()  # its heartbeat job would replace the computers each test pretends to see
         loc = Path(self.svc.data).parent / "echo-drive"
         loc.mkdir()
         setupcheck.create_folders(loc)

@@ -190,6 +190,28 @@ class Library(Setup):
             self.svc.catalog.read_all(object(), NOW)
         self.assertEqual(seen[-1]["total"], 1000)
         self.assertIsNone(self.svc.catalog.progress)
+        self.assertEqual(self.svc.catalog.meta("source"), "flickr")
+
+    def test_done_says_where_the_list_came_from(self):
+        self.svc.engine.stop()  # its heartbeat job would replace the computers this test pretends to see
+        self.svc.catalog.set_meta("full_read_t", NOW)
+
+        def came_from(stored):
+            if stored is not None:
+                self.svc.catalog.set_meta("source", stored)
+            got = setupflickr.library(self.svc, NOW)
+            return got["source"], got["computer"]
+
+        self.assertEqual(came_from(None), (None, None))  # a list from before this was remembered
+        laptop = mock.Mock(id="bbbbbb")
+        laptop.hb.name = "Laptop"
+        self.svc.peer_info = [laptop]
+        self.assertEqual(came_from("flickr"), ("flickr", None))
+        self.assertEqual(came_from("shared:bbbbbb"), ("shared", "Laptop"))
+        self.assertEqual(came_from("package:cccccc"), ("package", None))  # a computer we don't hear from
+        self.assertEqual(came_from("shared:" + self.svc.me), (None, None))  # our own list, after a recovery
+        self.svc.catalog.forget()
+        self.assertIsNone(self.svc.catalog.meta("source"))
 
 
 if __name__ == "__main__":

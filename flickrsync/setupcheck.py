@@ -216,7 +216,7 @@ def evaluate(f: Facts) -> List[Step]:
     else:
         add(7, "library", "Read your Flickr library", NEEDS,
             "Read the whole library from Flickr." if f.path != ANOTHER else
-            "Start from another computer's new-computer package, build from the shared folder, or read the full library.")
+            "Takes the library list from the shared folder, or reads Flickr, once your account is connected.")
 
     if f.folders > 0:
         add(8, "folders", "Choose folders", DONE, f"{f.folders} folder{'s' if f.folders != 1 else ''}")
@@ -416,5 +416,5 @@ def final_check(now: int, *, first_computer: bool, login_check: Callable[[], str
 
     if first_computer:
         checks.append(Check("package", "Adding your next computer", OK,
-                            "When you add another computer, create a one-time new-computer package on the Settings tab."))
+                            "When you add your next computer there is nothing to prepare: it takes your library list from the shared folder by itself."))
     return FinalResult(int(now), checks, items, total[0])

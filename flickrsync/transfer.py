@@ -19,7 +19,6 @@ ever written (and only they are accepted on import).
 * Importing **merges** and never replaces local data, and refuses another Flickr account.
 """
 import contextlib
-import copy
 import gzip
 import json
 import os
@@ -52,11 +51,6 @@ MAX_TOTAL = 16 << 30
 _CHUNK = 1 << 16
 _POLL = 20_000
 
-#: Bring-over parts. The library and the upload history (with its fingerprints) are always included.
-LIBRARY, HISTORY, DECISIONS, SETTINGS = "library", "history", "decisions", "settings"
-ALWAYS = (LIBRARY, HISTORY)
-OPTIONAL = (DECISIONS, SETTINGS)
-ALL_PARTS = ALWAYS + OPTIONAL
 
 _MEMBER_RES = (
     re.compile(r"^snapshots/[0-9a-f]{6}-latest\.fsdb\.gz$"),
@@ -152,35 +146,30 @@ class Importer:
             raise ValueError("bad computer ID")
         self.db, self.catalog, self.me, self.workdir = database, catalog, me, Path(workdir)
 
-    def settings_preview(self, source: Path, settings: Settings) -> List[Tuple[str, object, str]]:
-        """What adopting the shared settings in ``source`` would change: ``(key, new value, computer)``.
-        Nothing is changed (it works on a copy)."""
-        trial = copy.deepcopy(settings)
-        adopted = SettingsSync(source, self.me).adopt(trial)
-        return [(key, trial.get(key), by) for key, by in adopted]
-
-    def run(self, source: Path, account_nsid: str, now: int, parts: Sequence[str] = ALL_PARTS,
-            settings: Optional[Settings] = None, expect: Optional[Manifest] = None) -> ImportReport:
-        """Merge ``source`` into this computer. The library and history are always read; decisions and
-        settings only if listed in ``parts`` (settings also need ``settings``, which the caller saves
-        afterwards). With ``expect`` (a package's manifest) the result is checked against it."""
+    def run(self, source: Path, account_nsid: str, now: int, settings: Optional[Settings] = None,
+            expect: Optional[Manifest] = None) -> ImportReport:
+        """Merge ``source`` into this computer: the library, the upload history, the Review decisions and, with
+        ``settings`` (which the caller saves afterwards), the shared settings. With ``expect`` (a package's
+        manifest) the result is checked against it."""
         source = Path(source)
         report = ImportReport()
         # 1. the library
         snaps = snapshots_mod.SharedSnapshots(source, self.me, self.workdir / "import", self.catalog)
         before = self._counts()
+        was_ready = self.catalog.ready
         marker_key = snapshots_mod.IMPORTED_KEY
         report.snapshot, marker = snaps.import_newest(account_nsid, now, self.db.get_state(marker_key))
         if marker is not None:
             self.db.set_state(marker_key, marker)
+        if expect is not None and not was_ready and self.catalog.ready:
+            self.catalog.set_meta("source", f"package:{expect.creator}")  # not the shared folder's list
         # 2. upload history and fingerprints
         ledger = PeerLedger(self.db, source, self.me)
         report.ledger_lines = self._drain(ledger.poll, now)
         # 3. Review decisions
-        if DECISIONS in parts:
-            report.decision_lines = self._drain(Decisions(self.db, source, self.me).poll, now)
-        # 4. shared settings (the caller has shown them and saves the result)
-        if SETTINGS in parts and settings is not None:
+        report.decision_lines = self._drain(Decisions(self.db, source, self.me).poll, now)
+        # 4. shared settings
+        if settings is not None:
             report.settings_adopted = SettingsSync(source, self.me).adopt(settings)
         if expect is not None:
             self._verify(report, expect, before)
@@ -390,25 +379,19 @@ class Packages:
 
     # ---- importing
 
-    def preview_settings(self, path: Path, importer: Importer, settings: Settings) -> List[Tuple[str, object, str]]:
-        """The "Use these settings?" summary for a package."""
-        with self.open(path) as (_manifest, root):
-            return importer.settings_preview(root, settings)
-
     def import_package(self, importer: Importer, path: Path, account_nsid: str, now: int,
-                       parts: Sequence[str] = ALL_PARTS, settings: Optional[Settings] = None) -> ImportReport:
+                       settings: Optional[Settings] = None) -> ImportReport:
         """Import a package and, once the result is verified, delete it from Google Drive.
 
         Refuses a package from another Flickr account, or our own. If anything fails or doesn't
         verify the package is kept so the import can be retried (importing merges, so a retry is safe).
         """
-        parts = tuple(dict.fromkeys(tuple(ALWAYS) + tuple(p for p in parts if p in OPTIONAL)))
         with self.open(path) as (manifest, root):
             if manifest.account_nsid != account_nsid:
                 raise PackageError("this package belongs to a different Flickr account")
             if manifest.creator == self.me:
                 raise PackageError("this package was made by this computer")
-            report = importer.run(root, account_nsid, now, parts, settings, expect=manifest)
+            report = importer.run(root, account_nsid, now, settings, expect=manifest)
         if not report.verified:
             raise PackageError("the import couldn't be verified, so the package was kept: " + "; ".join(report.problems))
         # Verified: remember it in our own decisions file, then delete the package (the one file of

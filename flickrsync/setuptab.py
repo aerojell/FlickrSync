@@ -30,7 +30,7 @@ LATER_STEPS: tuple = ()
 
 #: "Before uploads can start" (a side card): the required steps, in the words of the mockup.
 BEFORE = ((1, "Python 3.10 or newer"), (3, "Google Drive folders tested"), (4, "Flickr API key"),
-          (5, "Flickr account connected"), (6, "This computer named"), (7, "Flickr library read or imported"),
+          (5, "Flickr account connected"), (6, "This computer named"), (7, "Flickr library read"),
           (8, "At least one folder (watched or upload once)"),
           (11, "Start upload now pressed (step 11)"))
 

@@ -136,7 +136,13 @@ function mountSetup(panel) {
     other: "The library couldn't be read. The log says why. Another try happens by itself within an hour." };
   function libraryCard(s) {
     const l = data.flickr.library;
-    if (l.state === "done") return stepCard(s, h("p", {}, l.count.toLocaleString() + " items listed."));
+    if (l.state === "done") {
+      const from = l.source === "flickr" ? ", read from Flickr"
+        : l.source === "shared" ? ", from " + (l.computer ? l.computer + "\u2019s" : "another computer\u2019s") + " list in the shared folder"
+        : l.source === "package" ? ", from " + (l.computer ? l.computer + "\u2019s" : "a") + " new-computer package" : "";
+      return stepCard(s, h("p", {}, l.count.toLocaleString() + " items listed" + from + "."),
+        data.path === "another" ? h("p", { class: "small mute2" }, "Settings and Review decisions come from your other computers and stay the same on all of them.") : "");
+    }
     if (l.state === "waiting") return stepCard(s, h("p", {}, "Starts by itself once your account is connected (step 5)."));
     if (l.state === "failed") return stepCard(s,
       h("div", { class: "banner bad", style: "margin:0" }, LIBRARY_FAILED[l.why] || LIBRARY_FAILED.other),
@@ -343,7 +349,7 @@ function mountSetup(panel) {
     body.replaceChildren(
       pageHead("Set up this computer", first
         ? "For the very first computer running FlickrSync: create the Google Drive folders and the Flickr app, and read your Flickr library. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press Start upload now in step 11."
-        : "For a second or later computer: reuse the Google Drive folders and Flickr app, and import from another computer instead of re-reading Flickr. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press Start upload now in step 11."),
+        : "For a second or later computer: reuse the Google Drive folders and Flickr app, and take your library list from the other computers instead of re-reading Flickr. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press Start upload now in step 11."),
       h("div", { class: "iline" }, h("div", { class: "chips", role: "group", "aria-label": "Setup path" }, chip("First computer", "first"), chip("Adding another computer", "another")),
         h("span", { class: "small mute2" }, "Chosen at the start. After step 3, FlickrSync switches automatically if it finds other computers in the shared folder.")),
       msg && msgAt === null ? h("div", { class: "banner bad", style: "margin:0" }, msg) : "",

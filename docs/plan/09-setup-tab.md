@@ -18,10 +18,10 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 | 4 | Flickr API key | **Create** the app: link to Flickr's *Create an App* → non-commercial key, named FlickrSync; paste the key and secret | **Copy** the key and secret from Flickr's "your apps" page. Warns if the key doesn't match the other computers' | Yes |
 | 5 | Connect Flickr account | `flickr.test.login` succeeds with upload-only access | Same | Yes |
 | 6 | Name this computer | Set the name | Set it; must be unique among the heartbeats | Yes |
-| 7 | Flickr library | **Read the whole library** from Flickr (~15 minutes, ~450 API calls), with progress. You can carry on with later steps meanwhile | **Start from another computer:** pick the one-time new-computer package from Google Drive (it is deleted after import). Or build from the shared folder, or read the full library. On a rebuilt computer, also "Restore this computer from a backup" | Yes |
+| 7 | Flickr library | **Read the whole library** from Flickr (~15 minutes, ~450 API calls), with progress. You can carry on with later steps meanwhile | By itself: the newest library list in the shared folder, or a full read from Flickr if there is none. On a rebuilt computer, also "Restore this computer from a backup" | Yes |
 | 8 | Choose folders | Add folders on the Folders tab (Watch or Upload once) | Review the **known drives from your other computers**, then add any others | Yes: at least one folder |
 | 9 | Start at login | Per-system switch (see *Running in the background*) | Same | No |
-| 10 | Final check | The dry run below. A note explains that a new-computer package can be created on the Settings tab when you add your next computer | The dry run below | No (recommended) |
+| 10 | Final check | The dry run below. A note says there is nothing to prepare for your next computer | The dry run below | No (recommended) |
 | 11 | Start uploading | **Start upload now** (below) | Same | Yes, once |
 
 **Step 11: Start uploading** (button **Start upload now**; decision #143).
@@ -88,9 +88,10 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 
 **Switching accounts** (**Forget library list**, decision #141): any running library read stops, the list is dropped, **Start upload now** has to be pressed again, and an interrupted upload becomes a Problem (decision #151). While a file is still being sent it is refused: "An upload is still being sent. Wait for it to finish, then try again." (decision #155).
 
-**Step 7 on another computer** (decision #166).
-- **Choices:** the packages found in Google Drive, **Build it from the shared folder instead**, **Read the whole library from Flickr instead**, and **Choose another…**, which opens the computer's own file window for a package kept elsewhere (with no screen, `run.py --import <file>`).
-- **Nothing to pick over:** a line says *Settings and Review decisions come from your other computers and stay the same on all of them.* The import runs in the background with progress.
+**Step 7 on another computer** (decisions #166, #167).
+- **Nothing to choose first.** Once the account is connected, FlickrSync takes the newest library list in the shared folder, or reads Flickr if there is none. When done, the step says how many items and where they came from.
+- **No package import here** (decision #167): the list is almost always in the shared folder already. A new-computer package is imported with `run.py --import` (*Regular sharing between computers*).
+- **Nothing to pick over:** a line says *Settings and Review decisions come from your other computers and stay the same on all of them.*
 - **Restore this computer from a backup:** see *Backups and recovery*.
 
 **Step 10: Final check** (button **Run final check**; uploads nothing):
@@ -100,5 +101,5 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 - Shared folder: re-runs checks 1–5 of the Google Drive test
 - Free memory for HEIC conversion (at least 200 MB available)
 - A dry-run match: picks a few local files, runs the full matching and claim logic without writing claims or uploading, and shows what would happen to each. Five files at most, with a line above them saying so (decision #158): **A sample of 5 of 1,240 files waiting.** See the Folders, Review and Skipped tabs for the rest. With five or fewer waiting: **All 3 files waiting.** (or **The only file waiting.**); with none: **A sample of 5 files already handled.** and the same pointer
-- **First computer only:** a note explains that when you add your next computer, you can create a one-time new-computer package on the Settings tab.
+- **First computer only:** a note says that when you add your next computer there is nothing to prepare: it takes your library list from the shared folder by itself.
 

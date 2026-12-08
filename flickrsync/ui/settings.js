@@ -158,7 +158,8 @@ function mountSettings(panel) {
       folded("Shared automatically with your other computers", h("p", { class: "small mute" }, "Through the Google Drive folders, all the time. Nothing to do."),
         h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "What"), h("th", {}, "Why"), h("th", {}, "Last update from this computer"))),
           h("tbody", {}, ...dr.shares.map(x => h("tr", {}, h("th", { scope: "row" }, x.what), h("td", {}, x.why), h("td", {}, x.t ? when(x.t) : "—")))))),
-        h("p", { class: "small mute" }, "Settings marked ", pill("Shared", "rev"), " apply to every computer; the most recent change wins. Settings marked ", pill("This computer", ""), " stay here, because they depend on its hardware or connection.")));
+        h("p", { class: "small mute" }, "Settings marked ", pill("Shared", "rev"), " apply to every computer; the most recent change wins. Settings marked ", pill("This computer", ""), " stay here, because they depend on its hardware or connection.")),
+      h("p", { class: "small mute" }, "Adding a computer? It takes your library list from the shared folder by itself. A one-time new-computer package below is only needed if it can't."));
   };
   const opened = {};
   const folded = (title, ...k) => {
@@ -178,7 +179,7 @@ function mountSettings(panel) {
     const ask = confirming === "package";
     const when2 = t => t ? when(t) : "";
     return h("div", { class: "card" }, h("h2", {}, "Prepare a new computer"),
-      h("p", { class: "small mute" }, "A one-time package that lets a new computer start in minutes instead of re-reading your whole Flickr library. It's only for adding a computer: it's deleted from Google Drive as soon as it has been imported, or after 7 days if nobody uses it. Everyday sharing between computers happens automatically."),
+      h("p", { class: "small mute" }, "Most new computers need nothing here. If one can't take your library list from the shared folder, make this one-time package and run ", h("span", { class: "path", style: "white-space:nowrap" }, "run.py --import"), " there. It's only for adding a computer: it's deleted from Google Drive as soon as it has been imported, or after 7 days if nobody uses it. Everyday sharing between computers happens automatically."),
       p.state === "ready" ? h("p", {}, pill("Package ready", "good"), " Created " + when2(p.created_t) + " · " + sz(p.size) + " · expires " + day(p.expires_t) + " if not used. Saved to ", h("span", { class: "path" }, p.folder || "")) : "",
       p.state === "imported" ? h("p", { class: "small mute" }, "Last package: imported by " + (p.imported_by || "another computer") + " on " + when2(p.imported_t) + ", then deleted.") : "",
       p.state === "expired" ? h("p", { class: "small mute" }, "The last package expired and will be deleted.") : "",

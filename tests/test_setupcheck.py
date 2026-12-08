@@ -123,7 +123,7 @@ class StepsTest(unittest.TestCase):
         self.assertIn("Create the app", first[3].detail)
         self.assertIn("Copy the key", another[3].detail)
         self.assertIn("whole library", first[6].detail)
-        self.assertIn("package", another[6].detail)
+        self.assertIn("shared folder", another[6].detail)
 
     def test_python_help_for_each_system(self):
         self.assertIn("winget", SC.python_help("win32"))

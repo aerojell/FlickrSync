@@ -357,7 +357,7 @@ class Catalog:
             for table in ("photos", "tombstones", "aliases"):
                 con.execute(f"DELETE FROM cat.{table}")
             con.execute("DELETE FROM cat.meta WHERE key IN ('watermark_t', 'full_read_t', 'refresh_t', "
-                        "'secrets_pending', 'changed_t', 'account_nsid')")
+                        "'secrets_pending', 'changed_t', 'account_nsid', 'source')")
 
     # ------------------------------------------------------------- reading from Flickr
 
@@ -464,6 +464,8 @@ class Catalog:
                     self.set_meta("full_read_t", now)
                     self.set_meta("refresh_t", now)
                     self.set_meta("secrets_pending", 0)  # every item was read again, so every secret is known
+                    if not was_ready:
+                        self.set_meta("source", "flickr")  # where the list first came from (Setup step 7)
         finally:
             self.progress = None
             self._seen_on = False
@@ -560,6 +562,8 @@ class Catalog:
                             result.missing += self.tombstone(fid, now, "reread")
                 if result.newer_read and not result.suspicious:
                     self.set_meta("full_read_t", snap_full)
+                    if not was_ready:
+                        self.set_meta("source", f"shared:{meta.get('written_by', '')}")
                     if int(meta.get("format_minor") or 0) >= 6 and self._secrets_known():
                         self.set_meta("secrets_pending", 0)  # a full read that really carries the secrets
                 if snap_wm > self.watermark:

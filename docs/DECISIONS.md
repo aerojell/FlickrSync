@@ -441,3 +441,9 @@ In `docs/archive/DECISIONS-100-111.md`.
 - **4. Restore from a backup** is in step 7, only before **Start upload now**, after 24 hours of silence from the old computer and a confirmation. It keeps this computer's Google Drive location, key and login, and removes the heartbeat this install wrote.
 - **5. Dismiss** on a known drive is remembered on this computer only, at most 200, oldest dropped.
 
+**167. Step 7 reads the library by itself, with no package import** (8 Dec 2026; the user's "go", then "drop it").
+- **Why:** the app already takes the newest list in the shared folder, or reads Flickr, as soon as the account is connected, so #166's choices between them would have had no effect.
+- **No package box and no file window** (replaces #166's part 3). Any computer that has read the library saves the list to the shared folder, so the box would rarely have appeared. The wording that pointed at step 7 (the Settings tab and step 10's note) changes to match.
+- **Kept:** creating a package on Settings and `run.py --import`. Whether to remove them is a separate question.
+- **Built:** `catalog.db` remembers where its list first came from, so step 7 can say it; the unused settings preview and part choices are out of `transfer.py`.
+- **Rejected:** holding the automatic read until the user chooses; offering a package while the read runs.

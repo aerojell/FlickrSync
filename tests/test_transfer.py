@@ -107,9 +107,11 @@ class RoundTripTest(Base):
         # the same data, taken from the real shared folder instead (a snapshot has to be there for it)
         a.snaps.write(NSID, NOW + 100)
         self.sync()
-        report = s.importer.run(s.shared, NSID, NOW + 200, simnet.TR.ALL_PARTS, s.settings)
+        report = s.importer.run(s.shared, NSID, NOW + 200, s.settings)
         self.assertEqual(report.snapshot.photos, 7)
         self.assertEqual(self.tables(p), self.tables(s))
+        # each remembers where its list came from (Setup step 7)
+        self.assertEqual((p.cat.meta("source"), s.cat.meta("source")), ("package:aaaaaa", "shared:aaaaaa"))
 
     def test_later_polling_carries_on_where_the_import_stopped(self):
         a, b, c = self.established()
@@ -128,28 +130,13 @@ class RoundTripTest(Base):
 
 
 class BringOverTest(Base):
-    def test_unticked_parts_are_left_out_but_library_and_history_never_are(self):
+    def test_the_shared_settings_come_with_the_package(self):
         a, b, c = self.established()
         a.packages.create(a.cat, NSID, NOW + 100)
         a.push()
         n = self.computer("dddddd")
         self.sync()
-        n.packages.import_package(n.importer, n.packages.path("aaaaaa"), NSID, NOW + 200, parts=[], settings=n.settings)
-        self.assertEqual(len(n.ids()), 7)
-        self.assertEqual(len(n.table("peer_ledger")), 3)
-        self.assertEqual(n.table("decisions"), [])
-        self.assertEqual(n.settings.get("privacy"), "private")
-
-    def test_settings_are_shown_before_they_are_applied(self):
-        a, b, c = self.established()
-        a.packages.create(a.cat, NSID, NOW + 100)
-        a.push()
-        n = self.computer("dddddd")
-        self.sync()
-        path = n.packages.path("aaaaaa")
-        self.assertEqual(n.packages.preview_settings(path, n.importer, n.settings), [("privacy", "public", "bbbbbb")])
-        self.assertEqual(n.settings.get("privacy"), "private")  # a preview changes nothing
-        report = n.packages.import_package(n.importer, path, NSID, NOW + 200, parts=[TR.SETTINGS], settings=n.settings)
+        report = n.packages.import_package(n.importer, n.packages.path("aaaaaa"), NSID, NOW + 200, settings=n.settings)
         self.assertEqual(report.settings_adopted, [("privacy", "bbbbbb")])
         self.assertEqual(n.settings.get("privacy"), "public")
 

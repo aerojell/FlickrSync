@@ -160,8 +160,7 @@ FlickrSync/drive-index/
   - the Flickr login token, the API key or the secret
   - anything on the computer's own internal disks (no file index, no drive indexes; the ledger lines are copied as they are, and they already sit in the shared folder)
   - the activity log, skip log or upload statistics
-- **Import:** in **Setup step 7** on the new computer (or `run.py --import <file>`).
-  - The choices are in *Setup tab*.
+- **Import:** `run.py --import` on the new computer (the newest package in Google Drive), or `run.py --import <file>`. The dashboard has no import (decision #167): a new computer normally takes the library list from the shared folder by itself, so a package is only needed when it can't.
   - Importing **merges** and never replaces local data. It refuses a package from a different Flickr account. Afterwards only library items newer than the watermark are fetched.
 - **Deleted after use:**
   - As soon as an import has finished and been verified (row counts and account ID match), the importing computer **deletes the package from Google Drive** (a file chosen from elsewhere is never deleted). It records "imported and deleted" in its own decisions file, and the creating computer shows "Imported by NEW-PC on …, then deleted".
