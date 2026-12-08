@@ -117,6 +117,7 @@ flickrsync/
                   Licence texts. `server.py` serves exactly these sixteen files at `/fonts/<name>` and nothing else from the disk; the page's policy has
                   `font-src 'self'`, so the dashboard looks the same on every computer, online or off, and never asks a font host for anything (decision #123)
   autostart.py    start at login: Windows Startup folder, macOS LaunchAgent, Linux XDG autostart or systemd user service
+tools/run_tests.py  the same tests, one process per test file, several at once (`--slow`; decision #164)
 tests/            quick tests run by default (`python -m unittest discover -s tests`; `test_design.py` checks the dashboard against `docs/DESIGN.md`); the slow soak and
                   footprint tests run with `FLICKRSYNC_SLOW_TESTS=1`, before each release and in Claude Code
                   after changes to the engine, storage or sharing.

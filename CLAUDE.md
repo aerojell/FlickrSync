@@ -66,8 +66,8 @@ These are enforced in code and covered by tests. Never weaken them, even if aske
 
 ## Testing
 
-- Run the quick tests with `python -m unittest discover -s tests` (they include the document check). Add new tests alongside the code you change.
-- Run the slow soak and footprint tests with `FLICKRSYNC_SLOW_TESTS=1` before a release and after changes to the engine, storage or sharing.
+- Run the quick tests with `python tools/run_tests.py` (they include the document check; `python -m unittest discover -s tests` runs the same tests one at a time). A name runs just those files: `python tools/run_tests.py uploader`. Add new tests alongside the code you change.
+- Run the slow soak and footprint tests too, with `python tools/run_tests.py --slow`, before a release and after changes to the engine, storage or sharing.
 - **Tests never call the real Flickr API.** Use the fake Flickr client. Multi-computer behaviour is tested with simulated computers sharing a temp folder.
 - The safety allowlist test and the database size-budget tests must always pass.
 - **To look at the dashboard with data in every state,** run `python docs/mockup/drafts/run_busy_demo.py` (fake data, never the real folder). Check a UI change there, in light and dark, before saying it is done.

@@ -36,6 +36,7 @@ from . import config, log
 _LOG = log.get("server")
 
 HOST = "127.0.0.1"
+POLL_S = 0.5  #: how soon the serving thread notices it should stop (the tests shorten it)
 PORTS = tuple(range(8765, 8775))  #: the first free one is used
 HEADER = "X-FlickrSync-Dashboard"  #: required on every POST
 MAX_BODY = 1 << 20
@@ -475,7 +476,7 @@ class Dashboard:
                 continue
             self._server = server
             self.port = server.server_address[1]  # a port of 0 (tests) is turned into the real one
-            thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.5},
+            thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": POLL_S},
                                       name="dashboard", daemon=True)
             try:
                 thread.start()

@@ -38,7 +38,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,583 tests pass, slow ones included** (Windows, Python 3.14.10, 8 Dec; 2 skipped). Quick tests: `python -m unittest discover -s tests`, about 5 minutes. Slow ones add `FLICKRSYNC_SLOW_TESTS=1`; run them before a release.
+- **All 1,586 tests pass, slow ones included** (Windows, Python 3.14.10, 8 Dec; 2 skipped). **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests and the document check on Windows, macOS and Linux with Python 3.10 and 3.14 on every push. Its macOS runners are sometimes short, and a run then shows as failed without having run there.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

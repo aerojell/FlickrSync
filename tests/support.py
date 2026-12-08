@@ -20,3 +20,8 @@ _services.SERVE_DASHBOARD = False
 from flickrsync import services as _services  # noqa: E402
 
 _services.REQUIRE_SETUP = False
+
+# Stopping a dashboard waits for its next look: half a second each time in the app, which adds up over the tests.
+from flickrsync import server as _server  # noqa: E402
+
+_server.POLL_S = 0.02

@@ -505,3 +505,11 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - **Why:** after **Retry**, a file that still couldn't be opened waited unchecked with no message, and 200 such files filled every pass of the first check.
 - **Changed from #162:** when 500 files are already being counted, a new one leaves its folder for that run instead of pushing another out, so counts aren't lost to churn.
 - **Not copied to the first check:** the limit of 5 failures per folder, which would delay the files behind them.
+
+**164. The tests can run several files at once** (8 Dec 2026; the user asked). `python tools/run_tests.py`, with `--slow` for the full suite.
+- **Measured on this computer** (12 logical processors, 8 at once): quick tests 279 s to 45 to 65 s; the full suite about 15 minutes to under 8. Same tests, same results, over six quick runs and one full run.
+- **One real wait trimmed:** stopping a dashboard took up to half a second. The tests shorten it (`server.POLL_S`); the app is unchanged.
+- **Limit:** the full run can't be shorter than the footprint test, which took 465 s with the others running.
+- **`CLAUDE.md`'s Testing section now names the runner** (the user agreed). The plain `unittest` command still works.
+- **Not changed:** GitHub still runs the tests one at a time, since the runner has only been tried on this Windows computer.
+- **Rejected:** a third-party runner (standard library only); shortening the soak or footprint tests (their length is the point); skipping work in the simulated Drive sync.
