@@ -17,6 +17,8 @@
 
 ## Next
 
+**At the start of every session, first check the last GitHub run** (`gh run list --limit 2`) and say how each machine did. Now: the 9d-4c code has not yet run on macOS, the first check of its drive listing there.
+
 Each item is its own step, in a fresh session (order from decision #147).
 
 1. **9d-4d:** restore from a backup.
@@ -43,7 +45,6 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 - **All 1,621 tests pass, slow ones included** (Windows, Python 3.14.10, 8 Dec; 3 skipped). **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests (with the same runner) and the document check on every push: Windows and Linux with Python 3.10 and 3.14, macOS with 3.14 (decision #165). Its macOS runners are sometimes short, and a run then shows as failed without having run there.
-- **At the start of the next session, check the last GitHub run** (`gh run list --limit 2`): the 9d-4c push had no result yet, and its macOS job is the first run of the new drive listing there. Remove this line once checked.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 
 ## Working notes
