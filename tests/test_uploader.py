@@ -15,6 +15,7 @@ from flickrcommon import flickrclient as fc
 from flickrsync import heic, strip
 from flickrsync import db as D
 from flickrsync import parallel, shared, stats
+from flickrsync import matcher as M
 from flickrsync import uploader as U
 from flickrsync.services import RealServices
 from test_heic import HAVE as HAVE_HEIC, make_heic
@@ -242,7 +243,7 @@ class Unreadable(UploaderBase):
     def fail_until_given_up(self, start=NOW):
         """Look often enough for every wait to pass; returns when the last look was."""
         t = start
-        for _ in range(U.UNREAD_TRIES):
+        for _ in range(M.UNREAD_TRIES):
             self.up.claim_next(t)
             t += U.RETRY_LAST_S
         return t - U.RETRY_LAST_S
@@ -300,21 +301,22 @@ class Unreadable(UploaderBase):
         p.write_bytes(p.read_bytes() + b"more")
         os.utime(p, (OLD, OLD))
         self.assertEqual(self.up.claim_next(NOW + U.RETRY_FIRST_S).changed, 1)
-        self.assertEqual(self.up._unread, {})
+        self.assertEqual(len(self.m.unread), 0)
 
-    def test_a_full_list_drops_the_file_with_the_fewest_tries(self):
+    def test_with_no_room_to_count_a_file_its_folder_waits(self):
         self.add("a.jpg")
-        self.up._unread = {901: (NOW, 5), 902: (NOW, 1)}
-        with mock.patch.object(U, "RETRY_MAX", 2), self.break_reading("a.jpg"):
-            self.up.claim_next(NOW)
-        self.assertEqual(sorted(self.up._unread), sorted([901, self.row("a.jpg")[10]]))
+        self.add("b.jpg")
+        self.m.unread.failed(901, NOW)
+        with mock.patch.object(M, "UNREAD_MAX", 1), self.break_reading("a.jpg"):
+            r = self.up.claim_next(NOW)
+        self.assertEqual((r.deferred, r.claimed, len(self.m.unread)), (1, 0, 1))
 
     def test_a_read_that_works_forgets_the_failures(self):
         self.add("a.jpg")
         with self.break_reading("a.jpg"):
             self.up.claim_next(NOW)
         self.assertEqual(self.up.claim_next(NOW + U.RETRY_FIRST_S).claimed, 1)
-        self.assertEqual(self.up._unread, {})
+        self.assertEqual(len(self.m.unread), 0)
 
     def test_a_folder_that_keeps_failing_is_left_for_this_look(self):
         names = [f"bad{i}.jpg" for i in range(U.UNREAD_PER_FOLDER + 2)]
@@ -335,7 +337,7 @@ class Unreadable(UploaderBase):
             raise OSError(5, "I/O error")
         with mock.patch.object(U, "sha1_of", unplug):
             r = self.up.claim_next(NOW)
-        self.assertEqual((r.deferred, self.status("a.jpg"), self.up._unread), (1, ST.QUEUED, {}))
+        self.assertEqual((r.deferred, self.status("a.jpg"), len(self.m.unread)), (1, ST.QUEUED, 0))
 
     def test_a_file_whose_size_and_time_cant_be_read_is_treated_the_same(self):
         bad = str(self.add("bad.jpg"))

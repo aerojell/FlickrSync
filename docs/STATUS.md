@@ -9,7 +9,7 @@
 - **Setup step 10 says its dry run is a sample** (decision #158), from trying it on the second computer.
 - **Restart picks up newly installed HEIC support** (decision #159).
 - **The claim rules are rebuilt and a stopped Google Drive sync pauses uploads** (decisions #160, #161; `state.db` format 7; code reviewed).
-- **A file that can't be read no longer stalls its folder** (decision #162; code reviewed).
+- **A file that can't be read no longer stalls its folder** (decisions #162, #163; code reviewed).
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## In progress
@@ -28,7 +28,6 @@ Each item is its own step, in a fresh session (order from decision #147).
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
-- **Retry** on a file that still can't be opened hides it, and 200 or more such files can stall the first check.
 - The slow soak test fails on Python 3.10 on this computer; it passes on 3.14.
 
 ## Waiting on you
@@ -39,7 +38,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,576 tests pass, slow ones included** (Windows, Python 3.14.10, 8 Dec; 2 skipped; one new test's own mistake was fixed after the full run and the uploader tests run again). Quick tests: `python -m unittest discover -s tests`, about 5 minutes. Slow ones add `FLICKRSYNC_SLOW_TESTS=1`; run them before a release.
+- **All 1,583 tests pass, slow ones included** (Windows, Python 3.14.10, 8 Dec; 2 skipped). Quick tests: `python -m unittest discover -s tests`, about 5 minutes. Slow ones add `FLICKRSYNC_SLOW_TESTS=1`; run them before a release.
 - GitHub runs the quick tests and the document check on Windows, macOS and Linux with Python 3.10 and 3.14 on every push. Its macOS runners are sometimes short, and a run then shows as failed without having run there.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

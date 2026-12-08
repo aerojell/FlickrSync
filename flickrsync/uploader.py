@@ -18,8 +18,8 @@ claimed (and not again before the upload; its size and modified time must still 
 
 Nothing here changes a local file or calls Flickr except the upload itself (safety rules 1, 4).
 Everything held in memory has a fixed size: at most ``READY_MAX`` files ready, ``RETRY_MAX`` retry
-timers (and as many for files that can't be read) and ``LEDGER_BACKLOG`` ledger lines waiting for the
-shared folder.
+timers and ``LEDGER_BACKLOG`` ledger lines waiting for the shared folder (files that can't be read are
+counted by ``matcher.Unread``).
 
 Standard library only; Python 3.10+.
 """
@@ -39,7 +39,7 @@ from flickrcommon.match import Local
 from flickrsync import flickr, heic, scanner, stats, strip
 from flickrsync import log as _log
 from flickrsync.db import EVENT, FORMAT, KIND, LEVEL, REASON, STATUS, WORKING_MAX, Database
-from flickrsync.matcher import Matcher
+from flickrsync.matcher import Matcher, cant_read_message
 from flickrsync.parallel import Job, Parallelism, SpeedLimiter, Throttled
 from flickrsync.shared import Claims, plain_name
 
@@ -54,8 +54,7 @@ RETRY_FIRST_S = 60
 RETRY_LAST_S = 3600
 DEFERRED_S = 300  #: a file on a drive that doesn't answer is looked at again after this long
 LEDGER_BACKLOG = 500
-UNREAD_TRIES = 6  #: a file that can't be read before it is claimed is a Problem after this many tries (decision #162)
-UNREAD_PER_FOLDER = 5  #: after this many such failures in one look, the folder is left until the next
+UNREAD_PER_FOLDER = 5  #: after this many unreadable files in one look, the folder is left until the next
 LEDGER_BATCH_S = 10  #: "upload finished" and "failed" lines are written at most this often (decision #77)
 RECOVER_WAIT_S = 30 * 60  #: an interrupted upload not yet in the library list may still be on its way to appearing
 RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this long goes to Problems
@@ -219,7 +218,6 @@ class Uploader:
         self._timing: Dict[int, Tuple[int, int]] = {}  # file id -> (hash ms, check ms), for files claimed ahead
         self._ready: List[int] = []
         self._retry: Dict[int, Tuple[int, int]] = {}  # file id -> (not before, tries)
-        self._unread: Dict[int, Tuple[int, int]] = {}  # the same, for files that couldn't be read before a claim
         self._backlog: List[exchange.LedgerLine] = []  # lines waiting to be written (batched, or the folder was busy)
         self._ledger_t = clock()  # when the ledger was last written
         self._ledger_down = False  # the last write failed (so one line is logged per outage)
@@ -581,7 +579,7 @@ class Uploader:
             return result
         with self._lock:  # files we are giving other computers a chance at, and ones we couldn't read
             waiting = {i for i, (not_before, n) in self._retry.items() if not_before > now and n >= GIVE_WAY_TRIES}
-            waiting.update(i for i, (not_before, _n) in self._unread.items() if not_before > now)
+        waiting |= self.matcher.unread.waiting(now)
         failures: Dict[int, int] = {}  # folder id -> files in it that couldn't be read in this look
 
         def cant_read(row: _Row, exc: Optional[OSError]) -> None:
@@ -593,7 +591,12 @@ class Uploader:
             failures[row.folder_id] = failures.get(row.folder_id, 0) + 1
             if failures[row.folder_id] >= UNREAD_PER_FOLDER:
                 unavailable.add(row.folder_id)
-            self._unread_again(row, now, exc)
+            give_up = self.matcher.unread.failed(row.id, now)
+            if give_up is None:
+                unavailable.add(row.folder_id)
+            elif give_up:  # no fingerprint was taken, so ``_problem`` writes no history line
+                self._problem(row, now, cant_read_message(exc))
+                stats.record(self.db, now, row.kind, row.size, stats.ERROR, cap_kbs=int(self._cap_kbs()))
 
         while room > 0 and not (stop is not None and stop()):
             # every file dealt with leaves "waiting to upload", except those that couldn't be read,
@@ -610,8 +613,7 @@ class Uploader:
                 if problem == "deferred":
                     cant_read(row, errors[0] if errors else None)
                 else:  # changed or gone: whatever is there next starts with a clean count
-                    with self._lock:
-                        self._unread.pop(row.id, None)
+                    self.matcher.unread.forget(row.id)
                 continue
             sha1 = row.sha1
             hash_ms = None
@@ -630,8 +632,7 @@ class Uploader:
                     break  # asked to stop part-way through a big file
                 with self.db.transaction() as con:
                     con.execute("UPDATE files SET sha1 = ? WHERE id = ?", (sha1, row.id))
-            with self._lock:
-                self._unread.pop(row.id, None)
+            self.matcher.unread.forget(row.id)
             twin = self.db.con.execute(
                 "SELECT id FROM files WHERE sha1 = ? AND id != ? AND status IN (?,?,?) ORDER BY id LIMIT 1",
                 (sha1, row.id, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED)).fetchone()
@@ -679,19 +680,6 @@ class Uploader:
                 return result
             result.claimed = len(keys)
         return result
-
-    def _unread_again(self, row: _Row, now: int, exc: OSError) -> None:
-        """Count a failed read: wait longer each time, then tell the user (**Retry** brings it back)."""
-        with self._lock:
-            tries = self._unread.get(row.id, (0, 0))[1] + 1
-            if tries < UNREAD_TRIES:
-                if row.id not in self._unread and len(self._unread) >= RETRY_MAX:
-                    # the one with the fewest tries goes, so those nearly at a Problem still get there
-                    self._unread.pop(min(self._unread, key=lambda i: self._unread[i][1]))
-                self._unread[row.id] = (now + min(RETRY_LAST_S, RETRY_FIRST_S * 2 ** (tries - 1)), tries)
-                return
-        self._problem(row, now, f"This file can't be read: {exc.strerror or exc}")
-        stats.record(self.db, now, row.kind, row.size, stats.ERROR, cap_kbs=int(self._cap_kbs()))
 
     # ------------------------------------------------------------- 2. wait for the claim, resolve it
 
@@ -1022,7 +1010,7 @@ class Uploader:
             self._ledger_fail(row, now, message)
         with self._lock:
             self._retry.pop(row.id, None)
-            self._unread.pop(row.id, None)
+        self.matcher.unread.forget(row.id)
         return UploadResult("problem", size=row.size, message=_short(message))
 
     # ------------------------------------------------------------- after a crash

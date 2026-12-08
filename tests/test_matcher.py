@@ -3,6 +3,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import support  # noqa: F401
@@ -462,6 +463,94 @@ class DryRunTest(Base):
         self.check()
         self.con.execute("UPDATE files SET status = ?", (ST.UPLOADED,))
         self.assertEqual(len(self.m.dry_run(NOW)), 1)
+
+
+class UnreadableFiles(Base):
+    """A file the first check can't open is counted, then shown as a Problem (decision #162)."""
+
+    def setUp(self):
+        super().setUp()
+        self.m = M.Matcher(self.db, self.cat)
+        self.bad = set()
+        real = M.metadata.read_media
+
+        def read_media(path):
+            if os.path.basename(path) in self.bad:
+                raise PermissionError(13, "Permission denied")
+            return real(path)
+        patch = mock.patch.object(M.metadata, "read_media", read_media)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def add(self, *names):
+        for i, name in enumerate(names):
+            self.make(name, photo(taken=f"2010:01:01 00:00:{i:02d}", scan=name.encode()))
+        self.scan()
+
+    def give_up(self, start=NOW):
+        for i in range(M.UNREAD_TRIES):
+            self.m.check_pending(start + i * 3600)
+
+    def test_unreadable_files_dont_use_up_the_pass(self):
+        names = [f"bad{i}.jpg" for i in range(5)]
+        self.add(*names, "good.jpg")
+        self.bad = set(names)
+        r = self.m.check_pending(NOW, limit=2)
+        self.assertEqual((r.unreadable, r.checked), (5, 1))
+        self.assertEqual(self.row("good.jpg")[0], ST.QUEUED)
+
+    def test_it_waits_then_is_a_problem_and_comes_back_after_retry(self):
+        self.add("bad.jpg")
+        self.bad = {"bad.jpg"}
+        self.assertEqual(self.m.check_pending(NOW).unreadable, 1)
+        self.assertEqual(self.m.check_pending(NOW + M.UNREAD_FIRST_S - 1).unreadable, 0)
+        for round_ in (1, 2):  # the second is after Retry, with the file still unreadable
+            self.give_up(NOW + round_ * 86400)
+            self.assertEqual(self.row("bad.jpg")[0], ST.PROBLEM)
+            self.con.execute("UPDATE files SET status = ?", (ST.PENDING,))  # what Retry does
+        detail = self.con.execute("SELECT detail FROM events ORDER BY id DESC").fetchone()[0]
+        self.assertEqual(detail, "bad.jpg: This file can't be read: Permission denied")
+
+    def test_a_read_that_works_forgets_the_failures(self):
+        self.add("a.jpg")
+        self.bad = {"a.jpg"}
+        self.m.check_pending(NOW)
+        self.bad = set()
+        self.assertEqual(self.m.check_pending(NOW + M.UNREAD_FIRST_S).checked, 1)
+        self.assertEqual(len(self.m.unread), 0)
+
+    def test_a_file_deleted_before_the_check_leaves_quietly(self):
+        self.add("a.jpg", "b.jpg")
+        (self.root / "a.jpg").unlink()
+        r = self.m.check_pending(NOW)
+        self.assertEqual((r.vanished, r.checked, self.row("a.jpg")), (1, 1, None))
+        self.assertEqual(self.con.execute("SELECT count(*) FROM events").fetchone()[0], 0)
+
+    def test_a_drive_that_is_away_never_makes_problems(self):
+        self.add("a.jpg")
+        (self.root / "a.jpg").rename(self.tmp / "a.jpg")  # an empty mount folder left behind
+        self.give_up()
+        self.assertEqual((self.row("a.jpg")[0], len(self.m.unread)), (ST.PENDING, 0))
+        self.root.rmdir()  # and no folder at all
+        self.give_up()
+        self.assertEqual((self.row("a.jpg")[0], len(self.m.unread)), (ST.PENDING, 0))
+
+    def test_a_file_skipped_while_its_read_failed_stays_skipped(self):
+        self.add("a.jpg")
+        self.con.execute("UPDATE files SET status = ?", (ST.SKIPPED,))
+        self.m._unreadable(self.row("a.jpg")[10], NOW, 1, "a.jpg", PermissionError(13, "Permission denied"))
+        self.assertEqual(self.row("a.jpg")[0], ST.SKIPPED)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM events").fetchone()[0], 0)
+
+    def test_with_no_room_to_count_a_file_its_folder_waits(self):
+        self.add("bad.jpg", "good.jpg")
+        self.bad = {"bad.jpg"}
+        self.m.unread.failed(901, NOW)
+        with mock.patch.object(M, "UNREAD_MAX", 1):
+            r = self.m.check_pending(NOW)
+            self.assertEqual((r.unreadable, r.checked, len(self.m.unread)), (1, 0, 1))
+            later = NOW + M.UNREAD_FIRST_S + M.UNREAD_STALE_S + 1  # the other entry is long overdue
+            self.assertEqual(self.m.check_pending(later).checked, 1)
 
 
 if __name__ == "__main__":

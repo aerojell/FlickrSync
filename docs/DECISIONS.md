@@ -500,3 +500,8 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - **Also covers** a failed size and time check, which stalled a folder the same way.
 - **Trade-off:** a file locked by another program, or an online-only file while offline, reaches Problems after about 30 minutes and needs **Retry**.
 - **Rejected:** a Problem on the first failure (a passing lock would fill the card); keeping the count in the database (a new column for a rare case).
+
+**163. The first check counts unreadable files too** (8 Dec 2026; the user said to do both fixes). The rule is in `docs/plan/13-uploading.md`, *A file that can't be read*.
+- **Why:** after **Retry**, a file that still couldn't be opened waited unchecked with no message, and 200 such files filled every pass of the first check.
+- **Changed from #162:** when 500 files are already being counted, a new one leaves its folder for that run instead of pushing another out, so counts aren't lost to churn.
+- **Not copied to the first check:** the limit of 5 failures per folder, which would delay the files behind them.

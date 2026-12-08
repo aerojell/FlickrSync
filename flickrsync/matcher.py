@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
@@ -29,10 +30,10 @@ from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 from cedarwoodcommon import metadata
 from flickrcommon import match
 from flickrcommon.match import Local
-from flickrsync import stats
+from flickrsync import scanner, stats
 from flickrsync.catalog import Catalog
-from flickrsync.db import (DECISION, FORMAT, HEAD_SIZES_MAX, HOW, KIND, REASON, STATUS, WHY, WORKING_MAX, Database,
-                           pack_ids, unpack_ids)
+from flickrsync.db import (DECISION, EVENT, FORMAT, HEAD_SIZES_MAX, HOW, KIND, LEVEL, REASON, STATUS, WHY, WORKING_MAX,
+                           Database, pack_ids, unpack_ids)
 
 #: A hook for other computers' ledgers: given the local file, the time, and (for "Upload anyway") when the user
 #: chose, return ``(reason, computer ID, Flickr ID or None)``. See ``shared.PeerLedger.check``.
@@ -50,6 +51,61 @@ _HOW_CODE = {name: code for name, code in HOW}
 _STATUS_TWINS = (STATUS.QUEUED, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED)
 
 IMAGE_URL = "https://live.staticflickr.com/{server}/{id}_{secret}_o.{fmt}"
+
+
+UNREAD_TRIES = 6  #: a file that can't be read is a Problem after this many tries (decision #162)
+UNREAD_FIRST_S = 60  #: the wait after the first failure; it doubles each time
+UNREAD_MAX = 500  #: files being counted at once
+UNREAD_STALE_S = 3600  #: an entry not looked at this long after it was due can make room
+
+
+def _empty(folder: str) -> bool:
+    try:
+        with os.scandir(folder) as entries:
+            return next(entries, None) is None
+    except OSError:
+        return True
+
+
+def cant_read_message(exc: OSError) -> str:
+    return f"This file can't be read: {exc.strerror or exc}"
+
+
+class Unread:
+    """Files that couldn't be read: how often, and when to look again. In memory, at most ``UNREAD_MAX``; shared by
+    the first check and the claim."""
+
+    def __init__(self) -> None:
+        self._files: Dict[int, Tuple[int, int]] = {}  # file id -> (not before, tries)
+        self._lock = threading.Lock()
+
+    def waiting(self, now: int) -> Set[int]:
+        with self._lock:
+            return {i for i, (not_before, _n) in self._files.items() if not_before > now}
+
+    def failed(self, file_id: int, now: int) -> Optional[bool]:
+        """Count a failure. ``True``: make it a Problem. ``False``: it waits. ``None``: there is no room to count it,
+        so leave its folder for now (room comes as counted files end, or after about an hour)."""
+        with self._lock:
+            tries = self._files.get(file_id, (0, 0))[1] + 1
+            if tries >= UNREAD_TRIES:
+                self._files.pop(file_id, None)
+                return True
+            if file_id not in self._files and len(self._files) >= UNREAD_MAX:
+                for i in [i for i, (t, _n) in self._files.items() if t < now - UNREAD_STALE_S]:
+                    del self._files[i]  # gone, changed, or on a drive that is away
+                if len(self._files) >= UNREAD_MAX:
+                    return None
+            self._files[file_id] = (now + UNREAD_FIRST_S * 2 ** (tries - 1), tries)
+            return False
+
+    def forget(self, file_id: int) -> None:
+        with self._lock:
+            self._files.pop(file_id, None)
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._files)
 
 
 @dataclass(frozen=True)
@@ -76,6 +132,8 @@ class CheckResult:
     possible: int = 0  #: skipped as a possible match
     unsupported: int = 0
     deferred: int = 0  #: couldn't be checked now (drive gone, no answer); left waiting
+    unreadable: int = 0  #: the file itself couldn't be read; these don't count towards the pass's limit
+    vanished: int = 0  #: deleted or moved since the scan; its record is retired
     size_lookups: int = 0
     unavailable_folders: Set[int] = field(default_factory=set)
 
@@ -98,6 +156,7 @@ class Matcher:
         self._head_writes = 0
         self._peer_check = peer_check
         self._decision_check = decision_check
+        self.unread = Unread()
 
     # ------------------------------------------------------------- the pass
 
@@ -111,17 +170,19 @@ class Matcher:
             return result
         sizes: Dict[int, Optional[int]] = {}
         seen: Set[int] = set()
-        while result.checked + result.deferred < limit:
+        waiting = self.unread.waiting(now)
+        while result.checked + result.deferred + result.vanished < limit:
             if stop is not None and stop():
                 break
-            row = self._next_pending(result.unavailable_folders, seen)
+            row = self._next_pending(result.unavailable_folders, seen, waiting)
             if row is None:
                 break
-            seen.add(row[0])
+            before = result.unreadable
             self._check_one(row, now, result, sizes)
+            (waiting if result.unreadable > before else seen).add(row[0])
         return result
 
-    def _next_pending(self, skip_folders: Set[int], seen: Set[int]) -> Optional[tuple]:
+    def _next_pending(self, skip_folders: Set[int], seen: Set[int], waiting: Set[int]) -> Optional[tuple]:
         sql = ("SELECT f.id, f.dir_id, f.name, f.size, f.sha1, d.folder_id, d.path, o.path "
                "FROM files f JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id "
                f"WHERE f.status <= {WORKING_MAX} AND f.status = {STATUS.PENDING} ")
@@ -129,6 +190,9 @@ class Matcher:
         if skip_folders:
             sql += f"AND d.folder_id NOT IN ({','.join('?' * len(skip_folders))}) "
             args += sorted(skip_folders)
+        if waiting:
+            sql += f"AND f.id NOT IN ({','.join('?' * len(waiting))}) "
+            args += sorted(waiting)
         # ``seen`` is bounded by ``limit``; a few extra rows cover the files deferred earlier in this pass
         sql += "ORDER BY f.taken, f.id LIMIT ?"
         args.append(len(seen) + 1)
@@ -142,11 +206,27 @@ class Matcher:
         path = os.path.join(root, *rel.split("/"), name) if rel else os.path.join(root, name)
         try:
             info = metadata.read_media(path)
-        except OSError:
-            result.deferred += 1
-            if not os.path.isdir(root):
+        except OSError as exc:
+            missing = isinstance(exc, FileNotFoundError)
+            # as in the scanner, a folder that is empty now counts as unplugged (a drive's mount folder stays behind)
+            if not os.path.isdir(root) or (missing and _empty(root)):
+                result.deferred += 1
                 result.unavailable_folders.add(folder_id)
+                return
+            if missing:  # no Problem for a file that is simply gone
+                with self.db.transaction() as con:
+                    scanner.retire(con, "f.id = ?", (fid,), now)
+                self.unread.forget(fid)
+                result.vanished += 1
+                return
+            result.unreadable += 1
+            give_up = self.unread.failed(fid, now)
+            if give_up is None:
+                result.unavailable_folders.add(folder_id)
+            elif give_up:
+                self._unreadable(fid, now, size, f"{rel}/{name}" if rel else name, exc)
             return
+        self.unread.forget(fid)
         if info is None:
             self._set(fid, now, STATUS.SKIPPED, reason=REASON.UNSUPPORTED)
             stats.record(self.db, now, None, size, stats.OTHER_SKIP)
@@ -170,6 +250,18 @@ class Matcher:
         final = stats.outcome_for(status, extra.get("reason"))
         if final is not None:  # skipped here: one statistics row (what's uploaded later gets its own)
             stats.record(self.db, now, meta["kind"], size, final, check_ms=int((time.monotonic() - started) * 1000))
+
+    def _unreadable(self, file_id: int, now: int, size: int, rel_path: str, exc: OSError) -> None:
+        """A Problem, so the user sees it (**Retry** puts it back to be checked)."""
+        with self.db.transaction() as con:
+            changed = con.execute("UPDATE files SET status = ?, status_t = ?, reason = NULL WHERE id = ? AND status = ?",
+                                  (STATUS.PROBLEM, now, file_id, STATUS.PENDING)).rowcount
+            if not changed:  # skipped or retired while the read was failing
+                return
+            con.execute("INSERT INTO events (t, level, code, file_id, detail) VALUES (?,?,?,?,?)",
+                        (now, LEVEL.ERROR, EVENT.UPLOAD_PROBLEM, file_id,
+                         " ".join(f"{rel_path}: {cant_read_message(exc)}".split())[:200]))
+        stats.record(self.db, now, None, size, stats.ERROR)
 
     def recheck(self, file_id: int, sha1: bytes, now: int) -> Optional[int]:
         """Check a queued or claimed file again once its fingerprint is known (just before it is uploaded).
