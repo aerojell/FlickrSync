@@ -513,3 +513,8 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - **`CLAUDE.md`'s Testing section now names the runner** (the user agreed). The plain `unittest` command still works.
 - **Not changed:** GitHub still runs the tests one at a time, since the runner has only been tried on this Windows computer.
 - **Rejected:** a third-party runner (standard library only); shortening the soak or footprint tests (their length is the point); skipping work in the simulated Drive sync.
+
+**165. GitHub uses the parallel runner, with one macOS job** (8 Dec 2026; the user agreed). This replaces the last point of #164 about GitHub.
+- **Why:** a run took about 15 minutes, mostly Windows running one test file at a time and macOS jobs waiting for a machine.
+- **macOS runs Python 3.14 only.** Windows and Linux still test 3.10, so a fault special to macOS with 3.10 would be missed.
+- **Rejected:** skipping runs when only documents change, since some tests read the documents and the mockup.

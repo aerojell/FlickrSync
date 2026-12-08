@@ -1,4 +1,4 @@
-"""Turn the output of `python -m unittest` into GitHub Actions annotations.
+"""Turn the output of `tools/run_tests.py` (or `python -m unittest`) into GitHub Actions annotations.
 
 Usage: python tools/ci_annotate.py test-output.txt
 
