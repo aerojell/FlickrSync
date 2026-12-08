@@ -8,6 +8,7 @@ Marked ✱ are new from step 8a.
 - ✱ `python -m venv` and `pillow-heif` wheels for this Python, and `winget install Python.Python.3.14`.
 - Whether a quick rescan can miss a file added within the same second as the previous scan of its folder (folder times compare whole seconds; the scanner skips files changed in the last few seconds, which may already cover it). Check on a real NTFS and an exFAT drive.
 - **Done 7 Dec (decision #108):** `people.getPhotos` returns each photo's `secret`, and Flickr shows a **private** photo's `_q` preview to a browser that isn't signed in, to anyone who has the address.
+- Whether the `machine_tags` returned for an upload keep the computer name's spaces, capitals and punctuation (`flickrsync:by`; crash recovery and decision #161 compare it).
 - `url_o` HEAD sizes equal the original's size; how deep `people.getPhotos` pages before a cap; how quickly a new upload appears in the listing and in machine-tag searches; whether a deleted item leaves the listing at once (tombstones rely on it).
 - Flickr honours `Accept-Encoding: gzip`; how much 2, 3 and 4 parallel uploads help and whether Flickr pushes back (429) at 3 or 4.
 - Whether Google Drive for desktop re-uploads a changed file whole, how long it keeps replaced and deleted versions (30 days?) and whether they count toward storage (decision #77).

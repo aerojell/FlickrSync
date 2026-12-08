@@ -1,6 +1,6 @@
 # Status
 
-**As of 7 Dec 2026.** Build steps 0 to 8 are done. Step 9 (the dashboard) is under way.
+**As of 8 Dec 2026.** Build steps 0 to 8 are done. Step 9 (the dashboard) is under way.
 
 ## Done
 
@@ -12,13 +12,13 @@
 
 ## In progress
 
-Nothing. 9d-4, 9e, 9f and step 10 are not started.
+**Claims redesign:** designed and simulated, with a test for a stopped Google Drive sync (decisions #160, #161). The plan and the mockup are updated; **no app code is changed yet**. The build waits for your answer on the banner wording. 9d-4, 9e, 9f and step 10 are not started.
 
 ## Next
 
 Each item is its own step, in a fresh session (order from decision #147).
 
-1. **Claims redesign:** plan first, with a simulation of two computers over several days (`docs/KNOWN-ISSUES.md`, *Claims between computers*). A temporary "Claimed by" skip was tried and withdrawn (decision #157).
+1. **Build the claims redesign** (`docs/plan/04-multiple-computers.md`, *Claims* and *Shared folder out of date*), with the same cases run against the real code, then the quick and slow tests and a code review. Update both computers before uploading from either.
 2. **9d-4, adding another computer:** package import, restore from a backup, the "seen by another computer" check (it says "Not checked yet" until then) and Known drives.
 3. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130).
 4. **9e,** the local API (`docs/plan/05-other-photo-apps.md`); **9f,** the screen-by-screen check against the mockup.
@@ -32,6 +32,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
+- **The paused banner** (mockup: *Overview · paused: files not arriving*). Proposed new text, not on the mockup yet: "Uploads are paused: LAPTOP has uploaded to Flickr, but its files aren’t reaching this computer. Check that Google Drive is syncing on both. If LAPTOP is gone for good, forget it in Settings." Say "go" to use it and build decisions #160 and #161, or "keep the wording". `python tools/claims_model.py` reruns the simulation.
 - **Don't press Start upload now** before the people-tag stripping check on a test account (safety rule 13), and don't upload from two computers before the claims redesign.
 - **Local branches** `backup/before-reword-20261202` and `backup/before-combine-20261202` can be deleted once you are happy with the rewritten history. An older clone needs `git fetch` and `git reset --hard origin/main` (save local work first).
 - **Build-process task, Stage 4** (two lines in `CLAUDE.md` and a closing report) waits for "apply".

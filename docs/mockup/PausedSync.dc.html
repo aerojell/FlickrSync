@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FlickrSync — Overview, paused: files not arriving</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap">
+<style>
+body{margin:0;background:#F6F7F9;color:#14171C;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.45}
+a{color:#1F5BD8}a:hover{color:#163F99}
+</style>
+</helmet>
+<div style="min-height: 100%; background: #F6F7F9">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 16px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px">
+    <div style="display: flex; align-items: center; gap: 10px; color: #1F5BD8">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 16l-4-4-4 4"></path><path d="M12 12v9"></path><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"></path></svg>
+      <span style="font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 20px; color: #14171C">FlickrSync</span>
+    </div>
+    <span style="display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: #FFF4E0; color: #7A4A00; font-weight: 500; font-size: 13px">
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: #B26B00"></span>Paused: waiting for LAPTOP’s files
+    </span>
+    <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px">
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Pause uploads</button>
+      <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Scan now</button>
+    </div>
+    <nav aria-label="Sections" style="flex-basis: 100%; display: flex; gap: 4px; overflow-x: auto">
+      <a href="Main.dc.html" aria-current="page" style="padding: 12px 16px; text-decoration: none; color: #14171C; font-weight: 600; border-bottom: 2px solid #1F5BD8">Overview</a>
+      <a href="Folders.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Folders</a>
+      <a href="Review.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Review</a>
+      <a href="Skipped.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Skipped</a>
+      <a href="Backups.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Backups</a>
+      <a href="Settings.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Settings</a>
+      <a href="Setup.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Setup</a>
+    </nav>
+  </div>
+</header>
+
+<main style="max-width: 1280px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+
+  <div role="alert" style="padding: 12px 16px; border-radius: 10px; border: 1px solid #7A4A00; background: #FFF4E0; color: #7A4A00">Uploads are paused: LAPTOP is uploading, but its files aren’t reaching this computer. Check that Google Drive is syncing on both.</div>
+
+  <section aria-label="Flickr library" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px">
+    <div style="width: 40px; height: 40px; border-radius: 10px; background: #EAF0FC; color: #1F5BD8; display: flex; align-items: center; justify-content: center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l10 5-10 5L2 7z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+    </div>
+    <div style="flex: 1 1 360px; min-width: 0">
+      <div style="font-weight: 600">Flickr library: 214,382 photos and videos indexed</div>
+      <div style="color: #5B6472; font-size: 13px">Last checked for new items 4 min ago · full re-read Sunday · used for duplicate checks, no API calls per file</div>
+    </div>
+  </section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

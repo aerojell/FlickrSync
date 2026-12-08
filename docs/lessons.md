@@ -18,3 +18,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** in this computer's Git Bash, `python` is 3.10. Use `py -3.14` and check the version before recording a test result.
 - **Worked well:** setting up the second computer for real, up to step 10. It found two problems the tests had not: **Restart** never switching to the new HEIC environment, and a dry-run list that looked unbounded.
 - **Watch for:** headless Edge follows the system's dark theme, so a "light" screenshot can be dark. Set the colour scheme both ways (`screenshot-tabs.js` only forces dark).
+- **Worked well:** a small standalone model of the claim rules (`tools/claims_model.py`) with scripted cases and 3,000 random runs. It compared old and new rules before any app code changed.
+- **Watch for:** a weak spot described from reasoning alone was understated ("the same file at the same moment"); a 100-file run showed every shared file sent twice. Measure it before saying how bad it is.

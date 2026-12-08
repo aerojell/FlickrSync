@@ -6,7 +6,7 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 |---|---|
 | Already on Flickr | Flickr ID and link, and how it was matched (exact / strong / file size / HEIC / video) |
 | Uploaded by another computer | That computer's name, Flickr ID and link |
-| Claimed by another computer | That computer's name (it uploads the file) |
+| Claimed by another computer | That computer's name (it is expected to upload the file; looked at again until it has, decision #160) |
 | Duplicate of a local file | Path of the copy that was uploaded or matched |
 | Marked "same" in Review | Flickr ID chosen, and which computer decided |
 | Unsupported format | Extension (RAW such as .CR2/.NEF/.ARW/.DNG/.RAF/.ORF/.RW2, and other formats Flickr doesn't accept) |
