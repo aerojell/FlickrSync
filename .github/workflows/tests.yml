@@ -38,7 +38,10 @@ jobs:
       - name: Quick tests
         id: tests
         continue-on-error: true
-        run: python tools/run_tests.py > test-output.txt 2>&1
+        run: |  # Windows is far slower with its default temporary folder (decision #165)
+          if [ "$RUNNER_OS" = Windows ]; then export TEMP="$RUNNER_TEMP" TMP="$RUNNER_TEMP"; fi
+          python -c 'import tempfile; print("temporary folder:", tempfile.gettempdir())'
+          python tools/run_tests.py > test-output.txt 2>&1
       - name: Time per test file
         if: always()
         run: grep -E '^(ok  |FAIL) ' test-output.txt | sort -t, -k2 -rn || true

@@ -517,5 +517,6 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 **165. GitHub uses the parallel runner, with one macOS job** (8 Dec 2026; the user agreed). This replaces the last point of #164 about GitHub.
 - **Why:** a run took about 15 minutes, with macOS jobs waiting for a machine.
 - **First result:** Linux halved to about 35 s, but Windows stayed at 5 to 6 minutes, so each job now lists the time per test file.
+- **Windows uses the runner's own temporary folder (`D:`).** Every file had been slow there. In one run the test step fell from about 5 minutes to 47 s (Python 3.10) and 125 s (3.14).
 - **macOS runs Python 3.14 only.** Windows and Linux still test 3.10, so a fault special to macOS with 3.10 would be missed.
 - **Rejected:** skipping runs when only documents change, since some tests read the documents and the mockup.
