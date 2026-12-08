@@ -17,6 +17,8 @@ fixed, and every API call is counted for the hourly budget.
 """
 from __future__ import annotations
 
+import os
+import sqlite3
 import threading
 from typing import Dict, List, Optional, Set
 
@@ -28,6 +30,7 @@ from flickrsync import db as db_mod
 from flickrsync import drives as drives_mod
 from flickrsync import shared as shared_mod
 from flickrsync import snapshots as snapshots_mod
+from flickrsync import suggestions
 from flickrsync.db import MODE, REASON, STATUS, WORKING_MAX
 from flickrsync.engine import AGAIN, Job, hash_review
 
@@ -48,6 +51,7 @@ BACKUP_EVERY = 600
 DRIVE_BACKUP_EVERY = 3600
 DRIVE_SPACE_EVERY = 6 * 3600
 DRIVES_EVERY = 600
+KNOWN_DRIVES_EVERY = 15
 PAUSES_EVERY = 15
 RECOVERY_EVERY = 30
 HEARTBEAT_EVERY = 30
@@ -93,6 +97,7 @@ class Jobs:
         self._last_clean = 0
         self._pauses: Dict[str, Optional[str]] = {}
         self.unplugged: Set[str] = set()  #: volume IDs whose drive has just gone: their file list is written once more
+        self._prefilled: Set[int] = set()  #: folders whose shared file list has been looked at this run
         self._drive_cache: Dict[int, tuple] = {}  #: folder -> (volume ID, label, path from the volume root) while online
 
     # ------------------------------------------------------------------------------------------------ install
@@ -131,6 +136,7 @@ class Jobs:
         e("shared", Job("pause-check", self.pause_check, PAUSES_EVERY))
         e("shared", Job("estimate", self.estimate, ESTIMATE_EVERY))
         e("shared", Job("activity", self.activity, ACTIVITY_EVERY))
+        e("shared", Job("known-drives", self.known_drives, KNOWN_DRIVES_EVERY, ready=shared_ok))
 
         e("uploader", Job("check", self.check, CHECK_EVERY, ready=lib_ready, heavy=True))
         e("uploader", Job("review-hash", self.review_hash, REVIEW_HASH_EVERY, ready=lib_ready, heavy=True))
@@ -164,6 +170,12 @@ class Jobs:
             if self.engine.sleep(1.0):
                 raise catalog_mod.Stopped()
 
+    def forget_folder(self, fid: int) -> None:
+        """A folder was removed. Its number may be used again by the next one."""
+        self.offline.discard(fid)
+        self._prefilled.discard(fid)
+        self._drive_cache.pop(fid, None)
+
     def online_folders(self) -> List[int]:
         return [r[0] for r in self.db.con.execute("SELECT id FROM folders") if r[0] not in self.offline]
 
@@ -195,6 +207,7 @@ class Jobs:
 
     def _scan(self, fid: int, now: int, *, full: bool, rescan: bool = False) -> Optional[scanner.ScanResult]:
         self._tried[fid] = now
+        self._prefill(fid, now)
         res = scanner.scan_folder(self.db, fid, full=full, now=now, limits=self.limits(), rescan=rescan,
                                   should_stop=self.stopping)
         was_offline = fid in self.offline
@@ -214,9 +227,39 @@ class Jobs:
                 self.engine.make_due("scan-full")
             if res.full:
                 self._last_full[fid] = now
-            if res.new or res.changed or res.removed:
+            prefilled = self.db.con.execute("DELETE FROM state WHERE key = ?", (f"prefill:{fid}",)).rowcount
+            if res.new or res.changed or res.removed or prefilled:
                 self.engine.wake("uploader")
         return res
+
+    def _prefill(self, fid: int, now: int) -> None:
+        """Before the first scan of a folder on an external drive, take the file list another computer made of it, so
+        only what differs is read. Any trouble with the list just means a normal scan."""
+        svc = self.svc
+        row = self.db.con.execute("SELECT path, vol, scan_t FROM folders WHERE id = ?", (fid,)).fetchone()
+        if row is None or row[2] is not None or not row[1] or svc.drive_folder is None or fid in self._prefilled:
+            return
+        path, vol, _scan_t = row
+        info = svc.volume_for(path)
+        if info is None or not info.removable or info.id != vol:
+            return
+        try:
+            subdirs, found, unreadable, _errors = scanner._list_dir(path)
+            if not (subdirs or found or unreadable):
+                return  # listed files in a folder with none would make the scan take the drive for unplugged
+            indexes = drives_mod.DriveIndexes(svc.drive_folder, svc.me, svc.work)
+            newest = indexes.newest(vol)
+            if newest is None:
+                return
+            self._prefilled.add(fid)
+            self.db.set_state(f"prefill:{fid}", "1")  # not matched until the scan has checked sizes and times
+            with indexes.open(newest) as con:
+                drives_mod.prefill(self.db, fid, volumes.path_on_volume(path, info.mount), con, now, self.limits())
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            _LOG.info("the shared file list of drive %s is not used: %s", vol, exc)
+
+    def known_drives(self, now: int):
+        self.svc.suggestions.refresh(now)
 
     def _sync_limits(self, now: int) -> None:
         key = tuple(self.limits().__dict__.values())
@@ -429,7 +472,10 @@ class Jobs:
                 info = svc.volume_for(path)
                 if info is not None:
                     try:
-                        self._drive_cache[fid] = (vol, info.label, volumes.path_on_volume(path, info.mount))
+                        rel = volumes.path_on_volume(path, info.mount)
+                        self._drive_cache[fid] = (vol, info.label, rel)
+                        if info.id == vol:
+                            suggestions.remember(self.db, fid, rel)
                     except ValueError:
                         pass
         by_vol: Dict[str, Dict[int, tuple]] = {}
@@ -457,12 +503,15 @@ class Jobs:
                         if scanner.apply_remote_tags(self.db, fid, theirs.tags, theirs.tags_t,
                                                      names.get(theirs.tags_by, theirs.tags_by), now):
                             tags, tags_t = list(theirs.tags), theirs.tags_t
-                    known.add_folder(vol, rel, mode, now, tags if once else None, tags_t if once else None)
-                    have = mine.folders.get(rel) if mine is not None else None
-                    if (completed_t or rescan_t) and (have is None or have.completed_t != completed_t
-                                                      or have.rescan_t != rescan_t):
-                        known.record_result(vol, rel, now, completed_t=completed_t, rescan_t=rescan_t,
-                                            rescan_new=rescan_new)
+                    with drives_mod.WRITE_LOCK:
+                        if not self.db.con.execute("SELECT 1 FROM folders WHERE id = ? AND vol = ?", (fid, vol)).fetchone():
+                            continue  # removed while this job was working
+                        known.add_folder(vol, rel, mode, now, tags if once else None, tags_t if once else None)
+                        have = mine.folders.get(rel) if mine is not None else None
+                        if (completed_t or rescan_t) and (have is None or have.completed_t != completed_t
+                                                          or have.rescan_t != rescan_t):
+                            known.record_result(vol, rel, now, completed_t=completed_t, rescan_t=rescan_t,
+                                                rescan_new=rescan_new)
                 unplugging = vol in self.unplugged
                 if indexes.write_due(self.db, vol, now, unplugging=unplugging):
                     prefixes = {fid: rel for fid, (_l, rel, *_rest) in folders.items()}

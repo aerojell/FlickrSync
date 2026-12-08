@@ -232,7 +232,7 @@ class PrefillTest(IndexBase):
         self.assertEqual(rows["b.jpg"][0:3], (None, None, None))  # changed on disk: treated as new
         self.assertEqual(db2.con.execute("SELECT count(*) FROM files").fetchone()[0], 2)
 
-    def test_prefilled_files_are_sorted_with_this_computers_limits(self):
+    def test_only_files_this_computer_would_upload_are_prefilled(self):
         self.make("Photos/ok.jpg")
         self.make("Photos/big.jpg", b"x" * 100)
         self.make("Photos/empty.jpg", b"")
@@ -244,10 +244,8 @@ class PrefillTest(IndexBase):
         f2 = S.add_folder(db2, str(self.lib), D.MODE.WATCHED, NOW)
         with self.ix.open(self.ix.mine(VOL)) as con:
             V.prefill(db2, f2, "Photos", con, NOW, S.Limits(photo=60, video=1 << 20, videos=False))
-        got = {r[0]: r[1:] for r in db2.con.execute("SELECT name, status, reason FROM files")}
-        ST, RE = D.STATUS, D.REASON
-        self.assertEqual(got, {"ok.jpg": (ST.PENDING, None), "big.jpg": (ST.SKIPPED, RE.TOO_LARGE),
-                               "empty.jpg": (ST.SKIPPED, RE.EMPTY), "clip.mp4": (ST.SKIPPED, RE.TYPE_OFF)})
+        got = db2.con.execute("SELECT name, status FROM files").fetchall()
+        self.assertEqual(got, [("ok.jpg", D.STATUS.PENDING)])  # the scan files the rest itself
 
     def test_only_a_never_scanned_folder_is_prefilled(self):
         self.make("Photos/a.jpg")

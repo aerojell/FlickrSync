@@ -27,4 +27,5 @@ FlickrSync runs for weeks without restarting, so memory use must stay flat.
 **Checking it**
 - **Soak test** (`tests/test_soak.py`; a short run in the everyday tests, thousands of uploads with `FLICKRSYNC_SLOW_TESTS=1`): the real matcher and uploader against a fake client that discards the data, with new files, scans, claims, settles, uploads, ledger flushes, HEIC conversions and dashboard-style reads each round. After a warm-up, `tracemalloc` is read each round; it fails if the last quarter holds more than 64 KB (128 KB in the slow run, where it measured about 10 KB of drift over 3,000 uploads) above the first, and prints the ten lines that grew most. It also checks the retry and ready limits.
 - **Real use:** during the build, memory is watched on the real computers over several days, with large drives and many HEIC files.
+- **Known drives:** the other computers' drive lists as last read (their files are compacted), at most 100 rows on the card, and at most 500 folders remembered as there or not.
 

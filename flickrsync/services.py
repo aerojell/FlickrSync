@@ -26,9 +26,9 @@ from cedarwoodcommon import apps, memory, power, volumes
 from flickrcommon import exchange
 from flickrsync import budget, config, flickr, log, scanner, setupcheck, stats, transfer
 from flickrsync import catalog as catalog_mod
-from flickrsync import drivebackup, drivespace, engine as engine_mod, jobs as jobs_mod
+from flickrsync import drivebackup, drives, drivespace, engine as engine_mod, jobs as jobs_mod
 from flickrsync import matcher as matcher_mod
-from flickrsync import api, otherapps, parallel, pickfolder, server as server_mod, shared as shared_mod, snapshots, views
+from flickrsync import api, otherapps, parallel, pickfolder, server as server_mod, shared as shared_mod, snapshots, suggestions, views
 from flickrsync import uploader as uploader_mod
 from flickrsync.db import MODE, REASON, STATUS
 from flickrsync.__main__ import Context, Services, StartupError
@@ -182,6 +182,7 @@ class RealServices(Services):
         self.settings_sync = self.snapshots = self.packages = self.importer = None
         self.remote_apps = self.local_apps = self.drive_space = self.drive_backups = None
         self.rewire()
+        self.suggestions = suggestions.Suggestions(self)
         self.jobs = jobs_mod.Jobs(self)
         self.jobs.install()
 
@@ -483,6 +484,12 @@ class RealServices(Services):
         """Add a watched or upload-once folder (``scanner.FolderError`` says why not). Its first scan starts at once.
         An upload-once folder may carry tags for its new uploads (decision #112)."""
         fid = scanner.add_folder(self.db, path, mode, int(self.clock()), tags)
+        info = volumes.volume_for_path(path)
+        if info is not None and info.id:
+            try:
+                suggestions.remember(self.db, fid, volumes.path_on_volume(path, info.mount))
+            except ValueError:
+                pass  # the root of a drive: nothing to remember
         self.engine.make_due("scan")
         if tags:
             self.engine.make_due("drives")
@@ -500,9 +507,19 @@ class RealServices(Services):
         scanner.dismiss_tags_news(self.db, int(folder_id))
 
     def remove_folder(self, folder_id: int) -> None:
-        scanner.remove_folder(self.db, int(folder_id), int(self.clock()))
-        if self.jobs is not None:
-            self.jobs.offline.discard(int(folder_id))
+        with drives.WRITE_LOCK:  # the drives job must not write the folder back meanwhile
+            row = self.db.con.execute("SELECT path, vol FROM folders WHERE id = ?", (int(folder_id),)).fetchone()
+            rel = suggestions.recall(self.db, int(folder_id))
+            scanner.remove_folder(self.db, int(folder_id), int(self.clock()))
+            if self.jobs is not None:
+                self.jobs.forget_folder(int(folder_id))
+            suggestions.forget(self.db, int(folder_id))
+            if row is not None and row[1] and self.shared is not None:
+                try:
+                    suggestions.forget_shared(self.db, self.shared, self.me, row[1], rel, row[0], int(self.clock()))
+                except (OSError, ValueError) as exc:
+                    _LOG.info("the removed folder is still in the shared list of drives: %s", exc)
+        self.engine.make_due("known-drives")
         self.engine.make_due("estimate")
 
     def rescan_folder(self, folder_id: int) -> bool:

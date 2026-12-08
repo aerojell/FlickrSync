@@ -209,6 +209,7 @@ def page(services: Any, now: int) -> Dict[str, Any]:
         "python": _python(facts, services), "heic": _heic(services, facts),
         "name": {"value": name, "default": config.default_computer_name(), "clash": bool(facts.name_clash)},
         "folders": facts.folders,
+        "known_drives": services.suggestions.drive_count(),
         "drive": _drive(services),
         "flickr": setupflickr.page(services, now),
         "startup": settingstab._startup(services),

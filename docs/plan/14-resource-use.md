@@ -15,7 +15,7 @@
 |---|---|---|
 | **Drive watcher** | Quick and full rescans on the *This computer* intervals; drive plug and unplug (`drives.py`); `LocalApps.release()` when hashing pauses. A scan stops between subfolders when asked. | A scan is due or a drive changes |
 | **Catalog sync** | Catalog refresh (at most every 5 minutes), the weekly re-read, snapshots, `RemoteApps.poll` and `LocalApps.poll` every 15 minutes (once the library has been read). Backups join this thread in step 6. | The next job is due |
-| **Shared-folder sync** | Heartbeat (on change at most once a minute, otherwise every 4 minutes), `Decisions.poll`, `PeerLedger.poll`, claim clean-up, shared settings, the API budget | The next job is due |
+| **Shared-folder sync** | Heartbeat (on change at most once a minute, otherwise every 4 minutes), `Decisions.poll`, `PeerLedger.poll`, claim clean-up, shared settings, the API budget, and the Known drives list (every 15 seconds; the system is asked about drives only while there is something to offer, and each answer is kept for 10 minutes) | The next job is due |
 | **Matcher and uploader** | The matcher once the catalog is ready; hashing of files in Review (low priority, so decisions can find them); `recover_interrupted` at start-up and every few minutes while any file is *Uploading*; up to 4 upload workers (the limit comes from `Parallelism`) looping on `claim_next`, `settle` and `upload_next` | The queue is empty or a pause condition holds |
 
 - **One loop per thread:** run the jobs that are due, then sleep until the next due time or until woken by an event (a drive change, a new setting, stop). There is no general scheduler class.

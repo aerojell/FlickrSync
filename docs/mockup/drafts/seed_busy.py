@@ -10,6 +10,8 @@ REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO))
 from PIL import Image, ImageDraw  # noqa: E402
 
+from cedarwoodcommon import volumes  # noqa: E402
+from flickrsync import config, drives  # noqa: E402
 from flickrsync import db as D  # noqa: E402
 from flickrsync.db import EVENT, FORMAT, KIND, LEVEL, MODE, REASON, STATUS, WHY, HOW, pack_ids  # noqa: E402
 
@@ -155,6 +157,24 @@ for t, level, code, detail in ((now - 1800, LEVEL.WARNING, EVENT.REMOVED_BY_APP,
                                (now - 4000, LEVEL.INFO, EVENT.MOVED_BY_APP, "S_003.jpg to Old scans/Done (FlickrOrganizer)"),
                                (now - 9000, LEVEL.ERROR, EVENT.JOB_PROBLEM, "The Google Drive folder is not reachable.")):
     con.execute("INSERT INTO events (t, level, code, file_id, detail) VALUES (?,?,?,?,?)", (t, level, code, None, detail))
+
+# ---- known drives from another computer: connected, gone from the drive, and on a drive that isn't there
+(PICS / "Phone archive").mkdir(exist_ok=True)
+ident = config.load_identity(DATA, now)
+settings = config.Settings(DATA, ident.computer_id)
+settings.set("drive_location", str(BASE / "Google Drive"), now)
+settings.save()
+shared = BASE / "Google Drive" / "FlickrSync" / "shared"
+shared.mkdir(parents=True, exist_ok=True)
+peer = drives.KnownDrives(shared, "b00b00" if ident.computer_id != "b00b00" else "c00c00")
+here = volumes.volume_for_path(str(PICS))
+if here is not None and here.id:
+    peer.note_drive(here.id, here.label, now)
+    peer.add_folder(here.id, volumes.path_on_volume(str(PICS / "Phone archive"), here.mount), MODE.WATCHED, now)
+    peer.add_folder(here.id, "Phone imports", MODE.WATCHED, now)
+peer.note_drive("0000-DEMO", "WEDDING-2TB", now)
+peer.add_folder("0000-DEMO", "Wedding 2016", MODE.ONCE, now, ["wedding", "2016"], now - 86400)
+peer.record_result("0000-DEMO", "Wedding 2016", now, completed_t=now - 20 * 86400)
 
 database.close()
 print("seeded", n_files, "files in", DATA)

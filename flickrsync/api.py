@@ -86,6 +86,18 @@ def register(dash: server.Dashboard, services: Any) -> None:
             return 400, {"error": str(exc)}
         return 200, {"ok": True, "changed": changed}
 
+    def drive_action(add: bool) -> Any:
+        def run(body: Any) -> Reply:
+            vol, path = (body.get("vol"), body.get("path")) if isinstance(body, dict) else (None, None)
+            if not isinstance(vol, str) or not isinstance(path, str):
+                return 400, {"error": "Not a folder on a known drive"}
+            try:
+                (services.suggestions.add if add else services.suggestions.dismiss)(vol, path)
+            except scanner.FolderError as exc:
+                return 400, {"error": str(exc)}
+            return 200, {"ok": True}
+        return run
+
     def browse(_body: Any) -> Reply:  # no body is read: the window only picks a folder (decisions #104, #105)
         kind, value = services.picker.choose()
         if kind == pickfolder.PATH:
@@ -374,6 +386,8 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/retry", retry)
     dash.post("/api/folders/add", add_folder)
     dash.post("/api/folders/browse", browse)
+    dash.post("/api/drives/add", drive_action(True))
+    dash.post("/api/drives/dismiss", drive_action(False))
     dash.post("/api/folders/picker-check", picker_check)
     dash.post("/api/folders/remove", folder_action(services.remove_folder))
     dash.post("/api/folders/rescan", folder_action(services.rescan_folder))

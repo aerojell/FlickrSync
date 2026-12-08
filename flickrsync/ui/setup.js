@@ -268,6 +268,7 @@ function mountSetup(panel) {
     return stepCard(s,
       data.folders ? h("p", {}, data.folders + " folder" + (data.folders === 1 ? "" : "s") + " added. Add more, change or remove them on the Folders tab.")
         : h("p", {}, "Add the folders and drives to upload from on the Folders tab: ", h("strong", {}, "Watch"), " for folders that keep getting new photos, ", h("strong", {}, "Upload once"), " for archives."),
+      data.known_drives ? h("p", {}, data.known_drives === 1 ? "1 known drive from your other computers is suggested on the Folders tab." : data.known_drives + " known drives from your other computers are suggested on the Folders tab.") : "",
       h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", onclick: () => setTab("Folders") }, "Open the Folders tab")));
   }
 

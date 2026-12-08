@@ -185,7 +185,9 @@ class Matcher:
     def _next_pending(self, skip_folders: Set[int], seen: Set[int], waiting: Set[int]) -> Optional[tuple]:
         sql = ("SELECT f.id, f.dir_id, f.name, f.size, f.sha1, d.folder_id, d.path, o.path "
                "FROM files f JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id "
-               f"WHERE f.status <= {WORKING_MAX} AND f.status = {STATUS.PENDING} ")
+               f"WHERE f.status <= {WORKING_MAX} AND f.status = {STATUS.PENDING} "
+               # another computer's file list, not yet checked against the files (a folder's first scan)
+               "AND NOT (o.scan_t IS NULL AND EXISTS (SELECT 1 FROM state WHERE key = 'prefill:' || o.id)) ")
         args: list = []
         if skip_folders:
             sql += f"AND d.folder_id NOT IN ({','.join('?' * len(skip_folders))}) "

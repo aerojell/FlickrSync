@@ -39,14 +39,37 @@ function mountFolders(panel) {
   const noScreen = h("div", { class: "small" }, "There's no screen to show the folder window on (no desktop session), so folders can't be added here. Folders already added keep uploading.");
   const picker = h("div", { class: "stk" });
   const lists = h("div", { class: "page" });
+  const known = h("div", { class: "page" });
   const addTop = h("div", { class: "addtop" });
   const browseNote = h("div", { class: "tiny mute" }, "Browse opens your computer's own folder window. It only picks the folder: you still choose Watch or Upload once and press Add folder.");
   panel.append(h("div", { class: "fp" },
     h("div", {}, h("h1", {}, "Folders"),
       h("p", { class: "mute lead" }, "Watched folders are checked continuously. Upload-once folders are uploaded a single time and then left alone, which suits archives and old backups.")),
-    h("section", { class: "card", "aria-label": "Add a folder" }, picker, msg), lists,
+    known, h("section", { class: "card", "aria-label": "Add a folder" }, picker, msg), lists,
     h("p", { class: "mute tiny", style: "margin:0" }, "Removing a folder only stops FlickrSync looking at it. Nothing on your computer or on Flickr is deleted. Tags are added only to files uploaded from now on; photos already on Flickr are never changed.")));
   const remove = f => { if (confirm("Stop looking at " + f.path + "?\nNothing on your computer or on Flickr is deleted.")) act("/api/folders/remove", { id: f.id }); };
+  // Folders your other computers have on external drives; nothing is added until you choose (decision #171)
+  const drawKnown = () => {
+    const rows = sec("drives") || [];
+    const about = r => [
+      r.mode === "watched" ? "Watched on " + r.computers.join(", ")
+        : "Upload once on " + r.computers.join(", ") + (r.completed_t ? " \u00b7 completed " + day(r.completed_t) + " \u00b7 stays Completed here" : ""),
+      r.tags.length ? "tags: " + r.tags.join(", ") + " (change them later with Edit tags)" : "",
+      r.indexed ? "its file index is shared, so the first scan here is quick" : ""].filter(Boolean).join(" \u00b7 ");
+    const rowOf = r => h("div", { class: "item" }, icon("drive"),
+      h("div", { class: "ibody" }, h("div", { class: "iline" },
+        h("b", { style: "word-break:break-all" }, r.folder + " (drive " + (r.label || "without a name") + ")"),
+        r.state === "disconnected" ? pill("Disconnected", "warn") : pill("Connected", "good")),
+        h("div", { class: "small mute" }, about(r))),
+      h("div", { class: "btns" },
+        r.state === "connected" ? h("button", { class: "act", type: "button", onclick: () => act("/api/drives/add", { vol: r.vol, path: r.path }, poll) }, r.mode === "watched" ? "Add as watched" : "Add as upload once")
+          : h("span", { class: "small warntext" }, r.state === "missing" ? "Folder not found on this drive" : "Offered when the drive is connected"),
+        h("button", { class: "act", type: "button", onclick: () => act("/api/drives/dismiss", { vol: r.vol, path: r.path }, poll) }, "Dismiss")));
+    known.hidden = !rows.length;
+    known.replaceChildren(...(rows.length ? [h("section", { class: "card" }, h("div", { class: "head" }, h("h2", {}, "Known drives from your other computers"),
+      h("span", { class: "sub" }, "Shared automatically between computers. Drives are recognised by the drive itself, not its letter. Nothing is added until you choose.")),
+      h("div", { class: "list" }, rows.map(rowOf)))] : []));
+  };
   const draw = force => {
     const fs = latest; if (!fs) return;
     if (editing.size && !force) return;  // never redraw under a text box someone is typing in
@@ -97,6 +120,6 @@ function mountFolders(panel) {
       sect("Watched", "Checked continuously. New files upload automatically.", fs.filter(f => f.mode === "watched")),
       sect("Upload once", "Uploaded a single time, then left alone. Use Rescan to pick up anything added later.", fs.filter(f => f.mode === "once")));
   };
-  return () => { latest = sec("folders"); draw(false); };
+  return () => { latest = sec("folders"); drawKnown(); draw(false); };
 }
 

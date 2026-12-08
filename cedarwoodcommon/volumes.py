@@ -69,6 +69,41 @@ def volume_for_path(path: str) -> Optional[VolumeInfo]:
         return None
 
 
+def mount_roots() -> List[str]:
+    """The root of every local drive that is there now, without reading from any of them. Network drives are left
+    out (asking one that is away can hang), as are CD drives."""
+    try:
+        if sys.platform == "win32":
+            return _windows_roots()
+        if sys.platform == "darwin":
+            return parse_mac_mounts(subprocess.check_output(["mount"], stderr=subprocess.DEVNULL, timeout=10)
+                                    .decode("utf-8", errors="replace"))
+        with open("/proc/self/mountinfo", "r", encoding="utf-8", errors="replace") as f:
+            return [mount for mount, (_fs, source) in parse_mountinfo(f.read()).items() if source.startswith("/dev/")]
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+
+def parse_mac_mounts(text: str) -> List[str]:
+    """``mount`` output -> the mount points of the local volumes a user would see ('/' and those in /Volumes)."""
+    out = []
+    for line in text.splitlines():
+        found = re.match(r"^.+? on (/.*) \(([^()]*)\)$", line)
+        if found and "local" in [o.strip() for o in found.group(2).split(",")]:
+            if found.group(1) == "/" or found.group(1).startswith("/Volumes/"):
+                out.append(found.group(1))
+    return out
+
+
+def _windows_roots() -> List[str]:
+    import ctypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    bits = k32.GetLogicalDrives()
+    roots = [f"{chr(65 + i)}:\\" for i in range(26) if bits & (1 << i)]
+    return [r for r in roots if k32.GetDriveTypeW(ctypes.c_wchar_p(r)) in (_DRIVE_REMOVABLE, _DRIVE_FIXED)]
+
+
 def mount_point(path: str) -> str:
     """The nearest mount point at or above ``path`` (POSIX)."""
     p = os.path.realpath(path)

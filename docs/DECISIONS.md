@@ -465,3 +465,14 @@ In `docs/archive/DECISIONS-100-111.md`.
 - **Mockup notes:** states not drawn are in `mockup/STATES.md`.
 - **`CLAUDE.md`:** install, versions, technical constraints and testing are in `docs/ENGINEERING.md`, imported with `@`, so they still load in every session. The safety rules stay where they were.
 - **Spec for other apps:** sections 11 to 13 are in `FOR-OTHER-APPS-LOCAL.md` (also under `spec/v1/`). The code that copies it to the shared folder joins the two back into the same document, so the spec version stays (nothing calls that code yet; see `KNOWN-ISSUES.md`).
+
+**171. The Known drives card lists unplugged drives too** (8 Dec 2026; the user's choice).
+- Plugged-in drives come first, with **Add**. The others say "Offered when the drive is connected". A folder gone from a connected drive says "Folder not found on this drive". Every row has **Dismiss**, and a pill after the folder and drive name: **Connected** (green) or **Disconnected** (amber), the existing pill.
+- **Why:** the user can see what the other computers know without plugging each drive in. **Rejected:** listing only plugged-in drives, as the plan said.
+- **Built (9d-4c):** `suggestions.py`. The card is an ordinary card with a bordered list, and the mockup changed to match (its tinted rows and blue edge weren't in `DESIGN.md`). A folder's first scan uses another computer's file list of the drive. Removing a folder now takes it out of this computer's shared list, which never happened before.
+
+**172. Fixes from the code review of 9d-4c** (8 Dec 2026; the user said "fix").
+- A folder's place on its drive is noted, so a new drive letter doesn't offer it again, and removing one doesn't remove another with a similar path.
+- Files taken from another computer's list wait for the first scan before matching, only files this computer would upload are taken, and a folder holding no photos, videos or subfolders takes none.
+- A locked shared file is read again, writes to our drive list are locked, macOS lists local volumes only, and the **Row note** is in the design system.
+- **Not done:** making folders follow their drive (its own step; `KNOWN-ISSUES.md`).

@@ -75,6 +75,7 @@ flickrsync/
   snapshots.py    the one shared library snapshot: write rule (none under 7 days old, library changed), import of the
                   newest, delete own once superseded
   drives.py       known drives (shared/drives), drive file lists (drive-index), prefilling a never-scanned folder from one
+  suggestions.py  the Known drives card: what the other computers have that this one doesn't, Add and Dismiss
   transfer.py     one-time new-computer package (a tar inside gzip with a manifest, laid out like shared/): create,
                   the one importer for a folder shaped like shared/, delete after import,
                   7-day expiry

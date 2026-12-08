@@ -89,7 +89,7 @@ class TestTable(JobsBase):
             "watcher": {"scan", "scan-full"},
             "catalog": {"library-first", "library-refresh", "library-reread", "snapshot-import", "snapshot-write",
                         "other-apps", "backup", "drive-backup", "drive-space", "drives"},
-            "shared": {"memory", "heartbeat", "ledgers", "shared-settings", "flush-ledger", "estimate", "activity", "pause-check"},
+            "shared": {"memory", "heartbeat", "ledgers", "shared-settings", "flush-ledger", "estimate", "activity", "pause-check", "known-drives"},
             "uploader": {"check", "review-hash", "claim", "recover", "recovery", "housekeeping", "idle-housekeeping"},
         }
         for group, names in want.items():

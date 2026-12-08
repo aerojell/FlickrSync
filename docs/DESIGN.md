@@ -79,6 +79,7 @@ Each component has one look. Use it as written; do not make a second version.
 | **Card** | `--card` background, 1 px `--line` edge, radius 12, padding 20, no shadow. The title (`h2`) sits on one line with a `.sub` description in `--mute2` 13. |
 | **Info card** | A card with a small icon tile on the left, a bold first line, and a `--mute2` second line; a quiet chip may sit on the right (Overview's Flickr library card). |
 | **Summary tile** | A bordered tile (radius 12, padding 16): a coloured dot and label, a 24 / 600 number, a `--mute2` 13 caption. Six in a row on Overview. |
+| **Row note** | In a bordered-list row, in place of a button that can't be offered: 13 / 500 `--warn` text saying why (Known drives). |
 | **Bordered list** | A list inside a card: 1 px `--line` edge, radius 10, rows divided by `--soft`. A row has an optional 22 px icon in `--mute`, a body, and buttons on the right. |
 | **Status pill** | Radius 999, 12 / 600, padding 2 10. Colours: good (green), warn (amber), bad (red), rev (purple), info (blue), neutral (`--track`). |
 | **Tag chip** | Radius 999, 13, padding 1 8, `--track` fill. Added: `--goodbg` / `--good` bold. Removed: `--badbg` / `--bad`, struck through. |

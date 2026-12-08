@@ -107,5 +107,14 @@ class LinuxTest(unittest.TestCase):
             self.assertEqual((info.id, info.label, info.fs), ("64E1-2F0A", "Photo Archive", "exfat"))
 
 
+class MacMountsTest(unittest.TestCase):
+    def test_only_local_volumes_a_user_would_see(self):
+        out = ("/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)\n"
+               "/dev/disk3s5 on /System/Volumes/Data (apfs, local, journaled)\n"
+               "/dev/disk4s1 on /Volumes/My Archive (exfat, local, nodev, nosuid)\n"
+               "//you@nas/photos on /Volumes/photos (smbfs, nodev, nosuid, mounted by you)\n")
+        self.assertEqual(V.parse_mac_mounts(out), ["/", "/Volumes/My Archive"])
+
+
 if __name__ == "__main__":
     unittest.main()

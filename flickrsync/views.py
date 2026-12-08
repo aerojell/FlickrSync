@@ -436,4 +436,4 @@ def lists_cache(services: Any) -> ListsCache:
 def all_sections(services: Any, now: Optional[float] = None) -> Dict[str, Any]:
     t = services.clock() if now is None else now
     return {"app": app_section(services), "overview": overview_section(services, int(t)),
-            "folders": folders_section(services), "lists": lists_cache(services).get(services, t)}
+            "folders": folders_section(services), "drives": services.suggestions.rows, "lists": lists_cache(services).get(services, t)}

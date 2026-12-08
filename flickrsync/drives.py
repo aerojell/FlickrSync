@@ -13,11 +13,13 @@
   drive is kept. Online-only in Google Drive, so it is downloaded only when needed.
 """
 import contextlib
+import functools
 import gzip
 import os
 import secrets
 import shutil
 import sqlite3
+import threading
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -152,6 +154,18 @@ def _take_tags(into: KnownFolder, f: KnownFolder, who: str) -> None:
         into.tags, into.tags_t, into.tags_by = list(f.tags), f.tags_t, who
 
 
+#: Held while this computer's own list is written: the drives job and a Remove on the dashboard share the file.
+WRITE_LOCK = threading.RLock()
+
+
+def _locked(method):
+    @functools.wraps(method)
+    def run(*args, **kw):
+        with WRITE_LOCK:
+            return method(*args, **kw)
+    return run
+
+
 class KnownDrives:
     def __init__(self, shared: Path, me: str):
         if not valid_computer_id(me):
@@ -168,6 +182,7 @@ class KnownDrives:
 
     # ---- writing (one line per change; nothing when nothing changed)
 
+    @_locked
     def note_drive(self, vol: str, label: str, now: int) -> bool:
         if not _valid_vol(vol):
             raise ValueError("bad volume ID")
@@ -177,6 +192,7 @@ class KnownDrives:
         files.append_jsonl(self.path, {"v": 1, "t": now, "e": "drive", "vol": vol, "label": label[:100]})
         return True
 
+    @_locked
     def add_folder(self, vol: str, path: str, mode: int, now: int, tags: Optional[List[str]] = None,
                    tags_t: Optional[int] = None) -> bool:
         """Note a folder, its mode and (upload once) its tags with the time they were last changed. Nothing is
@@ -196,6 +212,7 @@ class KnownDrives:
         files.append_jsonl(self.path, line)
         return True
 
+    @_locked
     def remove_folder(self, vol: str, path: str, now: int) -> bool:
         known = self.mine().get(vol)
         if not known or path not in known.folders:
@@ -203,6 +220,7 @@ class KnownDrives:
         files.append_jsonl(self.path, {"v": 1, "t": now, "e": "gone", "vol": vol, "path": path})
         return True
 
+    @_locked
     def record_result(self, vol: str, path: str, now: int, *, completed_t: Optional[int] = None,
                       rescan_t: Optional[int] = None, rescan_new: Optional[int] = None) -> bool:
         """An upload-once folder completed, or was rescanned. Needs the folder to be known."""
@@ -216,6 +234,7 @@ class KnownDrives:
         files.append_jsonl(self.path, rec)
         return True
 
+    @_locked
     def compact(self, now: int) -> bool:
         """Rewrite the file with only the latest state once over half its lines are outdated."""
         state, lines = self._mine()
@@ -232,10 +251,14 @@ class KnownDrives:
         """What the other computers know, merged by volume ID: the drive's label and, for each
         folder, the most advanced upload-once result any of them has."""
         merged: Dict[str, KnownDrive] = {}
+        self.unreadable = False  #: a file was held by another program, so this answer is short
         for p in files.list_files(self.dir, (".jsonl",)):
             if not p.name.endswith(".jsonl") or not valid_computer_id(p.stem) or p.stem == self.me:
                 continue
-            for vol, d in _fold(files.JsonlCursor().read_all(p)).items():
+            cursor = files.JsonlCursor()
+            records = list(cursor.read_all(p))
+            self.unreadable = self.unreadable or cursor.stats.unreadable
+            for vol, d in _fold(records).items():
                 m = merged.setdefault(vol, KnownDrive(vol))
                 m.label = m.label or d.label
                 m.computers.append(p.stem)
@@ -422,6 +445,8 @@ def prefill(database: Database, folder_id: int, prefix: str, con: sqlite3.Connec
             if sorted_out is None or sorted_out[0] != kind:
                 continue  # not a photo or video here, or the other computer filed it differently
             _kind, status, reason = sorted_out
+            if status != STATUS.PENDING:
+                continue  # the scan files these itself; a row for a file that isn't here would reach the skip log
             if sub not in dirs:
                 found = db.execute("SELECT id FROM dirs WHERE folder_id = ? AND path = ?", (folder_id, sub)).fetchone()
                 dirs[sub] = found[0] if found else db.execute(
