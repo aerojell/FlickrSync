@@ -543,7 +543,8 @@ class UnreadableFiles(Base):
         self.assertEqual(self.con.execute("SELECT count(*) FROM events").fetchone()[0], 0)
 
     def test_with_no_room_to_count_a_file_its_folder_waits(self):
-        self.add("bad.jpg", "good.jpg")
+        self.add("bad.jpg")  # scanned first, so checked first: folder listing order differs between systems
+        self.add("good.jpg")
         self.bad = {"bad.jpg"}
         self.m.unread.failed(901, NOW)
         with mock.patch.object(M, "UNREAD_MAX", 1):
