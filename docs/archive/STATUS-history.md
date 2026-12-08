@@ -105,3 +105,15 @@ Plain Python install (no .exe), Python 3.10+; uploads at the same time: Automati
 - The code avoids anything newer than Python 3.10 (a test checks this).
 
 Some draft code written early in the first session was discarded; the build started again from the plan.
+
+# Moved from STATUS.md on 8 Dec 2026
+
+Finished items, unchanged.
+
+- **Step 9:** 9a, 9b, 9c, 9d-1 to 9d-3, Setup step 11 with **Start upload now**, the two file splits, and **Forget computer** with the one-account rule (decisions #138 to #154). All committed.
+- **Three ways to upload a file twice are fixed** (decisions #155 and #156, code reviewed, committed): a change of Drive location, key or login during an upload; claims left behind in an old shared folder; and a long upload whose answer was lost.
+- **Setup step 10 says its dry run is a sample** (decision #158), from trying it on the second computer.
+- **Restart picks up newly installed HEIC support** (decision #159).
+- **The claim rules are rebuilt and a stopped Google Drive sync pauses uploads** (decisions #160, #161; `state.db` format 7; code reviewed).
+- **A file that can't be read no longer stalls its folder** (decisions #162, #163; code reviewed).
+- **The tests are much faster,** here and on GitHub (decisions #164, #165). A GitHub run took under 5 minutes when macOS had a machine free.

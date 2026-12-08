@@ -11,4 +11,4 @@ The prompts are now Claude Code slash commands, kept in `.claude/skills/<name>/S
 | `/safety-review [focus]` | Review the code against the safety rules |
 | `/busy-demo [screen or change]` | Look at the dashboard with data in every state |
 
-The review agent, `code-reviewer` (`.claude/agents/code-reviewer.md`), is read-only. Ask for it by name and give it the list of changed files.
+The review agent, `code-reviewer` (`.claude/agents/code-reviewer.md`), is read-only. Ask for it by name; it works from a pack made with `python tools/review_pack.py`.

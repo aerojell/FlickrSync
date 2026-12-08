@@ -12,6 +12,7 @@ A background app for native Windows (it also works on macOS and Linux). It watch
 | Safety guarantees (enforced in code) | `docs/plan/02-safety-guarantees.md` |
 | Duplicate detection | `docs/plan/03-duplicate-detection.md` |
 | Multiple computers (n) | `docs/plan/04-multiple-computers.md` |
+| Sharing between computers | `docs/plan/04b-sharing-between-computers.md` |
 | Your other photo apps | `docs/plan/05-other-photo-apps.md` |
 | Database design and footprint | `docs/plan/06-database-design-and-footprint.md` |
 | Upload statistics and time estimate | `docs/plan/07-upload-statistics.md` |
@@ -35,9 +36,9 @@ A background app for native Windows (it also works on macOS and Linux). It watch
 
 | Sub-section | In section | File |
 |---|---|---|
-| Regular sharing between computers | Multiple computers (n) | `docs/plan/04-multiple-computers.md` |
-| New-computer package (one-time) | Multiple computers (n) | `docs/plan/04-multiple-computers.md` |
-| One shared snapshot | Multiple computers (n) | `docs/plan/04-multiple-computers.md` |
+| Regular sharing between computers | Sharing between computers | `docs/plan/04b-sharing-between-computers.md` |
+| New-computer package (one-time) | Sharing between computers | `docs/plan/04b-sharing-between-computers.md` |
+| One shared snapshot | Sharing between computers | `docs/plan/04b-sharing-between-computers.md` |
 | Your local photo app | Your other photo apps | `docs/plan/05-other-photo-apps.md` |
 | Local API for your other apps | Your other photo apps | `docs/plan/05-other-photo-apps.md` |
 | Engine scheduling | Resource use | `docs/plan/14-resource-use.md` |

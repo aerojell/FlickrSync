@@ -100,26 +100,33 @@ def _with_check(test: Dict[str, Any], new: drivecheck.Check) -> Dict[str, Any]:
 
 
 def _follow_echo(services: Any, test: Dict[str, Any]) -> Dict[str, Any]:
-    """Bring "seen by another computer" up to date. A pass or a warning is final and saved; a failure stays open, so
-    a late answer still passes it."""
+    """Bring "seen by another computer" up to date (decisions #166, #169). It is judged as of the last time the other
+    computers were read, so a sleep or a Drive that stopped can't settle it. A pass or a warning is final; after a
+    failure only the answer, or a new test, changes it."""
     run = test.get("echo")
     stored = next((c for c in _checks(test) if c.key == "echo"), None)
     if not run or stored is None or stored.state not in (drivecheck.WAITING, drivecheck.FAIL):
         return test
     echo = services.setup_echo
-    if echo.token is None or echo.started != run["started"]:  # FlickrSync was closed, or the check was dropped
+    token = echo.token  # read once: another thread may withdraw it
+    if token is None or echo.started != run["started"]:  # FlickrSync was closed, or the check was dropped
         if stored.state == drivecheck.FAIL:
             return test
         return _with_check(test, drivecheck.Check("echo", drivecheck.ECHO_TITLE, drivecheck.FAIL,
                                                   "The check was interrupted. Press Test access again."))
-    live = drivecheck.echo_check(echo.token, run["started"], int(services.clock()), services.peer_info,
+    live = drivecheck.echo_check(token, run["started"], services.peers_read_t, services.peer_info,
                                  services.me, forgotten(services), echo.confirmed_t is not None)
-    test = _with_check(test, live)
-    if live.state in (drivecheck.OK, drivecheck.WARN):
-        services.setup.drive_test = test
+    if live.state == drivecheck.WAITING or (stored.state == drivecheck.FAIL and live.state != drivecheck.OK):
+        return test
+    new = _with_check(test, live)
+    with services.setup_lock:  # not if a button replaced the test or the token meanwhile
+        if services.setup.drive_test is not test or echo.token != token:
+            return test
+        services.setup.drive_test = new
         services.setup.save(Path(services.data))
-        echo.stop()
-    return test
+        if live.state != drivecheck.FAIL:  # a failure keeps the token, for a late answer
+            echo.stop()
+    return new
 
 
 def _drive(services: Any) -> Dict[str, Any]:
@@ -229,10 +236,11 @@ def set_path(services: Any, path: Any) -> None:
     """First computer / Adding another computer. After step 3 FlickrSync may correct it (9d-2)."""
     if path not in (FIRST, ANOTHER):
         raise SetupError("Choose First computer or Adding another computer.")
-    if path != services.setup.path:
-        services.setup_echo.stop()
-    services.setup.path = path
-    services.setup.save(Path(services.data))
+    with services.setup_lock:
+        if path != services.setup.path:
+            services.setup_echo.stop()
+        services.setup.path = path
+        services.setup.save(Path(services.data))
 
 
 def set_drive_location(services: Any, location: Any, create: bool, now: int) -> None:
@@ -258,9 +266,10 @@ def set_drive_location(services: Any, location: Any, create: bool, now: int) -> 
             settingstab.save(services, {"drive_location": str(path)}, now)
         except settingstab.SettingsError as exc:
             raise SetupError(str(exc)) from exc
-        services.setup.drive_test = None
-        services.setup_echo.stop()
-        services.setup.save(Path(services.data))
+        with services.setup_lock:
+            services.setup.drive_test = None
+            services.setup_echo.stop()
+            services.setup.save(Path(services.data))
     elif create:
         try:
             setupcheck.create_folders(path)
@@ -281,9 +290,10 @@ def set_offline(services: Any, on: Any, now: int) -> None:
         services.setup.confirm_shared_offline(now, loc)
     else:
         services.setup.offline_ack = None
-    services.setup.drive_test = None  # test again with the new answer
-    services.setup_echo.stop()
-    services.setup.save(Path(services.data))
+    with services.setup_lock:
+        services.setup.drive_test = None  # test again with the new answer
+        services.setup_echo.stop()
+        services.setup.save(Path(services.data))
     _forget_progress(services)
 
 
@@ -337,8 +347,9 @@ def drive_test(services: Any, now: int) -> Dict[str, Any]:
         services.engine.make_due("heartbeat")  # publish the token without waiting for the next turn
     else:
         services.setup_echo.stop()
-    state.drive_test = test
-    state.save(Path(services.data))
+    with services.setup_lock:
+        state.drive_test = test
+        state.save(Path(services.data))
     _forget_progress(services)
     return state.drive_test
 

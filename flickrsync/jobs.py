@@ -513,6 +513,7 @@ class Jobs:
         peers, found = beats.read(now, key_fp, svc.computer_name, shared_mod.forgotten_computers(self.db))
         svc.peers = [p.budget_peer() for p in peers if p.id != svc.me]
         svc.peer_info = list(peers)
+        svc.peers_read_t = now
         svc.peers_fresh = True
         svc.findings = found
         svc.setup_echo.observe(peers, now)

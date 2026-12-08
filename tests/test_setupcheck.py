@@ -558,7 +558,8 @@ class EchoRoundTripTest(DriveTestBase):
         self.assertEqual(beat(theirs, echo_b, t + 5), "idle")  # b sees a's token...
         self.assertEqual(beat(theirs, echo_b, t + 70), "idle")  # ...and echoes it in its next heartbeat
         self.assertEqual(beat(mine, echo_a, t + 80, "setup"), "seen")
-        res = self.run_test(path=ANOTHER, peers=mine.read(t + 80)[0], echo=drivecheck.echo_check("t", NOW, NOW, confirmed=True), my_nsid="12345678@N00")
+        res = self.run_test(path=ANOTHER, peers=mine.read(t + 80)[0], echo=drivecheck.echo_check(echo_a.token, NOW, t + 80, mine.read(t + 80)[0], "aaaaaa"),
+                            my_nsid="12345678@N00")
         self.assertTrue(res.ok, res.detail())
         # leaving Setup withdraws the token, and the echo disappears from b's file at its next beat
         echo_a.stop()

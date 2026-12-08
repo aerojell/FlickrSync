@@ -63,6 +63,7 @@ class SeenByAnotherComputer(TabData):
 
     def laptop(self, seen_t, tokens=()):
         self.svc.peer_info = [peer("bbbbbb", "Laptop", seen_t, seen_tokens=list(tokens))]
+        self.svc.peers_read_t = self.now  # just read
 
     def echo(self):
         test = setuptab.page(self.svc, self.now)["drive"]["test"]
@@ -76,8 +77,8 @@ class SeenByAnotherComputer(TabData):
         token = self.press()
         self.assertEqual(self.echo(), "waiting")
         self.assertIn("setup_token", self.svc.setup_echo.heartbeat_fields(self.now))
-        self.laptop(NOW + 60, [token])
         self.now = NOW + 90
+        self.laptop(NOW + 60, [token])
         self.assertEqual(self.echo(), "ok")
         self.assertIsNone(self.svc.setup_echo.token)  # withdrawn from the heartbeat
         self.now, self.svc.peer_info = NOW + 5000, []
@@ -96,6 +97,64 @@ class SeenByAnotherComputer(TabData):
         self.now = NOW + 700
         self.laptop(NOW - 100)
         self.assertEqual(self.echo(), "warn")
+
+    def test_old_readings_never_settle_it(self):
+        self.press()
+        self.now = NOW + 100
+        self.laptop(NOW + 90)
+        self.now = NOW + 5000  # slept, or the shared folder couldn't be read since
+        self.assertEqual(self.echo(), "waiting")
+        self.laptop(NOW + 4990)
+        self.assertEqual(self.echo(), "fail")
+
+    def test_after_a_failure_the_other_computer_going_quiet_changes_nothing(self):
+        token = self.press()
+        self.now = NOW + 700
+        self.laptop(NOW + 690)
+        self.assertEqual(self.echo(), "fail")
+        self.now = NOW + 2000
+        self.laptop(NOW + 690)  # switched off since
+        self.assertEqual(self.echo(), "fail")
+        self.svc.setup_echo.stop()  # and still after a restart
+        self.assertEqual(self.echo(), "fail")
+        self.assertIn("has not seen", str(self.svc.setup.drive_test))
+
+    def test_a_button_pressed_while_it_is_being_judged_wins(self):
+        self.press()
+        self.now = NOW + 700
+        self.laptop(NOW - 100)
+        real = drivecheck.echo_check
+
+        def meanwhile(*args, **kw):
+            setuptab.set_offline(self.svc, False, self.now)
+            return real(*args, **kw)
+
+        with mock.patch.object(drivecheck, "echo_check", meanwhile):
+            setuptab.page(self.svc, self.now)
+        self.assertIsNone(self.svc.setup.drive_test)
+
+    def test_changing_the_path_the_box_or_the_location_withdraws_the_token(self):
+        other = Path(self.svc.data).parent / "other-drive"
+        other.mkdir()
+        setupcheck.create_folders(other)
+        for change in (lambda: setuptab.set_offline(self.svc, False, NOW),
+                       lambda: setuptab.set_drive_location(self.svc, str(other), False, NOW),
+                       lambda: setuptab.set_path(self.svc, setupcheck.FIRST)):
+            self.svc.setup.path = setupcheck.ANOTHER
+            self.assertIsNotNone(self.press())
+            change()
+            self.assertIsNone(self.svc.setup_echo.token)
+
+    def test_the_heartbeat_says_setup_only_while_the_token_is_live(self):
+        def status(started, now):
+            self.svc.setup_echo.start(started)
+            self.now = now
+            self.svc.jobs.heartbeat(now)
+            mine = Path(self.svc.shared) / "computers" / (self.svc.me + ".json")
+            return json.loads(mine.read_text(encoding="utf-8"))["status"]
+
+        self.assertEqual(status(NOW, NOW + 100), "setup")
+        self.assertNotEqual(status(NOW, NOW + 4000), "setup")  # an hour has passed
 
     def test_a_restart_during_the_wait_asks_for_another_test(self):
         self.press()

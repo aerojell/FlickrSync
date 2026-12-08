@@ -34,18 +34,19 @@ def schema_ref(name: str) -> str:
 
 class SpecTextTest(unittest.TestCase):
     def test_spec_copy_matches_docs(self):
-        self.assertEqual(
-            (SPEC / "FOR-OTHER-APPS.md").read_bytes().replace(b"\r\n", b"\n"),
-            (REPO / "docs" / "FOR-OTHER-APPS.md").read_bytes().replace(b"\r\n", b"\n"),
-            "spec/v1/FOR-OTHER-APPS.md must be an exact copy of docs/FOR-OTHER-APPS.md",
-        )
+        for name in ("FOR-OTHER-APPS.md", "FOR-OTHER-APPS-LOCAL.md"):
+            self.assertEqual(
+                (SPEC / name).read_bytes().replace(b"\r\n", b"\n"),
+                (REPO / "docs" / name).read_bytes().replace(b"\r\n", b"\n"),
+                f"spec/v1/{name} must be an exact copy of docs/{name}",
+            )
 
     def test_sql_schemas_match_spec_text(self):
         def statements(text):
             text = re.sub(r"--[^\n]*", "", text)
             return {re.sub(r"\s+", " ", s).strip() for s in text.split(";") if "CREATE" in s or "user_version" in s}
 
-        spec_sql = "\n".join(re.findall(r"```sql\n(.*?)```", (SPEC / "FOR-OTHER-APPS.md").read_text("utf-8"), re.S))
+        spec_sql = "\n".join(re.findall(r"```sql\n(.*?)```", "".join((SPEC / n).read_text("utf-8") for n in ("FOR-OTHER-APPS.md", "FOR-OTHER-APPS-LOCAL.md")), re.S))
         in_spec = statements(spec_sql) | {"PRAGMA user_version = 1"}
         for f in ["snapshot.sql", "fingerprints.sql", "drive-index.sql"]:
             for stmt in statements((SCHEMAS / f).read_text("utf-8")):

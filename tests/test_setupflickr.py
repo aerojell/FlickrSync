@@ -162,6 +162,7 @@ class Connect(Setup):
 
 class Library(Setup):
     def test_waiting_reading_failed_and_done(self):
+        self.svc.engine.stop()  # its library read would fail on its own and say why
         self.assertEqual(self.page()["library"], {"state": "waiting"})
         self.assertEqual(self.post("library/retry")[0], 400)
         self.connect()

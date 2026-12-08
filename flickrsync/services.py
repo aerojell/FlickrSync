@@ -151,6 +151,8 @@ class RealServices(Services):
             head_size=self._head_size, peer_check=self._peer_check, decision_check=self._decision_check)
         self.memory = MemoryWatch(self.data / MEMORY_FILE, reader=memory_reader)
         self.setup_echo = shared_mod.SetupEcho(self.me)
+        self.setup_lock = threading.Lock()  # held only while a Drive test result is replaced
+        self.peers_read_t = 0  # when peer_info was last read from the shared folder
         self.estimate: Optional[stats.Estimate] = None  # the last time-to-finish estimate (the estimate job sets it)
         self.findings: Optional[shared_mod.Findings] = None  # what the last heartbeat read found
         self.engine = engine_mod.Engine(clock=clock, on_event=engine_mod.event_sink(self.db), memory=self.memory,

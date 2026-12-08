@@ -5,7 +5,7 @@ A package is a compressed bundle of **exactly what a new computer would otherwis
 the shared folder**, frozen at one moment: a fresh library snapshot, every computer's upload
 history (ledger), Review decisions and shared settings, laid out like ``shared/``. So **one
 importer** (:class:`Importer`) serves both sources: it reads a folder shaped like ``shared/``,
-which is either the real shared folder ("build it from the shared folder instead") or a package
+which is either the real shared folder or a package
 unpacked into the local work folder. Even the read positions it keeps stay valid for the real
 files, so the normal polling later carries on where the import stopped.
 

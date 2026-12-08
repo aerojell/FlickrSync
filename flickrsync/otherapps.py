@@ -18,6 +18,7 @@ written only when something changed; and the local exchange looks up drives only
 """
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, Iterable, Iterator, List, Optional, Set, Tuple
@@ -34,6 +35,7 @@ POLL_INTERVAL = 15 * 60  #: other apps' files are read at start-up and this ofte
 POSITIONS_KEY = "otherapps_positions"
 INFO_KEY = "otherapps_info"
 SPEC_NAME = "FOR-OTHER-APPS.md"
+SPEC_LOCAL = "FOR-OTHER-APPS-LOCAL.md"  #: sections 11 to 13, joined back in the shared copy
 CHUNK = 500  #: lines applied in one transaction
 DIR_LIST_MIN = 20  #: moves into one folder before it is listed instead of each file being checked
 
@@ -559,9 +561,16 @@ class LocalApps:
 # --------------------------------------------------------------------------- what FlickrSync publishes
 
 
+def spec_text(spec_source: Path) -> bytes:
+    """The whole spec: the repository keeps sections 11 to 13 in a second file, other apps get one document."""
+    main = Path(spec_source)
+    local = main.with_name(SPEC_LOCAL).read_bytes()
+    return re.sub(rb"(?m)^\*\*Sections 11 to 13\*\*[^\r\n]*\r?\n", lambda _m: local, main.read_bytes(), count=1)
+
+
 def publish_spec(shared: Path, spec_source: Path) -> bool:
     """Copy the exchange spec to ``shared/FOR-OTHER-APPS.md`` for other apps to read. True if it wrote."""
-    data = Path(spec_source).read_bytes()
+    data = spec_text(spec_source)
     dest = Path(shared) / SPEC_NAME
     try:
         if dest.read_bytes() == data:

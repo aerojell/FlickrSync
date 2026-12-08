@@ -245,7 +245,11 @@ class PresenceTest(unittest.TestCase):
         shared = self.dir / "shared"
         src = support.REPO / "spec" / "v1" / "FOR-OTHER-APPS.md"
         self.assertTrue(O.publish_spec(shared, src))
-        self.assertEqual((shared / "FOR-OTHER-APPS.md").read_bytes(), src.read_bytes())
+        copied = (shared / "FOR-OTHER-APPS.md").read_text(encoding="utf-8")
+        for heading in ("## 10.", "## 11.", "## 12.", "## 13.", "## Change list"):  # one document, in order
+            self.assertIn(heading, copied)
+        self.assertLess(copied.index("## 12."), copied.index("## Change list"))
+        self.assertNotIn("FOR-OTHER-APPS-LOCAL", copied)
         self.assertFalse(O.publish_spec(shared, src))
 
     def test_own_folder_has_app_json_and_status_json_only(self):

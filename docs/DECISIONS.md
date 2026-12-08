@@ -447,3 +447,21 @@ In `docs/archive/DECISIONS-100-111.md`.
 - **Kept:** creating a package on Settings and `run.py --import`. Whether to remove them is a separate question.
 - **Built:** `catalog.db` remembers where its list first came from, so step 7 can say it; the unused settings preview and part choices are out of `transfer.py`.
 - **Rejected:** holding the automatic read until the user chooses; offering a package while the read runs.
+
+**168. Faster code reviews** (8 Dec 2026; the user: "please do all four").
+- **Why:** the reviewer can't run git, so it read every changed file whole to find the change.
+- **A review pack** (`tools/review_pack.py`): the diff, each changed Python function in full, the changed plan text and decisions, and where changed names are used elsewhere. For 9d-4a and b it is about 100 KB, against about 300 KB of changed files.
+- **Skipped:** what tests already enforce (the Flickr method names, the design rules, the document checks, the size budgets).
+- **Depth follows risk:** full for uploading, matching, claims, sharing, storage and the server; light for screens, wording and tools.
+- **Two reviewers at once** from 500 changed lines of code and tests, split by what they check. It finishes sooner and costs more.
+
+**169. "Seen by another computer" only settles on fresh readings, and a failure stays** (8 Dec 2026; code review of 9d-4, the user said "fix").
+- **Judged as of the last heartbeat read,** so a sleep or a stopped Drive can't turn the wait into a warning.
+- **After a failure,** only the answer or a new **Test access** changes it. Before, shutting the other computer turned it into a warning and uploads were no longer held, with sync never proven.
+- **A button pressed while the result is being worked out wins** (a short lock around replacing the result).
+
+**170. The four nearly full documents are split** (8 Dec 2026; the user asked, all being at 90% of their limit or more). Text is moved, not rewritten.
+- **Plan:** regular sharing, the new-computer package and the shared snapshot are in `plan/04b-sharing-between-computers.md`.
+- **Mockup notes:** states not drawn are in `mockup/STATES.md`.
+- **`CLAUDE.md`:** install, versions, technical constraints and testing are in `docs/ENGINEERING.md`, imported with `@`, so they still load in every session. The safety rules stay where they were.
+- **Spec for other apps:** sections 11 to 13 are in `FOR-OTHER-APPS-LOCAL.md` (also under `spec/v1/`). The code that copies it to the shared folder joins the two back into the same document, so the spec version stays (nothing calls that code yet; see `KNOWN-ISSUES.md`).

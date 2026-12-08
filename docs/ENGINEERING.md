@@ -1,0 +1,27 @@
+# FlickrSync: engineering rules
+
+Imported by `CLAUDE.md`, and just as binding.
+
+## Install, update, versions
+
+- Users install with `git clone` (or a zip) and update with `git pull` + restart (PLAN.md -> *Installing and updating*). Never assume an installer.
+- **Code and data stay apart.** Nothing the app writes goes into the code folder.
+- **Database migrations only move forward.** A backup is made before each one, and an older version must refuse a newer database and offer that backup.
+- **Versions:** bump the single repository version for every release. Format changes follow the spec's *Versions* rules. A computer that sees a newer *major* format pauses uploads.
+
+## Technical constraints
+
+- **Python 3.10+, standard library only.** The one optional dependency is `pillow` + `pillow-heif` (HEIC to JPEG), installed only into FlickrSync's own venv in its data folder, imported only when first needed. The start-up files check for Python 3.10+ first.
+- **Cross-platform:** Windows first, plus macOS and Linux. Use `pathlib` and `os.path`; never hard-code path separators. Writes are atomic (temporary name, then rename).
+- **Fonts are bundled** (Inter, Space Grotesk, JetBrains Mono, in `flickrsync/fonts/`) and served by the app. Never default to system fonts, link a font host, or remove a bundled file; a new font file gets its licence text beside it (`docs/DESIGN.md` Type).
+- **Dashboard security:** bind to 127.0.0.1 only, check the Host header, require a custom header on every POST.
+- **Footprint, memory and efficiency:** follow PLAN.md -> *Database design and footprint*, *Storage*, *Memory*, *Resource use* and *Efficiency*. Any new table, column, file, queue or cache needs a size, a limit and a clean-up rule there before it is built. The size-budget, footprint and soak tests must keep passing.
+- **Code layout:** PLAN.md -> *Files*.
+
+## Testing
+
+- Run the quick tests with `python tools/run_tests.py` (they include the document check; `python -m unittest discover -s tests` runs the same tests one at a time). A name runs just those files: `python tools/run_tests.py uploader`. Add new tests alongside the code you change.
+- Run the slow soak and footprint tests too, with `python tools/run_tests.py --slow`, before a release and after changes to the engine, storage or sharing.
+- **Tests never call the real Flickr API.** Use the fake Flickr client. Multi-computer behaviour is tested with simulated computers sharing a temp folder.
+- The safety allowlist test and the database size-budget tests must always pass.
+- **To look at the dashboard with data in every state,** run `python docs/mockup/drafts/run_busy_demo.py` (fake data, never the real folder). Check a UI change there, in light and dark, before saying it is done.

@@ -76,7 +76,7 @@ flickrsync/
                   newest, delete own once superseded
   drives.py       known drives (shared/drives), drive file lists (drive-index), prefilling a never-scanned folder from one
   transfer.py     one-time new-computer package (a tar inside gzip with a manifest, laid out like shared/): create,
-                  the one importer shared with "build from the shared folder", Bring-over, delete after import,
+                  the one importer for a folder shaped like shared/, delete after import,
                   7-day expiry
   backup.py       scheduled backups, verification, retention, test restore, the before-migration hook
   drivebackup.py  the weekly Google Drive copy (no catalog, no login), its retention, listing the computers' copies,
@@ -118,6 +118,7 @@ flickrsync/
                   `font-src 'self'`, so the dashboard looks the same on every computer, online or off, and never asks a font host for anything (decision #123)
   autostart.py    start at login: Windows Startup folder, macOS LaunchAgent, Linux XDG autostart or systemd user service
 tools/run_tests.py  the same tests, one process per test file, several at once (`--slow`; decision #164)
+tools/review_pack.py  one change in one file for the code reviewer, with its depth and how many reviewers (decision #168)
 tests/            quick tests run by default (`python -m unittest discover -s tests`; `test_design.py` checks the dashboard against `docs/DESIGN.md`); the slow soak and
                   footprint tests run with `FLICKRSYNC_SLOW_TESTS=1`, before each release and in Claude Code
                   after changes to the engine, storage or sharing.
