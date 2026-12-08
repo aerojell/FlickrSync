@@ -11,7 +11,7 @@
 - **The claim rules are rebuilt and a stopped Google Drive sync pauses uploads** (decisions #160, #161; `state.db` format 7; code reviewed).
 - **A file that can't be read no longer stalls its folder** (decisions #162, #163; code reviewed).
 - **The tests are much faster,** here and on GitHub (decisions #164, #165). A GitHub run took under 5 minutes when macOS had a machine free.
-- **9d-4a, "seen by another computer",** is built (decision #166). Not yet tried on your two computers.
+- **9d-4a, "seen by another computer",** is built and committed (decision #166). Not code reviewed, not looked at in a browser, and not yet tried on your two computers.
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## In progress

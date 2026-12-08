@@ -8,7 +8,7 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** splitting a module with a script that moves whole blocks, then lists every old line missing from the new files. It shows at a glance that nothing was lost. It worked for `dashboard.html` too.
 - **Watch for:** when moving code, a `mock.patch` on a re-exported name no longer reaches the callers in the new module, and the test can still pass. Patch the module that looks the name up.
 - **Worked well:** driving headless Edge over its DevTools port (standard library only) to open every tab on the old and new code, with probes in the page. It found two handlers that had silently never worked, which the tests could not see.
-- **Watch for:** an agreed plan can be impossible as written (#147's separate files with an unchanged policy). Check it against the code before building.
+- **Watch for:** an agreed plan can be impossible or pointless as written (#147's separate files; #166's Bring over list, whose boxes the running app would have ignored). Check it against what the code already does before proposing or building it.
 - **Worked well:** two read-only reviewers in parallel, one for behaviour and one for moved code, each given the diffs as files. They found a race (a library read outliving Forget library list) that passing tests had missed; a ten-line script confirmed it before anything was changed.
 - **Slowed us down:** a fix was recommended before checking the plan, which already had *Forget computer*. Search `docs/plan/` for the feature before proposing one.
 - **Watch for:** a test that sets what the engine reads (another computer's details) in memory is overwritten by the running engine. Write a real heartbeat file in the temp shared folder.
