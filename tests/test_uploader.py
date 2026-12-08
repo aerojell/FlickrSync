@@ -5,6 +5,8 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import support  # noqa: F401
 from cedarwoodcommon import files
@@ -14,6 +16,7 @@ from flickrsync import heic, strip
 from flickrsync import db as D
 from flickrsync import parallel, shared, stats
 from flickrsync import uploader as U
+from flickrsync.services import RealServices
 from test_heic import HAVE as HAVE_HEIC, make_heic
 from test_matcher import NOW, OLD, Base as MatcherBase, photo
 from test_strip import REGIONS, KEEP, xmp
@@ -222,6 +225,132 @@ class BeforeClaiming(UploaderBase):
         r = self.up.claim_next(NOW)
         self.assertEqual((r.claimed, bool(r.error)), (0, True))
         self.assertEqual(self.status("a.jpg"), ST.QUEUED)
+
+
+class Unreadable(UploaderBase):
+    """A file that can't be read before it is claimed holds up only itself (decision #162)."""
+
+    def break_reading(self, *names):
+        real = U.sha1_of
+
+        def sha1_of(path, stop=None):
+            if os.path.basename(path) in names:
+                raise PermissionError(13, "Permission denied")
+            return real(path, stop)
+        return mock.patch.object(U, "sha1_of", sha1_of)
+
+    def fail_until_given_up(self, start=NOW):
+        """Look often enough for every wait to pass; returns when the last look was."""
+        t = start
+        for _ in range(U.UNREAD_TRIES):
+            self.up.claim_next(t)
+            t += U.RETRY_LAST_S
+        return t - U.RETRY_LAST_S
+
+    def test_the_files_after_it_are_still_claimed(self):
+        self.add("bad.jpg")
+        self.add("good.jpg")
+        with self.break_reading("bad.jpg"):
+            r = self.up.claim_next(NOW)
+        self.assertEqual((r.deferred, r.claimed), (1, 1))
+        self.assertEqual((self.status("bad.jpg"), self.status("good.jpg")), (ST.QUEUED, ST.CLAIMED))
+
+    def test_it_waits_longer_each_time_and_gives_up_on_the_sixth(self):
+        self.add("bad.jpg")
+        t = NOW
+        with self.break_reading("bad.jpg"):
+            self.assertEqual(self.up.claim_next(t).deferred, 1)
+            for wait in (60, 120, 240, 480, 960):
+                self.assertEqual(self.status("bad.jpg"), ST.QUEUED)
+                self.assertEqual(self.up.claim_next(t + wait - 1).deferred, 0)
+                t += wait
+                self.assertEqual(self.up.claim_next(t).deferred, 1)
+        self.assertEqual(self.status("bad.jpg"), ST.PROBLEM)
+
+    def test_a_problem_after_six_tries_with_no_history_line_and_retry_works(self):
+        self.add("bad.jpg")
+        with self.break_reading("bad.jpg"):
+            self.fail_until_given_up()
+        self.assertEqual(self.status("bad.jpg"), ST.PROBLEM)
+        detail = self.con.execute("SELECT detail FROM events").fetchone()[0]
+        self.assertEqual(detail, "bad.jpg: This file can't be read: Permission denied")
+        self.assertEqual(self.ledger_lines(), [])
+        app = SimpleNamespace(db=self.db, clock=lambda: NOW, engine=SimpleNamespace(wake=lambda name: None))
+        self.assertEqual(RealServices.retry_problems(app), 1)  # the dashboard's Retry
+        self.m.check_pending(NOW)
+        self.assertEqual(self.up.claim_next(NOW).claimed, 1)
+
+    def test_a_file_with_a_fingerprint_gets_its_history_line(self):
+        p = self.add("bad.jpg")
+        self.con.execute("UPDATE files SET sha1 = ?", (hashlib.sha1(p.read_bytes()).digest(),))
+        real = os.stat
+
+        def stat(path, *args, **kwargs):
+            if str(path) == str(p):
+                raise PermissionError(13, "Permission denied")
+            return real(path, *args, **kwargs)
+        with mock.patch.object(U.os, "stat", stat):
+            self.fail_until_given_up()
+        self.assertEqual([x["e"] for x in self.ledger_lines()], ["fail"])
+
+    def test_a_changed_file_starts_with_a_clean_count(self):
+        p = self.add("a.jpg")
+        with self.break_reading("a.jpg"):
+            self.up.claim_next(NOW)
+        p.write_bytes(p.read_bytes() + b"more")
+        os.utime(p, (OLD, OLD))
+        self.assertEqual(self.up.claim_next(NOW + U.RETRY_FIRST_S).changed, 1)
+        self.assertEqual(self.up._unread, {})
+
+    def test_a_full_list_drops_the_file_with_the_fewest_tries(self):
+        self.add("a.jpg")
+        self.up._unread = {901: (NOW, 5), 902: (NOW, 1)}
+        with mock.patch.object(U, "RETRY_MAX", 2), self.break_reading("a.jpg"):
+            self.up.claim_next(NOW)
+        self.assertEqual(sorted(self.up._unread), sorted([901, self.row("a.jpg")[10]]))
+
+    def test_a_read_that_works_forgets_the_failures(self):
+        self.add("a.jpg")
+        with self.break_reading("a.jpg"):
+            self.up.claim_next(NOW)
+        self.assertEqual(self.up.claim_next(NOW + U.RETRY_FIRST_S).claimed, 1)
+        self.assertEqual(self.up._unread, {})
+
+    def test_a_folder_that_keeps_failing_is_left_for_this_look(self):
+        names = [f"bad{i}.jpg" for i in range(U.UNREAD_PER_FOLDER + 2)]
+        for n in names:
+            self.add(n)
+        self.add("good.jpg")
+        with self.break_reading(*names):
+            first = self.up.claim_next(NOW)
+            second = self.up.claim_next(NOW + 1)
+        self.assertEqual((first.deferred, first.claimed), (U.UNREAD_PER_FOLDER, 0))
+        self.assertEqual((second.deferred, second.claimed), (2, 1))
+
+    def test_a_drive_that_goes_while_reading_counts_against_no_file(self):
+        self.add("a.jpg")
+
+        def unplug(path, stop=None):
+            os.rename(self.root, self.tmp / "away")
+            raise OSError(5, "I/O error")
+        with mock.patch.object(U, "sha1_of", unplug):
+            r = self.up.claim_next(NOW)
+        self.assertEqual((r.deferred, self.status("a.jpg"), self.up._unread), (1, ST.QUEUED, {}))
+
+    def test_a_file_whose_size_and_time_cant_be_read_is_treated_the_same(self):
+        bad = str(self.add("bad.jpg"))
+        self.add("good.jpg")
+        real = os.stat
+
+        def stat(path, *args, **kwargs):
+            if str(path) == bad:
+                raise PermissionError(13, "Permission denied")
+            return real(path, *args, **kwargs)
+        with mock.patch.object(U.os, "stat", stat):
+            r = self.up.claim_next(NOW)
+            self.assertEqual((r.deferred, r.claimed), (1, 1))
+            self.fail_until_given_up(NOW + U.RETRY_FIRST_S)
+        self.assertEqual(self.status("bad.jpg"), ST.PROBLEM)
 
 
 class Settling(UploaderBase):

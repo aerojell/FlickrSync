@@ -494,3 +494,9 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - **Rejected:** waiting for our own write to come back (the local folder always has it; the plan said this); computers confirming each other's heartbeats (a full stop looks like the other being off); reading Drive's logs or databases (undocumented, and they hold file names).
 - **Wording** (8 Dec, approved): the banner says the other computer "has uploaded" (the upload may be hours old) and how to end the pause if it is gone for good; the status pill is short.
 - **Limits:** noticed only after the other computer finishes an upload; a computer that dies before its history syncs can hold the other for 24 hours, unless it is forgotten.
+
+**162. A file that can't be read holds up only itself** (8 Dec 2026; the user said "go"). The rule is in `docs/plan/13-uploading.md`, *A file that can't be read before its claim*.
+- **Why:** any read error while fingerprinting left out the whole folder, so one bad file stopped every file after it, on every run, with nothing shown.
+- **Also covers** a failed size and time check, which stalled a folder the same way.
+- **Trade-off:** a file locked by another program, or an online-only file while offline, reaches Problems after about 30 minutes and needs **Retry**.
+- **Rejected:** a Problem on the first failure (a passing lock would fill the card); keeping the count in the database (a new column for a rare case).

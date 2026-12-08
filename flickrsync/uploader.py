@@ -18,7 +18,8 @@ claimed (and not again before the upload; its size and modified time must still 
 
 Nothing here changes a local file or calls Flickr except the upload itself (safety rules 1, 4).
 Everything held in memory has a fixed size: at most ``READY_MAX`` files ready, ``RETRY_MAX`` retry
-timers and ``LEDGER_BACKLOG`` ledger lines waiting for the shared folder.
+timers (and as many for files that can't be read) and ``LEDGER_BACKLOG`` ledger lines waiting for the
+shared folder.
 
 Standard library only; Python 3.10+.
 """
@@ -53,6 +54,8 @@ RETRY_FIRST_S = 60
 RETRY_LAST_S = 3600
 DEFERRED_S = 300  #: a file on a drive that doesn't answer is looked at again after this long
 LEDGER_BACKLOG = 500
+UNREAD_TRIES = 6  #: a file that can't be read before it is claimed is a Problem after this many tries (decision #162)
+UNREAD_PER_FOLDER = 5  #: after this many such failures in one look, the folder is left until the next
 LEDGER_BATCH_S = 10  #: "upload finished" and "failed" lines are written at most this often (decision #77)
 RECOVER_WAIT_S = 30 * 60  #: an interrupted upload not yet in the library list may still be on its way to appearing
 RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this long goes to Problems
@@ -216,6 +219,7 @@ class Uploader:
         self._timing: Dict[int, Tuple[int, int]] = {}  # file id -> (hash ms, check ms), for files claimed ahead
         self._ready: List[int] = []
         self._retry: Dict[int, Tuple[int, int]] = {}  # file id -> (not before, tries)
+        self._unread: Dict[int, Tuple[int, int]] = {}  # the same, for files that couldn't be read before a claim
         self._backlog: List[exchange.LedgerLine] = []  # lines waiting to be written (batched, or the folder was busy)
         self._ledger_t = clock()  # when the ledger was last written
         self._ledger_down = False  # the last write failed (so one line is logged per outage)
@@ -271,9 +275,9 @@ class Uploader:
             if status != STATUS.REVIEW:
                 con.execute("DELETE FROM review WHERE file_id = ?", (file_id,))
 
-    def _check_unchanged(self, row: _Row, now: int) -> Optional[str]:
+    def _check_unchanged(self, row: _Row, now: int, errors: Optional[List[OSError]] = None) -> Optional[str]:
         """``None`` if the file is as recorded; otherwise what happened to it (and the row is dealt with):
-        ``vanished``, ``changed`` or ``deferred``."""
+        ``vanished``, ``changed`` or ``deferred``. An error other than "not found" is added to ``errors``."""
         try:
             st = os.stat(row.path)
         except FileNotFoundError:
@@ -282,7 +286,9 @@ class Uploader:
                     scanner.retire(con, "f.id = ?", (row.id,), now)
                 return "vanished"
             return "deferred"
-        except OSError:
+        except OSError as exc:
+            if errors is not None:
+                errors.append(exc)
             return "deferred"
         if st.st_size != row.size or int(st.st_mtime) != row.mtime:
             with self.db.transaction() as con:
@@ -573,21 +579,39 @@ class Uploader:
         except OSError as exc:
             result.error = _short(exc)
             return result
-        with self._lock:  # files we are giving other computers a chance at (at most RETRY_MAX)
-            waiting = [i for i, (not_before, n) in self._retry.items() if not_before > now and n >= GIVE_WAY_TRIES]
-        left_out = f" AND f.id NOT IN ({','.join('?' * len(waiting))})" if waiting else ""
+        with self._lock:  # files we are giving other computers a chance at, and ones we couldn't read
+            waiting = {i for i, (not_before, n) in self._retry.items() if not_before > now and n >= GIVE_WAY_TRIES}
+            waiting.update(i for i, (not_before, _n) in self._unread.items() if not_before > now)
+        failures: Dict[int, int] = {}  # folder id -> files in it that couldn't be read in this look
+
+        def cant_read(row: _Row, exc: Optional[OSError]) -> None:
+            """Skip only this file, unless its drive is gone or the folder keeps failing."""
+            if exc is None or not os.path.isdir(row.root):
+                unavailable.add(row.folder_id)
+                return
+            waiting.add(row.id)
+            failures[row.folder_id] = failures.get(row.folder_id, 0) + 1
+            if failures[row.folder_id] >= UNREAD_PER_FOLDER:
+                unavailable.add(row.folder_id)
+            self._unread_again(row, now, exc)
+
         while room > 0 and not (stop is not None and stop()):
-            # every file dealt with leaves "waiting to upload", except those on a drive that didn't
-            # answer, and that drive is left out of the next look
+            # every file dealt with leaves "waiting to upload", except those that couldn't be read,
+            # and they (or their whole drive) are left out of the next look
+            left_out = f" AND f.id NOT IN ({','.join('?' * len(waiting))})" if waiting else ""
             rows = self._rows(f"f.status = {STATUS.QUEUED}{left_out}", tuple(waiting), 1, unavailable)
             if not rows:
                 break
             row = rows[0]
-            problem = self._check_unchanged(row, now)
+            errors: List[OSError] = []
+            problem = self._check_unchanged(row, now, errors)
             if problem is not None:
                 setattr(result, problem, getattr(result, problem) + 1)
                 if problem == "deferred":
-                    unavailable.add(row.folder_id)
+                    cant_read(row, errors[0] if errors else None)
+                else:  # changed or gone: whatever is there next starts with a clean count
+                    with self._lock:
+                        self._unread.pop(row.id, None)
                 continue
             sha1 = row.sha1
             hash_ms = None
@@ -598,14 +622,16 @@ class Uploader:
                     if sha1 is None:
                         sha1 = sha1_of(row.path, stop)
                     hash_ms = int((self._clock() - t0) * 1000)
-                except OSError:
+                except OSError as exc:
                     result.deferred += 1
-                    unavailable.add(row.folder_id)
+                    cant_read(row, exc)
                     continue
                 if sha1 is None:
                     break  # asked to stop part-way through a big file
                 with self.db.transaction() as con:
                     con.execute("UPDATE files SET sha1 = ? WHERE id = ?", (sha1, row.id))
+            with self._lock:
+                self._unread.pop(row.id, None)
             twin = self.db.con.execute(
                 "SELECT id FROM files WHERE sha1 = ? AND id != ? AND status IN (?,?,?) ORDER BY id LIMIT 1",
                 (sha1, row.id, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED)).fetchone()
@@ -653,6 +679,19 @@ class Uploader:
                 return result
             result.claimed = len(keys)
         return result
+
+    def _unread_again(self, row: _Row, now: int, exc: OSError) -> None:
+        """Count a failed read: wait longer each time, then tell the user (**Retry** brings it back)."""
+        with self._lock:
+            tries = self._unread.get(row.id, (0, 0))[1] + 1
+            if tries < UNREAD_TRIES:
+                if row.id not in self._unread and len(self._unread) >= RETRY_MAX:
+                    # the one with the fewest tries goes, so those nearly at a Problem still get there
+                    self._unread.pop(min(self._unread, key=lambda i: self._unread[i][1]))
+                self._unread[row.id] = (now + min(RETRY_LAST_S, RETRY_FIRST_S * 2 ** (tries - 1)), tries)
+                return
+        self._problem(row, now, f"This file can't be read: {exc.strerror or exc}")
+        stats.record(self.db, now, row.kind, row.size, stats.ERROR, cap_kbs=int(self._cap_kbs()))
 
     # ------------------------------------------------------------- 2. wait for the claim, resolve it
 
@@ -977,9 +1016,13 @@ class Uploader:
     def _problem(self, row: _Row, now: int, message: str, *, reason: Optional[int] = None) -> UploadResult:
         self._set(row.id, now, STATUS.PROBLEM, reason=reason)
         self._event(now, LEVEL.ERROR, row.id, f"{row.rel_path}: {message}")
-        if reason != REASON.INTERRUPTED:  # it may be on Flickr: no "failed", so other computers stay held off it
+        # An interrupted one may be on Flickr: no "failed", so other computers stay held off it. A history line
+        # is keyed by the fingerprint, so a file without one gets none.
+        if reason != REASON.INTERRUPTED and row.sha1:
             self._ledger_fail(row, now, message)
-        self._retry.pop(row.id, None)
+        with self._lock:
+            self._retry.pop(row.id, None)
+            self._unread.pop(row.id, None)
         return UploadResult("problem", size=row.size, message=_short(message))
 
     # ------------------------------------------------------------- after a crash

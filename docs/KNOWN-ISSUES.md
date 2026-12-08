@@ -3,6 +3,10 @@
 Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed or a new one is found.
 
 ## Known gaps in finished work
+- **200 or more unreadable files at the front of the first check stall it** (read in the code, 8 Dec). They are skipped one at a time but count towards the 200 files of one pass, so a pass made only of them reaches nothing else.
+- **Retry on a file that still can't be opened hides it** (read in the code, 8 Dec). The first check leaves it waiting to be checked, so it doesn't come back to Problems. Nothing else is held up.
+- **A file whose size and time can't be read after its claim** is tried every 5 minutes for ever, and keeps its claim, so no other computer takes it (read in the code, 8 Dec).
+- **On Linux and macOS a stale mount** can leave the folder there while reads fail, so its files can become Problems (**Retry all** brings them back).
 - **An interrupted upload waits for 30 minutes of continuous running.** The time is kept in memory, so a computer that never runs that long leaves the file *Uploading*. Nothing is uploaded twice.
 - **IPTC keywords (decision #89):** keywords that are a `People|` branch or match a person's name in the XMP are blanked. Still not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
 - **Flickr code 9, *duplicate detected* (decision #88, #95):** it is a Problem for now. It carries the existing item's ID, so it may be better treated as "already on Flickr"; that needs one read-only check on the real service, which is part of the real-service check pass before step 9.
@@ -13,7 +17,6 @@ Rebuilt in decisions #160 and #161. What is left:
 - **A stopped Google Drive sync is noticed only after the other computer finishes an upload,** so a few files can be sent by both before the pause. *Safety net* lists them.
 - **A computer that dies before its history syncs** can pause the other for 24 hours, unless it is forgotten in Settings.
 - **Not yet seen with real Google Drive and two real computers.**
-- **A file that can't be read while being fingerprinted** (before it is claimed; read in the code, 8 Dec) is not a Problem: it stays *Waiting*, and every file after it in upload order in that folder is passed over, on every run. **Proposed fix** (waiting for "go"): skip only that file while its drive is there, retry with growing waits, make it a Problem after 6 tries (no shared history line without a fingerprint), and leave a folder for the run after 5 failures in it.
 
 ## Environment and test gaps
 - **`test_waiting_reading_failed_and_done` (`test_setupflickr.py`) failed once** (7 Dec: "failed" instead of "reading") and passed on the next four runs. Probably the running engine's library job getting in the way.
