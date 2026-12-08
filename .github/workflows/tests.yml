@@ -39,6 +39,9 @@ jobs:
         id: tests
         continue-on-error: true
         run: python tools/run_tests.py > test-output.txt 2>&1
+      - name: Time per test file
+        if: always()
+        run: grep -E '^(ok  |FAIL) ' test-output.txt | sort -t, -k2 -rn || true
       - name: List failures
         if: always()
         run: python tools/ci_annotate.py test-output.txt
