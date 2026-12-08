@@ -28,7 +28,7 @@ from flickrsync import db as db_mod
 from flickrsync import drives as drives_mod
 from flickrsync import shared as shared_mod
 from flickrsync import snapshots as snapshots_mod
-from flickrsync.db import MODE, STATUS, WORKING_MAX
+from flickrsync.db import MODE, REASON, STATUS, WORKING_MAX
 from flickrsync.engine import AGAIN, Job, hash_review
 
 _LOG = log.get("jobs")
@@ -134,7 +134,7 @@ class Jobs:
 
         e("uploader", Job("check", self.check, CHECK_EVERY, ready=lib_ready, heavy=True))
         e("uploader", Job("review-hash", self.review_hash, REVIEW_HASH_EVERY, ready=lib_ready, heavy=True))
-        e("uploader", Job("claim", self.claim, CLAIM_EVERY, pausable=True,
+        e("uploader", Job("claim", self.claim, CLAIM_EVERY,  # while paused it still releases claims (#160)
                           ready=lambda: svc.uploader is not None and self.catalog.ready))
         e("uploader", Job("recover", self.recover, RECOVER_EVERY,
                           ready=lambda: svc.uploader is not None and svc.client is not None and self.catalog.ready))
@@ -258,11 +258,13 @@ class Jobs:
 
     def mark_completed(self, now: int) -> None:
         """An upload-once folder that has been scanned and has nothing left to do or to review is *Completed*; the
-        date is kept (the Folders tab shows it, and the known-drives list shares it)."""
+        date is kept (the Folders tab shows it, and the known-drives list shares it). A file left to another computer
+        is not done yet: it may come back (decision #160)."""
         self.db.con.execute(
             "UPDATE folders SET completed_t = ? WHERE mode = ? AND completed_t IS NULL AND scan_t IS NOT NULL "
             "AND NOT EXISTS (SELECT 1 FROM files f JOIN dirs d ON d.id = f.dir_id WHERE d.folder_id = folders.id "
-            "AND (f.status <= ? OR f.status = ?))", (now, MODE.ONCE, WORKING_MAX, STATUS.REVIEW))
+            "AND (f.status <= ? OR f.status = ? OR (f.status = ? AND f.reason = ?)))",
+            (now, MODE.ONCE, WORKING_MAX, STATUS.REVIEW, STATUS.SKIPPED, REASON.CLAIMED_BY_OTHER))
 
     def scan_full(self, now: int):
         """Full rescans of watched folders every 6 hours, and of a folder whose drive has just come back."""
@@ -517,15 +519,14 @@ class Jobs:
 
     def ledgers(self, now: int):
         svc = self.svc
-        decisions, peer_ledger, claims, uploader = svc.decisions, svc.peer_ledger, svc.claims, svc.uploader
+        decisions, peer_ledger, claims = svc.decisions, svc.peer_ledger, svc.claims
         if decisions is None or peer_ledger is None or claims is None:  # rewired away while this was due
             return
         if decisions.poll(now):
             self._decisions_changed = True
         peer_ledger.poll(now)
         claims.fold_in()
-        oldest = uploader.oldest_claim_t() if uploader is not None else None
-        claims.prune(now, oldest)
+        claims.prune(now)
         if now - self._last_clean >= CLAIM_CLEAN_EVERY:
             self._last_clean = now
             claims.clean(now)
@@ -590,6 +591,12 @@ class Jobs:
 
     def claim(self, now: int):
         up = self.svc.uploader
+        if self._pauses.get("clone") or self.svc.guard.reason():
+            return  # a copy with our ID, or a newer format in the folder: write nothing at all
+        if self.engine.pause_reason() or up.block:
+            up.keep_claims(now)
+            return
+        up.review_deferred(now)
         claimed = up.claim_next(now, stop=self.stopping)
         settled = up.settle(now)
         if settled.won:

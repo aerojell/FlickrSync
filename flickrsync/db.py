@@ -34,7 +34,7 @@ STATE_FILE = "state.db"
 CATALOG_FILE = "catalog.db"
 CATALOG = "cat"  #: schema name of the attached catalog
 APPLICATION_ID = 0x464C5359  #: "FLSY"
-STATE_VERSION = 6  #: 6: folders.tags, tags_t, tags_news (decision #112)
+STATE_VERSION = 7  #: 7: own_claims, and peer_claims holds one row per file and computer (decision #160)
 CATALOG_VERSION = 2  #: 2: photos.secret (decision #108)
 JOURNAL_LIMIT = 64 << 20
 
@@ -163,11 +163,18 @@ CREATE TABLE decisions (
 """
 #: Sizes of Flickr originals found with HEAD requests, by Flickr ID. Added in format 5 (decision #77).
 PEER_CLAIMS_SCHEMA = """
-CREATE TABLE peer_claims (       -- other computers' claim lines, folded in from their claim files
+CREATE TABLE peer_claims (       -- other computers' newest claim or release of a file, from their claim files
   key      BLOB NOT NULL,        -- the file's SHA-1 (20 bytes), or a token such as catalog-reread as text
   computer TEXT NOT NULL,
-  t        INTEGER NOT NULL,     -- when that computer wrote the claim
-  PRIMARY KEY (key, computer, t)
+  since    INTEGER NOT NULL,     -- when it first claimed it: the earliest wins
+  t        INTEGER NOT NULL,     -- when it last renewed or released it
+  released INTEGER NOT NULL,     -- 1: it won't send the file
+  PRIMARY KEY (key, computer)
+) WITHOUT ROWID;
+CREATE TABLE own_claims (        -- this computer's claims that are still open
+  sha1  BLOB PRIMARY KEY,
+  since INTEGER NOT NULL,
+  t     INTEGER NOT NULL         -- when the claim was last written
 ) WITHOUT ROWID;
 """
 HEAD_SIZES_MAX = 20_000  #: rows kept; the oldest go first
@@ -329,9 +336,9 @@ def _state_4(con: sqlite3.Connection, schema: str) -> None:
 
 def _state_5(con: sqlite3.Connection, schema: str) -> None:
     """Format 5: remembered HEAD sizes and other computers' claims (decision #77)."""
-    for statement in (HEAD_SIZES_SCHEMA + PEER_CLAIMS_SCHEMA).split(";"):
+    for statement in HEAD_SIZES_SCHEMA.split(";"):
         if statement.strip():
-            con.execute(statement)
+            con.execute(statement)  # peer_claims is made by format 7, which every older database goes on to
 
 
 def _catalog_2(con: sqlite3.Connection, schema: str) -> None:
@@ -347,8 +354,17 @@ def _state_6(con: sqlite3.Connection, schema: str) -> None:
         con.execute(f"ALTER TABLE folders ADD COLUMN {column}")
 
 
+def _state_7(con: sqlite3.Connection, schema: str) -> None:
+    """Format 7: claims with two times and releases (decision #160). The other computers' claim files are read again."""
+    con.execute("DROP TABLE IF EXISTS peer_claims")
+    for statement in PEER_CLAIMS_SCHEMA.split(";"):
+        if statement.strip():
+            con.execute(statement)
+    con.execute("DELETE FROM state WHERE key = 'peer_claim_positions'")
+
+
 MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2, 3: _state_3, 4: _state_4, 5: _state_5,
-                                                         6: _state_6},
+                                                         6: _state_6, 7: _state_7},
                                                "catalog": {2: _catalog_2}}
 
 

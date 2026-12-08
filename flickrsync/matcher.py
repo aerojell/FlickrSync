@@ -34,12 +34,12 @@ from flickrsync.catalog import Catalog
 from flickrsync.db import (DECISION, FORMAT, HEAD_SIZES_MAX, HOW, KIND, REASON, STATUS, WHY, WORKING_MAX, Database,
                            pack_ids, unpack_ids)
 
-#: A hook for other computers' ledgers (step 4): given the local file, return
-#: ``(reason, computer ID, Flickr ID or None)`` if another computer has uploaded or claimed it.
-PeerCheck = Callable[[Local], Optional[Tuple[int, str, Optional[int]]]]
+#: A hook for other computers' ledgers: given the local file, the time, and (for "Upload anyway") when the user
+#: chose, return ``(reason, computer ID, Flickr ID or None)``. See ``shared.PeerLedger.check``.
+PeerCheck = Callable[[Local, int, Optional[int]], Optional[Tuple[int, str, Optional[int]]]]
 #: A hook for the user's earlier Review decisions (any computer): given a fingerprint, return
-#: ``(DECISION code, Flickr ID or None)`` if the user already decided about a file with this content.
-DecisionCheck = Callable[[bytes], Optional[Tuple[int, Optional[int]]]]
+#: ``(DECISION code, Flickr ID or None, when)`` if the user already decided about a file with this content.
+DecisionCheck = Callable[[bytes], Optional[Tuple[int, Optional[int], int]]]
 #: Looks up an original's size on the image server; ``None`` if it's gone. May raise on network trouble.
 SizeLookup = Callable[[str], Optional[int]]
 HEAD_PRUNE_EVERY = 500  #: how many remembered sizes are written between checks of the table's cap
@@ -194,6 +194,28 @@ class Matcher:
         self._set(file_id, now, status, kind=kind, fmt=fmt, taken=taken, width=width, height=height, **extra)
         return status
 
+    # ------------------------------------------------------------- proof that a file was sent
+
+    def sent_by_other(self, local: Local, now: int,
+                      after: Optional[int] = None) -> Optional[Tuple[int, str, Optional[int]]]:
+        """What the other computers' upload histories say (``PeerCheck``)."""
+        if self._peer_check is None or not local.sha1:
+            return None
+        return self._peer_check(local, now, after)
+
+    def item_with(self, sha1: bytes, after: Optional[int] = None) -> Optional[int]:
+        """A library item carrying this fingerprint tag, uploaded after ``after`` if given."""
+        row = self.db.con.execute("SELECT id FROM cat.photos WHERE sha1 = ? AND uploaded > ? ORDER BY id LIMIT 1",
+                                  (sha1, -1 if after is None else after)).fetchone()
+        return row[0] if row else None
+
+    def chosen_t(self, sha1: bytes) -> Optional[int]:
+        """When the user chose "Upload anyway" or "Upload again" for this content, if they did."""
+        decided = self._decision_check(sha1) if self._decision_check is not None else None
+        if decided is None or decided[0] not in (DECISION.UPLOAD, DECISION.UPLOAD_AGAIN):
+            return None
+        return decided[2]
+
     def waiting_count(self) -> int:
         """How many files are still waiting: what :meth:`dry_run` takes its sample from."""
         return self.db.con.execute(f"SELECT count(*) FROM files WHERE status <= {WORKING_MAX}").fetchone()[0]
@@ -256,13 +278,22 @@ class Matcher:
         # The user's own earlier choice about this content comes first, whatever another computer did.
         decided = self._decision_check(local.sha1) if self._decision_check is not None and local.sha1 else None
         if decided is not None:
-            code, flickr_id = decided
+            code, flickr_id = decided[:2]
             if code == DECISION.SAME and flickr_id is not None:
                 return STATUS.SKIPPED, dict(reason=REASON.MARKED_SAME, how=_HOW_CODE["review"], flickr_id=flickr_id)
             if code in (DECISION.UPLOAD, DECISION.UPLOAD_AGAIN):
+                # The choice is done once any computer has sent the file after it was made (decision #160).
+                sent = self.sent_by_other(local, now, decided[2])
+                if sent is not None:
+                    result.by_other += 1
+                    return STATUS.SKIPPED, dict(reason=sent[0], peer=sent[1], flickr_id=sent[2])
+                item = self.item_with(local.sha1, decided[2])
+                if item is not None:
+                    result.on_flickr += 1
+                    return STATUS.SKIPPED, dict(reason=REASON.ON_FLICKR, how=_HOW_CODE["exact"], flickr_id=item)
                 result.queued += 1
                 return STATUS.QUEUED, {}
-        peer = self._peer_check(local) if self._peer_check is not None and local.sha1 else None
+        peer = self.sent_by_other(local, now)
         if peer is not None:
             reason, computer, flickr_id = peer
             result.by_other += 1

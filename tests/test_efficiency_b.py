@@ -90,34 +90,38 @@ class PeerClaimsTest(unittest.TestCase):
         table.resolve({self.key(1): NOW})
         self.assertEqual(self.db.get_state(S.PEER_CLAIM_POSITIONS_KEY), "{}")
 
-    def test_rows_are_dropped_after_24_hours_but_every_line_is_stored_first(self):
+    def test_lapsed_rows_are_dropped(self):
         other = S.Claims(self.shared, "bbbbbb")
-        other.claim([self.key(1)], NOW - 25 * 3600)
+        other.claim([self.key(1)], NOW - 7 * 3600)
         other.claim([self.key(2)], NOW - 3600)
         _, table = self.pair()
         table.resolve({self.key(3): NOW})
         self.assertEqual(self.db.con.execute("SELECT count(*) FROM peer_claims").fetchone()[0], 2)
         self.assertEqual(table.prune(NOW), 1)
-        self.assertEqual([bytes(r[0]) for r in self.db.con.execute("SELECT key FROM peer_claims")], [(2).to_bytes(20, "big")])
+        self.assertEqual([bytes(r[0]) for r in self.db.con.execute("SELECT key FROM peer_claims")],
+                         [(2).to_bytes(20, "big")])
 
-    def test_a_key_that_only_becomes_ready_later_still_sees_an_old_peer_line(self):
-        """The first settle asks about a young claim; the peer line an older claim needs is stored all the same."""
-        S.Claims(self.shared, "bbbbbb").claim([self.key(1)], NOW - 30 * 3600)
-        _, table = self.pair("aaaaaa")
-        table.resolve({self.key(9): NOW})  # reads the file; the line is 30 hours old
-        self.assertEqual(table.prune(NOW, oldest_own=NOW - 24 * 3600), 0)  # an old claim of ours is waiting
-        self.assertEqual(table.resolve({self.key(1): NOW - 24 * 3600}), {self.key(1): "bbbbbb"})
+    def test_a_release_ends_a_claim_and_a_renewal_keeps_its_place(self):
+        other = S.Claims(self.shared, "bbbbbb")
+        other.claim([self.key(1)], NOW - 100)
+        plain, table = self.pair()
+        for claims in (plain, table):
+            self.assertEqual(claims.holder(self.key(1), NOW), "bbbbbb")
+        other.release([self.key(1)], NOW - 50)
+        for claims in (plain, table):
+            self.assertIsNone(claims.holder(self.key(1), NOW))
+        other.claim([self.key(2)], NOW - 40, since=NOW - 20 * 3600)  # claimed long ago, still renewed
+        for claims in (plain, table):
+            self.assertEqual(claims.resolve({self.key(2): NOW - 3600}, now=NOW), {self.key(2): "bbbbbb"})
 
-    def test_a_claim_held_for_a_long_pause_still_sees_the_older_peer_lines(self):
-        """We claimed 20 hours ago and slept; a peer claimed 25 hours ago and renewed 3 hours ago."""
-        peer = S.Claims(self.shared, "bbbbbb")
-        peer.claim([self.key(1)], NOW - 25 * 3600)
-        _, table = self.pair("aaaaaa")
-        mine = {self.key(1): NOW - 20 * 3600}
-        table.resolve(mine)
-        self.assertEqual(table.prune(NOW, oldest_own=NOW - 20 * 3600), 0)  # kept: it can still decide ours
-        self.assertEqual(table.resolve(mine), {self.key(1): "bbbbbb"})
-        self.assertEqual(table.prune(NOW), 1)  # nothing of ours is waiting any more: dropped
+    def test_a_late_arriving_older_line_does_not_undo_a_release(self):
+        folder = self.shared / "claims" / "bbbbbb"
+        line = {"v": 1, "computer": "bbbbbb"}
+        files.append_jsonl(folder / "2027-01-15.jsonl", {**line, "t": NOW - 10, "release": self.key(1)})
+        _, table = self.pair()
+        self.assertIsNone(table.holder(self.key(1), NOW))
+        files.append_jsonl(folder / "2027-01-14.jsonl", {**line, "t": NOW - 99, "key": self.key(1)})
+        self.assertIsNone(table.holder(self.key(1), NOW))
 
     def test_the_table_stays_equal_to_the_files_through_appends_prunes_and_time(self):
         rnd = random.Random(11)
@@ -138,7 +142,7 @@ class PeerClaimsTest(unittest.TestCase):
             for k in [k for k, t in mine.items() if now - t > rnd.choice((6, 12, 20)) * 3600]:
                 del mine[k]  # settled (a long pause is among the possibilities)
             if rnd.random() < 0.4:
-                table.prune(now, oldest_own=min(mine.values()) if mine else None)
+                table.prune(now, ttl=48 * 3600)  # longer than any claim here looks back
             ignore = rnd.choice(((), ("cccccc",)))
             self.assertEqual(table.resolve(mine, ignore), plain.resolve(mine, ignore), f"step {step}")
 
@@ -223,20 +227,6 @@ class LedgerBatching(UploaderBase):
         self.assertEqual(len(cm.records), 2)
         self.assertIn("can't be written", cm.records[0].getMessage())
         self.assertIn("again", cm.records[1].getMessage())
-
-    def test_the_claim_table_is_pruned_hourly_from_settle(self):
-        other = S.Claims(self.shared, "bbbbbb")
-        other.claim([self.key(1)], NOW - 30 * 3600)
-        self.claims.resolve({self.key(2): NOW})  # reads the old line into the table
-        self.assertEqual(self.db.con.execute("SELECT count(*) FROM peer_claims").fetchone()[0], 1)
-        self.up.settle(NOW)
-        self.assertEqual(self.db.con.execute("SELECT count(*) FROM peer_claims").fetchone()[0], 0)
-        other.claim([self.key(3)], NOW - 30 * 3600)
-        self.claims.resolve({self.key(2): NOW})
-        self.up.settle(NOW + 60)  # too soon: not pruned again
-        self.assertEqual(self.db.con.execute("SELECT count(*) FROM peer_claims").fetchone()[0], 1)
-        self.up.settle(NOW + 3600)
-        self.assertEqual(self.db.con.execute("SELECT count(*) FROM peer_claims").fetchone()[0], 0)
 
     @staticmethod
     def key(n):

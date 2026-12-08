@@ -31,7 +31,7 @@ def outcome_for(status: int, reason: Optional[int]) -> Optional[int]:
         return UPLOADED
     if status == STATUS.PROBLEM:
         return ERROR
-    if status == STATUS.SKIPPED:
+    if status == STATUS.SKIPPED and reason != REASON.CLAIMED_BY_OTHER:  # that one is only deferred (#160)
         return ON_FLICKR if reason in _ON_FLICKR_REASONS else OTHER_SKIP
     return None
 

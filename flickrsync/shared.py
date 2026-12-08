@@ -32,12 +32,15 @@ SETTINGS_DIR = "settings"
 HEARTBEAT_MIN_S = 60  #: a changed heartbeat is written at most this often
 HEARTBEAT_MAX_S = 240  #: an unchanged one is still rewritten this often
 CLAIM_KEEP_DAYS = 2  #: an owner deletes its own claim files older than this
-CLAIM_TTL_S = 6 * 3600  #: a claim only blocks another computer's claim made within this long after it
+CLAIM_TTL_S = 6 * 3600  #: a claim not renewed for this long has lapsed
+STARTED_HOLD_S = 24 * 3600  #: another computer's unfinished upload holds the file this long (and while claimed)
+STALE_MARGIN_S = 15 * 60  #: an upload this much newer than its computer's heartbeat here: files aren't arriving
+STALE_LOOK_S = 24 * 3600  #: ... only uploads this recent are looked at
+STALE_NEWEST = 5000  #: ... among this many of the library's newest items
 PEER_STARTED_KEEP_S = 2 * 86400  #: "upload started" rows of other computers are dropped after this
 PEER_DONE_KEEP_S = 30 * 86400  #: ... "upload finished" rows after this (the library list has them by then)
 PEER_POSITIONS_KEY = "peer_ledger_positions"
 PEER_CLAIM_POSITIONS_KEY = "peer_claim_positions"
-PEER_CLAIM_KEEP_S = 24 * 3600  #: other computers' claim rows are dropped after this, or later if one of our own claims is older (see Claims.prune)
 DECISION_POSITIONS_KEY = "decision_positions"
 FORGOTTEN_KEY = "forgotten_computers"  #: {computer: [time, who decided, 1 forgotten / 0 undone]}
 MAX_FORGOTTEN = 200
@@ -269,16 +272,17 @@ class Heartbeats:
 
 
 class Claims:
-    """"I intend to upload X" lines, one file per UTC day in ``claims/<computer>/``.
+    """"I intend to upload X" lines, one file per UTC day in ``claims/<computer>/`` (decision #160).
 
-    ``key`` is the file's SHA-1 as 40 hex characters, or a token such as
-    ``catalog-reread``. Resolution never keeps other computers' claims in memory.
-    Without a ``database`` it streams their files each time and looks only at the keys being asked
-    about. With one (what the app uses), new claim lines are folded into ``peer_claims`` once (one
-    position per file, unchanged files not opened) and a resolution is a few indexed lookups; rows
-    are dropped after 24 hours, or later while one of our own claims is older than 18 hours (a claim
-    counts peer lines up to 6 hours before it, and ours are normally renewed at 5 hours; a paused
-    or sleeping computer can hold older ones). Both give the same answers (decision #77).
+    A claim line has ``key``, ``since`` (first claimed: the earliest wins) and ``t`` (written: one not
+    renewed for 6 hours has lapsed). A release line has ``release`` instead of ``key`` (which older
+    versions ignore) and ends the claim at once. A line with no ``since`` is an older version's, whose
+    claim is ``since`` its ``t``. Only each computer's newest line for a key counts.
+
+    ``key`` is the file's SHA-1 as 40 hex characters, or a token such as ``catalog-reread``. With a
+    ``database`` (what the app uses), new lines are folded into ``peer_claims`` once (one position per
+    file, unchanged files not opened). Without one they are streamed each time, for the keys asked
+    about only. Both give the same answers (decision #77).
     """
 
     def __init__(self, shared: Path, me: str, database: Optional[Database] = None):
@@ -291,51 +295,100 @@ class Claims:
     def folder(self, computer: str) -> Path:
         return self.root / computer
 
-    def claim(self, keys: Iterable[str], now: int) -> None:
-        """Write a claim line for each key (made in batches, ahead of the upload queue)."""
+    def claim(self, keys: Iterable[str], now: int, since: Optional[int] = None) -> None:
+        """Write a claim line for each key. ``since`` is when it was first claimed, if this renews it."""
+        self._write("key", keys, now, {"since": now if since is None else since})
+
+    def release(self, keys: Iterable[str], now: int) -> None:
+        """Say we won't send these after all."""
+        self._write("release", keys, now, {})
+
+    def _write(self, field_name: str, keys: Iterable[str], now: int, more: Mapping[str, int]) -> None:
         recs = []
         for key in keys:
             if not _CLAIM_KEY_RE.match(key):
                 raise ValueError(f"bad claim key: {key!r}")
-            recs.append({"v": 1, "t": now, "computer": self.me, "key": key})
+            recs.append({"v": 1, "t": now, "computer": self.me, field_name: key, **more})
         if recs:
             files.append_jsonl(self.folder(self.me) / f"{_day(now)}.jsonl", recs)
 
-    def resolve(self, mine: Mapping[str, int], ignore: Sequence[str] = (),
-                ttl: int = CLAIM_TTL_S) -> Dict[str, Optional[str]]:
-        """After the claim wait: who won each key in ``mine`` (key -> the time we claimed it)?
+    @staticmethod
+    def _parse(rec: Mapping, computer: str) -> Optional[Tuple[str, int, int, bool]]:
+        """``(key, since, t, released)``, or None for a line that isn't one of ``computer``'s claims or releases."""
+        released = "key" not in rec
+        key, t = rec.get("release" if released else "key"), _uint(rec.get("t"))
+        if not isinstance(key, str) or not _CLAIM_KEY_RE.match(key) or t is None or rec.get("computer") != computer:
+            return None  # a line written under the wrong computer is ignored
+        since = _uint(rec.get("since"))
+        return key, t if since is None else since, t, released
 
-        The earliest claim wins; equal times go to the smaller computer ID, so every
-        computer reaches the same answer. Returns ``key -> winner`` for keys another
-        computer won, and ``key -> None`` for keys we won. ``ignore`` lists computer IDs
-        to leave out (none normally). A claim made more than ``ttl`` (6 hours) before ours is
-        ignored, so a computer that claimed files and then went away can't hold them for ever.
+    def _computers(self) -> List[str]:
+        """The other computers with a claims folder. ``FileNotFoundError`` if there is no claims folder."""
+        names = sorted(e.name for e in os.scandir(self.root) if e.is_dir())
+        return [c for c in names if c != self.me and valid_computer_id(c) and not files.is_ignored_name(c)]
+
+    # ---- asking
+
+    def resolve(self, mine: Mapping[str, int], ignore: Sequence[str] = (), ttl: int = CLAIM_TTL_S,
+                now: Optional[int] = None) -> Dict[str, Optional[str]]:
+        """Who won each key in ``mine`` (key -> since when we have claimed it)?
+
+        The earliest live claim wins; equal times go to the smaller computer ID, so every computer
+        reaches the same answer. Returns ``key -> winner`` for keys another computer won, and
+        ``key -> None`` for keys we won. ``ignore`` lists computer IDs to leave out (none normally).
+        Without ``now``, a claim is live if it was written within ``ttl`` before ours began, or later.
         """
         result: Dict[str, Optional[str]] = {k: None for k in mine}
         if not mine:
             return result
+        live = self._live({k: (since if now is None else now) - ttl for k, since in mine.items()}, ignore)
+        for key, since in mine.items():
+            if key in live and live[key] < (since, self.me):
+                result[key] = live[key][1]
+        return result
+
+    def holder(self, key: str, now: int, ttl: int = CLAIM_TTL_S, *, fold: bool = True) -> Optional[str]:
+        """The computer with the earliest live claim on ``key`` (never this one), or None."""
+        best = self._live({key: now - ttl}, (), fold=fold).get(key)
+        return best[1] if best else None
+
+    def _live(self, floors: Mapping[str, int], ignore: Sequence[str], *,
+              fold: bool = True) -> Dict[str, Tuple[int, str]]:
+        """For each key, the best ``(since, computer)`` among other computers' claims written at or after its floor."""
+        out: Dict[str, Tuple[int, str]] = {}
         if self.db is not None:
-            return self._resolve_table(mine, ignore, ttl, result)
-        best: Dict[str, Tuple[int, str]] = {k: (t, self.me) for k, t in mine.items()}
+            if fold and not self.fold_in():
+                return out
+            for key, floor in floors.items():
+                for since, c in self.db.con.execute(
+                        "SELECT since, computer FROM peer_claims WHERE key = ? AND released = 0 AND t >= ? "
+                        "ORDER BY since, computer", (self._key_bytes(key), floor)):
+                    if c not in ignore:
+                        out[key] = (since, c)
+                        break
+            return out
         try:
-            computers = sorted(e.name for e in os.scandir(self.root) if e.is_dir())
+            computers = self._computers()
         except (FileNotFoundError, NotADirectoryError):
-            return result
+            return out
+        newest: Dict[Tuple[str, str], Tuple[int, int, bool]] = {}
         for c in computers:
-            if c == self.me or c in ignore or not valid_computer_id(c) or files.is_ignored_name(c):
+            if c in ignore:
                 continue
             for path in files.list_files(self.root / c, (".jsonl",)):
                 if not _CLAIM_FILE_RE.match(path.name):
                     continue  # an owner keeps only about 3 days of files, so all of them are read
                 for rec, _end in files.iter_jsonl(path):
-                    key, t = rec.get("key"), _uint(rec.get("t"))
-                    if key not in best or t is None or rec.get("computer") != c:
-                        continue  # not a key we asked about; or a line written under the wrong computer
-                    if t >= mine[key] - ttl and (t, c) < best[key]:
-                        best[key] = (t, c)
-        for key, (t, c) in best.items():
-            result[key] = None if c == self.me else c
-        return result
+                    line = self._parse(rec, c)
+                    if line is None or line[0] not in floors:
+                        continue
+                    key, since, t, released = line
+                    if (key, c) not in newest or t >= newest[(key, c)][1]:
+                        newest[(key, c)] = (since, t, released)
+        for (key, c), (since, t, released) in newest.items():
+            if not released and t >= floors[key] and (key not in out or (since, c) < out[key]):
+                out[key] = (since, c)
+        return out
 
     # ---- the incremental table (peer_claims)
 
@@ -344,13 +397,11 @@ class Claims:
         return bytes.fromhex(key) if _SHA1_HEX_RE.match(key) else key.encode("ascii")
 
     def fold_in(self, floor: int = 0) -> bool:
-        """Read other computers' new claim lines into ``peer_claims``. Every line is stored (``floor`` is
-        for tests): a position moves past a line for good, and a claim of ours that is still waiting can
-        need a peer line of any age the files still hold (owners keep about 3 days). :meth:`prune` is what
-        drops rows. Returns False if the claims folder can't be listed."""
+        """Read other computers' new claim and release lines into ``peer_claims`` (``floor`` is for tests).
+        :meth:`prune` is what drops rows. Returns False if the claims folder can't be listed."""
         assert self.db is not None
         try:
-            computers = sorted(e.name for e in os.scandir(self.root) if e.is_dir())
+            computers = self._computers()
         except (FileNotFoundError, NotADirectoryError):
             return False
         with self.db.transaction() as con:
@@ -366,8 +417,6 @@ class Claims:
             before = {k: v.as_json() for k, v in positions.items()}
             seen = set()
             for c in computers:
-                if c == self.me or not valid_computer_id(c) or files.is_ignored_name(c):
-                    continue
                 for path in files.list_files(self.root / c, (".jsonl",)):
                     if not _CLAIM_FILE_RE.match(path.name):
                         continue
@@ -379,12 +428,15 @@ class Claims:
                     stats = files.ReadStats()
                     end = rd.offset
                     for rec, end in rd.lines(stats):
-                        k, t = rec.get("key"), _uint(rec.get("t"))
-                        if (not isinstance(k, str) or not _CLAIM_KEY_RE.match(k) or t is None or t < floor
-                                or rec.get("computer") != c):
-                            continue  # a line written under the wrong computer is ignored
-                        con.execute("INSERT OR IGNORE INTO peer_claims (key, computer, t) VALUES (?,?,?)",
-                                    (self._key_bytes(k), c, t))
+                        line = self._parse(rec, c)
+                        if line is None or line[2] < floor:
+                            continue
+                        k, since, t, released = line
+                        con.execute(
+                            "INSERT INTO peer_claims (key, computer, since, t, released) VALUES (?,?,?,?,?) "
+                            "ON CONFLICT (key, computer) DO UPDATE SET since = excluded.since, t = excluded.t, "
+                            "released = excluded.released WHERE excluded.t >= peer_claims.t",
+                            (self._key_bytes(k), c, since, t, int(released)))
                     positions[key] = rd.position(end, complete=not (stats.unreadable or stats.damaged))
             for key in list(positions):
                 if key not in seen:
@@ -394,32 +446,12 @@ class Claims:
                 self.db.set_state(PEER_CLAIM_POSITIONS_KEY, json.dumps(after, sort_keys=True, separators=(",", ":")))
         return True
 
-    def _resolve_table(self, mine: Mapping[str, int], ignore: Sequence[str], ttl: int,
-                       result: Dict[str, Optional[str]]) -> Dict[str, Optional[str]]:
-        assert self.db is not None
-        if not self.fold_in():
-            return result
-        skip = sorted(set(ignore))
-        extra = f" AND computer NOT IN ({','.join('?' * len(skip))})" if skip else ""
-        con = self.db.con
-        for key, claimed in mine.items():
-            row = con.execute("SELECT t, computer FROM peer_claims WHERE key = ? AND t >= ?" + extra +
-                              " ORDER BY t, computer LIMIT 1", (self._key_bytes(key), claimed - ttl, *skip)).fetchone()
-            if row is not None and (row[0], row[1]) < (claimed, self.me):
-                result[key] = row[1]
-        return result
-
-    def prune(self, now: int, oldest_own: Optional[int] = None, ttl: int = CLAIM_TTL_S) -> int:
-        """Drop other computers' claim rows older than 24 hours. ``oldest_own`` is the time of this computer's
-        oldest claim still waiting (see ``Uploader.oldest_claim_t``): rows that could still decide it are kept.
-        Returns how many were dropped."""
+    def prune(self, now: int, ttl: int = CLAIM_TTL_S) -> int:
+        """Drop other computers' lapsed rows. Returns how many."""
         if self.db is None:
             return 0
-        cutoff = now - PEER_CLAIM_KEEP_S
-        if oldest_own is not None:
-            cutoff = min(cutoff, oldest_own - ttl)
         with self.db.transaction() as con:
-            return con.execute("DELETE FROM peer_claims WHERE t < ?", (cutoff,)).rowcount
+            return con.execute("DELETE FROM peer_claims WHERE t < ?", (now - ttl,)).rowcount
 
     def clean(self, now: int) -> int:
         """Delete this computer's own claim files older than 2 days. Returns how many."""
@@ -557,15 +589,24 @@ class PeerLedger:
 
     @staticmethod
     def _apply(con, line: exchange.LedgerLine, now: int) -> None:
+        # A file is normally sent once, so "finished" beats "started" in whatever order they are read. Only after the
+        # user chose to upload it (again) is a newer line a second upload, which must replace what an older one said.
+        chose = ("EXISTS (SELECT 1 FROM decisions d WHERE d.sha1 = excluded.sha1 AND d.e IN "
+                 f"({DECISION.UPLOAD}, {DECISION.UPLOAD_AGAIN}) AND d.t < ")
         if line.e == "start":
             if line.t >= now - PEER_STARTED_KEEP_S:
                 con.execute("INSERT INTO peer_ledger (sha1, e, flickr_id, computer, t) VALUES (?,?,NULL,?,?) "
-                            "ON CONFLICT (sha1) DO NOTHING", (line.sha1, PEER.STARTED, line.computer, line.t))
+                            "ON CONFLICT (sha1) DO UPDATE SET e = excluded.e, flickr_id = NULL, "
+                            "computer = excluded.computer, t = excluded.t "
+                            f"WHERE excluded.t > peer_ledger.t AND (peer_ledger.e = ? OR {chose}excluded.t))",
+                            (line.sha1, PEER.STARTED, line.computer, line.t, PEER.STARTED))
         elif line.e == "done":
             if line.t >= now - PEER_DONE_KEEP_S:
                 con.execute("INSERT INTO peer_ledger (sha1, e, flickr_id, computer, t) VALUES (?,?,?,?,?) "
                             "ON CONFLICT (sha1) DO UPDATE SET e = excluded.e, flickr_id = excluded.flickr_id, "
-                            "computer = excluded.computer, t = excluded.t WHERE peer_ledger.e = ?",
+                            "computer = excluded.computer, t = excluded.t "
+                            f"WHERE (peer_ledger.e = ? AND NOT ({chose}peer_ledger.t AND d.t >= excluded.t))) "
+                            f"OR (excluded.t > peer_ledger.t AND {chose}excluded.t))",
                             (line.sha1, PEER.DONE, line.id, line.computer, line.t, PEER.STARTED))
         elif line.e == "match":
             con.execute("INSERT INTO peer_ledger (sha1, e, flickr_id, computer, t) VALUES (?,?,?,?,?) "
@@ -590,13 +631,68 @@ class PeerLedger:
         row = self.db.con.execute("SELECT e, flickr_id, computer FROM peer_ledger WHERE sha1 = ?", (sha1,)).fetchone()
         return tuple(row) if row else None
 
-    def check(self, local) -> Optional[Tuple[int, str, Optional[int]]]:
-        """The matcher's hook (``matcher.PeerCheck``): skip a file another computer has uploaded, is
-        uploading, or has matched. Returns ``(reason, computer ID, Flickr ID or None)``."""
+    def check(self, local, now: int, after: Optional[int] = None) -> Optional[Tuple[int, str, Optional[int]]]:
+        """The matcher's hook (``matcher.PeerCheck``). Returns ``(reason, computer ID, Flickr ID or None)``:
+
+        * ``BY_OTHER``: another computer uploaded or matched the file;
+        * ``CLAIMED_BY_OTHER``: it started uploading it less than 24 hours ago, or still claims it. The file is
+          only deferred (decision #160).
+
+        ``after`` is when the user chose to upload it: only an upload made after that counts.
+        """
         if not local.sha1:
             return None
-        row = self.lookup(local.sha1)
-        return (REASON.BY_OTHER, row[2], row[1]) if row else None
+        row = self.db.con.execute("SELECT e, flickr_id, computer, t FROM peer_ledger WHERE sha1 = ?",
+                                  (local.sha1,)).fetchone()
+        if row is None:
+            return None
+        e, flickr_id, computer, t = row
+        if after is not None and (e == PEER.MATCH or t <= after):
+            return None
+        if e != PEER.STARTED:
+            return REASON.BY_OTHER, computer, flickr_id
+        if now - t < STARTED_HOLD_S or self.db.con.execute(
+                "SELECT 1 FROM peer_claims WHERE key = ? AND computer = ? AND released = 0 AND t >= ?",
+                (local.sha1, computer, now - CLAIM_TTL_S)).fetchone():
+            return REASON.CLAIMED_BY_OTHER, computer, None
+        return None
+
+
+# --------------------------------------------------------------------------- a shared folder that stopped syncing
+
+
+def plain_name(name: str) -> str:
+    """A computer's name as compared with Flickr's tag: no case, spaces or punctuation."""
+    return "".join(c for c in name.casefold() if c.isalnum())
+
+
+def unheard_uploads(database: Database, now: int) -> Dict[str, int]:
+    """``plain name -> time of its newest recent upload that no computer's upload history here mentions``
+    (decision #161), from the library list."""
+    out: Dict[str, int] = {}
+    for sha1, by, uploaded in database.con.execute(
+            "SELECT sha1, by, uploaded FROM (SELECT sha1, by, uploaded FROM cat.photos ORDER BY id DESC LIMIT ?) "
+            "WHERE sha1 IS NOT NULL AND by IS NOT NULL AND uploaded >= ?", (STALE_NEWEST, now - STALE_LOOK_S)):
+        name = plain_name(by)
+        if name and uploaded > out.get(name, 0) and not database.con.execute(
+                "SELECT 1 FROM peer_ledger WHERE sha1 = ?", (sha1,)).fetchone():
+            out[name] = uploaded
+    return out
+
+
+def stale_computer(peers, me: str, my_name: str, forgotten, unheard: Mapping[str, int]) -> Optional[str]:
+    """The name of a computer whose files have stopped arriving here, or None."""
+    seen: Dict[str, Tuple[int, str]] = {}
+    for p in peers:
+        if p.id != me and p.id not in forgotten:
+            key = plain_name(p.hb.name)
+            if key not in seen or p.hb.last_seen_t > seen[key][0]:
+                seen[key] = (p.hb.last_seen_t, p.hb.name)
+    seen.pop(plain_name(my_name), None)
+    for key, uploaded in sorted(unheard.items()):
+        if key in seen and uploaded > seen[key][0] + STALE_MARGIN_S:
+            return seen[key][1]
+    return None
 
 
 # --------------------------------------------------------------------------- the user's Review decisions
@@ -669,6 +765,11 @@ class Decisions:
         """``(DECISION code, Flickr ID)`` for a fingerprint the user decided on, from any computer."""
         row = self.db.con.execute("SELECT e, flickr_id FROM decisions WHERE sha1 = ?", (sha1,)).fetchone()
         return (row[0], row[1]) if row else None
+
+    def dated(self, sha1: bytes) -> Optional[Tuple[int, Optional[int], int]]:
+        """:meth:`lookup` with when the choice was made (``matcher.DecisionCheck``)."""
+        row = self.db.con.execute("SELECT e, flickr_id, t FROM decisions WHERE sha1 = ?", (sha1,)).fetchone()
+        return (row[0], row[1], row[2]) if row else None
 
     def apply_to_files(self, matcher, now: int) -> int:
         """Apply decisions to files already waiting for one (in Review, a possible match, or deleted

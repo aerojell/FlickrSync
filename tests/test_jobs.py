@@ -9,6 +9,8 @@ from cedarwoodcommon import files
 from flickrcommon import exchange
 from flickrsync import db as D
 from flickrsync import jobs as J
+from flickrsync import views
+from flickrsync import shared as shared_mod
 from flickrsync import scanner, shared
 from flickrsync.db import STATUS
 from test_catalog import FakeLibrary
@@ -98,12 +100,40 @@ class TestTable(JobsBase):
         heavy = {j.name for j in s.engine.jobs() if j.heavy}
         self.assertEqual(heavy, {"scan-full", "library-reread", "snapshot-write", "backup", "drive-backup", "check",
                                  "review-hash", "housekeeping"})
-        self.assertEqual({j.name for j in s.engine.jobs() if j.pausable}, {"claim"})
+        self.assertEqual({j.name for j in s.engine.jobs() if j.pausable}, set())  # "claim" checks for itself
 
     def test_the_upload_workers_run_the_services_step(self):
         s = self.build()
         s.start()
         self.assertTrue(any(t.name.startswith("flickrsync-upload-") for t in s.engine._threads))
+
+
+class TestCopiedComputer(JobsBase):
+    def test_no_claim_lines_are_written_while_another_copy_uses_our_id(self):
+        s = self.build()
+        s.jobs._pauses["clone"] = "copied"
+        with mock.patch.object(s.uploader, "keep_claims") as keep:
+            s.jobs.claim(self.now)
+        keep.assert_not_called()
+
+
+class TestStoppedSync(JobsBase):
+    def test_uploads_pause_with_a_short_status_and_a_banner_until_the_computer_is_forgotten(self):
+        s = self.build()
+        self.tick("catalog")
+        shared_mod.Heartbeats(s.shared, "bbbbbb", "machine-b", "1.0").write(
+            self.now - 7200, "LAPTOP", "running", None, 0, True, 100)
+        s.catalog.upsert({**item(7, uploaded=self.now - 3600),
+                          "machine_tags": f"flickrsync:sha1={'11' * 20} flickrsync:by=laptop"}, self.now)
+        s._unheard = None  # the library list is looked at once a minute
+        s._refresh_pauses()
+        reason = s.engine.pause_reason()
+        self.assertEqual(reason, s.stale_reason("LAPTOP"))
+        self.assertIn("forget it in Settings", reason)
+        self.assertEqual(views.status(s), {"kind": "paused", "text": "Paused: waiting for LAPTOP’s files"})
+        s.decisions.forget("bbbbbb", self.now)
+        s._refresh_pauses()
+        self.assertIsNone(s.engine.pause_reason())
 
 
 class TestScan(JobsBase):
@@ -334,7 +364,6 @@ class TestUploader(JobsBase):
         s.engine.set_pause("test", "paused for the test")
         ran = self.tick("uploader")
         self.assertIn("check", ran)
-        self.assertNotIn("claim", ran)
         self.assertEqual(self.status("a.jpg"), STATUS.QUEUED)
 
     def test_nothing_is_checked_before_the_library_is_read(self):

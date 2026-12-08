@@ -67,6 +67,9 @@ def status(services: Any) -> Dict[str, str]:
     if reason == setuptab.READY_TO_START:
         return {"kind": "setup", "text": reason}
     if reason:
+        stale = services.stale_name
+        if stale is not None and reason == services.stale_reason(stale):  # a long reason: the pill is short
+            return {"kind": "paused", "text": f"Paused: waiting for {stale}\u2019s files"}
         return {"kind": "paused", "text": f"Paused: {reason}"}
     n = services.engine.busy_workers()
     if n:

@@ -6,7 +6,9 @@ This module has no threads. The engine (step 5d) calls three methods on its own 
   user's decisions, other computers' ledgers and the catalog, and writes a claim for each one
   that is still to be uploaded (status *Claim settling*).
 * ``settle``: after the claim wait, resolves the claims with every other computer's claims. Losers are
-  skipped ("Claimed by <computer>"); winners become ready to upload. Claims older than 5 hours are renewed.
+  deferred ("Claimed by <computer>"); winners become ready to upload.
+* ``keep_claims`` renews our claims, releases those we won't use and starts over those we let lapse;
+  ``review_deferred`` looks again at files left to another computer (decision #160).
 * ``upload_next``: takes one ready file, checks it still is what was claimed, checks again with
   its fingerprint, waits for the API allowance, writes "upload started" to this computer's ledger,
   removes people tags or converts HEIC in memory, uploads, then writes "upload finished".
@@ -32,22 +34,25 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 from cedarwoodcommon import files as cfiles
 from flickrcommon import exchange
 from flickrcommon import flickrclient as fc
+from flickrcommon.match import Local
 from flickrsync import flickr, heic, scanner, stats, strip
 from flickrsync import log as _log
-from flickrsync.db import EVENT, FORMAT, KIND, LEVEL, REASON, STATUS, Database
+from flickrsync.db import EVENT, FORMAT, KIND, LEVEL, REASON, STATUS, WORKING_MAX, Database
 from flickrsync.matcher import Matcher
 from flickrsync.parallel import Job, Parallelism, SpeedLimiter, Throttled
-from flickrsync.shared import Claims
+from flickrsync.shared import Claims, plain_name
 
 CLAIM_AHEAD = 100  #: files claimed ahead of the upload queue at most
 READY_MAX = 50  #: claimed files that won and wait for their turn
-RENEW_S = 5 * 3600  #: a claim that is still unused after this long is renewed (it only blocks for 6 hours)
+RENEW_S = 2 * 3600  #: our claim is written again this often (it lapses after 6 hours)
+REMAKE_S = 4 * 3600  #: one not written for this long (sleep, shutdown, a restore) starts over
+DEFERRED_LOOK_S = 600  #: files left to another computer are looked at again this often
+DEFERRED_BATCH = 200  #: ... this many at a time
 RETRY_MAX = 500
 RETRY_FIRST_S = 60
 RETRY_LAST_S = 3600
 DEFERRED_S = 300  #: a file on a drive that doesn't answer is looked at again after this long
 LEDGER_BACKLOG = 500
-PRUNE_CLAIMS_S = 3600  #: other computers' old claim rows are dropped this often
 LEDGER_BATCH_S = 10  #: "upload finished" and "failed" lines are written at most this often (decision #77)
 RECOVER_WAIT_S = 30 * 60  #: an interrupted upload not yet in the library list may still be on its way to appearing
 RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this long goes to Problems
@@ -66,6 +71,10 @@ _SECURE = {95}  #: "SSL is required"
 #: only ``MAX_CODE_TRIES`` times, then it is a Problem (a file Flickr keeps failing on must not wait forever).
 _TRANSIENT = {0, 3, 14, 105, 106, fc.UNKNOWN_CODE}
 MAX_CODE_TRIES = 6
+#: After this many failed tries for a reason on our side or the line (not Flickr's error codes, not a 429), the claim
+#: is released and the file waits ``GIVE_WAY_S`` before we claim it again, so another computer can take it.
+GIVE_WAY_TRIES = 6
+GIVE_WAY_S = 3600
 
 _CONTENT_TYPE = {"jpg": "image/jpeg", "png": "image/png", "gif": "image/gif", "tiff": "image/tiff",
                  "heic": "image/heic", "mp4": "video/mp4", "mov": "video/quicktime"}
@@ -212,7 +221,8 @@ class Uploader:
         self._ledger_down = False  # the last write failed (so one line is logged per outage)
         self._ledger_dropped = 0  # lines lost to a full queue since the last write
         self._ledger_io = threading.Lock()  # one ledger write at a time; never taken while holding ``_lock`` first
-        self._pruned_t: Optional[int] = None
+        self._deferred_at: Optional[Tuple[int, int]] = None  # (status_t, id) reached in the current look
+        self._deferred_t: Optional[int] = None  # when the last look at the deferred files began
         self._inflight: Set[int] = set()
         self._rewires = 0
         self._taken: Dict[int, int] = {}  # file id -> ``_rewires`` when a worker took it
@@ -229,7 +239,6 @@ class Uploader:
             self._rewires += 1
             self._ready.clear()
             self._retry.clear()
-            self._pruned_t = None
             self.block = None
 
     # ------------------------------------------------------------- helpers
@@ -383,14 +392,102 @@ class Uploader:
 
     # ------------------------------------------------------------- 1. fingerprint, check, claim
 
-    def _claim(self, claims: Claims, keys: List[str], t: int) -> None:
+    def _own(self, sha1: bytes) -> Optional[Tuple[int, int]]:
+        """``(since, last written)`` of our open claim on this content."""
+        return self.db.con.execute("SELECT since, t FROM own_claims WHERE sha1 = ?", (sha1,)).fetchone()
+
+    def _write_claims(self, claims: Claims, rows: List[Tuple[bytes, int]], now: int) -> None:
+        """Write ``(sha1, since)`` claims and remember them. ``OSError`` if the shared folder can't be written."""
+        by_since: Dict[int, List[str]] = {}
+        for sha1, since in rows:
+            by_since.setdefault(since, []).append(cfiles.sha1_to_hex(sha1))
+        for since, keys in by_since.items():
+            self._claim(claims, keys, now, since)
+        with self._lock, self.db.transaction() as con:
+            if claims is not self.claims:
+                return  # the folder changed meanwhile: written again, to the new one, on the next pass
+            con.executemany("INSERT OR REPLACE INTO own_claims (sha1, since, t) VALUES (?,?,?)",
+                            [(sha1, since, now) for sha1, since in rows])
+
+    def _forget_claims(self, sha1s: List[bytes]) -> None:
+        with self.db.transaction() as con:
+            con.executemany("DELETE FROM own_claims WHERE sha1 = ?", [(s,) for s in sha1s])
+
+    def keep_claims(self, now: int) -> SettleResult:
+        """Make our claim files say what we will really do (decision #160). Safe to call at any time.
+
+        * A claim whose file we won't send is released: lost, skipped, changed, gone, a Problem, its drive
+          unplugged, or uploads stopped (then the file goes back to waiting). One that uploaded is just dropped.
+        * One not written for 4 hours starts over, with a new ``since``: the file waits and is checked again.
+        * The others are written again every 2 hours.
+        """
+        result = SettleResult()
+        try:
+            self.move_claims(now)
+            claims = self.claims
+            stopped = self.block is not None or bool(self._pause_reason())
+            release: List[bytes] = []
+            drop: List[bytes] = []
+            write: List[Tuple[bytes, int]] = []
+            there = {root: os.path.isdir(root) for (root,) in self.db.con.execute(
+                "SELECT DISTINCT o.path FROM files f JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id "
+                f"WHERE f.status <= {WORKING_MAX} AND f.status = {STATUS.CLAIMED}").fetchall()}
+            with self._lock:  # a worker must not take a file while it is being put back
+                busy = set(self._active) | self._inflight
+                own = {sha1: (since, t) for sha1, since, t in
+                       self.db.con.execute("SELECT sha1, since, t FROM own_claims")}
+                rows = {r.sha1: r for r in self._rows(
+                    f"f.status <= {WORKING_MAX} AND f.status IN ({STATUS.CLAIMED}, {STATUS.UPLOADING})",
+                    (), -1) if r.sha1}
+                for sha1 in own:
+                    if sha1 not in rows:
+                        done = self.db.con.execute("SELECT 1 FROM files WHERE sha1 = ? AND status = ?",
+                                                   (sha1, STATUS.UPLOADED)).fetchone()
+                        (drop if done else release).append(sha1)
+                for sha1, r in rows.items():
+                    since, t = own.get(sha1, (None, None))
+                    waiting = r.status == STATUS.CLAIMED and r.id not in busy
+                    if waiting and (stopped or not there.get(r.root, True)):
+                        self._set(r.id, now, STATUS.QUEUED)
+                        self._drop_ready(r.id)
+                        if since is not None:
+                            release.append(sha1)
+                    elif stopped and r.id not in busy:
+                        continue  # nothing is renewed while we can't send
+                    elif since is None or (waiting and now - t >= REMAKE_S):
+                        if waiting:
+                            self._set(r.id, now, STATUS.CLAIMED)
+                            self._drop_ready(r.id)
+                        write.append((sha1, now))
+                    elif now - t >= RENEW_S:
+                        write.append((sha1, since))
+            if drop:
+                self._forget_claims(drop)
+            if release:
+                if not claims.root.parent.is_dir():
+                    raise OSError("the shared folder isn't there")
+                claims.release([cfiles.sha1_to_hex(s) for s in release], now)
+                self._forget_claims(release)
+            if write:
+                self._write_claims(claims, write, now)
+                result.renewed = len(write)
+        except OSError as exc:
+            result.error = _short(exc)
+        return result
+
+    def _drop_ready(self, file_id: int) -> None:
+        with self._lock:
+            if file_id in self._ready:
+                self._ready.remove(file_id)
+
+    def _claim(self, claims: Claims, keys: List[str], t: int, since: Optional[int] = None) -> None:
         """Write claim lines. ``OSError`` if the shared folder has gone, rather than making an empty one."""
         if not claims.root.parent.is_dir():
             raise OSError("the shared folder isn't there")
-        claims.claim(keys, t)
+        claims.claim(keys, t, since)
 
     def move_claims(self, now: int) -> None:
-        """If the shared folder isn't the one our waiting claims were written to, copy them into it with their own
+        """If the shared folder isn't the one our open claims were written to, copy them into it with their own
         times, so every computer there reaches the same winner as before, and record any file being sent as started
         (decision #156). Nothing settles until a claim wait has passed. Raises ``OSError`` if it can't be done; it is
         then tried again before anything is claimed or settled."""
@@ -401,12 +498,8 @@ class Uploader:
             if was == where:
                 return
             if was:  # nothing recorded (first run of this version): only record it
-                times: Dict[int, List[str]] = {}
-                for t, sha1 in self.db.con.execute(
-                        "SELECT status_t, sha1 FROM files WHERE status = ? AND sha1 IS NOT NULL", (STATUS.CLAIMED,)):
-                    times.setdefault(t, []).append(cfiles.sha1_to_hex(sha1))
-                for t, keys in times.items():
-                    self._claim(claims, keys, t)
+                for sha1, since, t in self.db.con.execute("SELECT sha1, since, t FROM own_claims").fetchall():
+                    self._claim(claims, [cfiles.sha1_to_hex(sha1)], t, since)
                 with self._ledger_io:  # so a "done" can't be written ahead of its "start"
                     started = [self._line("start", r, self._status_t(r.id),
                                           conv="heic-jpeg" if r.fmt == FORMAT.heic else None)
@@ -421,6 +514,48 @@ class Uploader:
                 with self._lock:
                     self._ready.clear()
 
+    def review_deferred(self, now: int) -> int:
+        """Look at files left to another computer ("Claimed by"), ``DEFERRED_BATCH`` at a time, a full look every
+        10 minutes. One becomes "Uploaded by" only on proof (a "finished" line, or its fingerprint tag in the
+        library list). With no proof, no live claim and no recent start, it waits to upload again. Returns how many
+        changed."""
+        if self._deferred_at is None:
+            if self._deferred_t is not None and 0 <= now - self._deferred_t < DEFERRED_LOOK_S:
+                return 0
+            self._deferred_t, self._deferred_at = now, (-1, -1)
+        rows = self.db.con.execute(
+            f"SELECT id, sha1, peer, status_t, kind, size FROM files WHERE status = {STATUS.SKIPPED} "
+            f"AND reason = {REASON.CLAIMED_BY_OTHER} AND (status_t, id) > (?, ?) ORDER BY status_t, id LIMIT ?",
+            (*self._deferred_at, DEFERRED_BATCH)).fetchall()
+        self._deferred_at = (rows[-1][3], rows[-1][0]) if len(rows) == DEFERRED_BATCH else None
+        if rows:
+            try:
+                self.claims.fold_in()
+            except OSError:
+                return 0
+        changed = 0
+        for fid, sha1, peer, _t, kind, size in rows:
+            if sha1 is None:
+                self._set(fid, now, STATUS.QUEUED, reason=None, peer=None)
+                changed += 1
+                continue
+            chosen = self.matcher.chosen_t(sha1)
+            said = self.matcher.sent_by_other(Local(kind="photo", name="", sha1=sha1), now, chosen)
+            item = self.matcher.item_with(sha1, chosen)
+            if said is not None and said[0] == REASON.BY_OTHER:
+                self._set(fid, now, STATUS.SKIPPED, reason=REASON.BY_OTHER, peer=said[1], flickr_id=said[2])
+            elif item is not None:
+                self._set(fid, now, STATUS.SKIPPED, reason=REASON.BY_OTHER, peer=peer, flickr_id=item)
+            elif said is None and self.claims.holder(cfiles.sha1_to_hex(sha1), now, fold=False) is None:
+                self._set(fid, now, STATUS.QUEUED, reason=None, peer=None)
+                changed += 1
+                continue
+            else:
+                continue
+            stats.record(self.db, now, kind, size, stats.ON_FLICKR, cap_kbs=int(self._cap_kbs()))
+            changed += 1
+        return changed
+
     def claim_next(self, now: int, *, limit: int = 20, stop: Optional[Callable[[], bool]] = None) -> ClaimResult:
         result = ClaimResult()
         try:
@@ -431,12 +566,20 @@ class Uploader:
         have = self.db.con.execute("SELECT count(*) FROM files WHERE status = ?", (STATUS.CLAIMED,)).fetchone()[0]
         room = min(limit, CLAIM_AHEAD - have)
         unavailable: Set[int] = set()
-        keys: List[str] = []
+        keys: List[bytes] = []
         ids: List[int] = []
+        try:
+            self.claims.fold_in()
+        except OSError as exc:
+            result.error = _short(exc)
+            return result
+        with self._lock:  # files we are giving other computers a chance at (at most RETRY_MAX)
+            waiting = [i for i, (not_before, n) in self._retry.items() if not_before > now and n >= GIVE_WAY_TRIES]
+        left_out = f" AND f.id NOT IN ({','.join('?' * len(waiting))})" if waiting else ""
         while room > 0 and not (stop is not None and stop()):
             # every file dealt with leaves "waiting to upload", except those on a drive that didn't
             # answer, and that drive is left out of the next look
-            rows = self._rows(f"f.status = {STATUS.QUEUED}", (), 1, unavailable)
+            rows = self._rows(f"f.status = {STATUS.QUEUED}{left_out}", tuple(waiting), 1, unavailable)
             if not rows:
                 break
             row = rows[0]
@@ -483,17 +626,22 @@ class Uploader:
                                  cap_kbs=int(self._cap_kbs()))
                 result.skipped += 1
                 continue
+            holder = self.claims.holder(cfiles.sha1_to_hex(sha1), now, fold=False)
+            if holder is not None:  # another computer is on it: left to it until there is proof, or it lets go
+                self._set(row.id, now, STATUS.SKIPPED, reason=REASON.CLAIMED_BY_OTHER, peer=holder)
+                result.skipped += 1
+                continue
             with self._lock:
                 if len(self._timing) >= 2 * CLAIM_AHEAD:
                     self._timing.pop(next(iter(self._timing)))
                 self._timing[row.id] = (hash_ms or 0, check_ms)
             self._set(row.id, now, STATUS.CLAIMED)
             ids.append(row.id)
-            keys.append(cfiles.sha1_to_hex(sha1))
+            keys.append(sha1)
             room -= 1
         if keys:
             try:
-                self._claim(self.claims, keys, now)
+                self._write_claims(self.claims, [(sha1, now) for sha1 in keys], now)
             except OSError as exc:
                 result.error = _short(exc)
                 with self._lock:
@@ -509,22 +657,12 @@ class Uploader:
     # ------------------------------------------------------------- 2. wait for the claim, resolve it
 
     def settle(self, now: int, *, limit: int = READY_MAX) -> SettleResult:
-        result = SettleResult()
         wait = int(self.setting("claim_wait_min")) * 60
-        self._prune_claims(now)
         claims = self.claims  # if the folder changes while this runs, nothing becomes ready
+        result = self.keep_claims(now)
+        if result.error:
+            return result
         try:
-            self.move_claims(now)
-            old = self._rows(f"f.status = {STATUS.CLAIMED} AND f.status_t <= ?", (now - RENEW_S,), 100)
-            if old:
-                self._claim(claims, [cfiles.sha1_to_hex(r.sha1) for r in old if r.sha1], now)
-                with self.db.transaction() as con:
-                    con.executemany("UPDATE files SET status_t = ? WHERE id = ? AND status = ?",
-                                    [(now, r.id, STATUS.CLAIMED) for r in old])
-                gone = {r.id for r in old}
-                with self._lock:
-                    self._ready = [i for i in self._ready if i not in gone]
-                result.renewed = len(old)
             with self._lock:
                 ready = set(self._ready)
                 held = ready | set(self._active) | self._inflight  # a file a worker has taken is still CLAIMED
@@ -533,12 +671,13 @@ class Uploader:
                 return result  # give a new shared folder's computers time to see our claims, and us theirs
             if room <= 0:
                 return result
-            rows = [r for r in self._rows(f"f.status = {STATUS.CLAIMED} AND f.status_t <= ?", (now - wait,),
-                                          room + len(held)) if r.id not in held and r.sha1][:room]
+            rows = [r for r in self._rows(
+                f"f.status = {STATUS.CLAIMED} AND f.sha1 IN (SELECT sha1 FROM own_claims WHERE since <= ?)",
+                (now - wait,), room + len(held)) if r.id not in held][:room]
             if not rows:
                 return result
-            mine = {cfiles.sha1_to_hex(r.sha1): self._claim_t(r.id) for r in rows}
-            winners = claims.resolve(mine)
+            mine = {cfiles.sha1_to_hex(r.sha1): self._own(r.sha1)[0] for r in rows}
+            winners = claims.resolve(mine, now=now)
         except OSError as exc:
             result.error = _short(exc)
             return result
@@ -552,25 +691,9 @@ class Uploader:
             else:
                 self._set(r.id, now, STATUS.SKIPPED, reason=REASON.CLAIMED_BY_OTHER, peer=winner)
                 result.lost += 1
+        if result.lost:
+            self.keep_claims(now)  # release them at once
         return result
-
-    def _claim_t(self, file_id: int) -> int:
-        return self.db.con.execute("SELECT status_t FROM files WHERE id = ?", (file_id,)).fetchone()[0]
-
-    def _prune_claims(self, now: int) -> None:
-        """Hourly: drop other computers' old claim rows, keeping what our oldest waiting claim still needs."""
-        if self._pruned_t is not None and now - self._pruned_t < PRUNE_CLAIMS_S:
-            return
-        self._pruned_t = now
-        try:
-            self.claims.prune(now, self.oldest_claim_t())
-        except Exception as exc:  # housekeeping must never stop uploads
-            log.warning("pruning the claim table failed: %s", _short(exc))
-
-    def oldest_claim_t(self) -> Optional[int]:
-        """When our oldest claim still waiting to settle was made (``Claims.prune`` keeps the rows it needs)."""
-        row = self.db.con.execute("SELECT min(status_t) FROM files WHERE status = ?", (STATUS.CLAIMED,)).fetchone()
-        return row[0]
 
     def ready_count(self) -> int:
         with self._lock:
@@ -694,6 +817,17 @@ class Uploader:
             return UploadResult("paused", message="Not connected to Flickr")
 
         sha1_hex = cfiles.sha1_to_hex(row.sha1)
+        own = self._own(row.sha1)
+        if own is None or now - own[1] >= REMAKE_S:  # asleep since it was won: left claimed, to start over
+            return UploadResult("deferred", size=row.size)
+        try:
+            winner = self.claims.resolve({sha1_hex: own[0]}, now=now)[sha1_hex]
+        except OSError as exc:
+            self._put_back(fid)
+            return UploadResult("paused", message=f"The shared folder can't be read: {_short(exc)}")
+        if winner is not None:
+            self._set(fid, now, STATUS.SKIPPED, reason=REASON.CLAIMED_BY_OTHER, peer=winner)
+            return UploadResult("skipped", size=row.size, message="another computer claimed it first")
         is_heic = row.fmt == FORMAT.heic
         self._lost.pop(fid, None)
         self._set(fid, now, STATUS.UPLOADING)
@@ -780,7 +914,6 @@ class Uploader:
     def _requeue(self, row: _Row, now: int, err: str) -> None:
         """Back to *claim settling* with the claim kept, so the upload is tried again."""
         self._set(row.id, now, STATUS.CLAIMED)
-        # the claim's time is kept as "now" so a long pause doesn't make it look stale
         self._write_ledger(self._line("fail", row, now, err=_short(err)))
         self._put_back(row.id)
 
@@ -810,6 +943,12 @@ class Uploader:
 
     def _retry_result(self, row: _Row, now: int, err: str, *, after: Optional[int] = None,
                       throttled: bool = False) -> UploadResult:
+        with self._lock:
+            tries = self._retry.get(row.id, (0, 0))[1] + 1
+        if tries >= GIVE_WAY_TRIES and not throttled:
+            why = self._unreadable(row)
+            if why:  # the file's own fault: the user is told (Retry all brings it back)
+                return self._problem(row, now, why)
         self._requeue(row, now, err)
         with self._lock:
             if row.id in self._ready:  # the retry timer decides when it is taken again
@@ -817,13 +956,29 @@ class Uploader:
                 self._ready.append(row.id)
         self._retry_in(row.id, now, after=after)
         with self._lock:
+            tries = self._retry[row.id][1]
+            if tries >= GIVE_WAY_TRIES and not throttled:
+                self._retry[row.id] = (now + GIVE_WAY_S, tries)
+                self._drop_ready(row.id)
+                self._set(row.id, now, STATUS.QUEUED)  # keep_claims releases the claim
             wait_s = self._retry[row.id][0] - now
         return UploadResult("retry", size=row.size, message=_short(err), throttled=throttled, wait_s=wait_s)
+
+    def _unreadable(self, row: _Row) -> Optional[str]:
+        """Why the whole file can't be read, or ``None``: it can, or it isn't the file's fault (its drive is gone)."""
+        try:
+            sha1_of(row.path)
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            return f"This file can't be read: {exc.strerror or exc}" if os.path.isdir(row.root) else None
+        return None
 
     def _problem(self, row: _Row, now: int, message: str, *, reason: Optional[int] = None) -> UploadResult:
         self._set(row.id, now, STATUS.PROBLEM, reason=reason)
         self._event(now, LEVEL.ERROR, row.id, f"{row.rel_path}: {message}")
-        self._ledger_fail(row, now, message)
+        if reason != REASON.INTERRUPTED:  # it may be on Flickr: no "failed", so other computers stay held off it
+            self._ledger_fail(row, now, message)
         self._retry.pop(row.id, None)
         return UploadResult("problem", size=row.size, message=_short(message))
 
@@ -846,13 +1001,15 @@ class Uploader:
         """Flickr IDs from our own history for these files' fingerprints (its ``done`` lines)."""
         wanted = {r.sha1 for r in rows if r.sha1}
         found: Dict[bytes, int] = {}
+        after = {r.sha1: self.matcher.chosen_t(r.sha1) for r in rows if r.sha1}
         t0 = min(self._status_t(r.id) for r in rows)
         paths = {exchange.ledger_file(self.ledger.shared, self.me, t) for t in (t0, now)}
         try:
             for path in sorted(paths):
                 for rec, _end in cfiles.iter_jsonl(path):
                     line = exchange.parse_ledger(rec)
-                    if line is not None and line.e == "done" and line.sha1 in wanted and line.id is not None:
+                    if (line is not None and line.e == "done" and line.sha1 in wanted and line.id is not None
+                            and (after[line.sha1] is None or line.t > after[line.sha1])):
                         found[line.sha1] = line.id
         except OSError:
             pass
@@ -904,11 +1061,12 @@ class Uploader:
         except Exception:  # a refresh that fails must not stop recovery of the rest
             result.refreshed = False
         for r in left:
-            hit = self.db.con.execute("SELECT id, by FROM cat.photos WHERE sha1 = ? ORDER BY id LIMIT 1",
-                                      (r.sha1,)).fetchone()
+            item = self.matcher.item_with(r.sha1, self.matcher.chosen_t(r.sha1))
+            hit = None if item is None else self.db.con.execute("SELECT id, by FROM cat.photos WHERE id = ?",
+                                                                (item,)).fetchone()
             age = now - self._status_t(r.id)
             if hit is not None:
-                if hit[1] == self.name:
+                if plain_name(hit[1] or "") == plain_name(self.name):
                     self._finish_recovered(r, now, hit[0], write_line=True)
                 else:
                     self._set(r.id, now, STATUS.SKIPPED, reason=REASON.ON_FLICKR, flickr_id=hit[0])

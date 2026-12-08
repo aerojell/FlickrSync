@@ -353,12 +353,15 @@ class PeerLedgerTest(TmpTest):
         self.assertEqual(self.pl.lookup(bytes([1]) * 20), (PEER.DONE, 777, "bbbbbb"))
         self.assertIsNone(self.pl.lookup(bytes([2]) * 20))
 
-    def test_started_upload_counts_as_by_other_without_an_id(self):
+    def test_a_started_upload_only_holds_the_file(self):
         self.write("bbbbbb", self.line("bbbbbb", "start", 1))
         self.pl.poll(NOW)
         local = type("L", (), {"sha1": bytes([1]) * 20})()
-        self.assertEqual(self.pl.check(local), (REASON.BY_OTHER, "bbbbbb", None))
-        self.assertIsNone(self.pl.check(type("L", (), {"sha1": None})()))
+        started = self.pl.lookup(local.sha1)
+        self.assertEqual(self.pl.check(local, NOW), (REASON.CLAIMED_BY_OTHER, "bbbbbb", None))
+        self.assertIsNotNone(started)
+        self.assertIsNone(self.pl.check(local, NOW + 2 * DAY))  # over 24 hours, and no claim: free again
+        self.assertIsNone(self.pl.check(type("L", (), {"sha1": None})(), NOW))
 
     def test_a_failed_upload_is_forgotten(self):
         self.write("bbbbbb", self.line("bbbbbb", "start", 1), self.line("bbbbbb", "fail", 1))

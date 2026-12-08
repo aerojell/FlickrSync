@@ -248,14 +248,14 @@ class Rewire(JobsBase):
 
     def test_a_settle_under_way_when_the_folder_changes_makes_nothing_ready(self):
         self.svc.rewire()  # claimed, nothing ready
-        real = self.svc.uploader._claim_t
+        real = self.svc.uploader._own
 
-        def claim_t(file_id):
-            got = real(file_id)
+        def own(sha1):
+            got = real(sha1)
             self.move_drive()
             return got
 
-        with mock.patch.object(self.svc.uploader, "_claim_t", claim_t):
+        with mock.patch.object(self.svc.uploader, "_own", own):
             self.svc.uploader.settle(self.now)
         self.assertEqual(self.svc.uploader.ready_count(), 0)
 

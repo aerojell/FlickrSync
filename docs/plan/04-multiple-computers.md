@@ -70,16 +70,16 @@ FlickrSync/drive-index/
 5. If the Flickr catalog hasn't been refreshed in the last 5 minutes, refresh it for anything uploaded since the last check (usually one API call, shared by every upload in those 5 minutes).
 6. Check the winner again, append an "upload started" line to this computer's ledger, upload, then append "upload finished" with the Flickr ID.
 
-**Claims** (decision #160, designed and not built yet; `tools/claims_model.py` simulates these rules).
+**Claims** (decision #160; `tests/test_claims.py` runs two computers through them).
 - **Two times.** `since` (first claimed) never changes and decides who wins. `t` (last renewed) only shows the claim is live: one not renewed for **6 hours** has lapsed. A release line ends one at once (its key is in a `release` field, which older versions ignore).
 - **Renewed every 2 hours** while the file is waiting, retrying or being sent and uploads can run.
-- **Released** when this computer won't send the file: it lost, uploads are paused by you or stopped by Flickr (login, upload limit), the file's drive is gone, the file changed or vanished, or it became a Problem.
+- **Released** when this computer won't send the file: it lost, uploads are paused by you or stopped by Flickr (login, upload limit), the file's drive is gone, the file changed or vanished, it became a Problem, or sending it failed 6 times (it then waits an hour; if the file can't be read, it is a Problem instead).
 - **A missed renewal starts over.** A claim of ours 4 hours without renewal (sleep, shutdown, a restore) is made again with a new `since`, and waits and is checked again.
 - **Losing only defers.** The file shows as "Claimed by <computer>" and is looked at again every 10 minutes. It becomes "Uploaded by <computer>" only on proof (a "finished" line, or its fingerprint tag in the library list). With no proof and no live claim, it is claimed again.
 - **A started upload holds the file** for 24 hours, and longer while its claim is live. Then another computer may take it, if the library list still doesn't show it. An unconfirmed upload that becomes a Problem writes no "failed" line, so it is held the same way.
 - **"Upload anyway" and "Upload again"** are done once any computer has sent the file after the choice was made. Only an item uploaded after the choice proves that, here and in crash recovery.
 - **Limit:** until a stopped sync is noticed (*Shared folder out of date*), both computers can send the same files. *Safety net* lists them.
-- **Kept small.** `own_claims` (file, `since`, last renewal): about 100 rows, a row dropped when its claim ends. `peer_claims`: one row per file and computer, built from new claim lines only (decision #77), dropped once lapsed. Deferred files are read 200 at a time.
+- **Kept small.** `own_claims` (content, `since`, last renewal): about 100 rows, a row dropped when its claim ends. `peer_claims`: one row per file and computer, built from new claim lines only (decision #77), dropped once lapsed. Deferred files are read 200 at a time.
 - **A new shared folder gets our claims** (decision #156): when the Google Drive location changes, the claims still waiting are copied into the new folder with their original times, a file being sent is recorded there as started, and nothing settles until a claim wait has passed. Two `state.db` entries remember the folder and when it changed. A claim is never written into a folder that has gone.
 
 **API budget sharing (dynamic, any n).** Flickr's limit applies to the API key, which all computers share. Total budget **B = 2,500 calls/hour**.
@@ -102,7 +102,7 @@ FlickrSync/drive-index/
 
 **Shared folder unreachable.** Uploads pause and the dashboard shows a banner saying why. Scanning, Review and catalog refreshes (within the reduced allowance) keep working.
 
-**Shared folder out of date** (decision #161, not built yet). A program can't see that Google Drive has stopped syncing, but the library list shows it. Uploads pause if another computer's upload from the last 24 hours isn't in its ledger here and is over 15 minutes newer than its last heartbeat here. This clears when its files arrive; a forgotten computer isn't tested. Names in Flickr's tags are compared ignoring case, spaces and punctuation. The status bar says **Paused: waiting for LAPTOP's files**; the banner says to check that Google Drive is syncing on both.
+**Shared folder out of date** (decision #161). A program can't see that Google Drive has stopped syncing, but the library list shows it. Uploads pause if another computer's upload from the last 24 hours isn't in its ledger here and is over 15 minutes newer than its last heartbeat here. This clears when its files arrive; a forgotten computer isn't tested. Names in Flickr's tags are compared ignoring case, spaces and punctuation. The status bar says **Paused: waiting for LAPTOP's files**; the banner says to check that Google Drive is syncing on both, and to forget a computer that is gone for good.
 
 **Safety net.** If two Flickr items ever carry the same `flickrsync:sha1` tag, the dashboard lists them as "Duplicates created by FlickrSync" with links and which computers uploaded them. The app never deletes anything; you'd remove the extra one yourself.
 

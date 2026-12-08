@@ -8,15 +8,12 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **Flickr code 9, *duplicate detected* (decision #88, #95):** it is a Problem for now. It carries the existing item's ID, so it may be better treated as "already on Flickr"; that needs one read-only check on the real service, which is part of the real-service check pass before step 9.
 
 
-## Claims between computers (redesign before uploading from two computers)
-The fix is designed (decision #160) and not built.
-- **A file can be left for no computer to upload** (reproduced, 7 Dec). A claim gets a new time when renewed after 5 hours or when its upload is retried, so two computers can each give way to the other. Also, "Claimed by" is final: if the winner never comes back, the file stays skipped. A temporary skip was tried and withdrawn (decision #157).
-- **Upload anyway / Upload again skips the "already uploaded" checks** (confirmed in the code, 7 Dec). A copy that turns up on another computer more than 6 hours after the upload could be sent again.
-- **A retried upload doesn't renew its claim in the shared folder** (found in review): its time is reset here only, so the others may take it over while this computer still means to send it.
-- **A computer waking from a long sleep could start an upload before renewing its claim** (found in review), before it has seen what the others did meanwhile.
-- **A winner that can't finish holds the file** (found in review): one that stops for good mid-upload leaves it "Uploaded by" that computer, and one blocked by a rejected login keeps claiming.
-- **An interrupted *Upload again* can be taken as done** (read in the code, 7 Dec): recovery accepts the older copy on Flickr as proof.
-- **Uploads don't pause for a stale shared folder** (read in the code, 7 Dec). The plan says they do when this computer's own write hasn't come back from Drive in 30 minutes; only a folder that can't be written pauses them. That test can't work (the local folder always holds our own write); decision #161 replaces it with one using the library list, not built yet.
+## Claims between computers
+Rebuilt in decisions #160 and #161. What is left:
+- **A stopped Google Drive sync is noticed only after the other computer finishes an upload,** so a few files can be sent by both before the pause. *Safety net* lists them.
+- **A computer that dies before its history syncs** can pause the other for 24 hours, unless it is forgotten in Settings.
+- **Not yet seen with real Google Drive and two real computers.**
+- **A file that can't be read while being fingerprinted** (before it is claimed; read in the code, 8 Dec) is not a Problem: it stays *Waiting*, and every file after it in upload order in that folder is passed over, on every run. **Proposed fix** (waiting for "go"): skip only that file while its drive is there, retry with growing waits, make it a Problem after 6 tries (no shared history line without a fingerprint), and leave a folder for the run after 5 failures in it.
 
 ## Environment and test gaps
 - **`test_waiting_reading_failed_and_done` (`test_setupflickr.py`) failed once** (7 Dec: "failed" instead of "reading") and passed on the next four runs. Probably the running engine's library job getting in the way.

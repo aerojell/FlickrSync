@@ -42,7 +42,7 @@ class Base(unittest.TestCase):
         self.head_calls = []
         self.peer = None
         self.m = M.Matcher(self.db, self.cat, uncertain=lambda: self.setting, head_size=self.head,
-                           peer_check=lambda local: self.peer)
+                           peer_check=lambda local, now, after=None: self.peer)
         self.n = 0
 
     def head(self, url):
@@ -83,7 +83,7 @@ class DecisionCheckTest(Base):
         super().setUp()
         self.decision = None
         self.m = M.Matcher(self.db, self.cat, uncertain=lambda: self.setting, head_size=self.head,
-                           peer_check=lambda local: self.peer, decision_check=lambda sha1: self.decision)
+                           peer_check=lambda local, now, after=None: self.peer if after is None else None, decision_check=lambda sha1: self.decision)
 
     def hashed(self):
         self.make("IMG_0001.jpg", photo())
@@ -101,7 +101,7 @@ class DecisionCheckTest(Base):
         self.flickr(77)  # it would be a certain match
         self.peer = (RE.BY_OTHER, "bbbbbb", 5)
         self.hashed()
-        self.decision = (D.DECISION.UPLOAD_AGAIN, 77)
+        self.decision = (D.DECISION.UPLOAD_AGAIN, 77, NOW)
         self.m.check_pending(NOW)
         self.assertEqual(self.row("IMG_0001.jpg")[0], ST.QUEUED)
 

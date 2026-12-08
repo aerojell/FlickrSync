@@ -49,6 +49,9 @@ SERVE_DASHBOARD = True  #: tests turn it off (tests/support.py) so they never bi
 #: Uploads wait for every required Setup step (decision #142). Only tests of other things turn this off.
 REQUIRE_SETUP = True
 SETUP_CHECK_S = 10  #: how long the answer is kept (a Setup button drops it at once)
+STALE_CHECK_S = 60  #: how often the library list is looked at for a shared folder that stopped syncing
+STALE = ("{name} has uploaded to Flickr, but its files aren\u2019t reaching this computer. Check that Google "
+         "Drive is syncing on both. If {name} is gone for good, forget it in Settings.")
 USER_PAUSE = "You paused uploads."
 OTHER_ACCOUNT = ("{name} uses a different Flickr account ({nsid}). Connect both computers to the same one, "
                  "or forget it in Settings.")
@@ -165,6 +168,8 @@ class RealServices(Services):
         self.setup_list_in_way = False  # the last login was refused only because of the library list
 
         # --- what depends on the login and on the shared folder
+        self.stale_name: Optional[str] = None  #: the computer whose files have stopped arriving
+        self._unheard: Optional[tuple] = None  # (when, shared.unheard_uploads)
         self.client: Any = None
         self.login: Optional[config.Login] = None
         self.drive_folder: Optional[Path] = None
@@ -263,6 +268,7 @@ class RealServices(Services):
             "format": self.guard.reason(),
             "recovery": self.recovery.pause_reason() if self.recovery is not None else None,
             "space": NO_SPACE if space else None,
+            "stale": self._stale_reason(now),
         }
         for key, reason in want.items():
             if self._pause_state.get(key, "unset") != reason:
@@ -279,6 +285,31 @@ class RealServices(Services):
                 pass
         odd = shared_mod.different_accounts(peers, self.me, self.nsid, now, shared_mod.forgotten_computers(self.db))
         return OTHER_ACCOUNT.format(name=odd[0].hb.name, nsid=odd[0].hb.account_nsid) if odd else None
+
+    @staticmethod
+    def stale_reason(name: str) -> str:
+        return STALE.format(name=name)
+
+    def _stale_reason(self, now: int) -> Optional[str]:
+        """Uploads wait while another computer's files have stopped arriving (decision #161). The library list is
+        looked at once a minute; heartbeats and forgotten computers every time."""
+        self.stale_name = None
+        if self.shared is None or not self.catalog.ready:
+            return None
+        kept = self._unheard
+        if kept is None or not 0 <= now - kept[0] < STALE_CHECK_S:
+            kept = self._unheard = (now, shared_mod.unheard_uploads(self.db, now))
+        if not kept[1]:
+            return None
+        peers = self.peer_info
+        if not self.peers_fresh and self.heartbeats is not None:
+            try:
+                peers = self.heartbeats.read(now)[0]
+            except OSError:
+                return None
+        self.stale_name = shared_mod.stale_computer(peers, self.me, self.computer_name,
+                                                    shared_mod.forgotten_computers(self.db), kept[1])
+        return self.stale_reason(self.stale_name) if self.stale_name else None
 
     def _setup_reason(self) -> Optional[str]:
         """Why Setup holds uploads back, or ``None`` when every required step passes. If it can't be worked out,
@@ -346,13 +377,13 @@ class RealServices(Services):
     def _head_size(self, url: str) -> Optional[int]:
         return self.client.head_size(url) if self.client is not None else None
 
-    def _peer_check(self, local: Any) -> Any:
+    def _peer_check(self, local: Any, now: int, after: Any = None) -> Any:
         ledger = self.peer_ledger
-        return ledger.check(local) if ledger is not None else None
+        return ledger.check(local, now, after) if ledger is not None else None
 
     def _decision_check(self, sha1: bytes) -> Any:
         decisions = self.decisions
-        return decisions.lookup(sha1) if decisions is not None else None
+        return decisions.dated(sha1) if decisions is not None else None
 
     def _app_allowed(self, folder: str) -> bool:
         """May the other apps' exchange touch this folder now? A removable drive only while one of our folders on it

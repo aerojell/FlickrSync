@@ -481,14 +481,16 @@ Decisions 1 to 99 are in `docs/archive/DECISIONS-1-99.md` (finished work). #88 a
 - **Restart** started the new copy with the Python already running, so after **Install for me** Setup went on asking for a restart. Only quitting and using the start-up file worked.
 - The environment is tried first (it must load both packages); if it can't, the restart uses the Python running now, so FlickrSync always comes back.
 
-**160. Claims redesigned: losing a claim only defers** (7 Dec 2026; the user said "go" on the proposal and its three defaults). Designed and simulated, not built. The rules are in `docs/plan/04-multiple-computers.md`, *Claims*.
+**160. Claims redesigned: losing a claim only defers** (7 Dec 2026; the user said "go" on the proposal and its three defaults). Built 8 Dec. The rules are in `docs/plan/04-multiple-computers.md`, *Claims*.
 - **Why:** one time both ordered claims and showed they were live, a lost claim was final, and **Upload anyway** came before every "already uploaded" check.
 - **Chosen defaults:** a deferred file stays on the Skipped tab as "Claimed by", with no screen changes; a started and unfinished upload may be taken after 24 hours; claims renew every 2 hours and lapse after 6.
 - **Added while simulating:** release when the drive is gone or the file is a Problem; a 4-hour missed renewal starts over; the winner is checked again just before sending; a started upload stays held while its claim is live.
 - **Simulation** (`tools/claims_model.py`, a model and not the app; 3,000 random runs of 6 files): the old rules sent a file twice in 183 runs and never in 1,106; the new ones, none. With Google Drive not syncing: old 263 and 1,101, new 143 and none.
+- **After review** (8 Dec, agreed): sending that fails 6 times (not Flickr's error codes or a 429) releases the claim and waits an hour, so another computer can take the file. A file that can't be read then is a Problem instead (a lost connection never is, or an outage would fill the card).
 - **Rejected:** counting a deferred file as waiting to upload (needs screen changes); asking the user about every unfinished upload.
 
-**161. A stopped Google Drive sync is noticed from the library list** (7 Dec 2026; the user asked to investigate and said "go"). Designed, in the mockup, not built. The rule is in `docs/plan/04-multiple-computers.md`, *Shared folder out of date*.
+**161. A stopped Google Drive sync is noticed from the library list** (7 Dec 2026; the user asked to investigate and said "go"). Built 8 Dec. The rule is in `docs/plan/04-multiple-computers.md`, *Shared folder out of date*.
 - **Why:** simulated with 100 files on both computers and one not syncing for a day, the claim rules alone sent all 100 twice; with this test, 4.
 - **Rejected:** waiting for our own write to come back (the local folder always has it; the plan said this); computers confirming each other's heartbeats (a full stop looks like the other being off); reading Drive's logs or databases (undocumented, and they hold file names).
+- **Wording** (8 Dec, approved): the banner says the other computer "has uploaded" (the upload may be hours old) and how to end the pause if it is gone for good; the status pill is short.
 - **Limits:** noticed only after the other computer finishes an upload; a computer that dies before its history syncs can hold the other for 24 hours, unless it is forgotten.

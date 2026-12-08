@@ -138,7 +138,7 @@ class StartToUpload(JobsBase):
             s._setup_gate = None
             s._refresh_pauses()
             self.assertEqual(s._pause_state["setup"], setuptab.READY_TO_START)
-            self.assertNotIn("claim", self.tick("uploader"))
+            self.tick("uploader")
             self.assertEqual(self.status("a.jpg"), STATUS.QUEUED)
 
             setuptab.start_uploading(s, NOW)

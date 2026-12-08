@@ -148,7 +148,7 @@ class TestGraph(Base):
     def test_matcher_hooks_have_nothing_to_say_without_the_shared_folder(self):
         self.drive = False
         s = self.build()
-        self.assertIsNone(s._peer_check(None))
+        self.assertIsNone(s._peer_check(None, 0))
         self.assertIsNone(s._decision_check(b"x" * 20))
         self.assertIsNone(s._head_size("https://x/y.jpg"))
 

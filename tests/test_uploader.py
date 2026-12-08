@@ -216,7 +216,7 @@ class BeforeClaiming(UploaderBase):
     def test_claim_that_cant_be_written_leaves_files_waiting(self):
         self.add("a.jpg")
 
-        def boom(keys, now):
+        def boom(keys, now, since=None):
             raise OSError("no folder")
         self.claims.claim = boom
         r = self.up.claim_next(NOW)
@@ -228,8 +228,8 @@ class Settling(UploaderBase):
     def test_another_computers_earlier_claim_wins(self):
         p = self.add("a.jpg")
         sha = hashlib.sha1(p.read_bytes()).hexdigest()
-        shared.Claims(self.shared, OTHER).claim([sha], NOW - 30)
         self.up.claim_next(NOW)
+        shared.Claims(self.shared, OTHER).claim([sha], NOW - 30)  # made first, arrived after ours was written
         s = self.up.settle(NOW + WAIT)
         self.assertEqual((s.won, s.lost), (0, 1))
         row = self.row("a.jpg")
@@ -239,21 +239,32 @@ class Settling(UploaderBase):
     def test_our_earlier_claim_wins(self):
         p = self.add("a.jpg")
         sha = hashlib.sha1(p.read_bytes()).hexdigest()
-        shared.Claims(self.shared, OTHER).claim([sha], NOW + 30)
         self.up.claim_next(NOW)
+        shared.Claims(self.shared, OTHER).claim([sha], NOW + 30)
         self.assertEqual(self.up.settle(NOW + WAIT).won, 1)
 
-    def test_a_claim_unused_for_five_hours_is_renewed(self):
+    def claim_lines(self):
+        return [rec for f in files.list_files(self.claims.folder(ME), (".jsonl",)) for rec, _ in files.iter_jsonl(f)]
+
+    def test_a_claim_is_written_again_every_two_hours_and_keeps_its_place(self):
         self.add("a.jpg")
         self.up.claim_next(NOW)
         self.up.settle(NOW + WAIT)
-        later = NOW + U.RENEW_S + 1
-        s = self.up.settle(later)
-        self.assertEqual(s.renewed, 1)
-        self.assertEqual(self.up.ready_count(), 0)  # waits for the renewed claim to settle
-        lines = [rec for f in files.list_files(self.claims.folder(ME), (".jsonl",)) for rec, _ in files.iter_jsonl(f)]
-        self.assertEqual(len(lines), 2)
-        self.assertEqual(self.up.settle(later + WAIT).won, 1)
+        s = self.up.settle(NOW + U.RENEW_S)
+        self.assertEqual((s.renewed, self.up.ready_count()), (1, 1))  # still ready: nothing to wait for again
+        self.assertEqual([(x["since"], x["t"]) for x in self.claim_lines()], [(NOW, NOW), (NOW, NOW + U.RENEW_S)])
+
+    def test_a_claim_not_written_for_four_hours_starts_over(self):
+        self.add("a.jpg")
+        self.up.claim_next(NOW)
+        self.up.settle(NOW + WAIT)
+        woke = NOW + U.REMAKE_S
+        self.assertEqual(self.up.upload_next(woke).kind, "deferred")  # taken before anything noticed the sleep
+        self.assertEqual(self.client.calls, [])
+        s = self.up.settle(woke)
+        self.assertEqual((s.renewed, s.won, self.up.ready_count()), (1, 0, 0))
+        self.assertEqual(self.claim_lines()[-1]["since"], woke)
+        self.assertEqual(self.up.settle(woke + WAIT).won, 1)
 
     def test_the_ready_list_is_bounded(self):
         for i in range(6):
@@ -514,6 +525,9 @@ class Failures(UploaderBase):
         t = NOW + WAIT
         kinds = []
         for _ in range(U.MAX_CODE_TRIES + 2):
+            self.up.settle(t)  # as the app does, so the claim stays written
+            self.up.settle(t + WAIT)
+            t += WAIT
             self.client.script = [fc.FlickrError(3, "General upload failure")]
             res = self.up.upload_next(t)
             kinds.append(res.kind)
