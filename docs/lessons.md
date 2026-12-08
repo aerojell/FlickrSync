@@ -25,3 +25,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** a test that depended on the order files are listed in failed on Linux and macOS, and went unnoticed because the GitHub run wasn't checked after the push. Check it every time.
 - **Watch for:** GitHub's Windows machines are very slow with their default temporary folder. A speed-up estimated from this computer was wrong; the time per file and a trial branch found the real fix.
 - **Watch for:** a function with its own test can still never be called (`publish_spec`, promised by the plan and the spec). For each promised behaviour, check who calls it.
+- **Worked well:** settling the card's rows and wording in the mockup, in several small rounds, before any code. The build then needed no wording changes.
+- **Slowed us down:** `--help` was passed to `run_busy_demo.py`, which ignores it and started the demo, and a stray `&` put the edit before it in the background. Read a script's options before running it.
+- **Watch for:** a new test that passes because nothing happens (the matcher did nothing, its library not ready). Also assert the case where it does act.
