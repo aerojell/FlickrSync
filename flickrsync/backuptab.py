@@ -11,6 +11,7 @@ Nothing here calls Flickr. Local photo files are not touched.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -20,11 +21,11 @@ from typing import Any, Dict, List, Optional
 
 from cedarwoodcommon import files
 from flickrsync import backup as B
-from flickrsync import config, drivebackup, footprint, log, recovery
+from flickrsync import config, drivebackup, footprint, log, recovery, takeover
 
 _LOG = log.get("backuptab")
 
-REQUEST_FILE = "restore-request.json"
+REQUEST_FILE = takeover.REQUEST_FILE
 REQUEST_MAX_AGE_S = 120  #: an old request (the restart never happened) is thrown away, not carried out later
 SAMPLE_ROWS = 500  #: rows read per table to estimate its size
 SIZES_TTL_S = 60  #: database and folder sizes are measured at most this often
@@ -253,13 +254,27 @@ def request_restore(services: Any, name: str, now: int) -> Optional[str]:
 
 def cancel_request(data: Path) -> None:
     """Throw a restore request away (the app closed without starting again, so nobody is waiting for it)."""
-    try:
-        os.unlink(Path(data) / REQUEST_FILE)
-    except OSError:
-        pass
+    for name in (REQUEST_FILE, takeover.STAGED_FILE):
+        try:
+            os.unlink(Path(data) / name)
+        except OSError:
+            pass
 
 
 def apply_pending_restore(data: Path, now: int, relaunched: bool = False) -> Optional[str]:
+    """:func:`_apply`, then drop the copy a take-over downloaded: it is used once or not at all."""
+    try:
+        return _apply(data, now, relaunched)
+    finally:
+        try:
+            os.unlink(Path(data) / takeover.STAGED_FILE)
+        except OSError:
+            pass
+        for left in Path(data).glob("~takeover-*"):  # FlickrSync closed while a copy was being checked
+            shutil.rmtree(left, ignore_errors=True)
+
+
+def _apply(data: Path, now: int, relaunched: bool) -> Optional[str]:
     """At the start of a run, before the databases are opened: carry out a restore the dashboard asked for.
     Returns a line for the log, or ``None`` if nothing was asked. The request is removed first, so a restore that
     fails can't loop. It is carried out only by the copy FlickrSync started for it (``--after-restart``), never by a
@@ -280,6 +295,8 @@ def apply_pending_restore(data: Path, now: int, relaunched: bool = False) -> Opt
     if not isinstance(name, str) or not isinstance(t, int) or abs(now - t) > REQUEST_MAX_AGE_S:
         return "an old restore request was ignored"
     try:
+        if "takeover" in obj:
+            return f"restored {name}: this computer now carries on as {takeover.apply(Path(data), obj, now)}"
         recovery.restore_backup(Path(data), name, now)
     except Exception as exc:  # whatever went wrong (a damaged zip, a database error): note it and start normally
         rec = recovery.Recovery(Path(data))
@@ -287,6 +304,8 @@ def apply_pending_restore(data: Path, now: int, relaunched: bool = False) -> Opt
         rec.report.notes.append(f"The restore of {name} didn't work: {exc}")
         rec.report.dismissed = False
         rec._save()
+        if "takeover" in obj:
+            takeover.note_failure(Path(data), str(exc), now)
         _LOG.error("restore of %s failed: %s", name, exc)
         return f"the restore of {name} failed: {exc}"
     return f"restored {name}"

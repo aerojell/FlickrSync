@@ -106,10 +106,13 @@ def computers(drive_folder: Path) -> List[Tuple[str, int, int]]:
 
 def silent_for(shared: Path, computer: str, now: int) -> Optional[int]:
     """Seconds since ``computer``'s heartbeat was last written, or ``None`` if it has none. A new install may take
-    over another computer's identity only after 24 hours of silence and the user's confirmation."""
-    obj, _ = files.read_json(exchange.heartbeat_file(Path(shared), computer))
+    over another computer's identity only after 24 hours of silence and the user's confirmation. A heartbeat that is
+    there but can't be read counts as just written."""
+    obj, status = files.read_json(exchange.heartbeat_file(Path(shared), computer))
+    if status == files.JSON_MISSING:
+        return None
     t = obj.get("last_seen_t") if obj else None
-    return max(0, int(now) - t) if isinstance(t, int) else None
+    return max(0, int(now) - t) if isinstance(t, int) else 0
 
 
 def takeover_allowed(shared: Path, computer: str, now: int) -> bool:

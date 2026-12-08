@@ -311,6 +311,11 @@ class Settings:
 _ID_RE = re.compile(r"^[0-9a-f]{6}$")
 
 
+def valid_id(value: object) -> bool:
+    """Is it a computer ID?"""
+    return isinstance(value, str) and _ID_RE.match(value) is not None
+
+
 def new_computer_id(taken: Tuple[str, ...] = ()) -> str:
     """A random 6-hex-character ID not already used by a known computer."""
     for _ in range(1000):

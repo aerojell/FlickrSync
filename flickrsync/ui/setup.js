@@ -9,6 +9,7 @@ function mountSetup(panel) {
   let driveAsk = null;   // a change of location waiting for the user to confirm it
   let keyDraft = "", secretDraft = "", codeDraft = "", replacing = false, flickrBusy = "", mismatch = null, forgetAsk = false;   // steps 4, 5 and 7
   let driveChosen = null, driveBusy = "";   // the folder Browse picked and not yet saved; what is running
+  let restorePick = null, restoreAsk = false, restoreBusy = false;   // step 7: carry on as another computer
   const body = h("div", { class: "page" });
   panel.append(body);
   async function load() {
@@ -61,6 +62,7 @@ function mountSetup(panel) {
     return h("div", { class: "card step" },
       h("div", { class: "no " + s.state, "aria-hidden": "true" }, s.state === "done" ? icon("check", 16) : String(s.n)),
       h("div", { class: "sbody" }, h("div", { class: "iline" }, h("h2", {}, s.n + ". " + s.title), pill(label, kind)), ...kids,
+        s.n === 7 ? restoreBox() : "",
         msg && msgAt === s.n ? h("div", { class: "banner bad", style: "margin:0", role: "alert" }, msg) : ""));
   };
   async function flickrDo(what, path, payload, at, then) {
@@ -130,6 +132,41 @@ function mountSetup(panel) {
         : h("p", {}, "You'll be asked to approve upload access. Delete access is never requested."),
       h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: !!flickrBusy || !f.key_tail, onclick: start }, flickrBusy === "connect" ? "Opening\u2026" : "Connect to Flickr"),
         m && !m.peers ? h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => { forgetAsk = true; draw(); } }, "Forget library list") : ""));
+  }
+  // Step 7 on a rebuilt computer (decisions #166, #173). The server checks both rules again.
+  function restoreBox() {
+    if (data.restored_as) return h("p", { class: "small mute2" }, "Restored on " + when(data.restored_as.t) + ": this computer carries on as " + data.restored_as.name + ".");
+    const r = data.restore, failed = data.restore_failed;
+    if (!r) return "";
+    const free = r.computers.filter(c => c.free);
+    const pick = free.find(c => c.id === restorePick) || free[0];
+    const row = c => h("label", { class: "check" },
+      h("input", { type: "radio", name: "restorePick", id: "restore_" + c.id, checked: !!pick && c.id === pick.id, disabled: !c.free || restoreBusy,
+        onchange: () => { restorePick = c.id; restoreAsk = false; draw(); } }),
+      h("span", { class: c.free ? "" : "mute2" }, c.name, h("div", { class: "tiny mute2" }, c.free
+        ? "Newest backup " + when(c.backup_t) + (c.seen_t ? " \u00b7 last seen " + ago(c.seen_t) : "")
+        : "In use: seen " + ago(c.seen_t) + ". A computer can be taken over only after 24 hours of silence.")));
+    const go = async () => {
+      restoreBusy = true; draw();
+      const res = await run("/api/setup/restore", { computer: pick.id }, 7);
+      if (!res.ok) { restoreBusy = false; restoreAsk = false; await load(); draw(); return; }
+      ending.kind = "restart"; ending.since = Date.now(); ending.epoch = state.epoch;   // as Restart: reload when it is back
+      endingNote(); poll();
+    };
+    return h("div", { class: "list" }, h("div", { class: "item stk", style: "align-items:stretch" },
+      h("div", { class: "small strong" }, "Rebuilding a computer?"),
+      h("div", { class: "small mute2" }, "Restore this computer from a backup in Google Drive, to carry on as the computer it was. Offered only before you press Start upload now."),
+      failed ? h("div", { class: "banner bad", style: "margin:0" }, "The restore tried on " + when(failed.t) + " didn't work: " + failed.why + ". Nothing was changed.") : "",
+      ...r.computers.map(row),
+      pick && restoreAsk ? h("div", { class: "banner warn", style: "margin:0", role: "alert" },
+        h("div", {}, h("strong", {}, "Carry on as " + pick.name + "?"), " FlickrSync restarts and restores its backup of " + when(pick.backup_t)
+          + ". Your Google Drive location, key and login here are kept. "
+          + (r.folders === 1 ? "The folder added here is replaced by " + pick.name + "\u2019s. " : r.folders ? "The " + r.folders + " folders added here are replaced by " + pick.name + "\u2019s. " : "")
+          + "Do this only if " + pick.name + " will never run FlickrSync again."),
+        h("div", { class: "toolbar below" },
+          h("button", { class: "act primary", type: "button", disabled: restoreBusy, onclick: go }, restoreBusy ? "Getting the backup\u2026" : "Restore and restart"),
+          h("button", { class: "act", type: "button", disabled: restoreBusy, onclick: () => { restoreAsk = false; draw(); } }, "Back")))
+        : h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", disabled: !pick, onclick: () => { restoreAsk = true; msg = ""; draw(); } }, "Restore\u2026"))));
   }
   const LIBRARY_FAILED = { connection: "The connection to Flickr failed. Another try happens by itself within an hour.",
     login: "Flickr no longer accepts this computer's login. Press Disconnect on Settings, then connect again in step 5.",
@@ -336,7 +373,7 @@ function mountSetup(panel) {
   function draw() {
     if (!data) return;
     // Redraw only when something shown has changed, and put the reader's place back afterwards.
-    const now = JSON.stringify([data, heicLines, heicSeen, heicNote, heicPoll, finalBusy, driveChosen, driveBusy, driveAsk, replacing, flickrBusy, mismatch, forgetAsk, msg, msgAt]);
+    const now = JSON.stringify([data, heicLines, heicSeen, heicNote, heicPoll, finalBusy, driveChosen, driveBusy, driveAsk, replacing, flickrBusy, mismatch, forgetAsk, restorePick, restoreAsk, restoreBusy, msg, msgAt]);
     if (now === drawn) return;
     drawn = now;
     const focusable = () => Array.from(body.querySelectorAll("button, input, summary"));
@@ -366,7 +403,7 @@ function mountSetup(panel) {
   }
   load();
   const update = () => {
-    if (document.hidden || busy || heicPoll || finalBusy || driveBusy || driveAsk || flickrBusy || Date.now() - loadedAt < (data && data.flickr.library.state === "reading" ? 3000 : 10000)) return;
+    if (document.hidden || busy || heicPoll || finalBusy || driveBusy || driveAsk || flickrBusy || restoreAsk || restoreBusy || Date.now() - loadedAt < (data && data.flickr.library.state === "reading" ? 3000 : 10000)) return;
     const a = document.activeElement;
     if (a && body.contains(a) && a.tagName === "INPUT") return;   // never redraw under someone typing
     load();

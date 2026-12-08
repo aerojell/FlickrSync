@@ -87,6 +87,7 @@ flickrsync/
   recovery.py     start-up recovery (files set aside in `damaged/`, restore, catalog from a snapshot or a
                   backup), own-ledger replay, the banner and what is left to do (`recovery.json`),
                   manual restore (CLI and Backups tab)
+  takeover.py     a rebuilt computer carries on as another one, from its Google Drive copy (Setup step 7)
   setupcheck.py   Setup tab checks for both paths: the eleven steps and their states, `setup.json`, path detection,
                   daily health check, final check (the echo token lives in `shared.SetupEcho`; the dry run is
                   `Matcher.dry_run`); re-exports the public names of the next two

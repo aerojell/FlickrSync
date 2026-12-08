@@ -313,6 +313,10 @@ def register(dash: server.Dashboard, services: Any) -> None:
     def setup_drive_test(_body: Any) -> Reply:
         return setup_call(lambda: setuptab.drive_test(services, int(services.clock())))
 
+    def setup_restore(body: Any) -> Reply:
+        got = body if isinstance(body, dict) else {}
+        return setup_call(lambda: setuptab.restore_computer(services, got.get("computer"), int(services.clock())))
+
     def setup_start(_body: Any) -> Reply:
         # nothing is taken from the request
         return setup_call(lambda: setuptab.start_uploading(services, int(services.clock())))
@@ -353,6 +357,7 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.get("/api/setup", setup_page)
     dash.post("/api/setup/path", setup_path)
     dash.post("/api/setup/start", setup_start)
+    dash.post("/api/setup/restore", setup_restore)
     dash.post("/api/setup/key", setup_key)
     dash.post("/api/setup/connect", setup_connect)
     dash.post("/api/setup/connect/finish", setup_connect_finish)

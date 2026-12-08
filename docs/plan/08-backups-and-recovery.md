@@ -59,6 +59,15 @@ Not backed up because they already live elsewhere:
 - Setup offers **"Restore this computer from a backup"** and lists the computers whose backups are in the `FlickrSync/backups` folder. Only the chosen backup is downloaded.
 - Taking over a computer's identity is allowed only if that computer's heartbeat has been silent for at least 24 hours, and you confirm it. This avoids two live computers sharing one ID (see *Clone protection*).
 - **Where and when** (decision #166): in Setup step 7, only before **Start upload now** has been pressed here. FlickrSync restarts to carry it out, keeps this computer's Google Drive location, key and login, and removes the heartbeat this new install wrote, so no extra computer is left.
+- **How** (decision #173, `takeover.py`):
+  - The box lists each other computer with a copy. A heartbeat that is there but can't be read counts as just seen.
+  - **Restore and restart** downloads the newest copy that passes its checks to `takeover.zip` in the data folder, so a bad one is reported on the page. The file is removed at the next start, used or not.
+  - Never offered to an install that has uploaded anything (even one asked to press Start upload now again) or has been restored once.
+  - Both rules (silent 24 hours, Start upload now not pressed) are checked again at that start. A failure changes nothing, and step 7 says why.
+  - The other apps' files are read again, since what they said is in the library list that was kept.
+  - Kept from this computer: the Google Drive location, key, login, library list and start-at-login choice. The folders, name, other settings and computer ID come from the copy, and the ID is tied to this machine.
+  - **Start upload now** must still be pressed. The confirmation says how many folders added here are replaced; the replaced files go to `damaged/`.
+  - The old computer is taken off the forgotten list. Its old heartbeat is removed, as are the new install's drive list, drive indexes, claims, library snapshot, Drive copies and local backups. Its upload history and Review choices stay.
 - If there's no backup at all, nothing is lost that matters for duplicates. The shared snapshots, every computer's ledger and the hidden tags on Flickr still let the new install recognise everything already uploaded. Only this computer's skip log, statistics and Review decisions would start fresh.
 
 **Manual control** (the **Backups** tab)

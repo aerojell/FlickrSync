@@ -55,6 +55,8 @@ class SetupState:
     health: Optional[dict] = None  #: ``{"t": ..., "failed": [step numbers]}``
     offline_ack: Optional[dict] = None  #: ``{"t": ..., "location": ...}``: the user said ``shared`` is Available offline
     uploads_started: Optional[dict] = None  #: ``{"t": ...}``: Start upload now was pressed (``t`` None: had uploaded)
+    restored_as: Optional[dict] = None  #: ``{"t": ..., "name": ...}``: this install took over another computer
+    restore_failed: Optional[dict] = None  #: ``{"t": ..., "why": ...}``: the last try, shown in step 7
 
     @property
     def started(self) -> bool:
@@ -84,11 +86,12 @@ class SetupState:
             return v if isinstance(v, dict) else None
         path = obj.get("path")
         return cls(path if path in (FIRST, ANOTHER) else None, dic("drive_test"), dic("final_check"), dic("health"),
-                   dic("offline_ack"), dic("uploads_started"))
+                   dic("offline_ack"), dic("uploads_started"), dic("restored_as"),
+                   dic("restore_failed"))
 
     def save(self, data_dir: Path) -> bool:
         rec: Dict[str, Any] = {"v": 1}
-        for key in ("path", "drive_test", "final_check", "health", "offline_ack", "uploads_started"):
+        for key in ("path", "drive_test", "final_check", "health", "offline_ack", "uploads_started", "restored_as", "restore_failed"):
             if getattr(self, key) is not None:
                 rec[key] = getattr(self, key)
         return files.write_json_if_changed(Path(data_dir) / SETUP_FILE, rec)

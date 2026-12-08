@@ -173,6 +173,7 @@ class Report:
     rescan_requested: bool = False
     dismissed: bool = False
     manual: bool = False
+    takeover: str = ""  #: the computer this one now carries on as (:mod:`flickrsync.takeover`)
 
     def to_json(self) -> dict:
         d = dict(self.__dict__)
@@ -202,6 +203,8 @@ def banner_text(r: Report) -> Optional[str]:
         day = datetime.fromtimestamp(r.restored_t).strftime("%d %b")
         source = "the Google Drive copy" if r.from_drive else "the backup"
         parts = [f"{what} from {source} taken {_clock_text(r.restored_t)} on {day}"]
+        if r.takeover:
+            parts.append(f"this computer now carries on as {r.takeover}")
         if r.reconnect:
             parts.append("connect Flickr again in Setup")
     elif r.action == "files":
@@ -220,11 +223,13 @@ def banner_text(r: Report) -> Optional[str]:
         parts.append("the library list is being read from Flickr again")
     elif r.catalog == "snapshot":
         parts.append("the library list came from the shared snapshot")
-    if r.pending:
+    if r.takeover:
+        parts.append("press Start upload now on Setup when you're ready")
+    elif r.pending:
         parts.append("uploads resume when this is finished")
     text = "; ".join(parts) + "."
     if r.set_aside:
-        text += f" The damaged files are in {r.set_aside}."
+        text += f" The {'files that were here' if r.manual else 'damaged files'} are in {r.set_aside}."
     return text
 
 

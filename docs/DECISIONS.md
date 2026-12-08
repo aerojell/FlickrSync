@@ -476,3 +476,12 @@ In `docs/archive/DECISIONS-100-111.md`.
 - Files taken from another computer's list wait for the first scan before matching, only files this computer would upload are taken, and a folder holding no photos, videos or subfolders takes none.
 - A locked shared file is read again, writes to our drive list are locked, macOS lists local volumes only, and the **Row note** is in the design system.
 - **Not done:** making folders follow their drive (its own step; `KNOWN-ISSUES.md`).
+
+**173. Restore from a backup in Setup step 7: the gaps filled** (8 Dec 2026; the user's "go").
+- **Folders added before restoring are replaced,** and the confirmation says how many.
+- **A forgotten computer comes back** when it is restored, since it is in use again.
+- **The temporary install is tidied away:** its heartbeat, drive list and indexes, claims, Drive copies and local backups (which hold the login, and nothing would ever remove them). Its upload history and Review choices stay.
+- **Start upload now is still needed.** Without this the restored database's uploads would have counted as a press.
+- **Downloaded and checked before the restart,** and a heartbeat that can't be read counts as just seen.
+- **Also:** the banner after a restore you asked for no longer calls the replaced files "damaged".
+- **From the code review:** a slow download made the next start ignore the request; an install that had switched accounts was offered the box, which would have removed its real backups; and the page never reloaded. All fixed, and a failure at the restart now shows in step 7.

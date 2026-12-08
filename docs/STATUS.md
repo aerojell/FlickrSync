@@ -9,22 +9,22 @@
 - **9d-4b, step 7 on a second computer,** is built and committed: it says where the library came from, and there is no package import in the dashboard (decision #167). Looked at in light and dark.
 - **9d-4a and b are code reviewed,** and the findings fixed (decision #169). Reviews are faster now (#168), and four full documents are split (#170).
 - **9d-4c, the Known drives card,** is built, committed and code reviewed, with the findings fixed (decisions #171, #172). Not yet tried on your two computers.
+- **9d-4d, restore from a backup** in Setup step 7, is built, committed and code reviewed (decision #173). Tried with a real restart on throwaway data, in light and dark.
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## In progress
 
-9d-4 (decisions #166, #167): parts a, b and c are done; d is left. 9e, 9f and step 10 are not started.
+Step 9: all of 9d is done. 9e, 9f and step 10 are not started.
 
 ## Next
 
-**At the start of every session, first check the last GitHub run** (`gh run list --limit 2`) and say how each machine did. Now: the 9d-4c code has not yet run on macOS, the first check of its drive listing there.
+**At the start of every session, first check the last GitHub run** (`gh run list --limit 2`) and say how each machine did. The 9d-4d push adds the first test of the real drive listing on macOS.
 
 Each item is its own step, in a fresh session (order from decision #147).
 
-1. **9d-4d:** restore from a backup.
-2. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130).
-3. **9e,** the local API (`docs/plan/05-other-photo-apps.md`); **9f,** the screen-by-screen check against the mockup.
-4. The read-only real-service checks, then **step 10:** `README.md`, the version and the migrations, with the slow tests before the release.
+1. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130).
+2. **9e,** the local API (`docs/plan/05-other-photo-apps.md`); **9f,** the screen-by-screen check against the mockup.
+3. The read-only real-service checks, then **step 10:** `README.md`, the version and the migrations, with the slow tests before the release.
 
 ## Open bugs
 
@@ -43,7 +43,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,621 tests pass, slow ones included** (Windows, Python 3.14.10, 8 Dec; 3 skipped). **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
+- **All 1,647 tests pass, slow ones included** (Windows, Python 3.14, 8 Dec; 2 skipped). **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests (with the same runner) and the document check on every push: Windows and Linux with Python 3.10 and 3.14, macOS with 3.14 (decision #165). Its macOS runners are sometimes short, and a run then shows as failed without having run there.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

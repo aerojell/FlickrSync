@@ -116,5 +116,12 @@ class MacMountsTest(unittest.TestCase):
         self.assertEqual(V.parse_mac_mounts(out), ["/", "/Volumes/My Archive"])
 
 
+class LiveListingTest(unittest.TestCase):
+    def test_this_system_lists_at_least_one_drive(self):
+        # The real call (GetLogicalDrives, mount or mountinfo), which the parsing tests never make.
+        roots = V.mount_roots()
+        self.assertTrue(any(os.path.isdir(r) for r in roots), roots)  # an empty card reader is listed too
+
+
 if __name__ == "__main__":
     unittest.main()

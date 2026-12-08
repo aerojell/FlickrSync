@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from flickrsync import config, drivecheck, flickr, pickfolder, settingstab, setupcheck, setupflickr
+from flickrsync import config, drivecheck, flickr, pickfolder, settingstab, setupcheck, setupflickr, takeover
 from flickrsync import shared as shared_mod
 from flickrsync.db import STATUS
 from flickrsync.setupcheck import ANOTHER, DONE, FIRST, START_STEP
@@ -25,7 +25,7 @@ READY_TO_START = "Ready: press Start upload now on Setup"
 PROGRESS_KEEP_S = 30  #: the tab bar's "7/10" is recomputed at most this often
 HEAD_TRIES = 5  #: library photos the final check may ask the image server about
 
-#: Steps whose buttons are built in a later part of 9d (none left; 9d-4 adds to step 7 on another computer).
+#: Steps whose buttons are built in a later part of 9d (none left).
 LATER_STEPS: tuple = ()
 
 #: "Before uploads can start" (a side card): the required steps, in the words of the mockup.
@@ -215,6 +215,8 @@ def page(services: Any, now: int) -> Dict[str, Any]:
         "startup": settingstab._startup(services),
         "final": state.final_check,
         "started": state.uploads_started if state.started else None,
+        "restore": takeover.offer(services, now), "restored_as": state.restored_as,
+        "restore_failed": state.restore_failed,
     }
 
 
@@ -231,6 +233,14 @@ def start_uploading(services: Any, now: int) -> None:
         services.setup.uploads_started = {"t": int(now)}
         services.setup.save(Path(services.data))
     _forget_progress(services)
+
+
+def restore_computer(services: Any, computer: Any, now: int) -> None:
+    """Step 7's **Restore and restart** (:mod:`flickrsync.takeover`)."""
+    try:
+        takeover.request(services, computer, now)
+    except takeover.TakeoverError as exc:
+        raise SetupError(str(exc)) from exc
 
 
 def set_path(services: Any, path: Any) -> None:
