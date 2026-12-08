@@ -103,7 +103,7 @@ class Listing(Rebuilt):
 
     def test_this_computers_own_copy_is_not_listed(self):
         mine = self.drive / "backups" / self.me
-        mine.mkdir(parents=True)
+        mine.mkdir(parents=True, exist_ok=True)  # the running app may have written its weekly copy
         (mine / f"flickrsync-drive-{self.me}-20261201-0300.zip").write_bytes(b"x")
         self.assertEqual([c["id"] for c in takeover.offer(self.svc, NOW)["computers"]], [OLD])
 
