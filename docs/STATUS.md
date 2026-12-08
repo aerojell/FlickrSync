@@ -27,6 +27,7 @@ Each item is its own step, in a fresh session (order from decision #147).
 
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - The slow soak test fails on Python 3.10 on this computer; it passes on 3.14.
+- The other-apps spec is never copied into the shared folder, though the plan says it is. Fix it with 9e.
 
 ## Waiting on you
 
@@ -39,6 +40,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 - **All 1,600 tests pass, slow ones included** (Windows, Python 3.14.10, 8 Dec; 2 skipped). **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests (with the same runner) and the document check on every push: Windows and Linux with Python 3.10 and 3.14, macOS with 3.14 (decision #165). Its macOS runners are sometimes short, and a run then shows as failed without having run there.
+- **At the start of the next session, check the last GitHub run** (`gh run list --limit 2`). The push of decisions #168 to #170 on 8 Dec had no result yet. Remove this line once checked.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 
 ## Working notes
