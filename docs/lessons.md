@@ -20,3 +20,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** headless Edge follows the system's dark theme, so a "light" screenshot can be dark. Set the colour scheme both ways (`screenshot-tabs.js` only forces dark).
 - **Worked well:** a small standalone model of the claim rules (`tools/claims_model.py`) with scripted cases and 3,000 random runs. It compared old and new rules before any app code changed.
 - **Watch for:** a weak spot described from reasoning alone was understated ("the same file at the same moment"); a 100-file run showed every shared file sent twice. Measure it before saying how bad it is.
+- **Watch for:** when a final state becomes temporary ("Claimed by" now comes back), list everything that treated it as final. Review found an Upload once folder marked Completed with files still to send; the tests had not.
+- **Slowed us down:** the whole suite was run again because its output was mixed with other output, and a slow run was thrown away because the code changed under it. Send test output to a file, run only the affected tests while fixing, and start the slow run after the review.

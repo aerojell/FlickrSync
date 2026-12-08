@@ -19,15 +19,16 @@ Nothing. 9d-4, 9e, 9f and step 10 are not started.
 
 Each item is its own step, in a fresh session (order from decision #147).
 
-1. **9d-4, adding another computer:** package import, restore from a backup, the "seen by another computer" check (it says "Not checked yet" until then) and Known drives.
-2. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130).
-3. **9e,** the local API (`docs/plan/05-other-photo-apps.md`); **9f,** the screen-by-screen check against the mockup.
-4. The read-only real-service checks, then **step 10:** `README.md`, the version and the migrations, with the slow tests before the release.
+1. **Fix the folder stall** (*Open bugs*): the proposed fix is in `docs/KNOWN-ISSUES.md`.
+2. **9d-4, adding another computer:** package import, restore from a backup, the "seen by another computer" check (it says "Not checked yet" until then) and Known drives.
+3. Linux with no desktop: `--add-folder` and `--drive-location` (decision #130).
+4. **9e,** the local API (`docs/plan/05-other-photo-apps.md`); **9f,** the screen-by-screen check against the mockup.
+5. The read-only real-service checks, then **step 10:** `README.md`, the version and the migrations, with the slow tests before the release.
 
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
-- **One unreadable file can stall the rest of its folder** (fix next, with `/fix-bug`).
+- **One unreadable file can stall the rest of its folder** (item 1 above).
 - The slow soak test fails on Python 3.10 on this computer; it passes on 3.14.
 
 ## Waiting on you
