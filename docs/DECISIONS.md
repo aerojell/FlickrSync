@@ -501,3 +501,5 @@ In `docs/archive/DECISIONS-100-111.md`.
 - **A folder name that isn't valid UTF-8 is refused in words,** and the own-folder rules compare folders, not text (capitals on macOS and Windows).
 
 **176. Lessons condensed; two became testing rules** (8 Dec 2026; the user said "go"). `docs/lessons.md` was nearly at its 6 KB limit, so similar bullets are merged and three that need no reminder are dropped. The lessons about tests that can't fail and about checking GitHub after a push are now rules in `docs/ENGINEERING.md` (*Testing*), which loads every session; nothing told a session to read the lessons file.
+
+**177. The GitHub run is checked at the start of the next session** (9 Dec 2026; the user, after noticing that "commit and push" waited about 5 minutes for the run). A push is reported as soon as it succeeds. The run of the last push is checked first thing in the next session, as `docs/STATUS.md` already says. The cost is that a failure on another system is noticed a session later. This changes the second rule added in #176.
