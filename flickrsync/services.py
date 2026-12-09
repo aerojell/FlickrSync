@@ -39,6 +39,7 @@ _LOG = log.get("services")
 WORK_DIR = "work"  #: temporary files of ours in the data folder (cleaned at start-up)
 MEMORY_FILE = "memory-restarts.json"
 GB = 1 << 30
+SPEC_SOURCE = Path(__file__).resolve().parent.parent / "spec" / "v1" / otherapps.SPEC_NAME  #: the spec shipped with the code
 VOLUME_TTL_S = 600  #: how long a volume lookup (mount point) is remembered
 BUDGET_WAIT_S = 60  #: how long an upload waits when this computer's hourly API allowance is used up
 NO_DRIVE = "Choose your Google Drive folder in Setup before uploading."
@@ -195,9 +196,20 @@ class RealServices(Services):
         self._setup_gate = None
         self._wire_login()
         self._wire_shared()
+        self._publish_spec()
         if self.jobs is not None:
             self.jobs.shared_changed()
         self._refresh_pauses()
+
+    def _publish_spec(self) -> None:
+        """Put the data-exchange spec in the shared folder for the other apps to read (written only when it differs).
+        It is the spec of this version, not data from the local exchange. A failure never stops FlickrSync."""
+        if self.shared is None:
+            return
+        try:
+            otherapps.publish_spec(self.shared, SPEC_SOURCE)
+        except OSError as exc:
+            _LOG.warning("could not write the spec to the shared folder: %s", exc)
 
     def _wire_login(self) -> None:
         login = config.load_login(self.data)
@@ -402,6 +414,24 @@ class RealServices(Services):
                 return True
         return False
 
+    def drive_is_up(self, mount: str) -> bool:
+        """May a file on this drive be read for another app that asked about it? A removable drive only while one of
+        our folders on it is known to be there now, so a drive that has gone to sleep or been unplugged is never woken
+        (a fixed drive always). :meth:`_app_allowed` asks the same about a folder inside one of ours; this asks about
+        the drive."""
+        if not self.is_removable(mount):
+            return True
+        base = os.path.normcase(os.path.abspath(mount))
+        offline = self.jobs.offline if self.jobs is not None else ()
+        for fid, root in self.db.con.execute("SELECT id, path FROM folders WHERE mode != ?", (MODE.REQUESTED,)):
+            try:
+                on_it = os.path.commonpath([os.path.normcase(os.path.abspath(root)), base]) == base
+            except ValueError:  # another drive letter
+                continue
+            if on_it and fid not in offline:
+                return True
+        return False
+
     def heic_slots(self) -> int:
         """How many HEIC conversions may run at once: two only with at least 1 GB of free memory (decision #78)."""
         free = memory.free_bytes()
@@ -552,6 +582,7 @@ class RealServices(Services):
             except Exception as exc:  # recovery must never stop the app from starting
                 _LOG.error("start-up recovery could not finish: %s", exc)
         self.presence.announce(now)
+        self._publish_spec()
         self.engine.start()
         self._start_dashboard()
 
@@ -584,6 +615,7 @@ class RealServices(Services):
                     _LOG.warning("could not remove %s: %s", p.name, exc)
 
     def stop(self) -> None:
+        self.local_api.close()  # waiting calls end now, not after their 30 seconds
         if self.dashboard is not None:
             self.dashboard.stop()
         if self._started:

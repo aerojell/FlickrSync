@@ -516,6 +516,11 @@ def _qualify(sql: str, schema: str) -> str:
 # --------------------------------------------------------------------------- the database
 
 
+#: The most file changes one transaction reports to the change feed (the feed itself keeps 100,000); a bigger one
+#: makes every app's cursor reset instead.
+PENDING_MAX = 100_000
+
+
 class Database:
     """``state.db`` with ``catalog.db`` attached as ``cat``.
 
@@ -536,6 +541,12 @@ class Database:
         self._local = threading.local()
         self._all: list = []
         self._lock = threading.Lock()
+        #: Called with a file's ID after a change to the file's status, reason or Flickr ID is committed, and when a
+        #: file is added (set by the local API's change feed, 9e-2b; nothing is stored).
+        self.on_file_change: Optional[Callable[[int], None]] = None
+        #: Called instead when a transaction changed more than :data:`PENDING_MAX` files and the IDs were not kept.
+        self.on_changes_lost: Optional[Callable[[], None]] = None
+        self._watching = False
         migrations = migrations if migrations is not None else MIGRATIONS
         con = self._open()
         try:
@@ -545,6 +556,8 @@ class Database:
                 "catalog": _prepare(con, CATALOG, CATALOG_FILE, catalog_version, CATALOG_SCHEMA,
                                     migrations.get("catalog", {}), before_migrate),
             }
+            self._watching = True
+            self._watch_files(con)
         except BaseException:
             self.close()  # never leave the files locked (Windows)
             raise
@@ -554,6 +567,8 @@ class Database:
         try:
             con.execute(f"ATTACH DATABASE ? AS {CATALOG}", (str(self.catalog_path),))
             _connection_pragmas(con)
+            if self._watching:
+                self._watch_files(con)
         except BaseException:
             con.close()
             raise
@@ -561,6 +576,39 @@ class Database:
         with self._lock:
             self._all.append(con)
         return con
+
+    def _watch_files(self, con: sqlite3.Connection) -> None:
+        """Tell :attr:`on_file_change` about changes made on this connection, from one place instead of the twenty
+        that write ``files``. Temporary triggers belong to the connection and are never stored, so no other program,
+        backup or older version of FlickrSync can meet them (the trigger would fail without its function)."""
+        con.create_function("fs_changed", 1, self._file_changed)
+        for name, event in (("added", "INSERT"), ("changed", "UPDATE OF status, reason, flickr_id")):
+            con.execute(f"CREATE TEMP TRIGGER fs_{name} AFTER {event} ON main.files BEGIN SELECT fs_changed(NEW.id); END")
+
+    def _file_changed(self, file_id: int) -> int:
+        """Runs inside the writing statement. Inside a transaction the ID waits for the commit (a reader woken before
+        it would read the old state, and nothing would wake it again); a rollback forgets it."""
+        if self.on_file_change is None:
+            return 0
+        if getattr(self._local, "depth", 0):
+            pending = getattr(self._local, "pending", None)
+            if pending is None:
+                pending = self._local.pending = []
+            if len(pending) < PENDING_MAX:
+                pending.append(file_id)
+            else:  # too many to follow: the commit says so, and the feed tells every app to look its files up again
+                self._local.overflow = True
+        else:
+            self._tell(file_id)
+        return 0
+
+    def _tell(self, file_id: int) -> None:
+        hook = self.on_file_change
+        if hook is not None:
+            try:
+                hook(file_id)
+            except Exception:  # a write never fails because of the feed
+                pass
 
     def connect(self) -> sqlite3.Connection:
         """This thread's connection (made on first use)."""
@@ -590,10 +638,23 @@ class Database:
             yield con
         except BaseException:
             self._local.depth = 0
+            self._local.pending = None
+            self._local.overflow = False
             con.execute("ROLLBACK")
             raise
         self._local.depth = 0
         con.execute("COMMIT")
+        pending, self._local.pending = getattr(self._local, "pending", None), None
+        overflow, self._local.overflow = getattr(self._local, "overflow", False), False
+        if overflow:
+            lost = self.on_changes_lost
+            if lost is not None:
+                try:
+                    lost()
+                except Exception:
+                    pass
+        for file_id in pending or ():
+            self._tell(file_id)
 
     def close_thread(self) -> None:
         """Close this thread's connection (a thread that is ending calls this)."""

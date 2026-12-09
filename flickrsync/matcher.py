@@ -367,8 +367,17 @@ class Matcher:
 
     # ------------------------------------------------------------- deciding
 
+    def classify(self, local: Local, now: int) -> Tuple[int, dict]:
+        """What :meth:`_decide` would say about a file FlickrSync has no record of, **changing nothing** (the local
+        API's lookup of an unknown file, decision #182): no row is written or queued, no local twin is looked for, and
+        no network request is made, so a size that is not already remembered stays unknown and the file comes back as
+        an uncertain match. Safe on any thread (each has its own connection)."""
+        out = self._decide(local, 0, now, CheckResult(), {}, twins=False, network=False)
+        return out if out is not None else (STATUS.QUEUED, {})
+
     def _decide(self, local: Local, fid: int, now: int, result: CheckResult,
-                sizes: Dict[int, Optional[int]], twins: bool = True) -> Optional[Tuple[int, dict]]:
+                sizes: Dict[int, Optional[int]], twins: bool = True,
+                network: bool = True) -> Optional[Tuple[int, dict]]:
         # The user's own earlier choice about this content comes first, whatever another computer did.
         decided = self._decision_check(local.sha1) if self._decision_check is not None and local.sha1 else None
         if decided is not None:
@@ -396,8 +405,14 @@ class Matcher:
         cands = self.catalog.find_candidates(local)
         res = match.match(local, cands, sizes)
         if res.need_sizes:
-            if not self._fetch_sizes(res.need_sizes, sizes, result, now):
-                return None
+            if network:
+                if not self._fetch_sizes(res.need_sizes, sizes, result, now):
+                    return None
+            else:  # only the sizes already remembered; what's missing leaves the match uncertain
+                for item_id in res.need_sizes:
+                    known = self._remembered_size(item_id)
+                    if known is not None:
+                        sizes[item_id] = known
             res = match.match(local, cands, sizes)
 
         if res.certain:

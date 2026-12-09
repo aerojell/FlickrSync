@@ -13,11 +13,12 @@
 - **Terminal commands for a computer with no screen,** `--add-folder` and `--drive-location`, and the dashboard wording that names them, are built and committed (decision #174). Looked at on Windows, pretending to have no screen; not tried on a real Linux computer. Code reviewed, with the six findings fixed (decision #175).
 - **9e-1, the local API's first part,** is built, committed and code reviewed, with the findings fixed (decisions #178, #179): pairing, `status` and lookup of the files FlickrSync already knows, and the pairing card in Settings. Looked at in light and dark. Nothing has called it from a real app yet.
 - **9e-2a, upload requests,** is built and committed (decision #180): `POST /api/v1/uploads`, `GET` and `DELETE /api/v1/uploads/<id>`, and *Requested by other apps* on the Folders tab (shown once something has been requested; looked at in light and dark on the busy demo). Spec v1.9. Format 8 adds two small tables. Code reviewed, with the findings fixed (decision #181). Nothing has called it from a real app yet.
+- **9e-2b, the rest of the local API,** is built, committed and code reviewed, with the findings fixed (decisions #182, #183, #184): `GET /api/v1/changes` (the change feed, in memory, so a restart resets every app), `files/lookup` with `check_unknown` for files FlickrSync has never seen (read-only, no network request, 200 a call, 50 a second), and the spec copy in `shared/` now written at start-up, only by the computer with the newest spec. Spec v1.10. Nothing has called it from a real app yet.
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## In progress
 
-Step 9: all of 9d, 9e-1 and 9e-2a are done. **9e-2b is planned, not built** (decision #182: the change feed in memory, lookups of unknown files with no network, the spec copy wired in; spec v1.10). 9f and step 10 are not started.
+Step 9: all of 9d and 9e are done. 9f and step 10 are not started.
 
 ## Next
 
@@ -25,7 +26,7 @@ Step 9: all of 9d, 9e-1 and 9e-2a are done. **9e-2b is planned, not built** (dec
 
 Each item is its own step, in a fresh session (order from decision #147).
 
-1. **9e-2b** (the change feed, checking files FlickrSync has never seen with the `LookupCache`, copying the spec to `shared/`); then **9f,** the screen-by-screen check against the mockup.
+1. **9f,** the screen-by-screen check against the mockup.
 2. The read-only real-service checks, then **step 10:** `README.md`, the version and the migrations, with the slow tests before the release.
 
 ## Open bugs
@@ -33,10 +34,10 @@ Each item is its own step, in a fresh session (order from decision #147).
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - The slow soak test fails on Python 3.10 on this computer; it passes on 3.14.
 - A folder doesn't follow its drive to a new letter: it shows Offline until removed and added again.
-- The other-apps spec is never copied into the shared folder, though the plan says it is. Fix it with 9e-2b.
 
 ## Waiting on you
 
+- **Rule 9 (#184):** every computer writes the one shared spec file, the newest version winning. Say if this exception should be added to safety rule 9 in `CLAUDE.md`, or if the spec copy should go.
 - **9e-2a (#180, #181):** say if a requested file that a local app later moves or deletes should be followed (today it just becomes a Problem). The Cancel button's two lines are accepted, and it is centred in its row.
 - **9e-1 (#178):** say if the three answers the spec doesn't cover should change (a held-back file is `unsupported_format`, a Problem file is `unreadable`, reading the library is `recovering`), and whether a pairing request should also show outside Settings.
 - **No screen (#174):** nothing has been tried on a real Linux or macOS computer.
@@ -48,7 +49,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,736 tests pass** (Windows, 9 Dec, after 9e-2a: the quick ones on Python 3.10 with 17 skipped; the slow ones too, soak and footprint included, on Python 3.14 with 2 skipped, before the last CSS-only change). The GitHub run for the 9e-2a push had not finished when the session ended. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
+- **All 1,797 quick tests pass** (Windows, 9 Dec, after 9e-2b, on Python 3.10 with 17 skipped; the slow soak, footprint and simulation tests pass on Python 3.14, and the soak test still fails on 3.10 as in *Open bugs*). The GitHub run for the 9e-2b push has not been checked yet. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests (with the same runner) and the document check on every push: Windows and Linux with Python 3.10 and 3.14, macOS with 3.14 (decision #165). Its macOS runners are sometimes short, and a run then shows as failed without having run there.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

@@ -554,5 +554,45 @@ class UnreadableFiles(Base):
             self.assertEqual(self.m.check_pending(later).checked, 1)
 
 
+class ClassifyTest(Base):
+    """``Matcher.classify``: the same decision as a check, for a file with no record, changing nothing (decision #182)."""
+
+    def local(self, name="IMG_0001.jpg", taken=SHOT_FLICKR, size=1234):
+        return M.Local(kind="photo", name=name, format="jpg", width=4032, height=3024,
+                       taken=files.taken_to_seconds(taken), size=size)
+
+    def snapshot(self):
+        return [self.con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("files", "head_sizes", "review", "events")]
+
+    def test_it_says_what_a_check_would_say(self):
+        self.flickr(1)
+        status, extra = self.m.classify(self.local(), NOW)
+        self.assertEqual((status, extra["reason"], extra["flickr_id"]), (ST.SKIPPED, RE.ON_FLICKR, 1))
+        self.assertEqual(self.m.classify(self.local(name="other.jpg", taken="2001-01-01 00:00:00"), NOW)[0], ST.QUEUED)
+
+    def test_it_never_asks_flickr_for_a_size_and_writes_nothing(self):
+        self.flickr(2, title="different")
+        before = self.snapshot()
+        status, extra = self.m.classify(self.local(name="x.jpg"), NOW)
+        self.assertIn(status, (ST.REVIEW, ST.SKIPPED))
+        self.assertEqual(extra["review"][1], (2,))
+        self.assertEqual(self.head_calls, [])
+        self.assertEqual(self.snapshot(), before)
+
+    def test_a_size_already_remembered_settles_it(self):
+        self.flickr(2, title="different")
+        local = self.local(name="x.jpg")
+        self.m._remember_size(2, local.size, NOW)
+        status, extra = self.m.classify(local, NOW)
+        self.assertEqual((status, extra["reason"], extra["flickr_id"]), (ST.SKIPPED, RE.ON_FLICKR, 2))
+        self.assertEqual(self.head_calls, [])
+        self.assertEqual(self.m.classify(self.local(name="x.jpg", size=local.size + 1), NOW)[0], ST.REVIEW)  # another size
+
+    def test_a_check_with_the_network_would_have_asked(self):
+        self.flickr(2, title="different")
+        self.m._decide(self.local(name="x.jpg"), 0, NOW, M.CheckResult(), {}, twins=False)
+        self.assertEqual(len(self.head_calls), 1)  # so the test above does prove classify stays off the network
+
+
 if __name__ == "__main__":
     unittest.main()

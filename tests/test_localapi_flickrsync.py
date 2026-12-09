@@ -378,10 +378,13 @@ class TestLookup(ApiBase):
         status, _h, body = self.lookup([{"vol": VOL, "path": "photos/trip/b.jpg", "size": 1000, "mtime": 5},
                                         {"vol": VOL, "path": "Downloads/random.jpg", "size": 1, "mtime": 1},
                                         {"vol": "OTHER-VOL", "path": "photos/a.jpg", "size": 1000, "mtime": 5},
-                                        {"vol": VOL, "path": "photos/a.jpg", "size": 1000, "mtime": 5}], check_unknown=True)
+                                        {"vol": VOL, "path": "photos/a.jpg", "size": 1000, "mtime": 5}])
         self.assertEqual([(r["i"], r["state"]) for r in body["results"]],
                          [(0, "on_flickr"), (1, "unknown"), (2, "unknown"), (3, "on_flickr")])
-        self.assertEqual(body["results"][1]["reason"], "not_checked")
+        self.assertEqual([r.get("reason") for r in body["results"]], [None, "not_checked", "not_checked", None])
+        # asked to check them (9e-2b): a file that isn't there, or a drive that isn't connected, is not_found
+        status, _h, body = self.lookup([{"vol": VOL, "path": "Downloads/random.jpg", "size": 1, "mtime": 1}], check_unknown=True)
+        self.assertEqual(body["results"][0], {"i": 0, "state": "unknown", "reason": "not_found"})
 
     def test_a_changed_file_is_not_answered_from_the_old_record(self):
         self.file("a.jpg", STATUS.UPLOADED, flickr_id=1)

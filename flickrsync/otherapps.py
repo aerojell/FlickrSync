@@ -569,15 +569,30 @@ def spec_text(spec_source: Path) -> bytes:
     return re.sub(rb"(?m)^\*\*Sections 11 to 13\*\*[^\r\n]*\r?\n", lambda _m: local, main.read_bytes(), count=1)
 
 
+def spec_version(data: bytes) -> Optional[Tuple[int, ...]]:
+    """``(1, 10)`` for a spec whose first line says ``specification v1.10``, or ``None``."""
+    got = re.search(rb"specification v(\d+)\.(\d+)", data[:300])
+    return (int(got.group(1)), int(got.group(2))) if got else None
+
+
 def publish_spec(shared: Path, spec_source: Path) -> bool:
-    """Copy the exchange spec to ``shared/FOR-OTHER-APPS.md`` for other apps to read. True if it wrote."""
+    """Copy the exchange spec to ``shared/FOR-OTHER-APPS.md`` for other apps to read. True if it wrote.
+
+    Every computer shares this one file, so it is written only when this copy of the spec is **newer** than the one
+    there (decision #184): the newest version wins, an older computer leaves it alone, and two computers on the same
+    version never write it again. A file that has no version is replaced."""
     data = spec_text(spec_source)
     dest = Path(shared) / SPEC_NAME
     try:
-        if dest.read_bytes() == data:
-            return False
+        there = dest.read_bytes()
     except FileNotFoundError:
-        pass
+        there = None
+    if there == data:
+        return False
+    if there is not None:
+        mine, theirs = spec_version(data), spec_version(there)
+        if theirs is not None and (mine is None or mine <= theirs):
+            return False
     files.atomic_write_bytes(dest, data)
     return True
 
