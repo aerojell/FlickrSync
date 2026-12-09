@@ -174,7 +174,25 @@ function mountSettings(panel) {
     data.apps.length ? h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "App"), h("th", {}, "Where"), h("th", {}, "What FlickrSync used"), h("th", {}, "Last checked"))),
       h("tbody", {}, ...data.apps.map(a => h("tr", {}, h("th", { scope: "row" }, a.name, a.version ? " " + a.version : "", a.url ? [" · ", h("a", { href: a.url, target: "_blank", rel: "noopener noreferrer" }, "Open")] : ""),
         h("td", {}, a.where), h("td", {}, a.problem ? h("span", { class: "err" }, "Not used: " + a.problem) : (a.used || "Nothing yet")), h("td", {}, ago(a.checked_t)))))))
-      : h("p", { class: "small mute" }, "No other apps found yet."));
+      : h("p", { class: "small mute" }, "No other apps found yet."),
+    pairingBlock());
+  const pairingBlock = () => {   // the local API (spec 12.2): requests to answer, and the apps already allowed
+    const pr = data.pairing || { pending: [], paired: [] };
+    const answer = async (id, choice) => { const r = await run("/api/settings/pairing/answer", { id, answer: choice }); await load(); if (r && !r.ok) drawBar(); };
+    const words = p => p.wants.map(n => ({ check: "check files", upload: "request uploads" }[n] || n));
+    const yes = on => on ? "✓ Allowed" : h("span", { class: "mute" }, "Not allowed");
+    return h("div", { style: "display:flex; flex-direction:column; gap:8px; border-top:1px solid var(--line); padding-top:12px" }, h("div", { class: "strong" }, "Connected to FlickrSync on this computer"),
+      h("p", { class: "small mute" }, "Apps you allow can ask whether files are on Flickr, and send files you pick to FlickrSync to upload. FlickrSync still does all the checks and the uploading. No app can delete or change anything through it."),
+      ...pr.pending.map(p => h("div", { class: "banner info", role: "alert", style: "display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px" },
+        h("span", { style: "flex:1 1 280px" }, h("strong", {}, "New request: "), "“" + p.name + "” (" + p.app + " " + p.version + ") wants to ", h("strong", {}, words(p).join(" and ")), "."),
+        h("button", { class: "act primary", type: "button", disabled: busy, onclick: () => answer(p.id, "allow") }, "Allow"),
+        p.wants.includes("upload") ? h("button", { class: "act", type: "button", disabled: busy, onclick: () => answer(p.id, "check") }, "Check only") : "",
+        h("button", { class: "act", type: "button", disabled: busy, onclick: () => answer(p.id, "deny") }, "Deny"))),
+      pr.paired.length ? h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "App"), h("th", {}, "Check files"), h("th", {}, "Request uploads"), h("th", {}, "Last used"), h("th", { "aria-label": "Actions" }))),
+        h("tbody", {}, ...pr.paired.map(a => h("tr", {}, h("th", { scope: "row" }, a.name + " (paired " + day(a.paired_t) + ")"), h("td", {}, yes(a.perms.includes("check"))), h("td", {}, yes(a.perms.includes("upload"))),
+          h("td", {}, a.last_used_t ? ago(a.last_used_t) : "Never"), h("td", {}, h("button", { class: "act", type: "button", disabled: busy, onclick: async () => { await run("/api/settings/pairing/revoke", { app: a.app }); await load(); } }, "Revoke")))))))
+        : h("p", { class: "small mute" }, "No apps are connected."));
+  };
   const packageCard = () => {
     const p = data.package;
     const ask = confirming === "package";

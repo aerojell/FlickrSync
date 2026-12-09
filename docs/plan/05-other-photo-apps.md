@@ -64,7 +64,7 @@ So the local photo app (or any app you pair) can show which files are on Flickr 
 - **Where:** `http://127.0.0.1:8765/api/v1/`, on the dashboard's server, only on this computer.
 - **Pairing:** an app asks once; the dashboard shows *"<app> wants to check files and request uploads"* with **Allow**, **Check only** and **Deny**. Allowed apps get a random token, which FlickrSync stores only as a hash. **Settings › Your other photo apps** lists paired apps, their permissions and **Revoke**.
 - **Permissions:** **check**: status, file lookups and the change feed. **upload**: request uploads, see and cancel the app's own requests.
-- **File lookup:** up to 1,000 files per call. The answer is one of on Flickr (with link), uploading, queued, in Review, skipped (why), deleted on Flickr, or not on Flickr.
+- **File lookup:** up to 1,000 files per call. (Built so far, 9e-1: only files FlickrSync already knows, anything else is `not_checked`; the headers-and-hash check of unknown files is 9e-2.) The answer is one of on Flickr (with link), uploading, queued, in Review, skipped (why), deleted on Flickr, or not on Flickr.
   - Files FlickrSync knows are answered from its records.
   - Files it has never seen (a random JPG in Downloads) are checked right then: headers only, hashing only if needed. Nothing is queued. The checks are limited to about 50 files a second and to **200 per call** (the rest come back `not_checked` to ask again; 1,000 at 50 a second would hold a call for 20 seconds).
 - **Upload requests:** up to 5,000 files per call, at most 50,000 waiting per app.
@@ -73,7 +73,7 @@ So the local photo app (or any app you pair) can show which files are on Flickr 
   - Files deleted on Flickr are refused unless the app says you confirmed (recorded like **Upload again**). Requests survive restarts.
 - **Change feed:** a long-polling "what changed since cursor" call, so badges update as uploads finish. One waiting call per app (a new one ends the older), woken by an event, not by sleeping and polling.
 - **Never in the way of uploads (decision #77):** lookups run at low priority, at most 2 at a time, and answer 429 under load. Reads on a removable drive follow the drive-turns rule and don't wake a sleeping drive for unknown files. A **lookup cache** for files FlickrSync doesn't track holds at most 5,000 results for 30 seconds, is bypassed when size or modified time differ, and is never used by upload requests. These limits are in spec v1.6; the server itself is step 9.
-- **Security:** localhost only, Host check, the custom header and JSON content type (which keep web pages out), a bearer token on every call, rate limits (HTTP 429), and at most 5 pending pairings.
+- **Security:** the app name in a pairing request is the app's own word, so another program on this computer could fill the 5 waiting slots or reuse a name; the dashboard card shows the name and you decide. Localhost only, Host check, the custom header and JSON content type (which keep web pages out), a bearer token on every call, rate limits (HTTP 429), and at most 5 pending pairings.
 - **When FlickrSync isn't running,** apps read the snapshot and upload history and use `flickrcommon.match` for badges. Upload buttons are disabled ("Start FlickrSync to upload").
 - **Storage:** paired apps (hash of token, permissions) and requests are small tables in `state.db`. Requested files join the file index like an upload-once folder. Pending pairing requests live only in memory, so after a restart an app's poll gets `expired` and it pairs again (spec 12.2).
 

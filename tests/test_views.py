@@ -422,10 +422,12 @@ class TestHTTP(Data):
     def test_no_route_can_reach_flickr_or_change_settings(self):
         names = " ".join(sorted(self.svc.dashboard.gets) + sorted(self.svc.dashboard.posts))
         # the only routes that touch settings: the Backups schedule (9c-2) and the Settings tab (9c-3: its page, Save,
-        # and the actions that need no Save). Nothing else may.
+        # and the actions that need no Save, and the pairing card of the local API (9e-1: it answers or revokes
+        # another app's request on this computer and changes nothing else). Nothing else may.
         self.assertEqual(sorted(n for n in names.split() if "settings" in n),
                          ["/api/backups/settings", "/api/settings", "/api/settings/disconnect", "/api/settings/fix-startup",
-                          "/api/settings/forget-computer", "/api/settings/make-package", "/api/settings/remove-package",
+                          "/api/settings/forget-computer", "/api/settings/make-package", "/api/settings/pairing",
+                          "/api/settings/pairing/answer", "/api/settings/pairing/revoke", "/api/settings/remove-package",
                           "/api/settings/restore-computer", "/api/settings/save"])
         for n in names.split():
             if n.startswith("/api/settings"):

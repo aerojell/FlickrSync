@@ -40,6 +40,7 @@ POLL_S = 0.5  #: how soon the serving thread notices it should stop (the tests s
 PORTS = tuple(range(8765, 8775))  #: the first free one is used
 HEADER = "X-FlickrSync-Dashboard"  #: required on every POST
 MAX_BODY = 1 << 20
+API_MAX_BODY = 4 << 20  #: the local API's limit: 5,000 requested files with long paths
 MAX_CONNECTIONS = 8
 PAGE = "dashboard.html"
 #: The pieces of the page, in the ``ui`` folder beside the shell. The scripts are one program: the order matters.
@@ -313,7 +314,51 @@ class _Handler(BaseHTTPRequestHandler):
     def do_HEAD(self) -> None:
         self.do_GET()
 
+    def _serve_api(self, method: str) -> None:
+        """A call to the local API for other apps (``/api/v1/``, decisions #178 onward). It has its own checks (the
+        app's client header and a token, not the dashboard's header; :mod:`flickrsync.localapi`), made before the
+        body is read. Errors are the API's own: ``{"error": code, "message": text}``."""
+        from cedarwoodcommon.localapi import ApiError
+        dash = self.server.dash
+        api = dash.api
+        url = urlsplit(self.path)
+        try:
+            app = api.check(method, self.headers, dash.port)
+            grant = api.admit(app, url.path, self.headers)  # the token first: nobody without one makes us read a body
+            raw = b""
+            if method == "POST":
+                try:
+                    length = int(self.headers.get("Content-Length") or "")
+                except ValueError:
+                    self.close_connection = True
+                    raise ApiError(411, "bad_request", "A Content-Length is required")
+                limit = api.body_limit(url.path)
+                if length < 0 or length > limit:
+                    self.close_connection = True
+                    raise ApiError(413, "too_many_files" if limit == API_MAX_BODY else "bad_request",
+                                   "The request is too large")
+                raw = self.rfile.read(length) if length else b""
+                self._body_read = True
+            try:
+                query = {k: v[0] for k, v in parse_qs(url.query, max_num_fields=20).items()}
+            except ValueError:
+                raise ApiError(400, "bad_request", "Too many query fields")
+            status, obj = api.call(app, method, url.path, query, self.headers, raw, grant)
+            self._send_json(status, obj)
+        except ApiError as exc:
+            self._drain()
+            extra = [("Retry-After", str(exc.retry_after))] if exc.retry_after else []
+            self._send(exc.status, json.dumps(exc.body(), separators=(",", ":")).encode("utf-8"),
+                       "application/json; charset=utf-8", extra)
+        except Exception:
+            _LOG.exception("local API call failed: %s", url.path)
+            self._drain()
+            self._send_json(500, {"error": "server_error", "message": "Something went wrong; see FlickrSync's log"})
+
     def do_GET(self) -> None:
+        if self.server.dash.api is not None and urlsplit(self.path).path.startswith("/api/v1/"):
+            self._serve_api("GET")
+            return
         if not self._checked(False):
             return
         url = urlsplit(self.path)
@@ -336,6 +381,9 @@ class _Handler(BaseHTTPRequestHandler):
         self._run(route, query)
 
     def do_POST(self) -> None:
+        if self.server.dash.api is not None and urlsplit(self.path).path.startswith("/api/v1/"):
+            self._serve_api("POST")
+            return
         if not self._checked(True):
             self.close_connection = True  # the body was not read
             return
@@ -418,6 +466,7 @@ class Dashboard:
         self.page = Path(page) if page is not None else config.CODE_DIR / "flickrsync" / PAGE
         self.gets: Dict[str, GetRoute] = {"/api/state": self._state}
         self.posts: Dict[str, PostRoute] = {}
+        self.api: Optional[Any] = None  #: the local API for other apps (:class:`flickrsync.localapi.LocalApi`)
         self.port: Optional[int] = None
         self._page: Optional[bytes] = None
         self._server: Optional[_Server] = None

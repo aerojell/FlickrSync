@@ -28,7 +28,7 @@ from flickrsync import budget, config, flickr, log, scanner, setupcheck, stats, 
 from flickrsync import catalog as catalog_mod
 from flickrsync import drivebackup, drives, drivespace, engine as engine_mod, jobs as jobs_mod
 from flickrsync import matcher as matcher_mod
-from flickrsync import api, otherapps, parallel, pickfolder, server as server_mod, shared as shared_mod, snapshots, suggestions, views
+from flickrsync import api, localapi, otherapps, parallel, pickfolder, server as server_mod, shared as shared_mod, snapshots, suggestions, views
 from flickrsync import uploader as uploader_mod
 from flickrsync.db import MODE, REASON, STATUS
 from flickrsync.__main__ import Context, Services, StartupError
@@ -123,6 +123,7 @@ class RealServices(Services):
         self._closed = False
         self._started = False
         self.guard = FormatGuard()
+        self.local_api = localapi.LocalApi(self, clock=clock)  # the API for other apps; served by the dashboard
         self._volumes: dict = {}  # root folder -> (time, VolumeInfo or None)
         self._pause_state: dict = {}  # pause key -> reason last given to the engine
         self._pause_lock = threading.Lock()  # four threads call _refresh_pauses
@@ -561,6 +562,7 @@ class RealServices(Services):
             self.dashboard = server_mod.Dashboard(lambda: views.all_sections(self), ports=self._ports,
                                                   cleanup=self.db.close_thread)
             api.register(self.dashboard, self)
+            self.dashboard.api = self.local_api
             self.dashboard_url = self.dashboard.start()
         except Exception as exc:  # no dashboard is bad, but uploads must still work
             _LOG.error("the dashboard could not start: %s", exc)

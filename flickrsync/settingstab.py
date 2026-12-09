@@ -178,6 +178,12 @@ def _apps(services: Any) -> List[Dict[str, Any]]:
     return out
 
 
+def pairing(services: Any) -> Dict[str, Any]:
+    """Apps waiting to be allowed, and apps that are (the local API, spec 12.2)."""
+    api = getattr(services, "local_api", None)
+    return api.pairing_section() if api is not None else {"pending": [], "paired": []}
+
+
 def page(services: Any, now: int) -> Dict[str, Any]:
     """Everything the Settings tab shows."""
     s = services.settings
@@ -194,7 +200,7 @@ def page(services: Any, now: int) -> Dict[str, Any]:
     heic = setupcheck.heic_status(Path(services.data))
     return {"values": values, "scopes": scopes, "ranges": {k: list(v) for k, v in RANGES.items()}, "changed": changed,
             "account": _account(services), "drive": _drive(services, now), "computers": _computers(services), "package": _package(services, now),
-            "apps": _apps(services), "startup": _startup(services), "heic": heic, "version": services.version,
+            "apps": _apps(services), "pairing": pairing(services), "startup": _startup(services), "heic": heic, "version": services.version,
             "default_name": config.default_computer_name(), "problems": list(s.problems)}
 
 

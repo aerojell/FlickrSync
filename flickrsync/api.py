@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional, Tuple
 
+from cedarwoodcommon.localapi import ApiError
 from flickrsync import backuptab, pickfolder, review, scanner, server, settingstab, config, setupflickr, setuptab, views
 from flickrsync.db import MODE
 
@@ -354,6 +355,32 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/backups/restore", backups_restore)
     dash.post("/api/backups/dismiss-recovery", backups_dismiss)
     dash.get("/api/settings", settings_page)
+
+    def pairing_page(query: Dict[str, str]) -> Reply:
+        return 200, settingstab.pairing(services)
+
+    def pairing_answer(body: Any) -> Reply:
+        pid = body.get("id") if isinstance(body, dict) else None
+        choice = body.get("answer") if isinstance(body, dict) else None
+        if not isinstance(pid, str) or choice not in ("allow", "check", "deny"):
+            return 400, {"error": "Say which request, and whether to allow, check or deny"}
+        try:
+            done = services.local_api.answer(pid, choice)
+        except ApiError as exc:  # for example: 20 apps are already paired
+            return 409, {"error": exc.message}
+        if not done:
+            return 409, {"error": "That request has already been answered or has expired. The app can ask again."}
+        return 200, {"ok": True}
+
+    def pairing_revoke(body: Any) -> Reply:
+        app = body.get("app") if isinstance(body, dict) else None
+        if not isinstance(app, str) or not services.local_api.revoke(app):
+            return 409, {"error": "That app isn't paired any more."}
+        return 200, {"ok": True}
+
+    dash.get("/api/settings/pairing", pairing_page)
+    dash.post("/api/settings/pairing/answer", pairing_answer)
+    dash.post("/api/settings/pairing/revoke", pairing_revoke)
     dash.get("/api/setup", setup_page)
     dash.post("/api/setup/path", setup_path)
     dash.post("/api/setup/start", setup_start)

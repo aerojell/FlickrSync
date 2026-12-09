@@ -11,11 +11,12 @@
 - **9d-4c, the Known drives card,** is built, committed and code reviewed, with the findings fixed (decisions #171, #172). Not yet tried on your two computers.
 - **9d-4d, restore from a backup** in Setup step 7, is built, committed and code reviewed (decision #173). Tried with a real restart on throwaway data, in light and dark.
 - **Terminal commands for a computer with no screen,** `--add-folder` and `--drive-location`, and the dashboard wording that names them, are built and committed (decision #174). Looked at on Windows, pretending to have no screen; not tried on a real Linux computer. Code reviewed, with the six findings fixed (decision #175).
+- **9e-1, the local API's first part,** is built, committed and code reviewed, with the findings fixed (decisions #178, #179): pairing, `status` and lookup of the files FlickrSync already knows, and the pairing card in Settings. Looked at in light and dark. Nothing has called it from a real app yet.
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## In progress
 
-Step 9: all of 9d is done. 9e, 9f and step 10 are not started.
+Step 9: all of 9d and 9e-1 are done. 9e-2, 9f and step 10 are not started.
 
 ## Next
 
@@ -23,7 +24,7 @@ Step 9: all of 9d is done. 9e, 9f and step 10 are not started.
 
 Each item is its own step, in a fresh session (order from decision #147).
 
-1. **9e,** the local API (`docs/plan/05-other-photo-apps.md`); **9f,** the screen-by-screen check against the mockup.
+1. **9e-2** (upload requests, cancel, the change feed, *Requested by other apps*, checking unknown files, copying the spec to `shared/`); then **9f,** the screen-by-screen check against the mockup.
 2. The read-only real-service checks, then **step 10:** `README.md`, the version and the migrations, with the slow tests before the release.
 
 ## Open bugs
@@ -31,10 +32,11 @@ Each item is its own step, in a fresh session (order from decision #147).
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - The slow soak test fails on Python 3.10 on this computer; it passes on 3.14.
 - A folder doesn't follow its drive to a new letter: it shows Offline until removed and added again.
-- The other-apps spec is never copied into the shared folder, though the plan says it is. Fix it with 9e.
+- The other-apps spec is never copied into the shared folder, though the plan says it is. Fix it with 9e-2.
 
 ## Waiting on you
 
+- **9e-1 (#178):** say if the three answers the spec doesn't cover should change (a held-back file is `unsupported_format`, a Problem file is `unreadable`, reading the library is `recovering`), and whether a pairing request should also show outside Settings.
 - **No screen (#174):** nothing has been tried on a real Linux or macOS computer.
 - **9d-4c:** try the Known drives card with a drive that has been in both computers (update and restart both).
 - **9d-4b:** try step 7 and the new Settings wording after a restart.
@@ -44,7 +46,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,661 quick tests pass** (Windows, Python 3.14, 8 Dec; 3 skipped), and on all five GitHub machines. The run with the slow ones (1,661 tests, 2 skipped) passed on 8 Dec, after the #175 fixes. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
+- **All 1,695 quick tests pass** (Windows, Python 3.14, 9 Dec; 17 skipped here). The 1,661 before 9e-1 passed on all five GitHub machines. The run with the slow ones (1,661 tests, 2 skipped) passed on 8 Dec, after the #175 fixes. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests (with the same runner) and the document check on every push: Windows and Linux with Python 3.10 and 3.14, macOS with 3.14 (decision #165). Its macOS runners are sometimes short, and a run then shows as failed without having run there.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

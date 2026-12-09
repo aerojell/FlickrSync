@@ -3,6 +3,7 @@
 Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed or a new one is found.
 
 ## Known gaps in finished work
+- **Local API lookups (9e-1):** a path that differs only in capitals from the stored one is answered `unknown` (not matched), and a folder whose own name starts with `..` is always `unknown`. Both are on the safe side (nothing is uploaded because of them). Fix with 9e-2 if a real app runs into it.
 - **The spec is never copied into the shared folder,** though the plan (*Your other photo apps*) and the spec say it is: `otherapps.publish_spec` is tested but nothing calls it (seen 8 Dec).
 - **A file whose size and time can't be read after its claim** is tried every 5 minutes for ever, and keeps its claim, so no other computer takes it (read in the code, 8 Dec).
 - **With more than 500 unreadable files** a folder can go unchecked for about an hour before the counting moves on.
