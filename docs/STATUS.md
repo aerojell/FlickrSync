@@ -18,7 +18,7 @@ Step 9: all of 9d is done. 9e, 9f and step 10 are not started.
 
 ## Next
 
-**At the start of every session, first check the last GitHub run** (`gh run list --limit 2`) and say how each machine did. The 9d-4d push adds the first test of the real drive listing on macOS.
+**At the start of every session, first check the last GitHub run** (`gh run list --limit 2`) and say how each machine did. The last code push passed on all five machines (8 Dec). Pushing the 9d-4d wrap-up, which changes documents only, starts a new run: check that one.
 
 Each item is its own step, in a fresh session (order from decision #147).
 

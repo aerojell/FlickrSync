@@ -28,3 +28,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** settling the card's rows and wording in the mockup, in several small rounds, before any code. The build then needed no wording changes.
 - **Slowed us down:** `--help` was passed to `run_busy_demo.py`, which ignores it and started the demo, and a stray `&` put the edit before it in the background. Read a script's options before running it.
 - **Watch for:** a new test that passes because nothing happens (the matcher did nothing, its library not ready). Also assert the case where it does act.
+- **Worked well:** two reviewers on a restore. They found cases the tests had not, including an install that had switched accounts being offered a take-over that would delete real backups.
+- **Watch for:** a test that makes a folder the running app also makes. It passed here and failed on three GitHub machines, where the app got there first.
