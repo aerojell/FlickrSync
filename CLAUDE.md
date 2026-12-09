@@ -20,6 +20,7 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
   - Show the mockup (open the published canvas) when asked, and again after changes. Change the mockup and its docs first; build the screen only after they say "go".
   - Make a UI change in every place it applies (for example, every path box), and say which screens you changed.
   - When a UI change leaves a case with no way forward (for example, no folder picker on Linux), raise it with a recommended default.
+- **Keep sessions cheap: read only the part of a file you need.** Search first (Grep, or the plan index), then read just the lines or section that matter (`offset` and `limit`). Read a whole file only when you must change most of it or the user asks. The same goes for tool output: send long test and command output to a file and read the tail.
 - **Stop immediately** when asked to pause, and report what's done and what isn't.
 - **Ask about real decisions,** with a recommended default for each so the user can say "go". Don't skip step 9f's screen-by-screen check against the mockup.
 - **Keep the docs in step.** After any agreed change: one `DECISIONS.md` entry (with the date and reason), the affected plan section in `docs/plan/`, and `STATUS.md`. The one other record is the end-of-session `/wrapup` (a line in `docs/session-log.md`, up to 3 bullets in `docs/lessons.md`). No commit hashes in any document (`tools/check_docs.py` fails on them).

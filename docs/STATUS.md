@@ -22,7 +22,7 @@ Step 9: all of 9d and 9e are done. 9f and step 10 are not started.
 
 ## Next
 
-**At the start of every session, first check the last GitHub run** (`gh run list --limit 3`) and say how each machine did. The 9e-1 wrap-up run passed on all five machines. The run for the 9e-2a push (and for the wrap-up push after it) had not finished when the session ended; a failure on Linux or Python 3.10 is the likely kind.
+**At the start of every session, first check the last GitHub run** (`gh run list --limit 3`) and say how each machine did. The 9e-2a wrap-up run passed. **The 9e-2b commits are not pushed yet,** so no run has covered them: after the push, check Linux and Python 3.10 first (the new tests use timing and real files in a temporary folder). Also not run since the review fixes: the rest of the slow tests (`--slow`; only soak, footprint and simulation were re-run, on 3.14), after the change to `db.py`.
 
 Each item is its own step, in a fresh session (order from decision #147).
 
