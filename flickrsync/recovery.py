@@ -37,7 +37,7 @@ from flickrsync import backup as B
 from flickrsync import config
 from flickrsync import drivebackup
 from flickrsync import log as _log
-from flickrsync.db import (APPLICATION_ID, CATALOG_FILE, CATALOG_VERSION, HOW, STATE_FILE, STATE_VERSION, STATUS,
+from flickrsync.db import (APPLICATION_ID, CATALOG_FILE, CATALOG_VERSION, HOW, MODE, STATE_FILE, STATE_VERSION, STATUS,
                            REASON, Database)
 
 log = _log.get("recovery")
@@ -611,13 +611,13 @@ def replay_ledger(db: Database, shared: Path, me: str, since: int, now: int) -> 
 def request_full_rescan(db: Database) -> int:
     """Every folder is scanned in full next time (an unfinished scan counts as a first one). Returns the folders."""
     with db.transaction() as con:
-        return con.execute("UPDATE folders SET scan_t = NULL").rowcount
+        return con.execute("UPDATE folders SET scan_t = NULL WHERE mode != ?", (MODE.REQUESTED,)).rowcount
 
 
 def rescan_pending(db: Database, online_folders: Optional[Collection[int]] = None) -> bool:
     """Is a folder still waiting for its full scan? A folder that can't be scanned now (``online_folders`` is the
     ids that can; ``None`` means all) doesn't count: it is scanned in full whenever its drive comes back."""
-    rows = db.con.execute("SELECT id FROM folders WHERE scan_t IS NULL").fetchall()
+    rows = db.con.execute("SELECT id FROM folders WHERE scan_t IS NULL AND mode != ?", (MODE.REQUESTED,)).fetchall()
     return any(online_folders is None or row[0] in online_folders for row in rows)
 
 

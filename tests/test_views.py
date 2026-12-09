@@ -324,7 +324,7 @@ class TestHTTP(Data):
     def test_state_has_every_section_and_nothing_twice(self):
         status, _h, raw = self.call("GET", "/api/state")
         d = json.loads(raw)
-        self.assertEqual(set(d["sections"]), {"app", "overview", "folders", "drives", "lists"})
+        self.assertEqual(set(d["sections"]), {"app", "overview", "folders", "requests", "drives", "lists"})
         quiet = 0
         for _ in range(60):  # the engine's first jobs change a few figures; then an idle app sends nothing
             _s, _h, raw2 = self.call("GET", f"/api/state?since={d['version']}&epoch={d['epoch']}")

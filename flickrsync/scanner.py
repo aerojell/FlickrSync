@@ -164,7 +164,7 @@ def add_folder(database: Database, path: str, mode: int, now: int, tags: Optiona
     for own in (config.CODE_DIR, database.folder):
         if config.is_within(Path(shown), own):
             raise FolderError(f"{shown} is inside FlickrSync's own code or data folder, so it can't be added.")
-    for (other,) in database.con.execute("SELECT path FROM folders"):
+    for (other,) in database.con.execute("SELECT path FROM folders WHERE mode != ?", (MODE.REQUESTED,)):
         old = _norm(other)
         if old == new:
             raise FolderError(f"{shown} is already added.")
@@ -172,6 +172,12 @@ def add_folder(database: Database, path: str, mode: int, now: int, tags: Optiona
             raise FolderError(f"{shown} and {other} are nested; one folder can't be inside another.")
     info = volumes.volume_for_path(shown)
     with database.transaction() as con:
+        for hid, hpath in con.execute("SELECT id, path FROM folders WHERE mode = ?", (MODE.REQUESTED,)).fetchall():
+            if _norm(hpath) == new:  # the drive's root, where files other apps asked for are kept: it becomes this folder
+                con.execute("UPDATE folders SET path = ?, vol = ?, mode = ?, added_t = ?, scan_t = NULL, tags = ?, tags_t = ? "
+                            "WHERE id = ?", (shown, (info.id or None) if info else None, mode, now,
+                                             json.dumps(tags, ensure_ascii=False) if tags else None, now if tags else None, hid))
+                return int(hid)  # its files stay; the first scan keeps every row whose size and time still match
         cur = con.execute("INSERT INTO folders (path, vol, mode, added_t, tags, tags_t) VALUES (?,?,?,?,?,?)",
                           (shown, (info.id or None) if info else None, mode, now,
                            json.dumps(tags, ensure_ascii=False) if tags else None, now if tags else None))

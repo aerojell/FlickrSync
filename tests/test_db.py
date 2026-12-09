@@ -42,7 +42,7 @@ class CreateTest(TmpTest):
         cat = {r[0] for r in con.execute("SELECT name FROM cat.sqlite_master WHERE type='table'")}
         self.assertEqual(main, {"folders", "dirs", "files", "review", "skip_archive", "events", "state",
                                 "upload_stats", "upload_days", "activity_hours", "api_apps", "totals", "peer_ledger", "decisions",
-                                "head_sizes", "peer_claims", "own_claims"})
+                                "head_sizes", "peer_claims", "own_claims", "api_requests", "api_request_files"})
         self.assertEqual(cat, {"meta", "photos", "tombstones", "aliases"})
 
     def test_catalog_has_the_snapshot_layout(self):
@@ -172,6 +172,9 @@ class VersionTest(TmpTest):
         con.execute("DROP TABLE head_sizes")
         con.execute("DROP TABLE peer_claims")
         con.execute("DROP TABLE own_claims")
+        con.execute("DROP TRIGGER files_requests_delete")
+        con.execute("DROP TABLE api_requests")
+        con.execute("DROP TABLE api_request_files")
         con.execute("DROP INDEX files_uploaded")
         for column in ("tags", "tags_t", "tags_news"):
             con.execute(f"ALTER TABLE folders DROP COLUMN {column}")
@@ -191,6 +194,8 @@ class VersionTest(TmpTest):
         d.con.execute("INSERT INTO head_sizes VALUES (7, 1234, 5)")
         d.con.execute("INSERT INTO peer_claims VALUES (x'00', 'aaaaaa', 5, 6, 0)")
         d.con.execute("INSERT INTO own_claims VALUES (x'00', 5, 6)")
+        d.con.execute("INSERT INTO api_requests (app, t, note, n) VALUES ('a', 5, NULL, 1)")  # format 8 (decision #180)
+        d.con.execute("INSERT INTO api_request_files (request_id, i, file_id) VALUES (1, 0, NULL)")
 
     def test_nested_transactions_join_the_outer_one(self):
         d = self.open()

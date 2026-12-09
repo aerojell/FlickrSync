@@ -423,5 +423,13 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/folders/picker-check", picker_check)
     dash.post("/api/folders/remove", folder_action(services.remove_folder))
     dash.post("/api/folders/rescan", folder_action(services.rescan_folder))
+
+    def requests_cancel(body: Any) -> Reply:
+        rid = _int(body.get("id")) if isinstance(body, dict) else None
+        if rid is None:
+            return 400, {"error": "Not a request"}
+        return 200, {"ok": True, "cancelled": services.local_api.requests.cancel_request(rid)}
+
+    dash.post("/api/requests/cancel", requests_cancel)
     dash.post("/api/folders/tags", folder_tags)
     dash.post("/api/folders/tags-seen", folder_action(services.dismiss_folder_tags_news))

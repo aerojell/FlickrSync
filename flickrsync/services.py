@@ -395,7 +395,7 @@ class RealServices(Services):
         if not self.is_removable(folder):
             return True
         norm = os.path.normcase(os.path.abspath(folder))
-        for fid, root in self.db.con.execute("SELECT id, path FROM folders"):
+        for fid, root in self.db.con.execute("SELECT id, path FROM folders WHERE mode != ?", (MODE.REQUESTED,)):
             base = os.path.normcase(os.path.abspath(root))
             offline = self.jobs.offline if self.jobs is not None else ()
             if (norm == base or norm.startswith(base + os.sep)) and fid not in offline:

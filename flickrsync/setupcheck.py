@@ -22,6 +22,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from cedarwoodcommon import files
 from flickrsync import config, flickr
+from flickrsync.db import MODE
 from flickrsync.drivecheck import (ANOTHER, BACKUPS_DIR, EXPORT_DIR, FAIL, FIRST, FOLDER_NAME, INDEX_DIR, OK,  # noqa: F401
                                    SHARED_DIR, SKIPPED, SUBFOLDERS, WAITING, WARN, Check, DriveTestResult, cloud_state,
                                    create_folders, drive_roots, process_running, run_drive_test)
@@ -263,7 +264,7 @@ def gather(*, data_dir: Path, settings: Any, login: Optional[config.Login], stat
     folder_ok = bool(loc) and (Path(loc) / FOLDER_NAME).is_dir()
     folders = 0
     if db is not None:
-        folders = int(db.con.execute("SELECT count(*) FROM folders").fetchone()[0])
+        folders = int(db.con.execute(f"SELECT count(*) FROM folders WHERE mode != {MODE.REQUESTED}").fetchone()[0])
     return Facts(
         python=(int(version_info[0]), int(version_info[1]), int(version_info[2]) if len(version_info) > 2 else 0),
         python_path=executable,

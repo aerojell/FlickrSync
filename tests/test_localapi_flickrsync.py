@@ -162,7 +162,7 @@ class TestChecks(ApiBase):
         status, _h, _b = self.raw("POST", "/api/pause", {"on": True}, token=token)
         self.assertEqual(status, 400)
         self.assertFalse(self.svc.user_paused)
-        for path in ("/api/v1/pause", "/api/v1/settings/save", "/api/v1/uploads/x"):
+        for path in ("/api/v1/pause", "/api/v1/settings/save", "/api/v1/uploads/x/y"):
             self.assertEqual(self.raw("POST", path, {}, token=token)[0], 404, path)
 
     def test_unknown_calls_and_wrong_methods(self):

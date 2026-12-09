@@ -34,7 +34,7 @@ STATE_FILE = "state.db"
 CATALOG_FILE = "catalog.db"
 CATALOG = "cat"  #: schema name of the attached catalog
 APPLICATION_ID = 0x464C5359  #: "FLSY"
-STATE_VERSION = 7  #: 7: own_claims, and peer_claims holds one row per file and computer (decision #160)
+STATE_VERSION = 8  #: 8: api_requests and api_request_files (decision #180); 7: own_claims, and peer_claims one row per file and computer (#160)
 CATALOG_VERSION = 2  #: 2: photos.secret (decision #108)
 JOURNAL_LIMIT = 64 << 20
 
@@ -101,7 +101,8 @@ KIND = Codes(photo=(0, "Photo"), video=(1, "Video"))  #: same as the snapshot's 
 FORMAT = Codes(jpg=(1, "JPEG"), png=(2, "PNG"), gif=(3, "GIF"), tiff=(4, "TIFF"), heic=(5, "HEIC"),
                mp4=(6, "MP4"), mov=(7, "MOV"))
 LEVEL = Codes(INFO=(0, "Info"), WARNING=(1, "Warning"), ERROR=(2, "Error"))
-MODE = Codes(WATCHED=(0, "Watched"), ONCE=(1, "Upload once"))
+MODE = Codes(WATCHED=(0, "Watched"), ONCE=(1, "Upload once"),
+             REQUESTED=(2, "Requested by other apps"))  #: one hidden row per drive, never scanned (decision #180)
 #: Why a file went to Review.
 WHY = Codes(SEVERAL=(1, "Several candidates"), UNCONFIRMED=(2, "Similar, not confirmed"),
             TOMBSTONE=(3, "Possibly deleted on Flickr"))
@@ -150,6 +151,34 @@ CREATE INDEX peer_ledger_open ON peer_ledger (t) WHERE e < 2;
 """
 #: ``peer_ledger.e``
 PEER = Codes(STARTED=(0, "Upload started"), DONE=(1, "Upload finished"), MATCH=(2, "Confirmed match"))
+
+#: Upload requests from paired apps (spec 12.5; decision #180). A file requested through the API is an ordinary ``files``
+#: row in a ``MODE.REQUESTED`` folder (one per drive, rooted at the drive); these tables say which request it came from.
+REQUESTS_SCHEMA = """
+CREATE TABLE api_requests (
+  id    INTEGER PRIMARY KEY,
+  app   TEXT NOT NULL,                     -- the paired app's name
+  t     INTEGER NOT NULL,
+  note  TEXT,                              -- the app's own words, at most 200 characters
+  n     INTEGER NOT NULL,                  -- files accepted
+  place TEXT                               -- the folder the new files share, for the Folders tab
+);
+CREATE TABLE api_request_files (
+  request_id INTEGER NOT NULL,
+  i          INTEGER NOT NULL,             -- the file's place in the app's call
+  file_id    INTEGER,                      -- NULL once the file has left the index
+  cancelled  INTEGER NOT NULL DEFAULT 0,   -- the file was taken off the list by a cancel
+  PRIMARY KEY (request_id, i)
+) WITHOUT ROWID;
+CREATE INDEX api_request_files_file ON api_request_files (file_id);
+"""
+#: A file row that leaves the index, by any route, is let go by the request that listed it: its number can be given to
+#: a new file, which the request must not then report as its own.
+REQUESTS_TRIGGER = """
+CREATE TRIGGER files_requests_delete AFTER DELETE ON files BEGIN
+  UPDATE api_request_files SET file_id = NULL WHERE file_id = OLD.id;
+END;
+"""
 
 #: The user's Review decisions from every computer, one row per file fingerprint. Added in format 3.
 DECISIONS_SCHEMA = """
@@ -295,7 +324,7 @@ CREATE TABLE totals (                    -- running totals, kept by the triggers
   bytes     INTEGER NOT NULL,
   PRIMARY KEY (folder_id, status, reason)
 ) WITHOUT ROWID;
-""" + PEER_LEDGER_SCHEMA + DECISIONS_SCHEMA + HEAD_SIZES_SCHEMA + PEER_CLAIMS_SCHEMA + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
+""" + PEER_LEDGER_SCHEMA + DECISIONS_SCHEMA + HEAD_SIZES_SCHEMA + PEER_CLAIMS_SCHEMA + REQUESTS_SCHEMA + REQUESTS_TRIGGER + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
 
 #: The snapshot's tables (spec 4.4) plus the indexes matching needs.
 CATALOG_SCHEMA = exchange.SNAPSHOT_SCHEMA + """
@@ -363,8 +392,16 @@ def _state_7(con: sqlite3.Connection, schema: str) -> None:
     con.execute("DELETE FROM state WHERE key = 'peer_claim_positions'")
 
 
+def _state_8(con: sqlite3.Connection, schema: str) -> None:
+    """Format 8: upload requests from paired apps (decision #180)."""
+    for statement in REQUESTS_SCHEMA.split(";"):
+        if statement.strip():
+            con.execute(statement)
+    con.execute(REQUESTS_TRIGGER)
+
+
 MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2, 3: _state_3, 4: _state_4, 5: _state_5,
-                                                         6: _state_6, 7: _state_7},
+                                                         6: _state_6, 7: _state_7, 8: _state_8},
                                                "catalog": {2: _catalog_2}}
 
 

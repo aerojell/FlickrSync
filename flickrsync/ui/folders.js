@@ -118,9 +118,22 @@ function mountFolders(panel) {
           h("button", { class: "act", type: "button", onclick: () => remove(f) }, "Remove")));
     };
     const sect = (title, sub, items) => h("section", { class: "card" }, h("div", { class: "head" }, h("h2", {}, title), h("span", { class: "sub" }, sub)), items.length ? h("div", { class: "list" }, items.map(rowOf)) : h("p", { class: "mute", style: "margin:0" }, "None yet."));
+    // Files other apps asked for (decision #180): shown once something has been requested
+    const reqRow = r => {
+      const parts = [r.uploaded ? n0(r.uploaded) + " uploaded" : "", r.on_flickr ? n0(r.on_flickr) + " already on Flickr" : "", r.skipped ? n0(r.skipped) + " skipped" : "",
+        r.waiting ? n0(r.waiting) + " queued" : "", r.review ? n0(r.review) + " in Review" : "", r.problems ? n0(r.problems) + " with a problem" : "",
+        r.cancelled ? n0(r.cancelled) + " cancelled" : "", r.gone ? n0(r.gone) + " no longer listed" : ""].filter(Boolean);
+      const done = !r.waiting && !r.problems && !r.review;
+      return h("tr", {}, h("th", { scope: "row" }, h("b", {}, r.app), " \u00b7 " + when(r.t), h("div", { class: "small mute" }, [r.note ? "\u201c" + r.note + "\u201d" : "", r.where].filter(Boolean).join(" \u00b7 "))),
+        h("td", {}, n0(r.files)), h("td", {}, (done ? "\u2713 Done \u00b7 " : "") + parts.join(" \u00b7 ")),
+        h("td", {}, r.waiting ? h("button", { class: "act", type: "button", onclick: () => { if (confirm("Cancel the files of this request that haven't started uploading?")) act("/api/requests/cancel", { id: r.id }); } }, "Cancel the rest") : ""));
+    };
+    const reqs = sec("requests") || [];
     lists.replaceChildren(
       sect("Watched", "Checked continuously. New files upload automatically.", fs.filter(f => f.mode === "watched")),
-      sect("Upload once", "Uploaded a single time, then left alone. Use Rescan to pick up anything added later.", fs.filter(f => f.mode === "once")));
+      sect("Upload once", "Uploaded a single time, then left alone. Use Rescan to pick up anything added later.", fs.filter(f => f.mode === "once")),
+      ...(reqs.length ? [h("section", { class: "card" }, h("div", { class: "head" }, h("h2", {}, "Requested by other apps"), h("span", { class: "sub" }, "Files you picked in another app and sent here. Uploaded once with the usual checks; their folders aren't watched.")),
+        h("div", { class: "tablewrap" }, h("table", { class: "mid" }, h("thead", {}, h("tr", {}, h("th", {}, "Request"), h("th", {}, "Files"), h("th", {}, "Progress"), h("th", { "aria-label": "Actions" }))), h("tbody", {}, ...reqs.map(reqRow)))))] : []));
   };
   return () => { latest = sec("folders"); drawKnown(); draw(false); };
 }

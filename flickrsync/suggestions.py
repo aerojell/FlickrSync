@@ -99,7 +99,7 @@ class Suggestions:
                   if (vol, path) not in dismissed and not (vol in mine and path in mine[vol].folders)]
         if not wanted:
             return []
-        local = svc.db.con.execute("SELECT id, path, vol FROM folders").fetchall()
+        local = svc.db.con.execute("SELECT id, path, vol FROM folders WHERE mode != ?", (MODE.REQUESTED,)).fetchall()
         here = [scanner._norm(path) for _fid, path, _vol in local]
         # the same folders by their place on the drive, which stays when the drive's letter doesn't
         placed = [(vol, scanner._norm(rel)) for fid, _path, vol in local for rel in [recall(svc.db, fid)] if vol and rel]

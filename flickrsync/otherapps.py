@@ -462,7 +462,8 @@ class LocalApps:
         """For each watched or upload-once folder on a reachable drive: ``(folder ID, folder path,
         volume ID, path of the folder from the volume root, mode, completed_t)``."""
         out = []
-        for fid, path, mode, completed in self.db.con.execute("SELECT id, path, mode, completed_t FROM folders"):
+        for fid, path, mode, completed in self.db.con.execute(
+                "SELECT id, path, mode, completed_t FROM folders WHERE mode != ?", (MODE.REQUESTED,)):
             info = self._resolve(path)
             if info is None or not info.id:
                 continue

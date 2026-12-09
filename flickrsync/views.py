@@ -162,7 +162,7 @@ def folders_section(services: Any) -> List[Dict[str, Any]]:
     offline = services.jobs.offline if services.jobs is not None else set()
     rows = db.con.execute(
         "SELECT id, path, mode, added_t, scan_t, completed_t, rescan_t, rescan_new, tags, tags_news FROM folders "
-        "ORDER BY mode, path"
+        "WHERE mode != ? ORDER BY mode, path", (MODE.REQUESTED,)
     ).fetchall()
     now = int(services.clock())
     jobs = services.jobs
@@ -436,4 +436,5 @@ def lists_cache(services: Any) -> ListsCache:
 def all_sections(services: Any, now: Optional[float] = None) -> Dict[str, Any]:
     t = services.clock() if now is None else now
     return {"app": app_section(services), "overview": overview_section(services, int(t)),
-            "folders": folders_section(services), "drives": services.suggestions.rows, "lists": lists_cache(services).get(services, t)}
+            "folders": folders_section(services), "requests": services.local_api.requests.section(),
+            "drives": services.suggestions.rows, "lists": lists_cache(services).get(services, t)}

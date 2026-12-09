@@ -215,26 +215,30 @@ Response, in the same order:
 Request uploads of up to 5,000 files per call, only files **the user chose** in the app.
 
 ```json
-{"files":[{"vol":"9C2E-11F0","path":"Users/you/Downloads/IMG_1234.JPG","size":3120044,"mtime":1763000000}],"note":"Selected in Local photo app","even_if_deleted":false}
+{"files":[{"vol":"9C2E-11F0","path":"Users/you/Downloads/IMG_1234.JPG"}],"note":"Selected in Local photo app","even_if_deleted":false}
 ```
 
-Response:
+Each file needs `vol` and `path`. FlickrSync reads the file's real size and modified time itself, so `size` and `mtime` may be left out (they are ignored if sent). `note` is optional (up to 200 characters, shown to the user).
+
+Response (`request_id` is `null` when nothing was accepted; no request is kept then):
 
 ```json
 {"request_id":"r_4471","accepted":[0],"rejected":[{"i":1,"reason":"on_flickr","flickr_id":"40112233445"}]}
 ```
 
-- **Rejected reasons:** `on_flickr`, `uploading`, `queued` (already on its way), `unsupported_format`, `too_large`, `empty`, `not_found`, `deleted_on_flickr`.
-  - A file deleted on Flickr is accepted only with `"even_if_deleted": true`. Set it only after asking the user. FlickrSync records it like **Upload again**.
+- **Rejected reasons:** `on_flickr`, `uploading`, `queued` (already on its way), `in_review` (a possible match waiting for the user in FlickrSync's Review), `skipped` (FlickrSync skipped it, with `why` as the `reason` in 12.4's table), `unsupported_format`, `too_large`, `empty`, `not_found` (no such file, or its drive isn't connected), `deleted_on_flickr`.
+  - A file deleted on Flickr is accepted only with `"even_if_deleted": true`. Set it only after asking the user. FlickrSync records it like **Upload again**. It reads each such file once to do so, so at most 10 are taken in one call; the rest come back `deleted_on_flickr` (ask again for them).
+  - A file FlickrSync has no record of may turn out later to be deleted on Flickr: it is accepted, then ends as `deleted_on_flickr` (12.6). Ask the user, then send it again with `even_if_deleted`.
 - **Accepted files** go through all of FlickrSync's normal steps: duplicate checks, claims with other computers, Review for uncertain matches, the user's privacy and tag settings, the API budget. A request can still end as "already on Flickr" or "in Review" rather than uploaded.
 - **They're uploaded once.** Requested files outside FlickrSync's folders don't make it watch their folder. They appear on FlickrSync's Folders tab under **Requested by other apps**, per app, where the user can cancel them.
 - Requests survive restarts. Files on a drive that's unplugged wait for it, as usual.
-- **Limits:** at most 50,000 requested files waiting per app. Uploads requested while uploads are paused are accepted and wait; while setup isn't finished, the call returns 409.
+- **Limits:** at most 50,000 requested files waiting per app (more: 409 `too_many_waiting`). Uploads requested while uploads are paused are accepted and wait; while setup isn't finished, the call returns 409 `not_ready`. Only one request is taken at a time; another at the same moment gets 429.
 
 ### 12.6 `GET /api/v1/uploads/{request_id}` and `DELETE /api/v1/uploads/{request_id}` (`upload`)
 
 - `GET` returns `{"request_id":"r_4471","files":[{"i":0,"state":"on_flickr","flickr_id":"…","url":"…"}]}`, using the states in 12.4. `on_flickr` here means uploaded or matched.
-- `DELETE` cancels the files in that request that haven't started uploading. An app can only see and cancel its own requests.
+- A file taken off by a cancel is `{"state":"unknown","reason":"cancelled"}`; one FlickrSync no longer lists is `unknown` / `not_found`.
+- `DELETE` cancels the files in that request that haven't started uploading (waiting to be checked, queued or waiting for a claim) and answers `{"request_id":"r_4471","cancelled":13}`. A file that is uploading, done, skipped, in Review or a Problem is left as it is, and so is a file in a folder the user watches. An app can only see and cancel its own requests (another's id is 404 `not_found`). The user can also cancel a request on FlickrSync's Folders tab. Revoking an app cancels its waiting files.
 
 ### 12.7 `GET /api/v1/changes?since=<cursor>` (`check`)
 

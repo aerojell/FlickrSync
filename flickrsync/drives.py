@@ -315,7 +315,8 @@ class DriveIndexes:
         removed or changed."""
         n, size, mtime = database.con.execute(
             "SELECT count(*), coalesce(sum(f.size), 0), coalesce(sum(f.mtime), 0) FROM files f "
-            "JOIN dirs d ON d.id = f.dir_id JOIN folders fo ON fo.id = d.folder_id WHERE fo.vol = ?", (vol,)).fetchone()
+            "JOIN dirs d ON d.id = f.dir_id JOIN folders fo ON fo.id = d.folder_id WHERE fo.vol = ? AND fo.mode != ?",
+            (vol, MODE.REQUESTED)).fetchone()
         return f"{n}:{size}:{mtime}"
 
     def write_due(self, database: Database, vol: str, now: int, *, unplugging: bool = False) -> bool:
@@ -329,7 +330,8 @@ class DriveIndexes:
             return False
         if len(last) == 2 and not unplugging and now - int(last[1]) < INDEX_MIN_INTERVAL:
             return False
-        scanned = database.con.execute("SELECT max(scan_t) FROM folders WHERE vol = ?", (vol,)).fetchone()[0] or 0
+        scanned = database.con.execute("SELECT max(scan_t) FROM folders WHERE vol = ? AND mode != ?",
+            (vol, MODE.REQUESTED)).fetchone()[0] or 0
         theirs = [self._modified(p) for p in self.copies(vol) if p != self.mine(vol)]
         return not theirs or max(theirs) < scanned
 

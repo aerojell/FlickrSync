@@ -9,8 +9,9 @@ writes a file. Pairing writes one row in ``state.db`` (the hash of a token) afte
 dashboard; the dashboard routes that do so (:meth:`LocalApi.answer`, :meth:`LocalApi.revoke`) are the dashboard's, with
 its own header check, and are not reachable with an app's token.
 
-Part 9e-1 (this file so far): pairing, ``status`` and ``files/lookup`` for the files FlickrSync already knows.
-Checking files it has never seen, upload requests and the change feed come in 9e-2.
+Part 9e-1: pairing, ``status`` and ``files/lookup`` for the files FlickrSync already knows. Part 9e-2a: upload
+requests, their state and cancel (:mod:`flickrsync.uploadrequests`). Checking files it has never seen and the change
+feed come in 9e-2b.
 """
 from __future__ import annotations
 
@@ -23,7 +24,8 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 from cedarwoodcommon import localapi as common
 from cedarwoodcommon import volumes
 from flickrsync import log, views
-from flickrsync.db import HOW, REASON, STATUS
+from flickrsync.db import HOW, MODE, REASON, STATUS
+from flickrsync.uploadrequests import UploadRequests, _valid_path
 
 _LOG = log.get("localapi")
 
@@ -88,13 +90,6 @@ def _int(v: Any) -> Optional[int]:
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
 
 
-def _valid_path(path: Any) -> bool:
-    """A file's path from the volume root: '/' separators, relative, no '..' (spec 11.1)."""
-    if not isinstance(path, str) or not path or "\\" in path or "\0" in path or path.startswith("/") or len(path) > 1024:
-        return False
-    return not any(p in ("", ".", "..") for p in path.split("/"))
-
-
 class LocalApi:
     def __init__(self, services: Any, *, clock: Callable[[], float] = time.time):
         self.services = services
@@ -104,6 +99,8 @@ class LocalApi:
         self.calls = common.RateLimiter(*CALL_RATE)
         self.polls = common.RateLimiter(*POLL_RATE)
         self.lookups = common.ConcurrencyGate()
+        self.requests = UploadRequests(services)
+        self.accepting = common.ConcurrencyGate(1)  # one request of up to 5,000 files is taken at a time
 
     # ------------------------------------------------------------------------------------------- the server side
 
@@ -131,6 +128,8 @@ class LocalApi:
         if parts[:1] == ["pair"] and len(parts) in (1, 2):
             return self._pairing(app, method, parts, raw, now)
         name = "/".join(parts)
+        if parts[:1] == ["uploads"] and len(parts) in (1, 2):
+            return self._uploads(app, method, parts, raw, headers, grant, now)
         routes = {"status": ("GET", self._status), "files/lookup": ("POST", self._lookup)}
         if name not in routes:
             raise common.ApiError(404, "not_found", "That isn't a call this API has")
@@ -140,6 +139,23 @@ class LocalApi:
         self.calls.check(f"{app}:{name}", now)
         common.require(grant, PERMS, "check")
         return routes[name][1](grant, self._json(raw))
+
+    def _uploads(self, app: str, method: str, parts: List[str], raw: bytes, headers: Mapping[str, str],
+                 grant: Optional[common.Grant], now: float) -> Reply:
+        """Upload requests (spec 12.5, 12.6): ``POST /uploads``, ``GET`` and ``DELETE /uploads/<id>``."""
+        want = "POST" if len(parts) == 1 else None
+        if method not in ((want,) if want else ("GET", "DELETE")):
+            raise common.ApiError(405, "bad_request", f"Use {want or 'GET or DELETE'} for {'/'.join(parts)}")
+        grant = grant or self.paired.authenticate(common.bearer_token(headers), app, int(now))
+        self.calls.check(f"{app}:uploads", now)
+        common.require(grant, PERMS, "upload")
+        if len(parts) == 1:
+            body = self._json(raw)
+            with self.accepting:
+                return self.requests.accept(app, body, _Known(self.services))
+        if method == "DELETE":
+            return self.requests.cancel(app, parts[1])
+        return self.requests.status(app, parts[1], _Known(self.services))
 
     @staticmethod
     def _json(raw: bytes) -> Any:
@@ -221,7 +237,10 @@ class LocalApi:
         raise ValueError(choice)
 
     def revoke(self, app: str) -> bool:
-        return self.paired.revoke(app)
+        done = self.paired.revoke(app)
+        if done:
+            self.requests.forget_app(app)  # what it asked for and hasn't started comes off the list
+        return done
 
 
 class _Known:
@@ -289,9 +308,33 @@ class _Known:
         row = self._row(vol, path)
         if row is None:
             return None
-        rsize, rmtime, status, reason, how, flickr_id, peer, _fid, cands = row
-        if rsize != size or rmtime != mtime:
+        if row[0] != size or row[1] != mtime:
             return None
+        return self._told(row)
+
+    def in_folder_user_added(self, vol: str, path: str) -> bool:
+        """Is the file in a folder the user watches or uploads once (not in the hidden one for requested files)?"""
+        row = self._row(vol, path)
+        if row is None:
+            return False
+        got = self.con.execute("SELECT o.mode FROM files f JOIN dirs d ON d.id = f.dir_id "
+                               "JOIN folders o ON o.id = d.folder_id WHERE f.id = ?", (row[7],)).fetchone()
+        return got is not None and got[0] != MODE.REQUESTED
+
+    def file_id(self, vol: str, path: str) -> Optional[int]:
+        """The ID of the record of a file, if FlickrSync has one."""
+        row = self._row(vol, path)
+        return row[7] if row else None
+
+    def describe_file(self, file_id: int) -> Optional[dict]:
+        """The spec's answer for a record by its ID (an upload request's files), whatever its size or time now."""
+        row = self.con.execute(
+            "SELECT f.size, f.mtime, f.status, f.reason, f.how, f.flickr_id, f.peer, f.id, r.cands "
+            "FROM files f LEFT JOIN review r ON r.file_id = f.id WHERE f.id = ?", (file_id,)).fetchone()
+        return self._told(row) if row else None
+
+    def _told(self, row: tuple) -> dict:
+        _size, _mtime, status, reason, how, flickr_id, peer, _fid, cands = row
 
         def on_flickr() -> dict:
             out: Dict[str, Any] = {"state": "on_flickr"}

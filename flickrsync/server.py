@@ -437,7 +437,16 @@ class _Handler(BaseHTTPRequestHandler):
         self.close_connection = True
         self._refuse(405, "Method not allowed")
 
-    do_PUT = do_DELETE = do_PATCH = do_OPTIONS = _unsupported
+    def do_DELETE(self) -> None:
+        """Only the local API has a DELETE (cancel an upload request, spec 12.6); the dashboard has none."""
+        if self.server.dash.api is not None and urlsplit(self.path).path.startswith("/api/v1/"):
+            if (self.headers.get("Content-Length") or "0").strip() not in ("", "0"):
+                self.close_connection = True  # a body isn't read for a DELETE
+            self._serve_api("DELETE")
+            return
+        self._unsupported()
+
+    do_PUT = do_PATCH = do_OPTIONS = _unsupported
 
 
 #: The page's own script and one inline style, no framing, no forms. The one outside address is Flickr's image server,

@@ -274,6 +274,9 @@ class Jobs:
         for fid, path, mode, scan_t in self.db.con.execute("SELECT id, path, mode, scan_t FROM folders ORDER BY id").fetchall():
             if self.stopping():
                 break
+            if mode == MODE.REQUESTED:  # files other apps asked for: nothing lists the drive (decision #180)
+                self._requested_online(fid, path)
+                continue
             with self._rescan_lock:
                 requested = fid in self.rescan_requests
             if requested:
@@ -294,6 +297,21 @@ class Jobs:
                 continue
             self._scan(fid, now, full=False)
         self.mark_completed(now)
+
+    def _requested_online(self, fid: int, path: str) -> None:
+        """The hidden folder of requested files is never scanned, so its drive is looked at here, and only while some of
+        its files are waiting (a drive with nothing to do is left to sleep): it is offline while the drive isn't there."""
+        waiting = self.db.con.execute(
+            "SELECT 1 FROM files f JOIN dirs d ON d.id = f.dir_id WHERE d.folder_id = ? AND f.status <= ? LIMIT 1",
+            (fid, WORKING_MAX)).fetchone()
+        here = True if waiting is None else os.path.isdir(path)
+        if here and fid in self.offline:
+            self.offline.discard(fid)
+            self.engine.make_due("estimate")
+            self.engine.wake("uploader")
+        elif not here and fid not in self.offline:
+            self.offline.add(fid)
+            self.engine.make_due("estimate")
 
     def _drop_rescan(self, fid: int) -> None:
         with self._rescan_lock:
@@ -464,7 +482,7 @@ class Jobs:
         indexes = drives_mod.DriveIndexes(svc.drive_folder, svc.me, svc.work)
         rows = self.db.con.execute(
             "SELECT id, path, vol, mode, completed_t, rescan_t, rescan_new, tags, tags_t FROM folders "
-            "WHERE vol IS NOT NULL").fetchall()
+            f"WHERE vol IS NOT NULL AND mode != {MODE.REQUESTED}").fetchall()
         for fid, path, vol, mode, completed_t, rescan_t, rescan_new, _tags, _tags_t in rows:
             if not svc.is_removable(path):
                 continue
@@ -686,6 +704,7 @@ class Jobs:
             return
         db_mod.nightly_housekeeping(self.db, now, self.svc._utc_offset())
         scanner.expire_tags_news(self.db, now)
+        self.svc.local_api.requests.purge(now)
         self.db.set_state(HOUSEKEEPING_KEY, str(now))
 
     def idle_housekeeping(self, now: int):

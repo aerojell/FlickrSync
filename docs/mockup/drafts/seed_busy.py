@@ -152,6 +152,24 @@ d5 = add_dir(f5, "")
 for k in range(6):
     add_file(off, d5, "", f"C_{k:03d}.jpg", STATUS.UPLOADED, flickr_id=57_000_000_000 + k, real=False)
 
+# ---- 7. Files other apps asked for (the hidden folder, rooted at the drive; and its two requests on the Folders tab)
+f7 = con.execute("INSERT INTO folders (path, vol, mode, added_t, scan_t) VALUES (?,?,?,?,?)",
+                 (str(PICS / "Requested"), None, MODE.REQUESTED, now - 3 * 86400, now - 3 * 86400)).lastrowid
+d7 = add_dir(f7, "Downloads")
+con.execute("INSERT INTO api_apps (app, name, version, token_hash, perms, paired_t) VALUES (?,?,?,?,?,?)",
+            ("LocalPhotoApp", "Local photo app", "0.1.0", b"\x00" * 32, 3, now - 5 * 86400))
+for rid, when, note, spec in ((1, now - 3 * 86400, "Selected in Local photo app",
+                               [STATUS.UPLOADED] * 5 + [(STATUS.SKIPPED, REASON.ON_FLICKR)] + [STATUS.REVIEW]),
+                              (2, now - 1200, "Selected in Local photo app",
+                               [STATUS.UPLOADED] * 9 + [(STATUS.SKIPPED, REASON.ON_FLICKR)] * 2 + [STATUS.QUEUED] * 13)):
+    con.execute("INSERT INTO api_requests (id, app, t, note, n) VALUES (?,?,?,?,?)", (rid, "LocalPhotoApp", when, note, len(spec)))
+    for i, st in enumerate(spec):
+        status, reason = st if isinstance(st, tuple) else (st, None)
+        file_id = add_file(PICS / "Requested", d7, "Downloads", f"req{rid}_{i:02d}.jpg", status, reason=reason,
+                           flickr_id=58_000_000_000 + rid * 100 + i if status == STATUS.UPLOADED else None, real=False,
+                           why=WHY.UNCONFIRMED if status == STATUS.REVIEW else None, cands=[101] if status == STATUS.REVIEW else None)
+        con.execute("INSERT INTO api_request_files (request_id, i, file_id) VALUES (?,?,?)", (rid, i, file_id))
+
 # ---- activity
 for t, level, code, detail in ((now - 1800, LEVEL.WARNING, EVENT.REMOVED_BY_APP, "IMG_1009.jpg (FlickrOrganizer)"),
                                (now - 4000, LEVEL.INFO, EVENT.MOVED_BY_APP, "S_003.jpg to Old scans/Done (FlickrOrganizer)"),

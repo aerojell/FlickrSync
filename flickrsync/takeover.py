@@ -26,7 +26,7 @@ from flickrcommon import exchange
 from flickrsync import backup as B
 from flickrsync import config, drivebackup, drives, log as _log, otherapps, recovery, setupcheck
 from flickrsync import shared as shared_mod
-from flickrsync.db import STATE_FILE, STATUS
+from flickrsync.db import MODE, STATE_FILE, STATUS
 
 log = _log.get("takeover")
 
@@ -89,7 +89,7 @@ def offer(services: Any, now: int) -> Optional[Dict[str, Any]]:
     found = candidates(services.drive_folder, services.shared, services.me, now)
     if not found:
         return None
-    folders = services.db.con.execute("SELECT count(*) FROM folders").fetchone()[0]
+    folders = services.db.con.execute(f"SELECT count(*) FROM folders WHERE mode != {MODE.REQUESTED}").fetchone()[0]
     return {"computers": found, "folders": folders}
 
 

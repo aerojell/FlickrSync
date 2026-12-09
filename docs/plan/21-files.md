@@ -111,6 +111,7 @@ flickrsync/
                   (9a built: the loopback server, request checks, port 8765 to 8774, changed-only `/api/state`, which also names removed sections)
   localapi.py     FlickrSync's local API (/api/v1/): lookup, upload requests, cancel, change feed, on top of
                   cedarwoodcommon.localapi (pairing, hashed tokens, permissions, rate limits)
+  uploadrequests.py upload requests from paired apps: accept, state, cancel, the Folders tab rows, clean-up (9e-2a)
   dashboard.html  the dashboard page's shell: header, tab bar, banners and two markers for the files in `ui/`
   ui/             `dashboard.css`, in the look of `docs/DESIGN.md` (tokens first, then the components; `tests/test_design.py` keeps it that way), and ten scripts that are one program, in this order:
                   `core` (shared helpers), `header`, `overview`, `folders`, `skipped`, `review`, `backups`, `settings`, `setup`, `app` (tabs, restart and quit, polling, start-up).

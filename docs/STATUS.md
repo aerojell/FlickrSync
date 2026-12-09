@@ -12,11 +12,12 @@
 - **9d-4d, restore from a backup** in Setup step 7, is built, committed and code reviewed (decision #173). Tried with a real restart on throwaway data, in light and dark.
 - **Terminal commands for a computer with no screen,** `--add-folder` and `--drive-location`, and the dashboard wording that names them, are built and committed (decision #174). Looked at on Windows, pretending to have no screen; not tried on a real Linux computer. Code reviewed, with the six findings fixed (decision #175).
 - **9e-1, the local API's first part,** is built, committed and code reviewed, with the findings fixed (decisions #178, #179): pairing, `status` and lookup of the files FlickrSync already knows, and the pairing card in Settings. Looked at in light and dark. Nothing has called it from a real app yet.
+- **9e-2a, upload requests,** is built and committed (decision #180): `POST /api/v1/uploads`, `GET` and `DELETE /api/v1/uploads/<id>`, and *Requested by other apps* on the Folders tab (shown once something has been requested; looked at in light and dark on the busy demo). Spec v1.9. Format 8 adds two small tables. Code reviewed, with the findings fixed (decision #181). Nothing has called it from a real app yet.
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## In progress
 
-Step 9: all of 9d and 9e-1 are done. 9e-2, 9f and step 10 are not started.
+Step 9: all of 9d, 9e-1 and 9e-2a are done. 9e-2b, 9f and step 10 are not started.
 
 ## Next
 
@@ -24,7 +25,7 @@ Step 9: all of 9d and 9e-1 are done. 9e-2, 9f and step 10 are not started.
 
 Each item is its own step, in a fresh session (order from decision #147).
 
-1. Before the 9e-2 release-bound work, run `python tools/run_tests.py --slow`: it has not run since 9e-1 changed the server. Then **9e-2** (upload requests, cancel, the change feed, *Requested by other apps*, checking unknown files, copying the spec to `shared/`); then **9f,** the screen-by-screen check against the mockup.
+1. **9e-2b** (the change feed, checking files FlickrSync has never seen with the `LookupCache`, copying the spec to `shared/`); then **9f,** the screen-by-screen check against the mockup.
 2. The read-only real-service checks, then **step 10:** `README.md`, the version and the migrations, with the slow tests before the release.
 
 ## Open bugs
@@ -32,10 +33,11 @@ Each item is its own step, in a fresh session (order from decision #147).
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - The slow soak test fails on Python 3.10 on this computer; it passes on 3.14.
 - A folder doesn't follow its drive to a new letter: it shows Offline until removed and added again.
-- The other-apps spec is never copied into the shared folder, though the plan says it is. Fix it with 9e-2.
+- The other-apps spec is never copied into the shared folder, though the plan says it is. Fix it with 9e-2b.
 
 ## Waiting on you
 
+- **9e-2a (#180, #181):** say if a requested file that a local app later moves or deletes should be followed (today it just becomes a Problem), and if the **Cancel the rest** button should stay two lines in the table at this width.
 - **9e-1 (#178):** say if the three answers the spec doesn't cover should change (a held-back file is `unsupported_format`, a Problem file is `unreadable`, reading the library is `recovering`), and whether a pairing request should also show outside Settings.
 - **No screen (#174):** nothing has been tried on a real Linux or macOS computer.
 - **9d-4c:** try the Known drives card with a drive that has been in both computers (update and restart both).
@@ -46,14 +48,14 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,695 quick tests pass** (Windows, 9 Dec: Python 3.14 with 3 skipped, Python 3.10 with 17 skipped). The 1,661 before 9e-1 passed on all five GitHub machines; the run for the 9e-1 push had not finished when the session ended. The slow tests were last run on 8 Dec, before 9e-1. The run with the slow ones (1,661 tests, 2 skipped) passed on 8 Dec, after the #175 fixes. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
+- **All 1,736 tests pass** (Windows, 9 Dec, after 9e-2a: the quick ones on Python 3.10 with 17 skipped; the slow ones too, soak and footprint included, on Python 3.14 with 2 skipped). The GitHub run for the 9e-1 push was cancelled by the wrap-up push after it; Ubuntu passed, and the Windows and macOS jobs for the wrap-up push had not reported yet. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests (with the same runner) and the document check on every push: Windows and Linux with Python 3.10 and 3.14, macOS with 3.14 (decision #165). Its macOS runners are sometimes short, and a run then shows as failed without having run there.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 
 ## Working notes
 
 - **After a code change,** restart FlickrSync (**Settings → Restart**): a second launch only reopens the running copy's dashboard.
-- **To look at any tab with lots of data,** run `python docs/mockup/drafts/run_busy_demo.py` (fake data; address printed, 8766 while your real FlickrSync runs).
+- **To look at any tab with lots of data,** double-click `Start busy demo.cmd` (`--reset` rebuilds the data), or run `python docs/mockup/drafts/run_busy_demo.py` (fake data; address printed, 8766 while your real FlickrSync runs).
 - **Commands:** `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review`, `/busy-demo`; a read-only `code-reviewer` agent, given a pack from `python tools/review_pack.py` (decision #168); `/wrapup` at the end of a session.
 - **Deferred design work** (decision #116): the *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows.
 
