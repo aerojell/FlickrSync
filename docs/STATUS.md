@@ -21,7 +21,7 @@ Step 9: all of 9d, 9e-1 and 9e-2a are done. 9e-2b, 9f and step 10 are not starte
 
 ## Next
 
-**At the start of every session, first check the last GitHub run** (`gh run list --limit 3`) and say how each machine did. The run for the 9e-1 push (and for the wrap-up push after it) had not reported yet; a failure on Linux or Python 3.10 is the likely kind.
+**At the start of every session, first check the last GitHub run** (`gh run list --limit 3`) and say how each machine did. The 9e-1 wrap-up run passed on all five machines. The run for the 9e-2a push (and for the wrap-up push after it) had not finished when the session ended; a failure on Linux or Python 3.10 is the likely kind.
 
 Each item is its own step, in a fresh session (order from decision #147).
 
@@ -37,7 +37,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **9e-2a (#180, #181):** say if a requested file that a local app later moves or deletes should be followed (today it just becomes a Problem), and if the **Cancel the rest** button should stay two lines in the table at this width.
+- **9e-2a (#180, #181):** say if a requested file that a local app later moves or deletes should be followed (today it just becomes a Problem). The Cancel button's two lines are accepted, and it is centred in its row.
 - **9e-1 (#178):** say if the three answers the spec doesn't cover should change (a held-back file is `unsupported_format`, a Problem file is `unreadable`, reading the library is `recovering`), and whether a pairing request should also show outside Settings.
 - **No screen (#174):** nothing has been tried on a real Linux or macOS computer.
 - **9d-4c:** try the Known drives card with a drive that has been in both computers (update and restart both).
@@ -48,7 +48,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,736 tests pass** (Windows, 9 Dec, after 9e-2a: the quick ones on Python 3.10 with 17 skipped; the slow ones too, soak and footprint included, on Python 3.14 with 2 skipped). The GitHub run for the 9e-1 push was cancelled by the wrap-up push after it; Ubuntu passed, and the Windows and macOS jobs for the wrap-up push had not reported yet. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
+- **All 1,736 tests pass** (Windows, 9 Dec, after 9e-2a: the quick ones on Python 3.10 with 17 skipped; the slow ones too, soak and footprint included, on Python 3.14 with 2 skipped, before the last CSS-only change). The GitHub run for the 9e-2a push had not finished when the session ended. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests (with the same runner) and the document check on every push: Windows and Linux with Python 3.10 and 3.14, macOS with 3.14 (decision #165). Its macOS runners are sometimes short, and a run then shows as failed without having run there.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

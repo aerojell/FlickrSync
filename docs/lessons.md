@@ -13,3 +13,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** in this computer's Git Bash, `python` is 3.10. Use `py -3.14` and check the version before recording a test result.
 - **Slowed us down:** repeating test runs. Send the output to a file, run only the affected tests while fixing, and start the slow run after the review.
 - **Worked well:** two reviewers with different focuses (security; tests and spec) each found things the other did not, and the tests that could fail caught three of my own wrong test setups. A test that sends fewer bytes than its Content-Length makes the server wait out its 15-second drain.
+- **Watch for:** a test that passes because the code under test never ran. With the test engine stopped, `jobs.scan` ends at once, so my "nothing lists the drive" test proved nothing. Give such a test a control that must act (a watched folder that does get scanned).
+- **Slowed us down:** changing a format's tables after building demo data on it (`place` added to format 8): the demo failed with "isn't answering". Run `Start busy demo.cmd --reset` after any schema change; the log (`flickrsync.log` in the demo's data folder) names the cause.
+- **Worked well:** adding a folder kind meant touching every `FROM folders`; listing them first and then letting two reviewers hunt for missed ones found the rest.
