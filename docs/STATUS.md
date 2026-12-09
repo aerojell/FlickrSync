@@ -1,6 +1,6 @@
 # Status
 
-**As of 8 Dec 2026.** Build steps 0 to 8 are done. Step 9 (the dashboard) is under way.
+**As of 9 Dec 2026.** Build steps 0 to 8 are done. Step 9 (the dashboard) is under way.
 
 ## Done
 
