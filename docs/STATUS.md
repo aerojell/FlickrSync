@@ -20,11 +20,11 @@ Step 9: all of 9d and 9e-1 are done. 9e-2, 9f and step 10 are not started.
 
 ## Next
 
-**At the start of every session, first check the last GitHub run** (`gh run list --limit 2`) and say how each machine did.
+**At the start of every session, first check the last GitHub run** (`gh run list --limit 3`) and say how each machine did. The run for the 9e-1 push (and for the wrap-up push after it) had not reported yet; a failure on Linux or Python 3.10 is the likely kind.
 
 Each item is its own step, in a fresh session (order from decision #147).
 
-1. **9e-2** (upload requests, cancel, the change feed, *Requested by other apps*, checking unknown files, copying the spec to `shared/`); then **9f,** the screen-by-screen check against the mockup.
+1. Before the 9e-2 release-bound work, run `python tools/run_tests.py --slow`: it has not run since 9e-1 changed the server. Then **9e-2** (upload requests, cancel, the change feed, *Requested by other apps*, checking unknown files, copying the spec to `shared/`); then **9f,** the screen-by-screen check against the mockup.
 2. The read-only real-service checks, then **step 10:** `README.md`, the version and the migrations, with the slow tests before the release.
 
 ## Open bugs
@@ -46,7 +46,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,695 quick tests pass** (Windows, Python 3.14, 9 Dec; 17 skipped here). The 1,661 before 9e-1 passed on all five GitHub machines. The run with the slow ones (1,661 tests, 2 skipped) passed on 8 Dec, after the #175 fixes. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
+- **All 1,695 quick tests pass** (Windows, 9 Dec: Python 3.14 with 3 skipped, Python 3.10 with 17 skipped). The 1,661 before 9e-1 passed on all five GitHub machines; the run for the 9e-1 push had not finished when the session ended. The slow tests were last run on 8 Dec, before 9e-1. The run with the slow ones (1,661 tests, 2 skipped) passed on 8 Dec, after the #175 fixes. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests (with the same runner) and the document check on every push: Windows and Linux with Python 3.10 and 3.14, macOS with 3.14 (decision #165). Its macOS runners are sometimes short, and a run then shows as failed without having run there.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

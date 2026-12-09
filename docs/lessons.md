@@ -12,3 +12,4 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** a Python heredoc with backslashes in the text has failed repeatedly. Write the script with the Write tool, or use Edit, and check `git diff` after.
 - **Watch for:** in this computer's Git Bash, `python` is 3.10. Use `py -3.14` and check the version before recording a test result.
 - **Slowed us down:** repeating test runs. Send the output to a file, run only the affected tests while fixing, and start the slow run after the review.
+- **Worked well:** two reviewers with different focuses (security; tests and spec) each found things the other did not, and the tests that could fail caught three of my own wrong test setups. A test that sends fewer bytes than its Content-Length makes the server wait out its 15-second drain.
