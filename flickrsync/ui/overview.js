@@ -13,14 +13,14 @@ function estimateCard(e) {
   }
   card.append(h("p", { class: "small" }, n0(e.uploaded_total) + " uploaded so far, about " + n0(Math.round(e.expected_uploads)) + " more expected from " + n0(e.left_n) + " files left to check."));
   if (e.api_limited) card.append(h("p", { class: "small" }, "Uploads are limited by the hourly Flickr call allowance."));
-  for (const o of e.offline || []) card.append(h("p", { class: "small mute2" }, n0(o.left_n) + " files on ", h("span", { class: "path" }, o.path), " (unplugged) are not counted."));
+  for (const o of e.offline || []) card.append(h("p", { class: "small mute2" }, n0(o.left_n) + " files on ", h("span", { class: "ptext" }, o.path), " (unplugged) are not counted."));
   if (e.review_n) card.append(h("p", { class: "small mute2" }, n0(e.review_n) + " files are waiting for you in Review."));
   return card;
 }
 function computersCard(ov) {
   const card = h("div", { class: "card" }, h("h2", {}, "Computers"));
   const sh = ov.shared || {};
-  card.append(h("p", { class: "small " + (sh.reachable ? "mute2" : "err") }, sh.reachable ? "Shared folder reachable: " : "Shared folder not reachable. ", sh.path ? h("span", { class: "path" }, sh.path) : ""));
+  card.append(h("p", { class: "small " + (sh.reachable ? "mute2" : "err") }, sh.reachable ? "Shared folder reachable: " : "Shared folder not reachable. ", sh.path ? h("span", { class: "ptext" }, sh.path) : ""));
   const cs = ov.computers || [];
   const mk = c => h("div", { class: "tile" },
     h("div", { class: "iline" }, icon("monitor"), h("strong", {}, c.name), c.me ? h("span", { class: "small mute2" }, "this computer") : "", h("span", { class: "spacer" }), pill(c.online ? c.status : "offline", c.online ? (c.status === "running" ? "good" : "") : "warn")),
@@ -50,11 +50,11 @@ function mountOverview(panel) {
     const fs = ov.folders_summary || {};
     kids.push(h("div", { class: "card info" }, h("span", { class: "itile" }, icon("folder")),
       h("div", { class: "grow" }, h("div", { class: "strong" }, fs.watched + " watched folder" + (fs.watched === 1 ? "" : "s") + " · " + fs.once + " upload-once folder" + (fs.once === 1 ? "" : "s")),
-        (fs.attention || []).map(a => h("div", { class: "small mute2" }, h("span", { class: "path" }, a.path), " is " + (a.state === "uploading" ? "uploading (" + a.percent + "%)" : a.state === "review" ? "waiting for Review" : a.state)))),
+        (fs.attention || []).map(a => h("div", { class: "small mute2" }, h("span", { class: "ptext" }, a.path), " is " + (a.state === "uploading" ? "uploading (" + a.percent + "%)" : a.state === "review" ? "waiting for Review" : a.state)))),
       h("button", { class: "linkbtn", type: "button", style: "font-size:15px", onclick: () => setTab("Folders") }, "Manage folders")));
-    const recent = listCard("Recent uploads", (lists.recent || []).map(r => h("div", { class: "row" }, h("span", { class: "ok" }, icon("check")), h("div", { class: "grow" }, h("div", { class: "strong" }, r.name), h("div", { class: "small mute2 path" }, r.folder)), h("span", { class: "small mute2" }, ago(r.t)), r.url ? h("a", { class: "btn sm", href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View on Flickr") : "")));
+    const recent = listCard("Recent uploads", (lists.recent || []).map(r => h("div", { class: "row" }, h("span", { class: "ok" }, icon("check")), h("div", { class: "grow" }, h("div", {}, h("span", { class: "strong" }, r.name), r.note ? h("span", { class: "small mute2" }, " " + r.note) : ""), h("div", { class: "small mute2 ptext" }, r.folder)), h("span", { class: "small mute2" }, ago(r.t)), r.url ? h("a", { class: "btn sm", href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View on Flickr") : "")));
     const pr = lists.problems || { files: [], jobs: [] };
-    const pkids = pr.files.map(p => h("div", { class: "prob" }, h("div", { class: "strong" }, p.name), h("div", { class: "small path" }, p.folder), h("div", { class: "small" }, p.message || "Couldn't be uploaded"),
+    const pkids = pr.files.map(p => h("div", { class: "prob" }, h("div", { class: "strong" }, p.name), h("div", { class: "small ptext" }, p.folder), h("div", { class: "small" }, p.message || "Couldn't be uploaded"),
       p.interrupted ? h("div", { class: "toolbar" }, h("div", { class: "small" }, "Flickr's answer was lost, so FlickrSync can't tell if this one arrived."),
         h("button", { class: "act sm", type: "button", onclick: () => act("/api/problems/interrupted", { id: p.id, on_flickr: true }) }, "It's on Flickr"),
         h("button", { class: "act sm", type: "button", onclick: () => act("/api/problems/interrupted", { id: p.id, on_flickr: false }) }, "Upload again"))

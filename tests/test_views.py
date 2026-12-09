@@ -112,6 +112,26 @@ class TestOverview(Data):
         self.assertIn("Organizer: x", act[0]["text"])
         self.assertTrue(f)
 
+    def test_recent_uploads_say_when_a_file_was_converted_or_is_a_live_photo_clip(self):
+        f = self.file
+        f(self.watched, "IMG_1.HEIC", STATUS.UPLOADED, t=NOW - 1)
+        f(self.watched, "IMG_1.MOV", STATUS.UPLOADED, t=NOW - 2)  # a still of the same name is beside it
+        f(self.watched, "img_2.jpeg", STATUS.PENDING)
+        f(self.watched, "IMG_2.mov", STATUS.UPLOADED, t=NOW - 3)  # a still in another case, not yet uploaded
+        f(self.watched, "holiday.mov", STATUS.UPLOADED, t=NOW - 4)  # a video on its own
+        f(self.watched, "IMG_3.MOV", STATUS.UPLOADED, t=NOW - 5)  # the same name, but in another folder
+        f(self.once, "IMG_3.jpg", STATUS.UPLOADED, t=NOW - 6)
+        f(self.watched, "IMG_4.MOV", STATUS.UPLOADED, t=NOW - 7)  # a photo whose name only starts the same
+        f(self.watched, "IMG_4_edit.jpg", STATUS.UPLOADED, t=NOW - 8)
+        f(self.watched, "100%_a.mov", STATUS.UPLOADED, t=NOW - 9)  # characters that are special to a LIKE
+        f(self.watched, "100x_a.jpg", STATUS.UPLOADED, t=NOW - 10)
+        notes = {r["name"]: r["note"] for r in views.recent_uploads(self.svc)}
+        self.assertEqual(notes["IMG_1.HEIC"], "converted to JPEG")
+        self.assertEqual(notes["IMG_1.MOV"], "Live Photo clip")
+        self.assertEqual(notes["IMG_2.mov"], "Live Photo clip")
+        for name in ("holiday.mov", "IMG_3.MOV", "IMG_4.MOV", "100%_a.mov", "IMG_3.jpg", "IMG_4_edit.jpg"):
+            self.assertEqual(notes[name], "", name)
+
     def test_lists_are_cached_for_fifteen_seconds(self):
         cache = views.ListsCache(ttl=15)
         first = cache.get(self.svc, 100)

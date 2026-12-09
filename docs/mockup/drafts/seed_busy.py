@@ -94,6 +94,8 @@ d_root, d_2019, d_sum = add_dir(f1, ""), add_dir(f1, "2019"), add_dir(f1, "2019/
 for k in range(20):
     add_file(fam, d_root if k % 2 else d_2019, "" if k % 2 else "2019", f"IMG_{4000 + k}.jpg", STATUS.UPLOADED,
              flickr_id=51_000_000_000 + k, t=now - 90 * (k + 1))
+for k, name in enumerate(("IMG_8841.HEIC", "IMG_8840.MOV", "IMG_8840.HEIC")):  # the Overview's notes: converted, Live Photo clip
+    add_file(fam, d_root, "", name, STATUS.UPLOADED, flickr_id=51_500_000_000 + k, t=now - 10 * (k + 1))
 for k in range(14):
     add_file(fam, d_sum, "2019/Summer trip/Day 3", f"DSC_{200 + k:04d}.jpg", STATUS.SKIPPED, reason=REASON.ON_FLICKR, how=HOW.exact,
              flickr_id=52_000_000_000 + k)

@@ -226,13 +226,35 @@ def _flickr_url(nsid: Optional[str], flickr_id: Optional[int]) -> Optional[str]:
     return f"https://www.flickr.com/photos/{nsid or 'me'}/{int(flickr_id)}"
 
 
+_HEIC = (".heic", ".heif")
+_STILLS = (".heic", ".heif", ".jpg", ".jpeg")
+
+
+def _upload_note(con: Any, dir_id: int, name: str) -> str:
+    """A short note for a recent upload (decision #187). HEIC is always converted to JPEG at upload (PLAN.md), so it
+    is said by the name. A ``.mov`` is called a Live Photo clip only when a still with the same name is beside it in
+    the same folder (how a Live Photo pair looks on disk), which can be wrong for a video that shares a photo's name."""
+    stem, dot, ext = name.rpartition(".")
+    ext = dot + ext.lower()
+    if ext in _HEIC:
+        return "converted to JPEG"
+    if ext == ".mov" and stem:
+        wanted = [stem.lower() + e for e in _STILLS]
+        if con.execute("SELECT 1 FROM files WHERE dir_id = ? AND lower(name) IN (%s) LIMIT 1" % ",".join("?" * len(wanted)),
+                       [dir_id] + wanted).fetchone():
+            return "Live Photo clip"
+    return ""
+
+
 def recent_uploads(services: Any) -> List[Dict[str, Any]]:
+    con = services.db.con
     out = []
-    for fid, name, folder, when, flickr_id in services.db.con.execute(
-            "SELECT f.id, f.name, fo.path, f.status_t, f.flickr_id FROM files f JOIN dirs d ON d.id = f.dir_id "
+    for fid, name, folder, when, flickr_id, dir_id in con.execute(
+            "SELECT f.id, f.name, fo.path, f.status_t, f.flickr_id, f.dir_id FROM files f JOIN dirs d ON d.id = f.dir_id "
             "JOIN folders fo ON fo.id = d.folder_id WHERE f.status = ? ORDER BY f.status_t DESC LIMIT ?",
-            (STATUS.UPLOADED, RECENT_N)):
-        out.append({"id": fid, "name": name, "folder": folder, "t": when, "url": _flickr_url(services.nsid, flickr_id)})
+            (STATUS.UPLOADED, RECENT_N)).fetchall():
+        out.append({"id": fid, "name": name, "folder": folder, "t": when, "url": _flickr_url(services.nsid, flickr_id),
+                    "note": _upload_note(con, dir_id, name)})
     return out
 
 
