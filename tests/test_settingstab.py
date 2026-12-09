@@ -56,8 +56,10 @@ class TestPage(SettingsData):
         self.assertIn("library", d["package"]["why"])
 
     def test_the_page_itself_says_when_there_is_no_screen(self):
-        self.assertFalse(settingstab.page(self.svc, NOW)["drive"]["no_screen"])
         self.svc.picker = mock.Mock(available=False)
+        # both answers are patched: whether this machine has a screen differs (GitHub's Linux has none)
+        with mock.patch.object(settingstab.pickfolder, "no_screen", return_value=False):
+            self.assertFalse(settingstab.page(self.svc, NOW)["drive"]["no_screen"])
         with mock.patch.object(settingstab.pickfolder, "no_screen", return_value=True):
             self.assertTrue(settingstab.page(self.svc, NOW)["drive"]["no_screen"])
 

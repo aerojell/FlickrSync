@@ -5,7 +5,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** pushing a throwaway branch to run the tests on all three systems before merging found a real Python 3.10 bug (`tarfile` `compresslevel`) and 10 tests that only passed on Windows. Do this before relying on any cross-platform claim.
 - **Worked well:** `tools/ci_annotate.py` turns failed tests into GitHub annotations, which can be read without signing in. Without it, a failing run is a black box, because the logs need a login.
 - **Slowed us down:** editing files with a Python heredoc when the text holds backslashes (`\n`, line continuations, Windows paths) failed in three sessions, even when the heredoc only wrote a script file. Write the script with the Write tool, or use Edit, and check `git diff` after.
-- **Worked well:** splitting a module with a script that moves whole blocks, then lists every old line missing from the new files. It shows at a glance that nothing was lost. It worked for `dashboard.html` too.
 - **Watch for:** when moving code, a `mock.patch` on a re-exported name no longer reaches the callers in the new module, and the test can still pass. Patch the module that looks the name up.
 - **Worked well:** driving headless Edge over its DevTools port (standard library only) to open every tab on the old and new code, with probes in the page. It found two handlers that had silently never worked, which the tests could not see.
 - **Watch for:** an agreed plan can be impossible or pointless as written (#147's separate files; #166's Bring over list, whose boxes the running app would have ignored). Check it against what the code already does before proposing or building it.
@@ -26,7 +25,7 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** GitHub's Windows machines are very slow with their default temporary folder. A speed-up estimated from this computer was wrong; the time per file and a trial branch found the real fix.
 - **Watch for:** a function with its own test can still never be called (`publish_spec`, promised by the plan and the spec). For each promised behaviour, check who calls it.
 - **Worked well:** settling the card's rows and wording in the mockup, in several small rounds, before any code. The build then needed no wording changes.
-- **Slowed us down:** `--help` was passed to `run_busy_demo.py`, which ignores it and started the demo, and a stray `&` put the edit before it in the background. Read a script's options before running it.
 - **Watch for:** a new test that passes because nothing happens (the matcher did nothing, its library not ready). Also assert the case where it does act.
 - **Worked well:** two reviewers on a restore. They found cases the tests had not, including an install that had switched accounts being offered a take-over that would delete real backups.
-- **Watch for:** a test that makes a folder the running app also makes. It passed here and failed on three GitHub machines, where the app got there first.
+- **Watch for:** a test that passes here and fails on GitHub: a folder the running app also makes, or an answer that depends on the machine (its Linux has no screen). Patch both answers.
+- **Worked well:** faking a Linux computer with no screen in the demo (patch the picker) showed a card that had lost its title.

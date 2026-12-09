@@ -21,6 +21,10 @@ Step 9: all of 9d is done. 9e, 9f and step 10 are not started.
 
 **At the start of every session, first check the last GitHub run** (`gh run list --limit 2`) and say how each machine did.
 
+**Check first:**
+- The #174 push failed on both Ubuntu machines: one test assumed a screen. It is fixed; check that the run for the last push passes on all five.
+- The slow tests haven't run since the #174 and #175 changes (due before the release).
+
 Each item is its own step, in a fresh session (order from decision #147).
 
 1. **9e,** the local API (`docs/plan/05-other-photo-apps.md`); **9f,** the screen-by-screen check against the mockup.
@@ -35,6 +39,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
+- **No screen (#174):** nothing has been tried on a real Linux or macOS computer.
 - **9d-4c:** try the Known drives card with a drive that has been in both computers (update and restart both).
 - **9d-4b:** try step 7 and the new Settings wording after a restart.
 - **Don't press Start upload now** before the people-tag stripping check on a test account (safety rule 13). Update both computers before uploading from either.
