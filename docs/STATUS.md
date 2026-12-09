@@ -14,11 +14,12 @@
 - **9e-1, the local API's first part,** is built, committed and code reviewed, with the findings fixed (decisions #178, #179): pairing, `status` and lookup of the files FlickrSync already knows, and the pairing card in Settings. Looked at in light and dark. Nothing has called it from a real app yet.
 - **9e-2a, upload requests,** is built and committed (decision #180): `POST /api/v1/uploads`, `GET` and `DELETE /api/v1/uploads/<id>`, and *Requested by other apps* on the Folders tab (shown once something has been requested; looked at in light and dark on the busy demo). Spec v1.9. Format 8 adds two small tables. Code reviewed, with the findings fixed (decision #181). Nothing has called it from a real app yet.
 - **9e-2b, the rest of the local API,** is built, committed and code reviewed, with the findings fixed (decisions #182, #183, #184): `GET /api/v1/changes` (the change feed, in memory, so a restart resets every app), `files/lookup` with `check_unknown` for files FlickrSync has never seen (read-only, no network request, 200 a call, 50 a second), and the spec copy in `shared/` now written at start-up, only by the computer with the newest spec. Spec v1.10. Nothing has called it from a real app yet.
+- **9f part 1, the end-to-end test through HTTP,** is built and committed (decision #185): the page, a folder added, an app paired, lookup and upload request, and the closed doors, with the real engine and the fake Flickr. Parts 2 (screens against the mockup) and 3 (the slow tests) are not done.
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## In progress
 
-Step 9: all of 9d and 9e are done. 9f and step 10 are not started.
+Step 9: all of 9d and 9e are done, and 9f part 1 (the HTTP test). 9f parts 2 and 3 and step 10 are not started.
 
 ## Next
 
@@ -26,7 +27,7 @@ Step 9: all of 9d and 9e are done. 9f and step 10 are not started.
 
 Each item is its own step, in a fresh session (order from decision #147).
 
-1. **9f,** the screen-by-screen check against the mockup.
+1. **9f parts 3 and 2:** the slow tests (`--slow`), then the screen-by-screen check against the mockup (ask which browser tool first).
 2. The read-only real-service checks, then **step 10:** `README.md`, the version and the migrations, with the slow tests before the release.
 
 ## Open bugs
@@ -49,7 +50,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,797 quick tests pass** (Windows, 9 Dec, after 9e-2b, on Python 3.10 with 17 skipped; the slow soak, footprint and simulation tests pass on Python 3.14, and the soak test still fails on 3.10 as in *Open bugs*). The GitHub run for the 9e-2b push has not been checked yet. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
+- **All 1,801 quick tests pass** (Windows, 9 Dec, after 9f part 1, on Python 3.10 with 17 skipped; the slow soak, footprint and simulation tests pass on Python 3.14, and the soak test still fails on 3.10 as in *Open bugs*). The GitHub run for the 9e-2b push has not been checked yet. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests (with the same runner) and the document check on every push: Windows and Linux with Python 3.10 and 3.14, macOS with 3.14 (decision #165). Its macOS runners are sometimes short, and a run then shows as failed without having run there.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

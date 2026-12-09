@@ -23,7 +23,7 @@ T0 = 1_800_000_000
 class Computer:
     """One start of FlickrSync on a data folder, with a fast clock."""
 
-    def __init__(self, test, lib):
+    def __init__(self, test, lib, **services):
         self.test, self.lib = test, lib
         t0 = time.time()
         self.clock = lambda: T0 + (time.time() - t0) * SPEED
@@ -36,7 +36,7 @@ class Computer:
         self.database = db.Database(test.data)
         ctx = M.Context(test.data, T0, ident, self.settings, self.database, self.backups, None, argparse.Namespace())
         self.svc = S.RealServices(ctx, clock=self.clock, client_factory=lambda login, **k: lib,
-                                  local_apps_root=test.tmp / "local-apps", on_power=lambda: True)
+                                  local_apps_root=test.tmp / "local-apps", on_power=lambda: True, **services)
 
     def wait(self, condition, seconds=20):
         end = time.time() + seconds
