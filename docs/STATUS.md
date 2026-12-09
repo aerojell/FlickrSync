@@ -21,9 +21,6 @@ Step 9: all of 9d is done. 9e, 9f and step 10 are not started.
 
 **At the start of every session, first check the last GitHub run** (`gh run list --limit 2`) and say how each machine did.
 
-**Check first:**
-- The slow tests haven't run since the #174 and #175 changes (due before the release).
-
 Each item is its own step, in a fresh session (order from decision #147).
 
 1. **9e,** the local API (`docs/plan/05-other-photo-apps.md`); **9f,** the screen-by-screen check against the mockup.
@@ -47,7 +44,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,661 quick tests pass** (Windows, Python 3.14, 8 Dec; 3 skipped), and on all five GitHub machines. The last run with the slow ones (1,647 tests) passed before the #174 changes. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
+- **All 1,661 quick tests pass** (Windows, Python 3.14, 8 Dec; 3 skipped), and on all five GitHub machines. The run with the slow ones (1,661 tests, 2 skipped) passed on 8 Dec, after the #175 fixes. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests (with the same runner) and the document check on every push: Windows and Linux with Python 3.10 and 3.14, macOS with 3.14 (decision #165). Its macOS runners are sometimes short, and a run then shows as failed without having run there.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 
