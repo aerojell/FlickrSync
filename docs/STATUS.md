@@ -57,7 +57,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **After a code change,** restart FlickrSync (**Settings → Restart**): a second launch only reopens the running copy's dashboard.
 - **To look at any tab with lots of data,** double-click `Start busy demo.cmd` (`--reset` rebuilds the data), or run `python docs/mockup/drafts/run_busy_demo.py` (fake data; address printed, 8766 while your real FlickrSync runs).
 - **Commands:** `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review`, `/busy-demo`; a read-only `code-reviewer` agent, given a pack from `python tools/review_pack.py` (decision #168); `/wrapup` at the end of a session.
-- **Deferred design work** (decision #116): the *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows.
+- **Deferred design work and other ideas** are in `docs/NEXT-VERSION.md`.
 
 ## Where things are
 
