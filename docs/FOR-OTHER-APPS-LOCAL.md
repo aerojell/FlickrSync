@@ -201,10 +201,10 @@ Response, in the same order:
 | `skipped` | FlickrSync won't upload it | `reason`: `unsupported_format`, `too_large`, `empty`, `copy_of_local_file`, `marked_same`, `possible_match` (v1.5: an uncertain match skipped because the user chose to skip uncertain matches; `flickr_ids` lists the candidates) |
 | `deleted_on_flickr` | It was on Flickr and was deleted | `flickr_id`, `deleted_by` |
 | `not_on_flickr` | Checked: no match on Flickr | |
-| `unknown` | Not in FlickrSync's records and `check_unknown` was false, or the file can't be read | `reason`: `not_checked`, `not_found`, `unreadable` |
+| `unknown` | Not in FlickrSync's records and `check_unknown` was false, or the file can't be read, or a check can't settle it | `reason`: `not_checked`, `not_found`, `unreadable`, `possible_match` (v1.10: `flickr_ids` lists the candidates) |
 
 - For files FlickrSync already knows (in a watched or upload-once folder, or requested before), the answer comes from its records straight away.
-- With `check_unknown: true`, FlickrSync checks other files right then. It reads only their headers, matches them against the library, and hashes a file only if needed to decide. Nothing is queued. These checks are limited to about 50 files a second so they don't slow uploads.
+- With `check_unknown: true`, FlickrSync checks other files right then. It reads only their headers, matches them against the library, and hashes a file only if needed to decide. Nothing is queued, and nothing is written or sent to Flickr (v1.10: a check never makes a network request, so the library's own records decide it). A file the records can't settle, because deciding would need a request to Flickr, is `unknown` with reason `possible_match` and the candidates in `flickr_ids`: it is not in Review, and uploading it still runs the full check (12.5). These checks are limited to about 50 files a second so they don't slow uploads.
 - **At most 200 unknown files are checked per call (v1.6).** The rest of the call is still answered, as `unknown` with reason `not_checked`; ask for those again in a later call. Files FlickrSync already knows are always answered in full, up to the 1,000 per call.
 - **Short-lived answers (v1.6).** For files it doesn't track, FlickrSync may answer from a cache of at most 5,000 recent results, each kept at most 30 seconds. A change in a file's `size` or `mtime` bypasses it, and **upload requests (12.5) never use it**. Apps that need a fresh answer use the change feed (12.7).
 - **Lookups never slow uploads (v1.6).** FlickrSync runs them at low priority with at most 2 at a time, and reads from a removable drive follow the drive-turns rule (11.8). Under load it answers 429 `slow_down`.
@@ -246,7 +246,8 @@ Lets an app keep its "on Flickr" badges current without polling every file.
 
 - Response: `{"cursor":"c_88120","changes":[{"vol":"…","path":"…","state":"on_flickr","flickr_id":"…"}]}`. Start with `since=0` to get only a fresh cursor (no history).
 - It waits up to 30 seconds for something to change before answering (long poll). Changes cover files FlickrSync knows and files this app requested. **Each app has at most one waiting call (v1.6):** a new one ends the older one with an empty answer.
-- If a cursor is too old (over 7 days or 100,000 changes), the response is `{"reset":true,"cursor":"…"}`: look the files up again.
+- **At most 1,000 changes per call (v1.10).** When more are waiting the answer has `"more":true`: call again at once with the new `cursor`.
+- If a cursor is too old (over 7 days or 100,000 changes), or **FlickrSync has restarted since it was given (v1.10: the feed is kept in memory)**, the response is `{"reset":true,"cursor":"…"}`: look the files up again. Treat a cursor as an opaque string.
 
 ### 12.8 When FlickrSync isn't running
 

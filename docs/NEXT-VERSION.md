@@ -13,6 +13,11 @@ Each item: what, why, cost or catch, and where it came from.
 
 ## Local API
 
+- **Keep the change feed in `state.db`** instead of memory (9e-2b starts with memory only). A small pruned table of `(cursor, file_id)` would survive restarts, so apps would not get a `reset` after each update or reboot, and the spec's "7 days" wording would hold again.
+  - Catch: a new table with a size limit and a clean-up rule in the plan, a format 9 migration with its backup, and one extra insert per state change (in the same write as the change).
+  - Do it only if a real app turns out to hit resets often. Raised in the 9e-2b proposal, 9 Dec 2026.
+- **Let a lookup of a never-seen file make a capped, cached `HEAD` request** for a candidate's size (9e-2b lookups use no network, so a file that would need one answers `unknown` / `possible_match`). Gives clearer `on_flickr` / `not_on_flickr` answers and remembers sizes.
+  - Catch: slower lookups, load on Flickr's photo server, its own cap, timeout and back-off, and a write to `head_sizes` that breaks "lookups write nothing" (it needs a separate store). Do it only if the "maybe" rate on a real library is high. Raised in the 9e-2b proposal, 9 Dec 2026.
 - **Follow a requested file that a local app later moves or deletes** (today it becomes a Problem). Open question in `STATUS.md`; decision #180.
 - **Show a pairing request outside Settings** (open question from decision #178).
 

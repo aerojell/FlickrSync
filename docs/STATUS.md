@@ -17,7 +17,7 @@
 
 ## In progress
 
-Step 9: all of 9d, 9e-1 and 9e-2a are done. 9e-2b, 9f and step 10 are not started.
+Step 9: all of 9d, 9e-1 and 9e-2a are done. **9e-2b is planned, not built** (decision #182: the change feed in memory, lookups of unknown files with no network, the spec copy wired in; spec v1.10). 9f and step 10 are not started.
 
 ## Next
 
