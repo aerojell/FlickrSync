@@ -7,7 +7,7 @@
 - **Step 9 up to 9d-3,** step 11, Forget computer, the claim rules, the double-upload and unreadable-file fixes and faster tests: done, committed and reviewed where noted (decisions #138 to #165; details in `docs/archive/STATUS-history.md`).
 - **9d-4a, "seen by another computer",** is built and committed (decision #166). Not yet tried on your two computers.
 - **9d-4b, step 7 on a second computer,** is built and committed: it says where the library came from, and there is no package import in the dashboard (decision #167). Looked at in light and dark.
-- **9d-4a and b are code reviewed,** and the findings fixed (decision #169). Reviews are faster now (#168), and four full documents are split (#170).
+- **9d-4a and b are code reviewed,** and the findings fixed (decision #169). Reviews are faster now (#168), and four full documents are split (#170). The lessons file is condensed, with two lessons now testing rules (#176).
 - **9d-4c, the Known drives card,** is built, committed and code reviewed, with the findings fixed (decisions #171, #172). Not yet tried on your two computers.
 - **9d-4d, restore from a backup** in Setup step 7, is built, committed and code reviewed (decision #173). Tried with a real restart on throwaway data, in light and dark.
 - **Terminal commands for a computer with no screen,** `--add-folder` and `--drive-location`, and the dashboard wording that names them, are built and committed (decision #174). Looked at on Windows, pretending to have no screen; not tried on a real Linux computer. Code reviewed, with the six findings fixed (decision #175).

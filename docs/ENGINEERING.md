@@ -24,4 +24,6 @@ Imported by `CLAUDE.md`, and just as binding.
 - Run the slow soak and footprint tests too, with `python tools/run_tests.py --slow`, before a release and after changes to the engine, storage or sharing.
 - **Tests never call the real Flickr API.** Use the fake Flickr client. Multi-computer behaviour is tested with simulated computers sharing a temp folder.
 - The safety allowlist test and the database size-budget tests must always pass.
+- **Check that a test can fail.** Also assert the case where the code does act, patch the module that looks a name up (not one that re-exports it), check that a promised function has a caller, and stop the real engine in a test that sets what it reads.
+- **After every push, check the GitHub run.** Results differ by system (file order, no screen, folders the running app also makes), so before relying on a cross-platform claim, run it there, on a throwaway branch if need be.
 - **To look at the dashboard with data in every state,** run `python docs/mockup/drafts/run_busy_demo.py` (fake data, never the real folder). Check a UI change there, in light and dark, before saying it is done.

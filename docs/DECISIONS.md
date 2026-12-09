@@ -499,3 +499,5 @@ In `docs/archive/DECISIONS-100-111.md`.
 - **`--drive-location` can repair a bad saved location:** the databases are checked against the new one.
 - **With no screen, step 3's second instruction names the command,** and Settings takes the no-screen answer with its own page, so **Browse…** is never briefly offered.
 - **A folder name that isn't valid UTF-8 is refused in words,** and the own-folder rules compare folders, not text (capitals on macOS and Windows).
+
+**176. Lessons condensed; two became testing rules** (8 Dec 2026; the user said "go"). `docs/lessons.md` was nearly at its 6 KB limit, so similar bullets are merged and three that need no reminder are dropped. The lessons about tests that can't fail and about checking GitHub after a push are now rules in `docs/ENGINEERING.md` (*Testing*), which loads every session; nothing told a session to read the lessons file.

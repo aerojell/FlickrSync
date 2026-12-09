@@ -2,30 +2,13 @@
 
 At most 3 bullets per session, added by `/wrapup`, only when something slowed us down or worked well. Keep the file under 6 KB: merge or drop old bullets.
 
-- **Worked well:** pushing a throwaway branch to run the tests on all three systems before merging found a real Python 3.10 bug (`tarfile` `compresslevel`) and 10 tests that only passed on Windows. Do this before relying on any cross-platform claim.
-- **Worked well:** `tools/ci_annotate.py` turns failed tests into GitHub annotations, which can be read without signing in. Without it, a failing run is a black box, because the logs need a login.
-- **Slowed us down:** editing files with a Python heredoc when the text holds backslashes (`\n`, line continuations, Windows paths) failed in three sessions, even when the heredoc only wrote a script file. Write the script with the Write tool, or use Edit, and check `git diff` after.
-- **Watch for:** when moving code, a `mock.patch` on a re-exported name no longer reaches the callers in the new module, and the test can still pass. Patch the module that looks the name up.
-- **Worked well:** driving headless Edge over its DevTools port (standard library only) to open every tab on the old and new code, with probes in the page. It found two handlers that had silently never worked, which the tests could not see.
-- **Watch for:** an agreed plan can be impossible or pointless as written (#147's separate files; #166's Bring over list, whose boxes the running app would have ignored). Check it against what the code already does before proposing or building it.
-- **Worked well:** giving read-only reviewers the diff as a file (`tools/review_pack.py`; two at once for large changes). One took 2 minutes and found three real gaps that passing tests had missed.
-- **Slowed us down:** a fix was recommended before checking the plan, which already had *Forget computer*. Search `docs/plan/` for the feature before proposing one.
-- **Watch for:** a test class that starts the real engine (`TabData`) races its jobs. It passed 30 times here and failed on four GitHub machines. Stop the engine in tests that set what it reads.
-- **Watch for:** a result that is stored (the Drive test) or a line that is read once (this computer's own decisions) goes stale when a new rule can change it. For each new rule, list what keeps the old answer.
-- **Slowed us down:** three claim changes each passed their own tests and were then found wrong in review. Before changing claims, simulate both computers acting over several days; a second computer that only writes one claim proves little.
-- **Worked well:** a read-only review after each change to upload safety. It found serious problems every round, including a file nobody would upload and a duplicate on every run.
+- **Worked well:** a read-only review of each change, above all to upload safety or restore (`tools/review_pack.py`; two reviewers for large ones). It keeps finding what passing tests miss: a file nobody would upload, a duplicate on every run, a take-over that would delete real backups.
+- **Watch for:** an agreed or suggested change can already exist, or be impossible or pointless as written. Search `docs/plan/` and check the code before proposing or building it.
+- **Watch for:** a new rule can leave old answers behind: a stored result, a line read only once, or code that treats a now temporary state as final. List them for each rule.
+- **Slowed us down:** claim changes that passed their own tests and failed review. Before changing claims, compare old and new rules over several days of both computers acting (`tools/claims_model.py`).
+- **Watch for:** a weak spot judged by reasoning alone can be much worse. Measure it before saying how bad it is.
+- **Worked well:** setting up the second computer for real found problems the tests had not.
+- **Worked well:** driving headless Edge over its DevTools port to probe every tab found handlers that had never worked. It follows the system theme, so force light and dark both ways. Faking a computer with no screen (patch the picker) is worth doing too.
+- **Slowed us down:** a Python heredoc with backslashes in the text has failed repeatedly. Write the script with the Write tool, or use Edit, and check `git diff` after.
 - **Watch for:** in this computer's Git Bash, `python` is 3.10. Use `py -3.14` and check the version before recording a test result.
-- **Worked well:** setting up the second computer for real, up to step 10. It found two problems the tests had not: **Restart** never switching to the new HEIC environment, and a dry-run list that looked unbounded.
-- **Watch for:** headless Edge follows the system's dark theme, so a "light" screenshot can be dark. Set the colour scheme both ways (`screenshot-tabs.js` only forces dark).
-- **Worked well:** a small standalone model of the claim rules (`tools/claims_model.py`) with scripted cases and 3,000 random runs. It compared old and new rules before any app code changed.
-- **Watch for:** a weak spot described from reasoning alone was understated ("the same file at the same moment"); a 100-file run showed every shared file sent twice. Measure it before saying how bad it is.
-- **Watch for:** when a final state becomes temporary ("Claimed by" now comes back), list everything that treated it as final. Review found an Upload once folder marked Completed with files still to send; the tests had not.
-- **Slowed us down:** the whole suite was run again because its output was mixed with other output, and a slow run was thrown away because the code changed under it. Send test output to a file, run only the affected tests while fixing, and start the slow run after the review.
-- **Slowed us down:** a test that depended on the order files are listed in failed on Linux and macOS, and went unnoticed because the GitHub run wasn't checked after the push. Check it every time.
-- **Watch for:** GitHub's Windows machines are very slow with their default temporary folder. A speed-up estimated from this computer was wrong; the time per file and a trial branch found the real fix.
-- **Watch for:** a function with its own test can still never be called (`publish_spec`, promised by the plan and the spec). For each promised behaviour, check who calls it.
-- **Worked well:** settling the card's rows and wording in the mockup, in several small rounds, before any code. The build then needed no wording changes.
-- **Watch for:** a new test that passes because nothing happens (the matcher did nothing, its library not ready). Also assert the case where it does act.
-- **Worked well:** two reviewers on a restore. They found cases the tests had not, including an install that had switched accounts being offered a take-over that would delete real backups.
-- **Watch for:** a test that passes here and fails on GitHub: a folder the running app also makes, or an answer that depends on the machine (its Linux has no screen). Patch both answers.
-- **Worked well:** faking a Linux computer with no screen in the demo (patch the picker) showed a card that had lost its title.
+- **Slowed us down:** repeating test runs. Send the output to a file, run only the affected tests while fixing, and start the slow run after the review.
