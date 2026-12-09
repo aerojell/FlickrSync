@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FlickrSync: Linux with no screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;family=JetBrains+Mono&amp;display=swap">
+<style>
+body{margin:0;background:#F6F7F9;color:#14171C;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.45}
+a{color:#1F5BD8}a:hover{color:#163F99}
+</style>
+</helmet>
+<main style="max-width: 880px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+  <div style="color: #5B6472; font-size: 13px; font-weight: 600">Folders tab</div>
+  <section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 16px">Add a folder or drive</h2>
+    <div style="color: #4A5260; font-size: 13px">There’s no screen to show the folder window on (no desktop session). To add a folder, close FlickrSync and run this in a terminal:</div>
+    <div><code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 4px 8px; border-radius: 4px">python3 run.py --add-folder /home/you/Pictures</code></div>
+    <div style="color: #4A5260; font-size: 13px">Add <code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 4px 8px; border-radius: 4px">--once</code> to upload it once, and <code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 4px 8px; border-radius: 4px">--tags "holiday, 2019"</code> with it for tags. Folders already added keep uploading.</div>
+  </section>
+  <div style="color: #5B6472; font-size: 13px; font-weight: 600">Setup, step 1</div>
+  <section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 16px">Python</h2>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="padding: 2px 10px; border-radius: 999px; background: #FFF4E0; color: #7A4A00; font-size: 12px; font-weight: 600">Not available</span><span style="color: #4A5260; font-size: 13px"><strong>Folder picker</strong>. There’s no screen to show the folder window on (no desktop session), so folders are chosen in a terminal, with FlickrSync closed:</span></div>
+    <div><code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 4px 8px; border-radius: 4px">python3 run.py --add-folder /path/to/photos</code></div>
+    <div><code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 4px 8px; border-radius: 4px">python3 run.py --drive-location /path/to/folder</code></div>
+  </section>
+  <div style="color: #5B6472; font-size: 13px; font-weight: 600">Setup, step 3 (first computer)</div>
+  <section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 16px">Google Drive</h2>
+    <ol style="margin: 0; padding-left: 20px; color: #4A5260; font-size: 13px"><li>Google has no Linux app: use a sync tool you provide (for example Insync) that keeps a folder in step with your Google Drive, with the same Google account on every computer.</li><li>Run the command below with the folder inside it where FlickrSync should keep its files, adding --create.</li><li>Make sure the tool keeps FlickrSync/shared on this computer.</li><li>Click Test access.</li></ol>
+    <div style="font-weight: 600; font-size: 13px">Google Drive location</div>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><button type="button" disabled style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; box-shadow: 0 1px 2px rgba(20,23,28,0.10); opacity: 0.5">Browse…</button><span style="color: #5B6472">None chosen yet</span><button type="button" disabled style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; box-shadow: 0 1px 2px rgba(20,23,28,0.10); opacity: 0.5">Create folders</button><button type="button" disabled style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; opacity: 0.5">Test access</button></div>
+    <div style="color: #4A5260; font-size: 13px">There’s no screen for the folder window. Close FlickrSync, run this, then start it again and press Test access:</div>
+    <div><code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 4px 8px; border-radius: 4px">python3 run.py --drive-location /path/to/folder --create</code></div>
+    <div style="color: #5B6472; font-size: 12px">On another computer, leave out <code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 4px 8px; border-radius: 4px">--create</code>.</div>
+  </section>
+  <div style="color: #5B6472; font-size: 13px; font-weight: 600">Settings, Multiple computers</div>
+  <section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-weight: 600; font-size: 16px">Multiple computers</h2>
+    <div style="font-weight: 600; font-size: 13px">Google Drive location</div>
+    <div style="color: #5B6472; font-size: 13px">FlickrSync keeps everything in its own FlickrSync folder here. The drive letter or path can differ per computer.</div>
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 13px">/home/you/GoogleDrive</span><button type="button" disabled style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; box-shadow: 0 1px 2px rgba(20,23,28,0.10); opacity: 0.5">Browse…</button></div>
+    <div style="color: #4A5260; font-size: 13px">There’s no screen for the folder window. To change it, close FlickrSync and run:</div>
+    <div><code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 4px 8px; border-radius: 4px">python3 run.py --drive-location /path/to/folder</code></div>
+  </section>
+</main>
+</x-dc>
+</body>
+</html>

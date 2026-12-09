@@ -2,6 +2,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import support  # noqa: F401  (makes the repository importable)
 
@@ -53,6 +54,12 @@ class TestPage(SettingsData):
         self.assertEqual(d["package"]["state"], "none")
         self.assertFalse(d["package"]["available"])  # the library hasn't been read yet
         self.assertIn("library", d["package"]["why"])
+
+    def test_the_page_itself_says_when_there_is_no_screen(self):
+        self.assertFalse(settingstab.page(self.svc, NOW)["drive"]["no_screen"])
+        self.svc.picker = mock.Mock(available=False)
+        with mock.patch.object(settingstab.pickfolder, "no_screen", return_value=True):
+            self.assertTrue(settingstab.page(self.svc, NOW)["drive"]["no_screen"])
 
     def test_only_local_links_from_other_apps_are_shown(self):
         self.assertEqual(settingstab._safe_url("http://127.0.0.1:9000/x"), "http://127.0.0.1:9000/x")

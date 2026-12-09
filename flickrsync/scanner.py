@@ -155,9 +155,15 @@ def add_folder(database: Database, path: str, mode: int, now: int, tags: Optiona
     if not config.valid_tags(tags):
         raise FolderError(TAGS_RULE)
     shown = os.path.abspath(path)
+    if not config.storable_path(shown):
+        readable = shown.encode("utf-8", "backslashreplace").decode("utf-8")
+        raise FolderError(f"{readable} has a name that isn't valid UTF-8 text. Rename it, then add it.")
     if not os.path.isdir(shown):
         raise FolderError(f"{shown} isn't a folder this computer can reach.")
     new = _norm(shown)
+    for own in (config.CODE_DIR, database.folder):
+        if config.is_within(Path(shown), own):
+            raise FolderError(f"{shown} is inside FlickrSync's own code or data folder, so it can't be added.")
     for (other,) in database.con.execute("SELECT path FROM folders"):
         old = _norm(other)
         if old == new:

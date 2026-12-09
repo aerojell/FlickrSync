@@ -71,6 +71,8 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 **Step 3: Google Drive test** (button **Test access**; results are kept with a timestamp). The step asks for one **Google Drive location**. On the first computer, **Create folders** makes `FlickrSync` with `shared`, `backups`, `export` and `drive-index` inside it; on other computers the existing `FlickrSync` folder is found there.
 - **Buttons,** in the order used: **Browse…**, the chosen path, **Create folders** (first computer only), **Test access** (decision #136).
 - **Location rules** (decision #132): without **Create folders**, a `FlickrSync` folder must already be there, so a later computer never makes a second one; choosing the `FlickrSync` folder itself uses its parent.
+- **From a terminal** (decisions #130, #174), while FlickrSync is closed: `python3 run.py --drive-location PATH [--create]`. The same rules; without `--create` the `FlickrSync` folder must be there, and `--create` is refused on *Adding another computer* (decision #175). The tick box and **Test access** stay on this tab.
+- **A location holding FlickrSync's own data folder is refused,** here and on Settings (decision #174).
 - **A result belongs to one location and path:** changing either, or the tick box, drops it. After a test, other computers' heartbeats settle the path.
 - **A refusal shows in the card of the step whose button was pressed** (decision #133), on every step.
 - **Linux:** its own instructions and tick box wording (*The shared folder is kept on this computer*).

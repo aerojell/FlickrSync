@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from flickrcommon import exchange
 from flickrsync import autostart as auto
-from flickrsync import config, log, setupcheck, shared
+from flickrsync import config, log, pickfolder, setupcheck, shared
 
 _LOG = log.get("settingstab")
 
@@ -128,6 +128,8 @@ def _drive(services: Any, now: int) -> Dict[str, Any]:
         shares.append({"what": what, "why": why, "t": t})
     f = services.findings
     return {"location": loc, "folder": str(folder) if folder is not None else None, "reachable": sh is not None,
+            # sent with the page, so Browse is never offered while the dashboard's first poll is still on its way
+            "no_screen": pickfolder.no_screen() and not services.picker.available,
             "subfolders": subs, "others": [p.hb.name for p in others], "seen_t": seen, "shares": shares,
             "duplicate_name": bool(f is not None and me in (f.duplicate_names or ())),
             "level": services.drive_space.level(now) if services.drive_space is not None else None}
@@ -199,11 +201,22 @@ def page(services: Any, now: int) -> Dict[str, Any]:
 # ------------------------------------------------------------------------------------------------------ save
 
 
-def _check_location(value: str, current: str) -> str:
+HOLDS_DATA = ("FlickrSync's own data folder is inside that folder, so it can't be the Google Drive location. "
+              "Choose your Google Drive folder.")
+
+
+def holds_data(location: Path, data: Path) -> bool:
+    """With such a Google Drive location the databases would be "in Google Drive" and not open again."""
+    return config.is_within(data, location)
+
+
+def _check_location(value: str, data: Path) -> str:
     """The Google Drive location the user chose, made ready (FlickrSync's own folder and its four subfolders)."""
     path = Path(value)
     if not path.is_dir():
         raise SettingsError("The Google Drive location isn't a folder that exists.")
+    if holds_data(path, data):
+        raise SettingsError(HOLDS_DATA)
     try:
         setupcheck.create_folders(path)
     except (config.ConfigError, OSError) as exc:
@@ -233,7 +246,7 @@ def save(services: Any, values: Dict[str, Any], now: int, startup_kind: Optional
         clean[key] = value
     old_location = s.get("drive_location")
     if clean.get("drive_location") not in (None, old_location):
-        clean["drive_location"] = _check_location(clean["drive_location"], old_location or "")
+        clean["drive_location"] = _check_location(clean["drive_location"], Path(services.data))
     problems: List[str] = []
     startup_wanted = clean.get("start_at_login")
     if startup_wanted is not None:

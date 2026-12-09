@@ -49,6 +49,13 @@ function icon(name, size) {   // fixed drawings only, never data
 function pageHead(title, intro, ...actions) {   // every tab starts with a title and a short intro, outside any card (DESIGN.md)
   return h("div", { class: "phead" }, h("div", {}, h("h1", {}, title), intro ? h("p", { class: "lead" }, intro) : ""), actions.length ? h("div", { class: "toolbar" }, ...actions) : "");
 }
+function noScreenDrive(saved, first, setup) {   // Linux with no screen: the command that replaces Browse for the Google Drive location (decision #174)
+  const create = setup && first && !saved;
+  const lead = saved ? "To change it, close FlickrSync and run:" : setup ? "Close FlickrSync, run this, then start it again and press Test access:" : "To choose it, close FlickrSync and run:";
+  return h("div", { class: "stk small" }, h("div", {}, "There's no screen for the folder window. " + lead),
+    h("div", {}, h("code", {}, "python3 run.py --drive-location /path/to/folder" + (create ? " --create" : ""))),
+    create ? h("div", { class: "tiny mute" }, "On another computer, leave out ", h("code", {}, "--create"), ".") : "");
+}
 function bar(pct) { return h("div", { class: "bar" }, h("i", { style: "width:" + Math.max(0, Math.min(100, pct)) + "%" })); }
 
 // Every change goes through here: a POST always carries the custom header and a JSON body.

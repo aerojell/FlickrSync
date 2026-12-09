@@ -53,6 +53,28 @@ class ConfigError(Exception):
     pass
 
 
+def is_within(inner: Path, outer: Path) -> bool:
+    """Is ``inner`` the folder ``outer`` or somewhere in it? Compares the folders themselves, not the text, so a path
+    typed in other capitals on a disk that ignores them, or reached through a link, still counts."""
+    resolved = Path(inner).resolve()
+    for candidate in (resolved, *resolved.parents):
+        try:
+            if os.path.samefile(candidate, outer):
+                return True
+        except OSError:  # one of the two isn't there
+            pass
+    return False
+
+
+def storable_path(path: str) -> bool:
+    """Can this path be written down? A Linux file name that isn't valid UTF-8 can't."""
+    try:
+        path.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def data_dir(platform: Optional[str] = None, env: Optional[Mapping[str, str]] = None) -> Path:
     """The per-user data folder (not created here).
 

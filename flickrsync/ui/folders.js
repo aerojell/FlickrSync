@@ -36,7 +36,9 @@ function mountFolders(panel) {
   const recheck = h("button", { class: "act", type: "button", onclick: async () => { await post("/api/folders/picker-check"); poll(); } }, "Check again");
   const note = h("div", { class: "stk small" }, h("div", {}, "FlickrSync can't show a folder window on this computer, so folders can't be added yet. On Ubuntu or Debian, run ",
     h("code", {}, "sudo apt install python3-tk"), ", then check again. Folders already added keep uploading."), h("div", { class: "toolbar" }, recheck));
-  const noScreen = h("div", { class: "small" }, "There's no screen to show the folder window on (no desktop session), so folders can't be added here. Folders already added keep uploading.");
+  const noScreen = h("div", { class: "stk small" }, h("h2", {}, "Add a folder or drive"), h("div", {}, "There's no screen to show the folder window on (no desktop session). To add a folder, close FlickrSync and run this in a terminal:"),
+    h("div", {}, h("code", {}, "python3 run.py --add-folder /home/you/Pictures")),
+    h("div", {}, "Add ", h("code", {}, "--once"), " to upload it once, and ", h("code", {}, "--tags \"holiday, 2019\""), " with it for tags. Folders already added keep uploading."));
   const picker = h("div", { class: "stk" });
   const lists = h("div", { class: "page" });
   const known = h("div", { class: "page" });

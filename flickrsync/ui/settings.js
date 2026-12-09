@@ -135,7 +135,8 @@ function mountSettings(panel) {
     const dr = data.drive;
     const notes = { shared: "available offline · heartbeats, upload history, claims, decisions, settings, drives", backups: "online-only · weekly Google Drive backup copies", export: "online-only · one-time new-computer packages", "drive-index": "online-only · file lists of external drives" };
     const shown = h("span", { class: "path" }, draft.drive_location || "Not chosen yet");
-    const browse = h("button", { class: "act", type: "button", onclick: async () => {
+    const noScreen = dr.no_screen;
+    const browse = h("button", { class: "act", type: "button", disabled: noScreen, onclick: async () => {
       browse.disabled = true; browse.textContent = "Waiting for the folder window…";
       let r; try { r = await post("/api/folders/browse"); } catch (e) { r = { ok: false, body: { error: "FlickrSync didn't answer. Check that it is still running." } }; }
       browse.disabled = false; browse.textContent = "Browse…";
@@ -146,13 +147,13 @@ function mountSettings(panel) {
         h("input", { type: "text", "aria-labelledby": "f_name", value: draft.name, maxlength: 64, oninput: ev => set("name", ev.target.value) }),
         dr.duplicate_name ? h("div", { class: "small err" }, "Another computer has the same name. Pick a different one.") : ""),
       number("claim_wait_min", "Claim wait before upload (minutes)", "Gives Google Drive time to tell the other computer.", "minutes"),
-      h("div", { class: "field" }, labelOf("Google Drive location", "drive_location", "FlickrSync keeps everything in its own FlickrSync folder here. The drive letter or path can differ per computer."), h("div", { class: "toolbar" }, shown, browse)),
+      h("div", { class: "field" }, labelOf("Google Drive location", "drive_location", "FlickrSync keeps everything in its own FlickrSync folder here. The drive letter or path can differ per computer."), h("div", { class: "toolbar" }, shown, browse), noScreen ? noScreenDrive(!!draft.drive_location, false, false) : ""),
       confirming === "location" ? h("div", { class: "banner warn", id: "locationAsk", role: "alert", style: "margin:0" }, h("p", { style: "margin:0 0 8px" }, h("strong", {}, "Change the Google Drive location?"), " FlickrSync will use the FlickrSync folder at ", h("span", { class: "path" }, draft.drive_location),
         " from now on (and make it there if it isn't). Uploads pause on this computer until the new folder is reachable. Nothing is moved or deleted in the old place."),
         h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: busy, onclick: save }, "Change location and save"), h("button", { class: "act", type: "button", onclick: () => { confirming = null; draw(); } }, "Back"))) : "",
       dr.folder ? h("div", { class: "tree" }, h("div", { class: "small path" }, dr.folder + "\\", h("span", { class: "mute" }, "  in use")),
         ...["shared", "backups", "export", "drive-index"].map(s => treeRow(s, dr.subfolders[s], notes[s])),
-        h("div", { class: "small " + (dr.reachable ? "okc" : "err") }, dr.reachable ? "✓ Reachable" + (dr.others.length ? " · " + dr.others.length + " other computer" + (dr.others.length === 1 ? "" : "s") + " (" + dr.others.join(", ") + "), last heard from " + ago(dr.seen_t) : " · no other computers yet") : "The shared folder can't be reached, so uploads are paused on this computer until it is.")) : h("p", { class: "small mute" }, "No Google Drive location is set yet. Browse to choose one, or set it up on the Setup tab."),
+        h("div", { class: "small " + (dr.reachable ? "okc" : "err") }, dr.reachable ? "✓ Reachable" + (dr.others.length ? " · " + dr.others.length + " other computer" + (dr.others.length === 1 ? "" : "s") + " (" + dr.others.join(", ") + "), last heard from " + ago(dr.seen_t) : " · no other computers yet") : "The shared folder can't be reached, so uploads are paused on this computer until it is.")) : h("p", { class: "small mute" }, noScreen ? "No Google Drive location is set yet." : "No Google Drive location is set yet. Browse to choose one, or set it up on the Setup tab."),
       h("p", { class: "small mute" }, "API budget: 2,500 calls an hour across all computers, split automatically between the ones online. Idle computers' spare share can be borrowed."),
       computersBlock(),
       folded("Shared automatically with your other computers", h("p", { class: "small mute" }, "Through the Google Drive folders, all the time. Nothing to do."),

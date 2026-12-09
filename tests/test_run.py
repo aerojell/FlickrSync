@@ -15,6 +15,7 @@ from support import REPO
 
 from flickrsync import __main__ as M
 from flickrsync import config, db, recovery, setupcheck
+from flickrsync import services as services_mod
 from flickrsync.autostart import Result as AutoResult
 from flickrsync.instance import INSTANCE_FILE, Instance
 from flickrsync.setupcheck import InstallResult
@@ -175,7 +176,9 @@ class TestFlags(Base):
         for argv in (["--from-login"], ["--no-browser"], ["--debug"], ["--after-restart"], ["--restore", "latest"],
                      ["--import"], ["--import", "x.fsdb.gz"], ["--install-heic"], ["--footprint"], ["--backup-now"],
                      ["--new-computer-package"], ["--install-autostart"], ["--install-autostart", "--systemd"],
-                     ["--uninstall-autostart"], ["--version"]):
+                     ["--uninstall-autostart"], ["--version"], ["--add-folder", "x"], ["--add-folder", "x", "--once"],
+                     ["--add-folder", "x", "--once", "--tags", "a, b"], ["--drive-location", "x"],
+                     ["--drive-location", "x", "--create"]):
             M.parse(argv)
 
     def test_restore_calls_recovery_and_prints_the_banner(self):
@@ -286,6 +289,139 @@ class TestFlags(Base):
             finally:
                 held.release()
             self.assertFalse(cls.return_value.install.call_args.kwargs["start_now"])
+
+
+class TestFolderCommands(Base):
+    """``--add-folder`` and ``--drive-location`` (decisions #130, #174), with the real services."""
+
+    def setUp(self):
+        super().setUp()
+        self.photos = self.tmp / "photos"
+        self.photos.mkdir()
+        self.drive = self.tmp / "drive"
+        self.drive.mkdir()
+
+    def real(self, ctx):
+        return services_mod.RealServices(ctx, local_apps_root=self.tmp / "local-apps", serve=False)
+
+    def command(self, *argv):
+        self.out.clear()
+        return self.run_main(*argv, factory=self.real)
+
+    def folders(self):
+        database = db.Database(self.data)
+        try:
+            return [tuple(r) for r in database.con.execute("SELECT path, mode, tags FROM folders ORDER BY id")]
+        finally:
+            database.close()
+
+    def location(self):
+        ident = config.load_identity(self.data, 0)
+        return config.Settings(self.data, ident.computer_id).get("drive_location")
+
+    def test_add_a_watched_folder_and_refuse_it_twice(self):
+        self.assertEqual(self.command("--add-folder", str(self.photos)), 0)
+        self.assertIn("watched folder", self.said)
+        self.assertEqual(self.folders(), [(str(self.photos), db.MODE.WATCHED, None)])
+        self.assertEqual(self.command("--add-folder", str(self.photos)), 1)
+        self.assertIn("already added", self.said)
+        self.assertIsNone(Instance(self.data).running())  # the lock is let go
+
+    def test_add_once_with_tags(self):
+        self.assertEqual(self.command("--add-folder", str(self.photos), "--once", "--tags", " holiday, 2019,,holiday "), 0)
+        self.assertEqual(self.folders(), [(str(self.photos), db.MODE.ONCE, '["holiday", "2019"]')])
+        self.assertIn("holiday, 2019", self.said)
+
+    def test_a_bad_folder_or_tag_adds_nothing(self):
+        for argv in (["--add-folder", str(self.tmp / "missing")], ["--add-folder", "  "],
+                     ["--add-folder", str(self.photos), "--once", "--tags", 'a "quoted" tag']):
+            self.assertEqual(self.command(*argv), 1, argv)
+        self.assertEqual(self.folders(), [])
+
+    def test_flickrsyncs_own_folders_are_refused(self):
+        (self.data / "work").mkdir(parents=True)
+        for path in (self.data, self.data / "work", REPO / "docs"):
+            self.assertEqual(self.command("--add-folder", str(path)), 1, path)
+            self.assertIn("own code or data folder", self.said)
+        self.assertEqual(self.folders(), [])
+
+    def test_own_folders_are_refused_in_other_capitals(self):
+        work = self.data / "work"
+        work.mkdir(parents=True)
+        typed = str(work).upper()
+        if not os.path.isdir(typed):
+            self.skipTest("this disk tells capitals apart")
+        self.assertEqual(self.command("--add-folder", typed), 1)
+        self.assertIn("own code or data folder", self.said)
+
+    def test_a_name_that_is_not_utf8_is_refused_in_words(self):
+        self.assertEqual(self.command("--add-folder", str(self.photos / ("Andr" + chr(0xDCE9)))), 1)
+        self.assertIn("isn't valid UTF-8", self.said)
+        self.said.encode("utf-8")  # and the message itself can be printed
+        self.assertEqual(self.folders(), [])
+
+    def test_another_computer_does_not_make_the_folders(self):
+        self.data.mkdir(parents=True)
+        state = setupcheck.SetupState.load(self.data)
+        state.path = setupcheck.ANOTHER
+        state.save(self.data)
+        self.assertEqual(self.command("--drive-location", str(self.drive), "--create"), 1)
+        self.assertIn("Leave out --create", self.said)
+        self.assertFalse((self.drive / "FlickrSync").exists())
+
+    def test_a_bad_saved_location_can_be_put_right(self):
+        self.assertEqual(self.command("--add-folder", str(self.photos)), 0)  # makes the data folder
+        ident = config.load_identity(self.data, 0)
+        settings = config.Settings(self.data, ident.computer_id)
+        settings.set("drive_location", str(self.tmp), 1)  # holds the data folder: saved before it was refused
+        settings.save()
+        self.assertEqual(self.command("--add-folder", str(self.drive)), 1)  # nothing else can open the databases
+        setupcheck.create_folders(self.drive)
+        self.assertEqual(self.command("--drive-location", str(self.drive)), 0, self.said)
+        self.assertEqual(self.location(), str(self.drive))
+        self.assertIn("uploaded twice", self.said)
+
+    def test_refused_while_flickrsync_runs(self):
+        held = Instance(self.data)
+        held.acquire()
+        self.addCleanup(held.release)
+        for argv in (["--add-folder", str(self.photos)], ["--drive-location", str(self.drive), "--create"]):
+            self.assertEqual(self.command(*argv), 1)
+            self.assertIn("close it first", self.said)
+        self.assertFalse((self.drive / "FlickrSync").exists())
+
+    def test_the_flags_need_their_command(self):
+        for argv in (["--once"], ["--add-folder", "x", "--tags", "a"], ["--create"]):
+            with mock.patch("sys.stderr", new_callable=io.StringIO):
+                with self.assertRaises(SystemExit):
+                    self.run_main(*argv)
+
+    def test_a_location_without_the_folder_needs_create(self):
+        self.assertEqual(self.command("--drive-location", str(self.drive)), 1)
+        self.assertIn("--create", self.said)
+        self.assertFalse((self.drive / "FlickrSync").exists())
+        self.assertEqual(self.command("--drive-location", str(self.drive), "--create"), 0)
+        for name in setupcheck.SUBFOLDERS:
+            self.assertTrue((self.drive / "FlickrSync" / name).is_dir(), name)
+        self.assertEqual(self.location(), str(self.drive))
+
+    def test_a_second_computer_uses_the_folder_that_is_there(self):
+        setupcheck.create_folders(self.drive)
+        # naming the FlickrSync folder itself means the location around it
+        self.assertEqual(self.command("--drive-location", str(self.drive / "FlickrSync")), 0)
+        self.assertEqual(self.location(), str(self.drive))
+        self.assertFalse((self.drive / "FlickrSync" / "FlickrSync").exists())
+        other = self.tmp / "other drive"
+        other.mkdir()
+        setupcheck.create_folders(other)
+        self.assertEqual(self.command("--drive-location", str(other)), 0)
+        self.assertIn(f"It was {self.drive}", self.said)
+
+    def test_a_location_holding_flickrsyncs_data_is_refused(self):
+        self.assertEqual(self.command("--drive-location", str(self.tmp), "--create"), 1)
+        self.assertIn("data folder is inside", self.said)
+        self.assertFalse((self.tmp / "FlickrSync").exists())
+        self.assertIsNone(self.location())
 
 
 class TestRun(Base):

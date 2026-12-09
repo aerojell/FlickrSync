@@ -8,7 +8,7 @@ The screens themselves are listed in `MOCKUP.md`.
 
 **Setup step 10's results (decision #158):** both Setup boards show what follows the check results after a run: a line saying the dry run is a sample (**A sample of 5 of 1,240 files waiting.** See the Folders, Review and Skipped tabs for the rest.), then the five files and what would happen to each. With five or fewer waiting the line reads **All 3 files waiting.** (**The only file waiting.** for one); with none waiting, **A sample of 5 files already handled.**
 
-**Folder picker with no screen (Linux, decision #129):** Setup step 1 and the Folders tab's note say there is no screen to show the folder window on, with no command to run and no Check again button. The boards show the `python3-tk` case only.
+**Folder picker with no screen (Linux, decision #129):** the *Linux with no screen* board (decision #174) shows the terminal command in place of Browse, with no Check again button. Not drawn: once a location is saved, step 3 reads **To change it, close FlickrSync and run:** without `--create`; on another computer step 3's command has no `--create` and instruction 2 reads **Run the command below with the folder you picked on your first computer.**; Settings with no location reads **To choose it…**.
 
 **Setup step 3 on Linux (decision #130):** its own instructions (a sync tool the user provides), the box reads "The shared folder is kept on this computer", and the folder list says "kept on this computer". The boards show the Windows wording only.
 

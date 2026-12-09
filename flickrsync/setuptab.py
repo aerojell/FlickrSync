@@ -254,6 +254,14 @@ def set_path(services: Any, path: Any) -> None:
         services.setup.save(Path(services.data))
 
 
+def location_for(path: Path) -> Path:
+    """The location a chosen folder means: choosing the FlickrSync folder itself works too, so it is never nested
+    inside itself."""
+    if path.name == setupcheck.FOLDER_NAME and (path / setupcheck.SHARED_DIR).is_dir():
+        return path.parent
+    return path
+
+
 def set_drive_location(services: Any, location: Any, create: bool, now: int) -> None:
     """"Create folders" (``create``), or using the folder another computer made. Nothing but FlickrSync's own folder
     and its four subfolders is ever made there."""
@@ -262,9 +270,7 @@ def set_drive_location(services: Any, location: Any, create: bool, now: int) -> 
     path = Path(location.strip())
     if not path.is_dir():
         raise SetupError("The Google Drive location isn't a folder that exists.")
-    # Choosing the FlickrSync folder itself works too: it is never nested inside itself.
-    if path.name == setupcheck.FOLDER_NAME and (path / setupcheck.SHARED_DIR).is_dir():
-        path = path.parent
+    path = location_for(path)
     if not create and not (path / setupcheck.FOLDER_NAME).is_dir():
         raise SetupError("There is no FlickrSync folder there. Choose the location you picked on your first "
                          "computer, or wait for Google Drive to bring the folder over. If this is your first computer, "

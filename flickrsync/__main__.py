@@ -70,6 +70,9 @@ class Services:
     def new_computer_package(self) -> str:  # ``--new-computer-package``
         raise NotImplementedError
 
+    def add_folder(self, path: str, mode: int, tags: Optional[list] = None) -> int:  # ``--add-folder``
+        raise NotImplementedError
+
 
 @dataclass
 class Context:
@@ -189,6 +192,12 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--import", dest="import_", nargs="?", const="", metavar="FILE",
                     help="import the new-computer package (the one in Google Drive when no file is given)")
     ex.add_argument("--install-heic", action="store_true", help="install pillow and pillow-heif into FlickrSync's own environment")
+    ex.add_argument("--add-folder", metavar="PATH", help="add a watched folder (for a computer with no screen for Browse)")
+    ex.add_argument("--once", action="store_true", help="with --add-folder: upload the folder once")
+    ex.add_argument("--tags", metavar="TAGS", help="with --once: tags for its uploads, separated by commas")
+    ex.add_argument("--drive-location", metavar="PATH", help="use the FlickrSync folder in this Google Drive location")
+    ex.add_argument("--create", action="store_true",
+                    help="with --drive-location, on your first computer: make the FlickrSync folder")
     be = p.add_argument_group("may run beside the app")
     be.add_argument("--footprint", action="store_true", help="show what FlickrSync stores")
     be.add_argument("--backup-now", action="store_true", help="make a local backup now")
@@ -203,6 +212,12 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     args = build_parser().parse_args(list(argv))
     if args.systemd and not args.install_autostart:
         build_parser().error("--systemd goes with --install-autostart")
+    if args.once and args.add_folder is None:
+        build_parser().error("--once goes with --add-folder")
+    if args.tags is not None and not args.once:
+        build_parser().error("--tags goes with --add-folder and --once")
+    if args.create and args.drive_location is None:
+        build_parser().error("--create goes with --drive-location")
     chosen = [name for name, _fn in COMMANDS if getattr(args, name) not in (None, False)]
     if len(chosen) > 1:
         build_parser().error("give one command at a time (" + ", ".join("--" + n.strip("_").replace("_", "-")
@@ -225,15 +240,17 @@ def _drive_folder(data: Path) -> Optional[Path]:
 
 
 @contextlib.contextmanager
-def opened(data: Path, args: argparse.Namespace, hooks: Hooks, *, repair: bool) -> Iterator[Context]:
+def opened(data: Path, args: argparse.Namespace, hooks: Hooks, *, repair: bool,
+           new_location: Optional[str] = None) -> Iterator[Context]:
     """Recovery (only when ``repair``: never beside a running copy), the identity, settings, backups and the
-    databases. Closes what it opened, in reverse, when it ends."""
+    databases. Closes what it opened, in reverse, when it ends. ``new_location`` is the Google Drive location about
+    to replace the saved one: the databases are checked against it, so a bad saved one can be put right."""
     now = int(hooks.clock())
     rec = recovery.startup(data, now, drive_folder=_drive_folder(data)) if repair else None
     ident = config.load_identity(data, now)
     settings = config.Settings(data, ident.computer_id)
     backups = backup.Backups(data, ident.computer_id, settings.get)
-    drive = settings.get("drive_location")
+    drive = new_location or settings.get("drive_location")
     try:
         database = db.Database(data, drive_location=str(drive) if drive else None, before_migrate=backups.before_migrate)
     except db.NewerDatabase as exc:
@@ -302,6 +319,77 @@ def cmd_import(data: Path, args: argparse.Namespace, hooks: Hooks) -> int:
         with opened(data, args, hooks, repair=True) as ctx:
             services = hooks.factory(ctx)
             hooks.out(services.import_package(args.import_ or None))
+    return 0
+
+
+def _typed_path(text: str) -> Optional[str]:
+    """A folder typed in a terminal, in full (None for nothing typed, which would otherwise mean the current folder)."""
+    return os.path.abspath(os.path.expanduser(text.strip())) if text.strip() else None
+
+
+@contextlib.contextmanager
+def _closed_app(data: Path, args: argparse.Namespace, hooks: Hooks,
+                new_location: Optional[str] = None) -> Iterator[Services]:
+    """The services, never started, while no copy of FlickrSync runs: only one process writes."""
+    with Instance(data, clock=hooks.clock) as _held:
+        with opened(data, args, hooks, repair=True, new_location=new_location) as ctx:
+            services = hooks.factory(ctx)
+            try:
+                yield services
+            finally:
+                _guard("close", services.close)
+
+
+def cmd_add_folder(data: Path, args: argparse.Namespace, hooks: Hooks) -> int:
+    from . import scanner  # here, so the other commands don't load it
+
+    path = _typed_path(args.add_folder)
+    if path is None:
+        hooks.out("Give the folder's path after --add-folder.")
+        return 1
+    # The dashboard's own rule for the tags box: commas separate, blanks and repeats are dropped.
+    tags = list(dict.fromkeys(t.strip() for t in (args.tags or "").split(",") if t.strip()))
+    with _closed_app(data, args, hooks) as services:
+        try:
+            services.add_folder(path, db.MODE.ONCE if args.once else db.MODE.WATCHED, tags)
+        except scanner.FolderError as exc:
+            hooks.out(f"Not added: {exc}")
+            return 1
+    kind = "an Upload once folder" if args.once else "a watched folder"
+    tagged = f", with the tags {', '.join(tags)}" if tags else ""
+    hooks.out(f"Added {path} as {kind}{tagged}. Start FlickrSync to scan it.")
+    return 0
+
+
+def cmd_drive_location(data: Path, args: argparse.Namespace, hooks: Hooks) -> int:
+    from . import settingstab, setuptab  # here, so the other commands don't load them
+
+    path = _typed_path(args.drive_location)
+    if path is None or not config.storable_path(path) or not os.path.isdir(path):
+        hooks.out("Give a folder that exists after --drive-location.")
+        return 1
+    location = setuptab.location_for(Path(path))
+    if not args.create and not (location / setupcheck.FOLDER_NAME).is_dir():
+        hooks.out(f"There is no FlickrSync folder in {location}. On your first computer, add --create. Otherwise give "
+                  "the location you chose there, or wait for your sync tool to bring the folder over.")
+        return 1
+    if settingstab.holds_data(location, data):  # before the databases are checked against it
+        hooks.out(settingstab.HOLDS_DATA)
+        return 1
+    with _closed_app(data, args, hooks, str(location)) as services:
+        old = services.settings.get("drive_location")
+        if args.create and services.setup.path == setupcheck.ANOTHER:
+            hooks.out("This computer is set to Adding another computer, so it doesn't make the folders. Leave out "
+                      "--create and give the location you chose on your first computer.")
+            return 1
+        try:
+            setuptab.set_drive_location(services, str(location), args.create, int(hooks.clock()))
+        except setuptab.SetupError as exc:
+            hooks.out(str(exc))
+            return 1
+    was = (f" It was {old}. Your other computers must use the same Google Drive folder, or the same photos could be "
+           "uploaded twice." if old and old != str(location) else "")
+    hooks.out(f"The Google Drive location is {location}.{was} Start FlickrSync, then finish step 3 on its Setup tab.")
     return 0
 
 
@@ -411,6 +499,7 @@ def run_app(data: Path, args: argparse.Namespace, hooks: Hooks) -> int:
 
 COMMANDS = (
     ("restore", cmd_restore), ("install_heic", cmd_install_heic), ("import_", cmd_import),
+    ("add_folder", cmd_add_folder), ("drive_location", cmd_drive_location),
     ("footprint", cmd_footprint), ("backup_now", cmd_backup_now),
     ("new_computer_package", cmd_new_computer_package),
     ("install_autostart", cmd_install_autostart), ("uninstall_autostart", cmd_uninstall_autostart),

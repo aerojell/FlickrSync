@@ -485,3 +485,17 @@ In `docs/archive/DECISIONS-100-111.md`.
 - **Downloaded and checked before the restart,** and a heartbeat that can't be read counts as just seen.
 - **Also:** the banner after a restore you asked for no longer calls the replaced files "damaged".
 - **From the code review:** a slow download made the next start ignore the request; an install that had switched accounts was offered the box, which would have removed its real backups; and the page never reloaded. All fixed, and a failure at the restart now shows in step 7.
+
+**174. `--add-folder` and `--drive-location` built** (8 Dec 2026; the user's "go").
+- **No `FlickrSync` folder at the location: refused unless `--create`,** so a second computer can't make a second one before it has synced.
+- **`--tags` added,** with `--once` only: uploads could otherwise start before tags are added, and FlickrSync never edits what is on Flickr.
+- **The commands work on every system.** They run only while FlickrSync is closed and use the dashboard's own code.
+- **A location that holds FlickrSync's data folder** (a home folder, say) is now refused, in the dashboard too: it was accepted, and FlickrSync would not have started again.
+- **Dashboard wording naming the commands** (drawn on the *Linux with no screen* board, approved and built): on the Folders tab, Setup steps 1 and 3 and Settings, with **Browse…** off. Once a location is saved, step 3 shows the Settings wording (*To change it…*) without `--create`.
+- **Folders inside FlickrSync's code or data folder are refused,** as the plan already said (it wasn't enforced).
+
+**175. Fixes from the code review of #174** (8 Dec 2026; the user said "fix").
+- **`--create` is refused on a computer set to *Adding another computer*,** and moving the location warns that other computers must use the same folder. A computer where neither was ever chosen can still create.
+- **`--drive-location` can repair a bad saved location:** the databases are checked against the new one.
+- **With no screen, step 3's second instruction names the command,** and Settings takes the no-screen answer with its own page, so **Browse…** is never briefly offered.
+- **A folder name that isn't valid UTF-8 is refused in words,** and the own-folder rules compare folders, not text (capitals on macOS and Windows).
