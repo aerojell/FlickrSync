@@ -493,3 +493,9 @@ In `docs/archive/DECISIONS-112-125.md`.
 - **Mockup:** every board with a header now has the computer name and version; the Overview's Problems card is drawn as built (red cards with path and Retry, and the lost-answer card with its two buttons). **Tick:** green, as the mockup draws it (`.ok .ico` had overridden the colour).
 
 **190. Rule 9 names the shared spec file** (10 Dec 2026; the user: "accept it for now"). `CLAUDE.md` rule 9 now lists `shared/FOR-OTHER-APPS.md` as a second exception (#184), because every computer shares that one file. To be resolved later (`NEXT-VERSION.md`).
+
+**191. Version 1 is Windows only** (10 Dec 2026; the user: "let's postpone the macOS and Linux version to a later version", then "yes" to the changes).
+- **Why:** the first version is taking longer than expected, and the user's computers run Windows.
+- **Postponed, not removed:** the code and the *Linux with no screen* board stay, unsupported, with no new work. What is untested or broken there is in `NEXT-VERSION.md`.
+- **GitHub** runs the tests on Windows only (Python 3.10 and 3.14); this replaces the matrix of #165. The Linux failure of the 9e-2b push is recorded there, not fixed.
+- **Remaining work** is listed in *Build order*. The local API ships as built; the Python 3.10 soak failure does not hold the release.

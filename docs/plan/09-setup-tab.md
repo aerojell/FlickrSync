@@ -1,5 +1,7 @@
 ## Setup tab
 
+**Version 1 is Windows only:** macOS and Linux are for a later version (decision #191).
+
 A dashboard tab that walks through first-run setup on each computer. Every step is checked by the app itself, and each shows Done / Needs action / In progress / Optional / Not run yet.
 
 **When checks run.** Only when needed: while the Setup tab is open, when you click a check button, and when something fails (an upload error, a missing folder). Nothing in Setup runs in the background. Once setup is complete, a quick **health check** runs at start-up and once a day: Python version, HEIC support importable (without loading it), the `FlickrSync` folder present and writable. A failure reopens the relevant step.

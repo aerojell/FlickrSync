@@ -12,7 +12,7 @@ Imported by `CLAUDE.md`, and just as binding.
 ## Technical constraints
 
 - **Python 3.10+, standard library only.** The one optional dependency is `pillow` + `pillow-heif` (HEIC to JPEG), installed only into FlickrSync's own venv in its data folder, imported only when first needed. The start-up files check for Python 3.10+ first.
-- **Cross-platform:** Windows first, plus macOS and Linux. Use `pathlib` and `os.path`; never hard-code path separators. Writes are atomic (temporary name, then rename).
+- **Windows for version 1;** macOS and Linux are for a later version (decision #191). Their code stays: don't remove it, and don't spend work on it. Still use `pathlib` and `os.path`; never hard-code path separators. Writes are atomic (temporary name, then rename).
 - **Fonts are bundled** (Inter, Space Grotesk, JetBrains Mono, in `flickrsync/fonts/`) and served by the app. Never default to system fonts, link a font host, or remove a bundled file; a new font file gets its licence text beside it (`docs/DESIGN.md` Type).
 - **Dashboard security:** bind to 127.0.0.1 only, check the Host header, require a custom header on every POST.
 - **Footprint, memory and efficiency:** follow PLAN.md -> *Database design and footprint*, *Storage*, *Memory*, *Resource use* and *Efficiency*. Any new table, column, file, queue or cache needs a size, a limit and a clean-up rule there before it is built. The size-budget, footprint and soak tests must keep passing.

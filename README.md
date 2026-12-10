@@ -76,13 +76,13 @@ Design mockup with sample data.
 ## Requirements
 
 - Python 3.10 or newer (standard library only)
-- Windows is the main target; macOS and Linux are also supported
+- Windows. macOS and Linux are planned for a later version and are not supported yet
 - A Flickr account and an API key (creating a key needs a paid Flickr Pro account; the account you upload to can be a different one)
-- Google Drive for desktop (on Linux, which has no Google client, a sync tool you choose)
+- Google Drive for desktop
 
 ## Installing
 
-Not ready yet. When released, you will install with `git clone` (or a zip) and update with `git pull` and a restart. The start-up files are `Start FlickrSync.cmd` (Windows), `Start FlickrSync.command` (macOS) and `start-flickrsync.sh` (Linux). To restart or quit, use the buttons on the Settings tab; `Stop FlickrSync.cmd` (Windows) ends a running FlickrSync from outside.
+Not ready yet. When released, you will install with `git clone` (or a zip) and update with `git pull` and a restart. The start-up file is `Start FlickrSync.cmd`. To restart or quit, use the buttons on the Settings tab; `Stop FlickrSync.cmd` (Windows) ends a running FlickrSync from outside.
 
 ## Project documents
 

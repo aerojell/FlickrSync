@@ -1,5 +1,7 @@
 ## Decisions
 
+**Version 1 supports Windows only (decision #191).** Everything in this plan about macOS and Linux is for a later version. That code stays in the repository, unsupported and with no new work; what is untested or broken there is listed in `docs/NEXT-VERSION.md`.
+
 | Topic | Decision |
 |---|---|
 | Platform | Native Windows (not WSL); **Python 3.10 or newer** (the HEIC package requires 3.10). A start-up file checks for Python and shows how to install it if it's missing |

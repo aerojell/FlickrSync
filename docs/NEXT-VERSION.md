@@ -28,3 +28,14 @@ Bugs are in `docs/KNOWN-ISSUES.md`, and checks you still owe are in `docs/STATUS
 - **Resolve the one shared file every computer may write** (`shared/FOR-OTHER-APPS.md`, accepted for now as an exception to safety rule 9). Either remove the copy, or give each computer its own and have apps take the newest.
   - Catch: first check what the spec says about the copy; changing that follows its *Versions* rules. Two computers writing at once can leave a Google Drive conflict copy.
   - Raised in the 9e-2b review (decision #184); accepted 10 Dec 2026 (#190).
+
+## macOS and Linux
+
+Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repository but unsupported. Before supporting them:
+
+- **A failing test on Linux:** `test_localapi_9e2b` expects `C:/x.jpg` to be refused with 400, and Linux answers 200 (a Windows drive path is not absolute there).
+- **Never run on a real computer:** the code is only tested with made-up system output. Includes start at login (LaunchAgent, XDG, systemd) and the no-screen terminal commands (#174).
+- **macOS online-only files** (the dataless flag) are not checked.
+- **A stale mount** can leave a folder there while reads fail, so its files become Problems.
+- **The dashboard may start slowly on macOS** (slow dashboard tests on GitHub's machines; a guess, not checked).
+- **GitHub tests:** put `macos-latest` and `ubuntu-latest` back in `.github/workflows/tests.yml`.

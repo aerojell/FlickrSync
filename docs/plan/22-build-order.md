@@ -50,3 +50,13 @@
    - **9f, final check (decision #185):** an end-to-end test through HTTP with the fake Flickr (built: `tests/test_e2e_http.py`), each screen against the mockup (with a browser tool, asked for first), and the safety, size-budget, footprint and soak tests.
    - **All parts:** no endpoint can delete, edit or call Flickr directly (safety rule 14 for the local API; the dashboard changes settings only through the existing validation); read-only data for each tab comes from `views.py`, so it is tested without HTTP.
 10. README (install with git clone, update with git pull), version number and migrations
+
+**Remaining work for version 1, Windows only (decision #191), in order:**
+
+1. **The screen check (9f part 2),** one tab per sitting with the user: Folders, Review, Skipped, Backups, Settings, Setup (first computer), Setup (adding another), then the 5+ computers and paused states; also the Overview's folders summary, a dark theme pass and republishing the mockup. A wish that isn't a defect goes to `NEXT-VERSION.md`.
+2. **A folder follows its drive to a new letter** (open bug), planned and approved before it is built.
+3. **Checks on the real services:** people-tag stripping on a test Flickr account (**before the first real upload**; can be done alongside step 1), Drive space on the real Drive, start at login after a real sign-out, and Flickr's duplicate answer and upload behaviour.
+4. **A trial on the user's two computers:** a small folder first, then an external drive moved between them.
+5. **Release (step 10):** README, version 1.0.0, migrations, the slow tests and a tag.
+
+The local API ships as built, although no real app has called it yet. The Python 3.10 soak failure does not hold the release.

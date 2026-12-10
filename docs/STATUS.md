@@ -1,34 +1,25 @@
 # Status
 
-**As of 9 Dec 2026.** Build steps 0 to 8 are done. Step 9 (the dashboard) is under way.
+**As of 10 Dec 2026.** Build steps 0 to 8 are done. Step 9 (the dashboard) is under way. **Version 1 is Windows only** (decision #191).
 
 ## Done
 
-- **Step 9 up to 9d-3,** step 11, Forget computer, the claim rules, the double-upload and unreadable-file fixes and faster tests: done, committed and reviewed where noted (decisions #138 to #165; details in `docs/archive/STATUS-history.md`).
-- **9d-4a, "seen by another computer",** is built and committed (decision #166). Not yet tried on your two computers.
-- **9d-4b, step 7 on a second computer,** is built and committed: it says where the library came from, and there is no package import in the dashboard (decision #167). Looked at in light and dark.
-- **9d-4a and b are code reviewed,** and the findings fixed (decision #169). Reviews are faster now (#168), and four full documents are split (#170). The lessons file is condensed, with two lessons now testing rules (#176).
-- **9d-4c, the Known drives card,** is built, committed and code reviewed, with the findings fixed (decisions #171, #172). Not yet tried on your two computers.
-- **9d-4d, restore from a backup** in Setup step 7, is built, committed and code reviewed (decision #173). Tried with a real restart on throwaway data, in light and dark.
-- **Terminal commands for a computer with no screen,** `--add-folder` and `--drive-location`, and the dashboard wording that names them, are built and committed (decision #174). Code reviewed, with the six findings fixed (decision #175).
-- **9e-1, the local API's first part,** is built, committed and code reviewed, with the findings fixed (decisions #178, #179): pairing, `status` and lookup of the files FlickrSync already knows, and the pairing card in Settings.
-- **9e-2a, upload requests,** is built and committed (decision #180): `POST /api/v1/uploads`, `GET` and `DELETE /api/v1/uploads/<id>`, and *Requested by other apps* on the Folders tab (shown once something has been requested; looked at in light and dark on the busy demo). Spec v1.9. Format 8 adds two small tables. Code reviewed, with the findings fixed (decision #181). Nothing has called it from a real app yet.
-- **9e-2b, the rest of the local API,** is built, committed and code reviewed, with the findings fixed (decisions #182, #183, #184): `GET /api/v1/changes` (the change feed, in memory, so a restart resets every app), `files/lookup` with `check_unknown` for files FlickrSync has never seen (read-only, no network request, 200 a call, 50 a second), and the spec copy in `shared/` now written at start-up, only by the computer with the newest spec. Spec v1.10. Nothing has called it from a real app yet.
-- **9f:** part 1 (the HTTP end-to-end test, decision #185) and part 3 (slow tests: only the known 3.10 soak failure) are done. Part 2, the screen check in Chrome one screen at a time, is under way: Overview paths use Inter and Recent uploads carry the HEIC and Live Photo notes (#186, #187); the rest is built and committed (#189); the folders summary is open; nine screens are not checked.
+- **Steps 0 to 8 and 11, and 9a to 9e** (the whole dashboard and the local API): built, committed and code reviewed (details in `DECISIONS.md` and `docs/archive/STATUS-history.md`). No real app has called the local API yet.
+- **9d-4 (a second computer):** built; the "seen by another computer" check, step 7's library source and the Known drives card are not yet tried on your two computers.
+- **9f:** the HTTP end-to-end test (#185) and the slow tests (only the known 3.10 soak failure) are done. In the screen check, the Overview is done except its folders summary (#186, #187, #189).
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
-
-## In progress
-
-Step 9: all of 9d and 9e are done, and 9f part 1 (the HTTP test). 9f parts 2 and 3 and step 10 are not started.
 
 ## Next
 
-**At the start of every session, first check the last GitHub run** (`gh run list --limit 3`) and say how each machine did. **The 9e-2b run (pushed 9 Dec) failed on both Linux jobs, Windows passed:** `test_localapi_9e2b` expects `C:/x.jpg` to be refused with 400, and on Linux it gets 200 (a Windows drive path is not absolute there). Fix that first. No run has covered the 9f work yet.
+**At the start of every session, first check the last GitHub run** (`gh run list --limit 3`). GitHub now runs Windows only, and no run has covered the 9f work yet.
 
-Each item is its own step, in a fresh session (order from decision #147).
+The order for version 1 (*Build order*):
 
-1. **9f part 2, the screen check,** in Chrome (run `/chrome` first), one screen at a time: Overview is done except its folders summary (one line or a line per folder); next is Folders. Republish the edited mockup (the canvas is out of date).
-2. The read-only real-service checks, then **step 10:** `README.md`, the version and the migrations, with the slow tests before the release.
+1. **The screen check,** in Chrome (run `/chrome` first), one tab at a time: next is Folders; then Review, Skipped, Backups, Settings, both Setups, 5+ computers and paused, dark theme, and republishing the mockup (the canvas is out of date). The Overview's folders summary is still open (one line recommended).
+2. **A folder follows its drive to a new letter** (plan it first).
+3. **Real-service checks.** People-tag stripping comes before any real upload.
+4. **Trial on your two computers.**
+5. **Release (step 10):** README, version 1.0.0, migrations, slow tests, tag.
 
 ## Open bugs
 
@@ -40,7 +31,6 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 - **9e-2a (#180, #181):** say if a requested file that a local app later moves or deletes should be followed (today it just becomes a Problem). The Cancel button's two lines are accepted, and it is centred in its row.
 - **9e-1 (#178):** say if the three answers the spec doesn't cover should change (a held-back file is `unsupported_format`, a Problem file is `unreadable`, reading the library is `recovering`), and whether a pairing request should also show outside Settings.
-- **No screen (#174):** nothing has been tried on a real Linux or macOS computer.
 - **9d-4c:** try the Known drives card with a drive that has been in both computers (update and restart both).
 - **9d-4b:** try step 7 and the new Settings wording after a restart.
 - **Don't press Start upload now** before the people-tag stripping check on a test account (safety rule 13). Update both computers before uploading from either.
@@ -49,8 +39,8 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,806 quick tests pass** (Windows, 9 Dec, after 9f part 1, on Python 3.10 with 17 skipped; the slow soak, footprint and simulation tests pass on Python 3.14, and the soak test still fails on 3.10 as in *Open bugs*). The GitHub run for the 9e-2b push has not been checked yet. **`python tools/run_tests.py`** runs the quick tests in about a minute, and `--slow` runs everything in about 8 (decision #164). The slow ones are for before a release and after engine, storage or sharing changes.
-- GitHub runs the quick tests (with the same runner) and the document check on every push: Windows and Linux with Python 3.10 and 3.14, macOS with 3.14 (decision #165). Its macOS runners are sometimes short, and a run then shows as failed without having run there.
+- **All 1,806 quick tests pass** (Windows, Python 3.10, 17 skipped). The slow soak, footprint and simulation tests pass on 3.14; the soak test fails on 3.10. **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
+- GitHub runs the quick tests and the document check on every push, on Windows with Python 3.10 and 3.14.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 
 ## Working notes

@@ -1,5 +1,7 @@
 ## Running in the background
 
+**Version 1 is Windows only:** macOS and Linux are for a later version (decision #191).
+
 Turned on from Setup step 9 (the **Turn on** button), from the Startup switch on Settings, or with the command below. Each entry runs the interpreter directly, `<python> <code folder>/run.py --from-login`, with no window: FlickrSync's own Python environment when HEIC support is installed, otherwise the system Python (`pythonw` on Windows). `run.py` lowers its own priority on every system (step 8c). `--uninstall-autostart` removes the entry.
 
 - **It takes effect at the next sign-in or log-in.** Turning it on never starts anything: FlickrSync is already running, so no second copy opens. Turning it off leaves the running app alone. The one exception is a Linux command-line install with no desktop, which starts the service now only if FlickrSync isn't already running (decision #90).
