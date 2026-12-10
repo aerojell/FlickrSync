@@ -130,7 +130,7 @@ def page(services: Any, *, kind: Optional[str] = None, page: int = 1) -> Dict[st
     for fid, name, size, taken, w, h, k, fmt, sub, root, why, blob, t in rows:
         cands = _candidates(services, unpack_ids(blob))
         live = sum(1 for x in cands if not x["deleted"])
-        items.append({"id": fid, "name": name, "folder": root, "sub": sub, "size": size, "taken": taken, "width": w,
+        items.append({"id": fid, "name": name, "folder": root, "sub": sub.replace("/", os.sep), "size": size, "taken": taken, "width": w,
                       "height": h, "media": "video" if k == KIND.video else "photo", "since": t,
                       "reason": _why(why, live, len(cands)), "candidates": cands,
                       "can_same": len(cands) == 1 and live == 1})

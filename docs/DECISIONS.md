@@ -506,3 +506,8 @@ In `docs/archive/DECISIONS-112-125.md`.
 - Requested by other apps is a bordered table with a shaded header, as the mockup draws it.
 - An uploading folder says **about N of uploading left**: its own remaining work from the estimator (`Estimate.folder_s`), shown only when the overall estimate is ready. Not a finish time, because uploads go oldest first across all folders.
 - Kept as built: "Last scan", the monospace chosen path, the intro sentence.
+
+**193. Review tab after the screen check** (10 Dec 2026; the user said "yes").
+- A file's folder uses this computer's separators all the way (it mixed `\` and `/` below the added folder); the Skipped list's sub-folder line too.
+- **Showing N of M** and **Show more** are centred; Show more stays a button.
+- The mockup now shows what the app can say: the general reasons, and no file size or "video" on a Flickr match (the library copy holds no sizes). The app's wording is kept.

@@ -254,6 +254,11 @@ class TestSkipped(Data):
         row = next(x for x in views.skipped_page(self.svc, reason=REASON.EMPTY)["rows"])
         self.assertEqual((row["name"], row["sub"], row["folder"]), ("old.jpg", "gone", "/o/archive"))
 
+    def test_a_sub_folder_uses_this_computers_separators(self):
+        self.file(self.once, "deep.jpg", STATUS.SKIPPED, reason=REASON.TOO_LARGE, sub="2022/Iceland")
+        [row] = views.skipped_page(self.svc, search="deep")["rows"]
+        self.assertEqual(row["sub"], os.path.join("2022", "Iceland"))
+
     def test_paging_is_capped(self):
         page = views.MAX_OFFSET // views.PAGE_SIZE + 1
         r = views.skipped_page(self.svc, page=page)

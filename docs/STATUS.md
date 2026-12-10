@@ -6,16 +6,19 @@
 
 - **Steps 0 to 8 and 11, and 9a to 9e** (the whole dashboard and the local API): built, committed and code reviewed (details in `DECISIONS.md` and `docs/archive/STATUS-history.md`). No real app has called the local API yet.
 - **9d-4 (a second computer):** built; the "seen by another computer" check, step 7's library source and the Known drives card are not yet tried on your two computers.
-- **9f:** the HTTP end-to-end test (#185) and the slow tests (only the known 3.10 soak failure) are done. In the screen check, the Overview is done except its folders summary (#186, #187, #189). Folders is done (#192); not seen there: dark theme, the Edit tags box, the Cancel the rest question.
+- **9f:** the HTTP end-to-end test (#185) and the slow tests (only the known 3.10 soak failure) are done. In the screen check, the Overview is done except its folders summary (#186, #187, #189). Folders (#192) and Review (#193) are done; not seen on Folders: dark theme, the Edit tags box, the Cancel the rest question.
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## Next
 
-**At the start of every session, first check the last GitHub run** (`gh run list --limit 3`). GitHub now runs Windows only, and no run has covered the 9f work yet.
+**Check these first in a new session:**
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen (the 9e-2b wrap-up) failed on both Linux jobs (known, postponed with Linux); both Windows jobs passed. The push of 10 Dec is the first to carry the 9f work; its result has not been seen.
+- **Slow tests:** not run since the estimator and views changed (#192, #193): `python tools/run_tests.py --slow`.
+- **By eye:** dark theme; on Folders the Edit tags box and the Cancel the rest question; on Review the two bulk questions and Show more.
 
 The order for version 1 (*Build order*):
 
-1. **The screen check,** in Chrome (run `/chrome` first), one tab at a time: next is Review; then Skipped, Backups, Settings, both Setups, 5+ computers and paused, dark theme, and republishing the mockup (the canvas is out of date). The Overview's folders summary is still open (one line recommended).
+1. **The screen check,** in Chrome (run `/chrome` first), one tab at a time: next is Skipped; then Backups, Settings, both Setups, 5+ computers and paused, dark theme, and republishing the mockup (the canvas is out of date). The Overview's folders summary is still open (one line recommended).
 2. **A folder follows its drive to a new letter** (plan it first).
 3. **Real-service checks.** People-tag stripping comes before any real upload.
 4. **Trial on your two computers.**
@@ -39,7 +42,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,809 quick tests pass** (Windows, Python 3.10, 17 skipped). The slow soak, footprint and simulation tests pass on 3.14; the soak test fails on 3.10. **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
+- **All 1,810 quick tests pass** (Windows, Python 3.10, 17 skipped). The slow soak, footprint and simulation tests pass on 3.14; the soak test fails on 3.10. **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests and the document check on every push, on Windows with Python 3.10 and 3.14.
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

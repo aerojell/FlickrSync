@@ -124,7 +124,7 @@
   .chips { display:flex; gap:8px; flex-wrap:wrap; }
   .chip { border:1px solid var(--edge); background:var(--card); color:var(--ink); border-radius:999px; padding:8px 16px; min-height:40px; cursor:pointer; font-weight:500; box-shadow:0 1px 2px var(--shadow); }
   .chip[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:var(--card); box-shadow:none; }
-  .toolbar { display:flex; gap:8px 12px; flex-wrap:wrap; align-items:center; }
+  .toolbar { display:flex; gap:8px 12px; flex-wrap:wrap; align-items:center; } .toolbar.center { justify-content:center; }
   .cols { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:20px; align-items:start; } .cols > div { display:flex; flex-direction:column; gap:20px; }
   @media (max-width:900px) { .cols { grid-template-columns:1fr; } }
   .ok { color:var(--gooddot); display:flex; } .ok .ico { color:inherit; } .linkbtn.warntext { color:var(--warn); } .prob .toolbar { margin-top:8px; } .prob { background:var(--badbg); color:var(--bad); border-radius:10px; padding:12px 16px; display:flex; flex-direction:column; gap:4px; }

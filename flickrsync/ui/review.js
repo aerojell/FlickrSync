@@ -4,13 +4,18 @@ const mb = b => b == null ? "" : (b >= 1048576 ? (b / 1048576).toFixed(1) + " MB
 function fileMeta(x) {
   return [x.taken ? "Taken " + wall(x.taken) : "", x.width && x.height ? x.width + "\u00d7" + x.height : "", x.size != null ? mb(x.size) : "", x.format && x.deleted ? x.format : ""].filter(Boolean).join(" \u00b7 ");
 }
+// a folder and the part below it, with the folder's own kind of separator
+function joinPath(folder, sub) {
+  const sep = folder.includes("\\") ? "\\" : "/";
+  return sub ? folder.replace(/[\\/]$/, "") + sep + sub : folder;
+}
 function mountReview(panel) {
   const q = { kind: "", loaded: 0 };   // loaded: how many pages are showing ("Show more" adds one)
   const msg = h("div", { class: "err small" });
   const head = h("div", { class: "phead" });
   const chips = h("div", { class: "chips", role: "group", "aria-label": "Filter" });
   const list = h("div", { class: "page" });
-  const more = h("div", { class: "toolbar small mute2" });
+  const more = h("div", { class: "toolbar center small mute2" });
   panel.append(head, chips, msg, list, more);
   let counts = { all: 0, photo: 0, video: 0 };
   let running = false, again = false, seen = null;   // seen: the Overview's Review count when the list was last read
@@ -65,7 +70,7 @@ function mountReview(panel) {
       x.url ? h("a", { class: "btn", href: x.url, target: "_blank", rel: "noopener noreferrer" }, "Open on Flickr") : "",
       x.deleted ? "" : sameBtn("Same file, skip", () => decide("/api/review/same", { id: f.id, flickr_id: x.id }))));
   const fileCard = f => h("section", { class: "card rv" },
-    h("div", { class: "head" }, h("h2", {}, f.name), h("span", { class: "sub path" }, f.folder + (f.sub ? "/" + f.sub : ""))),
+    h("div", { class: "head" }, h("h2", {}, f.name), h("span", { class: "sub path" }, joinPath(f.folder, f.sub))),
     h("p", { class: "small mute2" }, f.reason),
     h("div", { class: "list" },
       h("div", { class: "item" }, f.media === "photo" ? thumb("/api/review/preview?id=" + f.id, 96, "") : h("div", { class: "noimg small mute" }, "Video"),

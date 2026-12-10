@@ -54,7 +54,7 @@
 **Remaining work for version 1, Windows only (decision #191), in order:**
 
 1. **The screen check (9f part 2),** one tab per sitting with the user: Folders, Review, Skipped, Backups, Settings, Setup (first computer), Setup (adding another), then the 5+ computers and paused states; also the Overview's folders summary, a dark theme pass and republishing the mockup. A wish that isn't a defect goes to `NEXT-VERSION.md`.
-   - **Folders is done (decision #192).**
+   - **Folders is done (decision #192), and Review (#193).**
 2. **A folder follows its drive to a new letter** (open bug), planned and approved before it is built.
 3. **Checks on the real services:** people-tag stripping on a test Flickr account (**before the first real upload**; can be done alongside step 1), Drive space on the real Drive, start at login after a real sign-out, and Flickr's duplicate answer and upload behaviour.
 4. **A trial on the user's two computers:** a small folder first, then an external drive moved between them.

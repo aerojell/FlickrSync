@@ -412,7 +412,7 @@ def _rows(services: Any, rows: List[tuple], folders: Dict[int, str]) -> List[Dic
     out = []
     for _id, folder_id, path, reason, how, flickr_id, peer, t in rows:
         name = path.rsplit("/", 1)[-1]
-        out.append({"name": name, "folder": folders.get(folder_id, ""), "sub": path[:-len(name)].rstrip("/"),
+        out.append({"name": name, "folder": folders.get(folder_id, ""), "sub": path[:-len(name)].rstrip("/").replace("/", os.sep),
                     "reason": reason, "reason_text": REASON.label(reason), "detail": _detail(services, reason, how, peer),
                     "url": _flickr_url(services.nsid, flickr_id), "t": t})
     return out
