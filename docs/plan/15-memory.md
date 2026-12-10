@@ -5,7 +5,7 @@ FlickrSync runs for weeks without restarting, so memory use must stay flat.
 **Budget**
 - **Normal:** under about **150 MB** while scanning, matching and uploading.
 - **Short peaks:** HEIC conversion adds about 50 MB per image, one at a time (two only with at least 1 GB free memory). Parallel uploads stream from disk, so they add little.
-- **Shown on the dashboard:** the Overview header shows current use, e.g. "Memory 96 MB · CPU 2%".
+- **Shown on the dashboard (decision #189):** the header of every screen shows the computer's name, the version, and current use: "DESKTOP-OFFICE · version 0.1.0 · Memory 96 MB · CPU 2%". Memory is this process's memory in whole MB (`memory.used_bytes`, remembered for 5 seconds). CPU is FlickrSync's own CPU time (`time.process_time`) as a whole percent of the whole computer, averaged between two measurements at least 5 seconds apart. Both are sent as their own small `resources` section, so the page redraws only its header when nothing else changed. Nothing is stored; the measurement is a few numbers in memory.
 
 **Rules for the code**
 - **Bounded collections.** The upload queue, claim batches, the dashboard's list of changes, the in-memory activity log (last 500 events) and any cache (e.g. Review thumbnails, at most 50) have fixed maximum sizes. No list or dict grows with the number of files or library items.

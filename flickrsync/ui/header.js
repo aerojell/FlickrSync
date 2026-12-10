@@ -4,7 +4,8 @@ function renderHeader() {
   const st = ov.status || { kind: "", text: "Connecting\u2026" };
   document.getElementById("dot").className = "dot " + st.kind;
   document.getElementById("statustext").textContent = st.text;
-  document.getElementById("who").textContent = app.computer ? app.computer + " \u00b7 version " + app.version : "";
+  const res = sec("resources") || {};   // memory and CPU come in their own small section, which changes every few seconds
+  document.getElementById("who").textContent = app.computer ? [app.computer, "version " + app.version, res.memory_mb != null ? "Memory " + n0(res.memory_mb) + " MB" : "", res.cpu_pct != null ? "CPU " + res.cpu_pct + "%" : ""].filter(Boolean).join(" \u00b7 ") : "";
   const pb = document.getElementById("pausebtn");
   pb.textContent = app.user_paused ? "Resume uploads" : "Pause uploads";
   const pause = document.getElementById("pause");

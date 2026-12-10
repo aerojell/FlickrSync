@@ -11,7 +11,9 @@ import support  # noqa: F401  (makes the repository importable)
 
 from test_services import Base, NOW, NSID
 
-from flickrsync import views
+from unittest import mock
+
+from flickrsync import drivespace, views
 from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS
 
 
@@ -138,6 +140,45 @@ class TestOverview(Data):
         self.file(self.watched, "new.jpg", STATUS.UPLOADED, flickr_id=1)
         self.assertIs(cache.get(self.svc, 110), first)
         self.assertIsNot(cache.get(self.svc, 116), first)
+
+
+class TestHeaderAndComputersCard(Data):
+    """Decision #189: memory and CPU for the header, and the Computers card's synced time and Drive-space note."""
+
+    def test_cpu_is_a_whole_percent_of_the_whole_computer_and_is_measured_every_five_seconds(self):
+        t, cpu = [100.0], [10.0]
+        load = views.ProcessLoad(clock=lambda: t[0], cpu=lambda: cpu[0], cores=4)
+        self.assertIsNone(load.percent())  # nothing measured yet
+        t[0], cpu[0] = 102.0, 12.0
+        self.assertIsNone(load.percent())  # under 5 seconds: not measured
+        t[0], cpu[0] = 110.0, 14.0  # 4 s of CPU in 10 s on 4 cores
+        self.assertEqual(load.percent(), 10)
+        t[0], cpu[0] = 112.0, 99.0
+        self.assertEqual(load.percent(), 10)  # still the last figure
+        t[0], cpu[0] = 120.0, 140.0  # more than the machine has: held at 100
+        self.assertEqual(load.percent(), 100)
+
+    def test_resources_section_gives_memory_in_whole_mb(self):
+        with mock.patch("flickrsync.views.memory.used_bytes", return_value=96 * (1 << 20) + 1000):
+            self.assertEqual(views.resources_section(self.svc)["memory_mb"], 96)
+        with mock.patch("flickrsync.views.memory.used_bytes", return_value=None):
+            self.assertIsNone(views.resources_section(self.svc)["memory_mb"])
+        self.assertIn("cpu_pct", views.resources_section(self.svc))
+
+    def test_synced_time_is_the_last_shared_folder_read_and_only_when_there_was_one(self):
+        self.svc.peers_fresh, self.svc.peers_read_t = False, 0
+        self.assertIsNone(views.overview_section(self.svc, NOW)["shared"]["synced_t"])
+        self.svc.peers_fresh, self.svc.peers_read_t = True, NOW - 30
+        self.assertEqual(views.overview_section(self.svc, NOW)["shared"]["synced_t"], NOW - 30)
+
+    def test_the_drive_space_note_appears_only_when_space_is_not_ok(self):
+        card = {"level": drivespace.OK, "account": {"free": 50 << 30}}
+        with mock.patch.object(self.svc.drive_space, "card", return_value=card):
+            self.assertIsNone(views.drive_space_note(self.svc, NOW))
+        card = {"level": drivespace.LOW, "account": {"free": 4 << 30}}
+        with mock.patch.object(self.svc.drive_space, "card", return_value=card):
+            self.assertEqual(views.drive_space_note(self.svc, NOW), {"level": "low", "free": 4 << 30})
+            self.assertEqual(views.all_sections(self.svc, NOW)["lists"]["space"], {"level": "low", "free": 4 << 30})
 
 
 class TestFolders(Data):
@@ -344,7 +385,7 @@ class TestHTTP(Data):
     def test_state_has_every_section_and_nothing_twice(self):
         status, _h, raw = self.call("GET", "/api/state")
         d = json.loads(raw)
-        self.assertEqual(set(d["sections"]), {"app", "overview", "folders", "requests", "drives", "lists"})
+        self.assertEqual(set(d["sections"]), {"app", "resources", "overview", "folders", "requests", "drives", "lists"})
         quiet = 0
         for _ in range(60):  # the engine's first jobs change a few figures; then an idle app sends nothing
             _s, _h, raw2 = self.call("GET", f"/api/state?since={d['version']}&epoch={d['epoch']}")

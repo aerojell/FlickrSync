@@ -9,7 +9,7 @@
   - **Computers** card:
     - For each computer: name, status, last seen, uploads, estimated finish, FlickrSync version (flagged when it differs)
     - API calls used against its current allowance, including its share of idle computers' spare
-    - Shared-folder status and claims settling
+    - Shared-folder status and claims settling. The card's heading row has a green pill, **Shared folder reachable · synced 30 s ago** (the time of this computer's last successful heartbeat write and read, every 30 seconds), the folder path in Inter, and, only when the Google Drive level is not OK, an amber link to the Backups tab, **Google Drive space getting low · 3.8 GB free** (read from the last Drive-space check, never measured here; decision #189)
     - Up to four computers show as cards; more switch to a compact table. Inactive computers are collapsed.
   - Catalog sync progress
   - Recent uploads linking to Flickr

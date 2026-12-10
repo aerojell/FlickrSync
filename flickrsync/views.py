@@ -10,10 +10,14 @@ skip log is not a section: it is paged through :func:`skipped_page` and :func:`s
 from __future__ import annotations
 
 import dataclasses
+import os
 import threading
+import time
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
+from cedarwoodcommon import memory
 from flickrsync import backuptab
+from flickrsync import drivespace
 from flickrsync import pickfolder
 from flickrsync import db as db_mod
 from flickrsync import scanner as scanner_mod
@@ -55,6 +59,50 @@ def app_section(services: Any) -> Dict[str, Any]:
         "no_screen": pickfolder.no_screen(),  # then installing python3-tk would not help (decision #129)
         "picker": services.picker.available,  # can Browse show the computer's folder window? (decisions #104, #105)
     }
+
+
+RESOURCE_EVERY_S = 5  #: memory and CPU are measured at most this often (decision #189)
+
+
+class ProcessLoad:
+    """FlickrSync's own CPU use, as a whole percent of the whole computer (like Task Manager), averaged between
+    two measurements at least :data:`RESOURCE_EVERY_S` apart. Nothing is stored; a few numbers live in memory."""
+
+    def __init__(self, clock=time.monotonic, cpu=time.process_time, cores: Optional[int] = None):
+        self._clock, self._cpu = clock, cpu
+        self._cores = max(1, cores or os.cpu_count() or 1)
+        self._lock = threading.Lock()
+        self._last = (clock(), cpu())
+        self._pct: Optional[int] = None
+
+    def percent(self) -> Optional[int]:
+        with self._lock:
+            wall, cpu = self._clock(), self._cpu()
+            span = wall - self._last[0]
+            if span >= RESOURCE_EVERY_S:
+                self._pct = max(0, min(100, round(100 * (cpu - self._last[1]) / span / self._cores)))
+                self._last = (wall, cpu)
+            return self._pct
+
+
+def resources_section(services: Any) -> Dict[str, Any]:
+    """What the page header shows beside the computer's name: memory in whole MB, and the CPU percent."""
+    load = getattr(services, "load", None)
+    if load is None:
+        load = services.load = ProcessLoad()
+    used = memory.used_bytes()
+    return {"memory_mb": None if used is None else round(used / (1 << 20)), "cpu_pct": load.percent()}
+
+
+def drive_space_note(services: Any, now: float) -> Optional[Dict[str, Any]]:
+    """The Computers card's Google Drive space link: only when the level is not OK (the Backups tab has the rest)."""
+    space = getattr(services, "drive_space", None)
+    if space is None:
+        return None
+    card = space.card(int(now))
+    if card["level"] == drivespace.OK:
+        return None
+    return {"level": card["level"], "free": card["account"]["free"]}
 
 
 def status(services: Any) -> Dict[str, str]:
@@ -137,7 +185,8 @@ def overview_section(services: Any, now: int) -> Dict[str, Any]:
                     "changed_t": cat.changed_t if ready else 0, "full_read_t": cat.full_read_t if ready else 0},
         "estimate": estimate_section(services.estimate),
         "computers": computers(services, now),
-        "shared": {"reachable": services.shared is not None, "path": str(services.shared) if services.shared else None},
+        "shared": {"reachable": services.shared is not None, "path": str(services.shared) if services.shared else None,
+                   "synced_t": services.peers_read_t if services.shared is not None and services.peers_fresh else None},
         "folders_summary": {"watched": sum(1 for f in folders if f["mode"] == "watched"),
                             "once": sum(1 for f in folders if f["mode"] == "once"),
                             "attention": [{"path": f["path"], "state": f["state"], "percent": f["percent"]}
@@ -282,7 +331,7 @@ def activity(services: Any) -> List[Dict[str, Any]]:
 
 
 class ListsCache:
-    """The three lists, read at most every ``ttl`` seconds however many tabs ask."""
+    """The three lists and the Drive-space note, read at most every ``ttl`` seconds however many tabs ask."""
 
     def __init__(self, ttl: float = LISTS_TTL_S):
         self.ttl = ttl
@@ -294,7 +343,7 @@ class ListsCache:
         with self._lock:
             if self._at is None or now - self._at >= self.ttl:
                 self._value = {"recent": recent_uploads(services), "problems": problem_list(services),
-                               "activity": activity(services)}
+                               "activity": activity(services), "space": drive_space_note(services, now)}
                 self._at = now
             return self._value
 
@@ -457,6 +506,6 @@ def lists_cache(services: Any) -> ListsCache:
 
 def all_sections(services: Any, now: Optional[float] = None) -> Dict[str, Any]:
     t = services.clock() if now is None else now
-    return {"app": app_section(services), "overview": overview_section(services, int(t)),
+    return {"app": app_section(services), "resources": resources_section(services), "overview": overview_section(services, int(t)),
             "folders": folders_section(services), "requests": services.local_api.requests.section(),
             "drives": services.suggestions.rows, "lists": lists_cache(services).get(services, t)}

@@ -25,7 +25,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
     <span style="display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-weight: 500; font-size: 13px">
       <span style="width: 8px; height: 8px; border-radius: 50%; background: #1E8A55"></span>Running · uploading 1 file
     </span>
-    <span title="Memory used by FlickrSync. It restarts itself when idle if this stays above 400 MB for 10 minutes." style="color: #5B6472; font-size: 13px; font-variant-numeric: tabular-nums">Memory 96 MB · CPU 2%</span>
+    <span title="Memory used by FlickrSync. It restarts itself when idle if this stays above 400 MB for 10 minutes." style="color: #5B6472; font-size: 13px; font-variant-numeric: tabular-nums">DESKTOP-OFFICE · version 0.1.0 · Memory 96 MB · CPU 2%</span>
     <div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px">
       <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Pause uploads</button>
       <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Scan now</button>
@@ -207,11 +207,14 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         <button type="button" style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Retry all</button>
       </div>
       <sc-for list="{{problems}}" as="p" hint-placeholder-count="3">
-        <div style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #FDF3F2">
-          <span style="color: #B42318; display: flex; padding-top: 2px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg></span>
-          <div style="min-width: 0">
-            <div style="font-weight: 500; word-break: break-all">{{p.name}}</div>
-            <div style="color: #8A1C12; font-size: 13px">{{p.msg}}</div>
+        <div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-radius: 10px; background: #FDECEA; color: #B42318">
+          <div style="font-weight: 600">{{p.name}}</div>
+          <div style="font-size: 13px; overflow-wrap: anywhere">{{p.path}}</div>
+          <div style="font-size: 13px">{{p.msg}}</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px">
+            <sc-for list="{{p.buttons}}" as="b" hint-placeholder-count="1">
+              <button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 4px 12px; min-height: 32px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">{{b}}</button>
+            </sc-for>
           </div>
         </div>
       </sc-for>
@@ -267,9 +270,9 @@ class Component extends DCLogic {
         { name: 'DSC_7709.JPG', note: 'Photos Archive\\2023\\Hawaii', when: '6 min ago' }
       ],
       problems: [
-        { name: 'VID_2016_0711.AVI', msg: 'Flickr could not process this video (unsupported codec). Not retried.' },
-        { name: 'IMG_3302.JPG', msg: 'Network problem talking to Flickr. Retrying in 2 min.' },
-        { name: 'PANO_0004.JPG', msg: 'Flickr rejected the size (panorama too wide). Not retried.' }
+        { name: 'VID_2016_0711.AVI', path: 'F:\\Travel 2019-2024\\Videos', msg: 'Flickr could not process this video (unsupported codec). Not retried.', buttons: ['Retry'] },
+        { name: 'IMG_3302.JPG', path: 'E:\\Photos Archive\\2023\\Hawaii', msg: 'Network problem talking to Flickr. Retrying in 2 min.', buttons: ['Retry'] },
+        { name: 'PANO_0004.JPG', path: 'E:\\Photos Archive\\2022\\Panoramas', msg: 'Flickr\u2019s answer was lost, so FlickrSync can\u2019t tell if this one arrived.', buttons: ['It\u2019s on Flickr', 'Upload again'] }
       ],
       activity: [
         { t: '12:31', msg: 'Uploaded IMG_8841.HEIC' },

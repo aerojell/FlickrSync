@@ -18,9 +18,13 @@ function estimateCard(e) {
   return card;
 }
 function computersCard(ov) {
-  const card = h("div", { class: "card" }, h("h2", {}, "Computers"));
-  const sh = ov.shared || {};
-  card.append(h("p", { class: "small " + (sh.reachable ? "mute2" : "err") }, sh.reachable ? "Shared folder reachable: " : "Shared folder not reachable. ", sh.path ? h("span", { class: "ptext" }, sh.path) : ""));
+  const card = h("div", { class: "card" });
+  const sh = ov.shared || {}, space = (sec("lists") || {}).space;
+  const SPACE_TEXT = { low: "Google Drive space getting low", almost_full: "Google Drive space almost full", full: "Google Drive is full" };
+  card.append(h("div", { class: "iline" }, h("h2", {}, "Computers"),
+    sh.reachable ? pill("Shared folder reachable" + (sh.synced_t ? " \u00b7 synced " + ago(sh.synced_t) : ""), "good") : pill("Shared folder not reachable", "warn"),
+    sh.path ? h("span", { class: "small mute2 ptext" }, sh.path) : "",
+    space ? h("button", { class: "linkbtn small warntext", type: "button", onclick: () => setTab("Backups") }, SPACE_TEXT[space.level] + (space.free != null ? " \u00b7 " + sz(space.free) + " free" : "")) : ""));
   const cs = ov.computers || [];
   const mk = c => h("div", { class: "tile" },
     h("div", { class: "iline" }, icon("monitor"), h("strong", {}, c.name), c.me ? h("span", { class: "small mute2" }, "this computer") : "", h("span", { class: "spacer" }), pill(c.online ? c.status : "offline", c.online ? (c.status === "running" ? "good" : "") : "warn")),

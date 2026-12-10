@@ -60,7 +60,9 @@ async function poll() {
     Object.assign(state.sections, data.sections);
     for (const name of data.removed || []) delete state.sections[name];
     document.getElementById("offline").hidden = true;
-    if (Object.keys(data.sections).length || data.full) render();
+    const changed = Object.keys(data.sections);
+    if (!data.full && changed.length === 1 && changed[0] === "resources") renderHeader();   // memory and CPU change every few seconds: the header only, never a tab being typed in
+    else if (changed.length || data.full) render();
   } catch (e) {
     if (ending.kind === "quit") { showStopped(); return; }
     if (ending.kind) endingNote(); else document.getElementById("offline").hidden = false;
