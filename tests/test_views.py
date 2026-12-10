@@ -13,7 +13,7 @@ from test_services import Base, NOW, NSID
 
 from unittest import mock
 
-from flickrsync import drivespace, views
+from flickrsync import drivespace, stats, views
 from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS
 
 
@@ -164,6 +164,14 @@ class TestHeaderAndComputersCard(Data):
         with mock.patch("flickrsync.views.memory.used_bytes", return_value=None):
             self.assertIsNone(views.resources_section(self.svc)["memory_mb"])
         self.assertIn("cpu_pct", views.resources_section(self.svc))
+
+    def test_an_uploading_folder_carries_its_time_left_and_the_overview_does_not(self):
+        self.file(self.once, "a.jpg", STATUS.QUEUED)
+        self.file(self.watched, "b.jpg", STATUS.QUEUED)
+        self.svc.estimate = stats.Estimate(now=NOW, state=stats.READY, folder_s={self.once: 5400.4, self.watched: 60.0})
+        left = {f["id"]: f["left_s"] for f in views.folders_section(self.svc)}
+        self.assertEqual((left[self.once], left[self.watched]), (5400, None))  # only an uploading folder
+        self.assertNotIn("folder_s", views.estimate_section(self.svc.estimate))
 
     def test_synced_time_is_the_last_shared_folder_read_and_only_when_there_was_one(self):
         self.svc.peers_fresh, self.svc.peers_read_t = False, 0

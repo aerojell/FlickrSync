@@ -5,7 +5,7 @@ function estimateCard(e) {
   if (!e) return card.append(h("p", { class: "mute" }, "Not worked out yet.")), card;
   if (e.state === "nothing_left") return card.append(h("p", {}, "Nothing is left to upload.")), card;
   const days = Math.round(e.history_s / 86400 * 10) / 10;
-  card.append(h("p", { class: "mute2 small" }, "Based on " + days + " days of history, " + n0(e.uploads_7d) + " uploads in the last 7 days."));
+  card.append(h("p", { class: "mute2 small" }, "Based on " + days + (days === 1 ? " day" : " days") + " of history, " + n0(e.uploads_7d) + " uploads in the last 7 days."));
   if (e.state === "estimating") card.append(h("p", {}, "Not enough history yet for a good figure" + (e.wall_s ? ": roughly " + dur(e.wall_s) + "." : ".")));
   else {
     card.append(h("div", { class: "num", style: "font-size:34px;line-height:1.2" }, "About " + dur(e.wall_s)));

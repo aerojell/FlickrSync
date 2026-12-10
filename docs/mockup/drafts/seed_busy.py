@@ -11,7 +11,7 @@ sys.path.insert(0, str(REPO))
 from PIL import Image, ImageDraw  # noqa: E402
 
 from cedarwoodcommon import volumes  # noqa: E402
-from flickrsync import config, drives  # noqa: E402
+from flickrsync import config, drives, stats  # noqa: E402
 from flickrsync import db as D  # noqa: E402
 from flickrsync.db import EVENT, FORMAT, KIND, LEVEL, MODE, REASON, STATUS, WHY, HOW, pack_ids  # noqa: E402
 
@@ -177,6 +177,15 @@ for t, level, code, detail in ((now - 1800, LEVEL.WARNING, EVENT.REMOVED_BY_APP,
                                (now - 4000, LEVEL.INFO, EVENT.MOVED_BY_APP, "S_003.jpg to Old scans/Done (FlickrOrganizer)"),
                                (now - 9000, LEVEL.ERROR, EVENT.JOB_PROBLEM, "The Google Drive folder is not reachable.")):
     con.execute("INSERT INTO events (t, level, code, file_id, detail) VALUES (?,?,?,?,?)", (t, level, code, None, detail))
+
+# ---- upload history, so the time-to-finish estimate (and each folder's time left) has something to learn from
+for i in range(30):
+    stats.record(database, now - 2 * 86400 + i * 60, KIND.photo, 2_000_000 + i * 300_000, stats.UPLOADED,
+                 hash_ms=200, check_ms=100, upload_ms=40_000 + i * 6_000, wait_ms=0)
+with database.transaction() as hours:
+    for i in range(30):
+        hours.execute("INSERT OR REPLACE INTO activity_hours VALUES (?,?,?,?,?,?,?)",
+                      (now // 3600 - 20 - i, 3600, 0, 0, 0, 0, 0))
 
 # ---- known drives from another computer: connected, gone from the drive, and on a drive that isn't there
 (PICS / "Phone archive").mkdir(exist_ok=True)

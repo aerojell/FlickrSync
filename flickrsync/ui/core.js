@@ -23,7 +23,8 @@ function ago(t) {
   if (s < 90) return "just now";
   if (s < 3600) return Math.round(s / 60) + " min ago";
   if (s < 86400) return Math.round(s / 3600) + " h ago";
-  return Math.round(s / 86400) + " days ago";
+  const days = Math.round(s / 86400);
+  return days + (days === 1 ? " day ago" : " days ago");
 }
 function dur(s) {
   s = Math.round(s);

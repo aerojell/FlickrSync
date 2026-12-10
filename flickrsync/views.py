@@ -150,6 +150,7 @@ def estimate_section(est: Optional[stats.Estimate]) -> Optional[Dict[str, Any]]:
     if est is None:
         return None
     d = dataclasses.asdict(est)
+    del d["folder_s"]  # the Folders section carries it, folder by folder
     if est.range_s is not None:
         d["range_s"] = list(est.range_s)
     return d
@@ -241,7 +242,10 @@ def folders_section(services: Any) -> List[Dict[str, Any]]:
             state = "review"
         else:
             state = "completed"
+        est = services.estimate
+        left_s = est.folder_s.get(fid) if est is not None and state == "uploading" else None
         out.append({"id": fid, "path": path, "mode": "watched" if mode == MODE.WATCHED else "once", "state": state,
+                    "left_s": None if left_s is None else round(left_s),
                     "files": total, "uploaded": uploaded, "on_flickr": on_flickr, "skipped": skipped,
                     "review": review, "problems": problems, "waiting": waiting,
                     "percent": round(100 * done / total) if total else 0, "scan_t": scan_t,

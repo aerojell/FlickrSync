@@ -257,6 +257,22 @@ class Estimating(Base):
         both = self.estimate()  # plugged in: no longer listed, and counted
         self.assertEqual((both.left_n, both.offline), (40, []))
 
+    def test_each_plugged_in_folder_has_its_own_time_left(self):
+        self.ready(queued=10)
+        self.files(30, STATUS.QUEUED, folder="D:/scans")
+        self.files(5, STATUS.QUEUED, folder="E:/camera")
+        photos, scans = self.folder("C:/photos"), self.folder("D:/scans")
+        e = self.estimate(online={photos, scans})
+        self.assertEqual(set(e.folder_s), {photos, scans})  # not the unplugged one
+        self.assertAlmostEqual(e.folder_s[scans], 30 * 6 / e.duty, delta=5)
+        self.assertAlmostEqual(e.folder_s[photos], 10 * 6 / e.duty, delta=5)
+
+    def test_no_folder_time_until_there_is_enough_history(self):
+        self.uploads(1)
+        self.files(10, STATUS.QUEUED)
+        e = self.estimate()
+        self.assertEqual((e.state, e.folder_s), (S.ESTIMATING, {}))
+
     def test_only_unplugged_files_left(self):
         self.ready(queued=0)
         self.files(30, STATUS.QUEUED, folder="E:/camera")

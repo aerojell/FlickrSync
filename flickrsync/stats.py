@@ -264,6 +264,8 @@ class Estimate:
     review_n: int = 0
     offline: List[dict] = field(default_factory=list)  #: unplugged drives: folder_id, path, left_n, left_bytes, wall_s
     per_day: List[dict] = field(default_factory=list)
+    #: seconds of uploading left in each plugged-in folder that still has files (only when ``state`` is ready)
+    folder_s: Dict[int, float] = field(default_factory=dict)
 
 
 class Estimator:
@@ -419,6 +421,10 @@ class Estimator:
         if est.uploads_7d >= MIN_UPLOADS and run_s >= MIN_RUNNING_S:
             est.state = READY
             est.range_s = self._range(rows, hours, est.wall_s)
+            for fid, w in pending.items():  # each folder's own work, as if it were uploaded alone (decision #192)
+                if fid in online_folders and w.left_n:
+                    est.folder_s[fid] = self._seconds(w, fits, check_s, shares, cap_kbs, allowance_per_hour,
+                                                      conc)[0] / duty
         return est
 
     @staticmethod

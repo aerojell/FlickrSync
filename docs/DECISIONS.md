@@ -499,3 +499,10 @@ In `docs/archive/DECISIONS-112-125.md`.
 - **Postponed, not removed:** the code and the *Linux with no screen* board stay, unsupported, with no new work. What is untested or broken there is in `NEXT-VERSION.md`.
 - **GitHub** runs the tests on Windows only (Python 3.10 and 3.14); this replaces the matrix of #165. The Linux failure of the 9e-2b push is recorded there, not fixed.
 - **Remaining work** is listed in *Build order*. The local API ships as built; the Python 3.10 soak failure does not hold the release.
+
+**192. Folders tab after the screen check** (10 Dec 2026; the user said "yes").
+- Status pills sit beside the folder name; an offline folder has an amber pill and says **Drive not connected · N files waiting · they upload when you plug it in** in place of the counts.
+- "1 day" is singular. The tags note reads **This computer only (not on a plugged-in external drive)** (the mockup said "not on an external drive", which is wrong for an unplugged one).
+- Requested by other apps is a bordered table with a shaded header, as the mockup draws it.
+- An uploading folder says **about N of uploading left**: its own remaining work from the estimator (`Estimate.folder_s`), shown only when the overall estimate is ready. Not a finish time, because uploads go oldest first across all folders.
+- Kept as built: "Last scan", the monospace chosen path, the intro sentence.

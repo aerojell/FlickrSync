@@ -1,5 +1,5 @@
 // ---- Folders
-const FSTATE = { online: ["Online", "good"], scanning: ["Scanning", "warn"], offline: ["Offline", "bad"], uploading: ["Uploading", "info"], review: ["Waiting for Review", "rev"], completed: ["Completed", "good"] };
+const FSTATE = { online: ["Online", "good"], scanning: ["Scanning", "warn"], offline: ["Offline", "warn"], uploading: ["Uploading", "info"], review: ["Waiting for Review", "rev"], completed: ["Completed", "good"] };
 function mountFolders(panel) {
   // There is no path text box: Browse opens the computer's own folder window (decisions #104 and #105).
   let chosen = "", latest = null;
@@ -80,13 +80,14 @@ function mountFolders(panel) {
     picker.replaceChildren(...(ok ? [addTop, browseNote, tagsBox, below] : [sec("app").no_screen ? noScreen : note]));
     place();
     const detail = f => n0(f.files) + " files \u00b7 " + n0(f.uploaded) + " uploaded \u00b7 " + n0(f.on_flickr) + " already on Flickr \u00b7 " + n0(f.skipped) + " skipped" + (f.review ? " \u00b7 " + n0(f.review) + " in Review" : "") + (f.problems ? " \u00b7 " + n0(f.problems) + " problems" : "");
+    const away = f => "Drive not connected" + (f.waiting ? " \u00b7 " + n0(f.waiting) + " files waiting \u00b7 they upload when you plug it in" : "");
     // a tag another computer added is green and bold; one it removed stays in the list, struck through (decision #112)
     const tagLine = f => {
       const news = f.tags_news, added = news ? news.added : [];
       const chips = f.tags.map(t => h("span", { class: "tag" + (added.includes(t) ? " add" : "") }, t)).concat(news ? news.removed.map(t => h("span", { class: "tag gone" }, t)) : []);
       const open = editing.get(f.id);
       return [h("div", { class: "tags" }, "Tags for new uploads:", chips.length ? chips : h("span", { class: "mute" }, "none"),
-        f.tags_shared ? "" : h("span", { class: "tiny mute" }, "Not shared: only folders on a plugged-in external drive are"),
+        f.tags_shared ? "" : h("span", { class: "tiny mute" }, "This computer only (not on a plugged-in external drive)"),
         h("button", { class: "linkbtn", type: "button", onclick: () => { editing.set(f.id, h("input", { type: "text", id: "editTags" + f.id, style: "flex:1 1 240px", "aria-label": "Tags for " + f.path, value: f.tags.join(", ") })); draw(true); } }, "Edit tags")),
         news ? h("div", { class: "news" }, "Changed on " + news.by + ", " + day(news.t) + ": " + [news.added.length ? news.added.join(", ") + " added" : "", news.removed.length ? news.removed.join(", ") + " removed (struck through)" : ""].filter(Boolean).join(", ") + ". Shown for 7 days or until you press",
           h("button", { class: "act sm", type: "button", onclick: () => act("/api/folders/tags-seen", { id: f.id }) }, "Got it")) : "",
@@ -106,10 +107,10 @@ function mountFolders(panel) {
       const [txt, kind] = FSTATE[f.state] || [f.state, ""];
       const once = f.mode === "once";
       const ico = icon(once ? "folder" : "drive");
-      return h("div", { class: "item" }, ico, h("div", { class: "ibody" }, h("div", { class: "iline" }, h("b", { class: "path", style: "font-family:inherit;font-size:15px" }, f.path), pill(txt + (once && f.state === "uploading" ? " \u00b7 " + Math.round(f.percent) + "%" : ""), kind)),
+      return h("div", { class: "item" }, ico, h("div", { class: "ibody" }, h("div", { class: "iline" }, h("b", { style: "font-size:15px;word-break:break-all" }, f.path), pill(txt + (once && f.state === "uploading" ? " \u00b7 " + Math.round(f.percent) + "%" : ""), kind)),
         once && f.state === "uploading" ? bar(f.percent) : "",
-        h("div", { class: "small" + (once ? "" : " mute") }, detail(f)),
-        once ? h("div", { class: "tiny mute" }, (f.state === "completed" ? "Completed " + day(f.completed_t) + " \u00b7 " : "") + (f.rescan_t ? "Last rescan " + day(f.rescan_t) + ", " + n0(f.rescan_new) + " new file(s)" : "Never rescanned")) : "",
+        h("div", { class: "small" + (once ? "" : " mute") }, f.state === "offline" ? away(f) : detail(f)),
+        once ? h("div", { class: "tiny mute" }, (f.state === "completed" ? "Completed " + day(f.completed_t) + " \u00b7 " : "") + (f.rescan_t ? "Last rescan " + day(f.rescan_t) + ", " + n0(f.rescan_new) + " new file(s)" : "Never rescanned") + (f.left_s != null ? " \u00b7 " + (f.left_s < 90 ? "" : "about ") + dur(f.left_s) + " of uploading left" : "")) : "",
         once ? tagLine(f) : ""),
         once ? "" : h("div", { class: "when" }, "Last scan " + ago(f.scan_t)),
         h("div", { class: "btns" },
@@ -133,7 +134,7 @@ function mountFolders(panel) {
       sect("Watched", "Checked continuously. New files upload automatically.", fs.filter(f => f.mode === "watched")),
       sect("Upload once", "Uploaded a single time, then left alone. Use Rescan to pick up anything added later.", fs.filter(f => f.mode === "once")),
       ...(reqs.length ? [h("section", { class: "card" }, h("div", { class: "head" }, h("h2", {}, "Requested by other apps"), h("span", { class: "sub" }, "Files you picked in another app and sent here. Uploaded once with the usual checks; their folders aren't watched.")),
-        h("div", { class: "tablewrap" }, h("table", { class: "mid" }, h("thead", {}, h("tr", {}, h("th", {}, "Request"), h("th", {}, "Files"), h("th", {}, "Progress"), h("th", { "aria-label": "Actions" }))), h("tbody", {}, ...reqs.map(reqRow)))))] : []));
+        h("div", { class: "tablewrap boxed" }, h("table", { class: "mid" }, h("thead", {}, h("tr", {}, h("th", {}, "Request"), h("th", {}, "Files"), h("th", {}, "Progress"), h("th", { "aria-label": "Actions" }))), h("tbody", {}, ...reqs.map(reqRow)))))] : []));
   };
   return () => { latest = sec("folders"); drawKnown(); draw(false); };
 }
