@@ -15,6 +15,10 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **Flickr code 9, *duplicate detected* (decision #88, #95):** it is a Problem for now. It carries the existing item's ID, so it may be better treated as "already on Flickr"; that needs one read-only check on the real service, which is part of the real-service check pass before step 9.
 
 
+## Skipped tab buttons (#194 review, 10 Dec; not fixed)
+- **A second upload.** A skipped file usually has no stored fingerprint, so another computer's choice never reaches it. Pressing the button later records a newer decision, and earlier uploads are ignored. Also hits a paired app's confirmed upload. Fix: keep the existing decision's time and check library, ledgers and claims before queueing.
+- Smaller: a deleted file with a stored fingerprint is accepted (its entry can be lost); type and size settings aren't applied; an app could queue a *possible match* in a rare race; *Too large* uses today's limit.
+
 ## Claims between computers
 Rebuilt in decisions #160 and #161. What is left:
 - **A stopped Google Drive sync is noticed only after the other computer finishes an upload,** so a few files can be sent by both before the pause. *Safety net* lists them.

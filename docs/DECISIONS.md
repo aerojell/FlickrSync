@@ -511,3 +511,11 @@ In `docs/archive/DECISIONS-112-125.md`.
 - A file's folder uses this computer's separators all the way (it mixed `\` and `/` below the added folder); the Skipped list's sub-folder line too.
 - **Showing N of M** and **Show more** are centred; Show more stays a button.
 - The mockup now shows what the app can say: the general reasons, and no file size or "video" on a Flickr match (the library copy holds no sizes). The app's wording is kept.
+
+**194. Skipped tab after the screen check** (10 Dec 2026; the user said "yes" to the mockup, then to building it).
+- **Upload again** and **Upload anyway** were in the plan and never built: the server refuses any file that isn't in Review. They become small buttons beside **View**, one file at a time with no question, only on files still on disk. **Why not a bulk button:** each one causes an upload.
+- All five columns fit, the folder and sub-folder are one path, Detail is in plain words for every reason, When says Today / Yesterday, and the count sits below the table.
+- The app's wording **Duplicate of a local file** is kept; the mockup changed.
+- The Overview says **Under a minute**, not "About under a minute".
+- A local duplicate reads **Same as** (the other copy's path), not "Same content as": a HEIC and its JPG twin differ in content.
+- **Upload again** names the deleted Flickr item, as the spec asks. The local API's confirmed-deleted upload now uses the same function: it passed no item ID, which the real decision writer refuses, so it could never have worked (its test used a stand-in that accepted anything).

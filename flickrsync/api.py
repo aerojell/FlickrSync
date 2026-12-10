@@ -140,6 +140,15 @@ def register(dash: server.Dashboard, services: Any) -> None:
             return status, answer
         return run
 
+    def skipped_upload(body: Any) -> Reply:
+        fid = _int(body.get("id")) if isinstance(body, dict) else None
+        if not fid:
+            return 400, {"error": "Not a file"}
+        status, answer = review.upload_skipped(services, fid)
+        if status == 200:
+            views.lists_cache(services).expire()
+        return status, answer
+
     def review_all(same: bool) -> Any:
         def run(body: Any) -> Reply:
             kind = body.get("kind") if isinstance(body, dict) else None
@@ -408,6 +417,7 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/settings/remove-package", settings_remove_package)
     dash.get("/api/review", review_page)
     dash.get("/api/review/preview", review_preview)
+    dash.post("/api/skipped/upload", skipped_upload)
     dash.post("/api/review/same", review_one(True))
     dash.post("/api/review/upload", review_one(False))
     dash.post("/api/review/same-all", review_all(True))

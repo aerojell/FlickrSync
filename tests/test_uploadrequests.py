@@ -113,7 +113,7 @@ class TestAccepting(Requests):
         status, _h, body = self.post([ref], even_if_deleted=True)
         self.assertEqual((body["accepted"], body["rejected"]), ([0], []))
         self.assertEqual(self.con.execute("SELECT status FROM files WHERE id = ?", (fid,)).fetchone()[0], STATUS.QUEUED)
-        self.assertEqual([(a[1], a[2]) for a in recorded], [(DECISION.UPLOAD_AGAIN, None)])  # shared like "Upload again"
+        self.assertEqual([(a[1], a[2]) for a in recorded], [(DECISION.UPLOAD_AGAIN, 5)])  # shared like "Upload again"
 
     def test_a_confirmation_that_cannot_be_shared_or_read_changes_nothing(self):
         ref = self.make("Downloads/gone.jpg")

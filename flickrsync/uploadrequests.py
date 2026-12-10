@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from cedarwoodcommon import localapi as common
 from cedarwoodcommon import volumes
 from flickrsync import log, scanner
-from flickrsync.db import DECISION, MODE, REASON, STATUS, WORKING_MAX
+from flickrsync.db import MODE, REASON, STATUS, WORKING_MAX
 
 _LOG = log.get("requests")
 
@@ -229,25 +229,12 @@ class UploadRequests:
         from flickrsync import review
         s = self.s
         fid = known.file_id(vol, path)
-        row = s.db.con.execute("SELECT f.name, f.size, f.mtime, f.sha1, d.path, o.path FROM files f "
-                               "JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id WHERE f.id = ?",
-                               (fid,)).fetchone() if fid else None
-        if row is None or s.decisions is None:
+        if not fid or s.decisions is None:
             return False
-        name, fsize, fmtime, sha1, rel, root = row
         now_row = s.db.con.execute("SELECT status, reason FROM files WHERE id = ?", (fid,)).fetchone()
         if now_row != (STATUS.SKIPPED, REASON.DELETED):  # settled meanwhile: nothing is shared for it
             return False
-        digest = review._fingerprint(s, fid, name, fsize, fmtime, sha1, rel, root)
-        if digest is None:
-            return False
-        now = int(s.clock())
-        try:
-            s.decisions.record(digest, DECISION.UPLOAD_AGAIN, None, now)
-        except OSError as exc:  # the shared folder: the other computers are told as part of the choice
-            _LOG.warning("an upload-again choice could not be shared: %s", exc)
-            return False
-        return bool(s.matcher.decide_upload(fid, now))
+        return review.upload_skipped(s, fid)[0] == 200
 
     # --------------------------------------------------------------------------------------- one request, cancel
 

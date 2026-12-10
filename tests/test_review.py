@@ -259,6 +259,52 @@ class TestDeciding(Reviewing):
         self.assertEqual((out["done"], out["failed"], out["left"]), (0, 1, 2))
 
 
+class TestSkippedUpload(Reviewing):
+    """**Upload again** and **Upload anyway** on the Skipped tab (decision #194)."""
+
+    def skipped(self, name, reason, *, flickr_id=None, data=b"abc"):
+        fid = self.review_file(name, [101], data=data)
+        self.con.execute("DELETE FROM review WHERE file_id = ?", (fid,))
+        self.con.execute("UPDATE files SET status = ?, reason = ?, flickr_id = ? WHERE id = ?",
+                         (STATUS.SKIPPED, reason, flickr_id, fid))
+        return fid
+
+    def status_of(self, fid):
+        return self.con.execute("SELECT status FROM files WHERE id = ?", (fid,)).fetchone()[0]
+
+    def test_upload_again_names_the_deleted_item_for_the_other_apps(self):
+        fid = self.skipped("gone.jpg", REASON.DELETED, flickr_id=103)
+        self.assertEqual(review.upload_skipped(self.svc, fid), (200, {"ok": True}))
+        self.assertEqual(self.status_of(fid), STATUS.QUEUED)
+        self.assertEqual(self.svc.decisions.lookup(hashlib.sha1(b"abc").digest()), (DECISION.UPLOAD_AGAIN, 103))
+
+    def test_upload_anyway_on_a_possible_match(self):
+        fid = self.skipped("maybe.jpg", REASON.POSSIBLE_MATCH, flickr_id=101)
+        self.assertEqual(review.upload_skipped(self.svc, fid)[0], 200)
+        self.assertEqual(self.status_of(fid), STATUS.QUEUED)
+        self.assertEqual(self.svc.decisions.lookup(hashlib.sha1(b"abc").digest())[0], DECISION.UPLOAD)
+
+    def test_no_other_file_can_be_sent_from_the_skip_log(self):
+        others = [r for r, _name in REASON.labels.items() if r not in (REASON.DELETED, REASON.POSSIBLE_MATCH)]
+        for i, reason in enumerate(others):
+            fid = self.skipped(f"f{i}.jpg", reason, flickr_id=101)
+            self.assertEqual(review.upload_skipped(self.svc, fid)[0], 409, reason)
+            self.assertEqual(self.status_of(fid), STATUS.SKIPPED)
+        waiting = self.review_file("w.jpg", [101])
+        self.assertEqual(review.upload_skipped(self.svc, waiting)[0], 409)  # Review has its own buttons
+        self.assertEqual(review.upload_skipped(self.svc, 999_999)[0], 409)
+        self.assertIsNone(self.svc.decisions.lookup(hashlib.sha1(b"abc").digest()))  # nothing was shared
+
+    def test_a_file_that_cannot_be_read_or_shared_stays_skipped(self):
+        fid = self.skipped("gone.jpg", REASON.DELETED, flickr_id=103)
+        with mock.patch.object(self.svc.decisions, "record", side_effect=OSError("gone")):
+            self.assertEqual(review.upload_skipped(self.svc, fid)[0], 503)
+        self.con.execute("UPDATE files SET sha1 = NULL WHERE id = ?", (fid,))
+        (self.root / "gone.jpg").unlink()
+        self.assertEqual(review.upload_skipped(self.svc, fid)[0], 409)
+        self.assertEqual(self.status_of(fid), STATUS.SKIPPED)
+
+
 class TestRoutes(Reviewing):
     def setUp(self):
         super().setUp()
@@ -292,6 +338,16 @@ class TestRoutes(Reviewing):
         self.assertEqual(self.call("POST", "/api/review/same", {"id": a, "flickr_id": 101})[0], 200)
         self.assertEqual(self.call("POST", "/api/review/upload", {"id": b})[0], 200)
         self.assertEqual(json.loads(self.call("GET", "/api/review")[2])["counts"]["all"], 0)
+
+    def test_a_skipped_file_is_sent_over_http(self):
+        fid = self.review_file("a.jpg", [101], data=b"a")
+        self.con.execute("DELETE FROM review WHERE file_id = ?", (fid,))
+        self.con.execute("UPDATE files SET status = ?, reason = ? WHERE id = ?",
+                         (STATUS.SKIPPED, REASON.POSSIBLE_MATCH, fid))
+        for body in ({}, {"id": -1}, {"id": "1"}, {"id": True}):
+            self.assertEqual(self.call("POST", "/api/skipped/upload", body)[0], 400, body)
+        self.assertEqual(self.call("POST", "/api/skipped/upload", {"id": fid})[0], 200)
+        self.assertEqual(self.call("POST", "/api/skipped/upload", {"id": fid})[0], 409)  # already sent
 
     def test_bad_requests_are_refused(self):
         for path, body in (("/api/review/same", {}), ("/api/review/same", {"id": 1}), ("/api/review/same", {"id": "x", "flickr_id": 1}),

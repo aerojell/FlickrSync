@@ -16,7 +16,7 @@ from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from flickrsync import heic, log
-from flickrsync.db import DECISION, FORMAT, KIND, STATUS, WHY, unpack_ids
+from flickrsync.db import DECISION, FORMAT, KIND, REASON, STATUS, WHY, unpack_ids
 
 _LOG = log.get("review")
 
@@ -213,9 +213,51 @@ def _fingerprint(services: Any, file_id: int, name: str, size: int, mtime: int, 
     if digest is None:
         return None
     with services.db.transaction() as con:
-        con.execute("UPDATE files SET sha1 = ? WHERE id = ? AND status = ? AND sha1 IS NULL",
-                    (digest, file_id, STATUS.REVIEW))
+        con.execute("UPDATE files SET sha1 = ? WHERE id = ? AND status IN (?, ?) AND sha1 IS NULL",
+                    (digest, file_id, STATUS.REVIEW, STATUS.SKIPPED))
     return digest
+
+
+#: Skipped files the user may still send, from the Skipped tab (decision #194).
+SKIP_DECIDABLE = (REASON.DELETED, REASON.POSSIBLE_MATCH)
+
+
+def upload_skipped(services: Any, file_id: int) -> Tuple[int, Dict[str, Any]]:
+    """**Upload again** (a file skipped as deleted on Flickr) or **Upload anyway** (skipped as a possible match): the
+    user's own choice about one file. It is shared with the other computers, then the file is queued and goes through
+    the usual upload checks. Returns ``(HTTP status, body)``."""
+    con = services.db.con
+    gone = (409, {"error": "That file isn't waiting for that choice any more."})
+    row = con.execute(
+        "SELECT f.status, f.reason, f.name, f.size, f.mtime, f.sha1, d.path, o.path FROM files f "
+        "JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id WHERE f.id = ?", (file_id,)).fetchone()
+    if row is None or row[0] != STATUS.SKIPPED or row[1] not in SKIP_DECIDABLE:
+        return gone
+    _status, _reason, name, size, mtime, sha1, rel, root = row
+    digest = _fingerprint(services, file_id, name, size, mtime, sha1, rel, root)
+    if digest is None:
+        return 409, {"error": "FlickrSync couldn't read that file just now (is its drive plugged in, or did the file "
+                              "change?). Try again in a moment."}
+    now = int(services.clock())
+    with _deciding:
+        cur = con.execute("SELECT status, reason, flickr_id FROM files WHERE id = ?", (file_id,)).fetchone()
+        if cur is None or cur[0] != STATUS.SKIPPED or cur[1] not in SKIP_DECIDABLE:
+            return gone
+        # "upload_again" names the deleted item, so the other apps treat it as kept by the user (spec 4.3)
+        again = cur[1] == REASON.DELETED and bool(cur[2])
+        try:
+            if services.decisions is not None:
+                services.decisions.record(digest, DECISION.UPLOAD_AGAIN if again else DECISION.UPLOAD,
+                                          cur[2] if again else None, now)
+        except OSError as exc:
+            _LOG.warning("a Skipped-tab choice could not be shared: %s", exc)
+            return 503, {"error": "The shared Google Drive folder can't be written right now, so the other computers "
+                                  "couldn't be told. Try again when it is back."}
+        done = services.matcher.decide_upload(file_id, now)
+    if not done:
+        return gone
+    services.engine.wake("uploader")
+    return 200, {"ok": True}
 
 
 def decide(services: Any, file_id: int, *, same: bool, flickr_id: Optional[int] = None) -> Tuple[int, Dict[str, Any]]:

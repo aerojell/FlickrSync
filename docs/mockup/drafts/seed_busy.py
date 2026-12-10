@@ -101,8 +101,11 @@ for k in range(14):
              flickr_id=52_000_000_000 + k)
 add_file(fam, d_root, "", "scan_0042.tif", STATUS.SKIPPED, reason=REASON.UNSUPPORTED)
 add_file(fam, d_root, "", "empty.jpg", STATUS.SKIPPED, reason=REASON.EMPTY, data=b"")
-add_file(fam, d_root, "", "IMG_4001 copy.jpg", STATUS.SKIPPED, reason=REASON.LOCAL_COPY)
-add_file(fam, d_2019, "2019", "birthday_cake_with_a_very_long_name_that_wraps_in_the_table_view_2019_final_v2.jpg", STATUS.SKIPPED, reason=REASON.POSSIBLE_MATCH)
+copy_id = add_file(fam, d_root, "", "IMG_4001 copy.jpg", STATUS.SKIPPED, reason=REASON.LOCAL_COPY)
+con.execute("UPDATE files SET dup_id = (SELECT id FROM files WHERE name = 'IMG_4001.jpg') WHERE id = ?", (copy_id,))
+add_file(fam, d_root, "", "IMG_3310.jpg", STATUS.SKIPPED, reason=REASON.DELETED, flickr_id=104)
+maybe_id = add_file(fam, d_2019, "2019", "birthday_cake_with_a_very_long_name_that_wraps_in_the_table_view_2019_final_v2.jpg", STATUS.SKIPPED, reason=REASON.POSSIBLE_MATCH, flickr_id=101)
+con.execute("INSERT INTO review (file_id, t, why, cands) VALUES (?,?,?,?)", (maybe_id, now, WHY.SEVERAL, pack_ids([101, 102])))
 add_file(fam, d_root, "", "holiday.mov", STATUS.SKIPPED, reason=REASON.TYPE_OFF, kind="video")
 # Review
 REVIEW = [("beach_001.jpg", "photo", [101], WHY.UNCONFIRMED), ("beach_002.jpg", "photo", [101, 102, 103], WHY.SEVERAL),

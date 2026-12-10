@@ -14,7 +14,7 @@ from test_services import Base, NOW, NSID
 from unittest import mock
 
 from flickrsync import drivespace, stats, views
-from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS
+from flickrsync.db import WHY, EVENT, HOW, LEVEL, MODE, REASON, STATUS
 
 
 class Data(Base):
@@ -267,8 +267,53 @@ class TestSkipped(Data):
 
     def test_detail_and_link(self):
         row = [x for x in views.skipped_page(self.svc, reason=REASON.ON_FLICKR)["rows"] if x["name"] == "p001.jpg"][0]
-        self.assertEqual(row["detail"], "matched by exact")
+        self.assertEqual(row["detail"], "Same file FlickrSync uploaded")
         self.assertEqual(row["url"], f"https://www.flickr.com/photos/{NSID}/1001")
+
+    def one(self, name):
+        [row] = views.skipped_page(self.svc, search=name)["rows"]
+        return row
+
+    def test_every_reason_says_something_in_plain_words(self):
+        original = self.file(self.once, "orig.jpg", STATUS.UPLOADED, sub="2022")
+        copy = self.file(self.once, "copy.jpg", STATUS.SKIPPED, reason=REASON.LOCAL_COPY)
+        self.con.execute("UPDATE files SET dup_id = ? WHERE id = ?", (original, copy))
+        self.file(self.once, "r.cr2", STATUS.SKIPPED, reason=REASON.UNSUPPORTED)
+        self.file(self.once, "broken.jpg", STATUS.SKIPPED, reason=REASON.UNSUPPORTED)
+        big = self.file(self.once, "big.mp4", STATUS.SKIPPED, reason=REASON.TOO_LARGE)
+        self.con.execute("UPDATE files SET size = ? WHERE id = ?", ((1024 << 20) + 1, big))
+        self.file(self.once, "nil.jpg", STATUS.SKIPPED, reason=REASON.EMPTY)
+        self.file(self.once, "off.mov", STATUS.SKIPPED, reason=REASON.TYPE_OFF)
+        self.file(self.once, "theirs.jpg", STATUS.SKIPPED, reason=REASON.BY_OTHER, peer="who")
+        self.file(self.once, "same.jpg", STATUS.SKIPPED, reason=REASON.MARKED_SAME, flickr_id=7)
+        for item, source in ((8, "app:Flickr Organizer"), (9, "reread")):
+            self.con.execute("INSERT INTO cat.tombstones (id, deleted_t, source) VALUES (?,?,?)", (item, NOW, source))
+            self.file(self.once, f"del{item}.jpg", STATUS.SKIPPED, reason=REASON.DELETED, flickr_id=item)
+        maybe = self.file(self.once, "maybe.jpg", STATUS.SKIPPED, reason=REASON.POSSIBLE_MATCH)
+        self.con.execute("INSERT INTO review (file_id, t, why, cands) VALUES (?,?,?,?)", (maybe, NOW, WHY.SEVERAL, b""))
+
+        self.assertEqual(self.one("copy.jpg")["detail"], "Same as " + os.path.join("/o/archive", "2022", "orig.jpg"))
+        self.assertEqual(self.one("r.cr2")["detail"], "RAW (.CR2): Flickr does not accept RAW files")
+        self.assertIn("contents", self.one("broken.jpg")["detail"])
+        self.assertEqual(self.one("big.mp4")["detail"], "1.1 GB, over the 1 GB video limit")
+        self.assertEqual(self.one("nil.jpg")["detail"], "0 bytes")
+        self.assertEqual(self.one("off.mov")["detail"], "Videos are turned off in Settings")
+        self.assertEqual(self.one("theirs.jpg")["detail"], "Another computer uploaded it")
+        self.assertEqual(self.one("same.jpg")["detail"], "You chose a Flickr photo")
+        self.assertRegex(self.one("del8.jpg")["detail"], r"^Deleted by Flickr Organizer on [A-Z][a-z]{2} \d")
+        self.assertRegex(self.one("del9.jpg")["detail"], r"^Found missing from Flickr on ")
+        self.assertEqual(self.one("maybe.jpg")["detail"], "Several photos on Flickr look like it")
+
+    def test_only_deleted_and_possible_match_files_on_disk_offer_an_upload(self):
+        self.file(self.once, "del.jpg", STATUS.SKIPPED, reason=REASON.DELETED)
+        self.file(self.once, "maybe.jpg", STATUS.SKIPPED, reason=REASON.POSSIBLE_MATCH)
+        self.con.execute("INSERT INTO skip_archive (folder_id, path, size, reason, t) VALUES (?,?,?,?,?)",
+                         (self.once, "unplugged.jpg", 5, REASON.DELETED, NOW))
+        self.assertEqual(self.one("del.jpg")["action"], "again")
+        self.assertEqual(self.one("maybe.jpg")["action"], "anyway")
+        self.assertIsNone(self.one("unplugged.jpg")["action"])  # its file has gone: nothing to send
+        self.assertIsNone(self.one("p001.jpg")["action"])
+        self.assertIsNone(self.one("x.mov")["action"])
 
     def test_csv_is_complete_and_in_pieces(self):
         old = views.CSV_CHUNK

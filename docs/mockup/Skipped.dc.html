@@ -77,6 +77,8 @@ a{color:#1F5BD8}a:hover{color:#163F99}
     </div>
   </div>
 
+  <p role="status" style="margin: 0; color: #5B6472; font-size: 13px">DSC_1044.JPG is waiting to upload.</p>
+
   <div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; overflow-x: auto">
     <table style="width: 100%; min-width: 900px; border-collapse: collapse; font-size: 13px">
       <thead>
@@ -89,14 +91,17 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         </tr>
       </thead>
       <tbody>
-        <sc-for list="{{rows}}" as="row" hint-placeholder-count="9">
+        <sc-for list="{{rows}}" as="row" hint-placeholder-count="12">
           <tr style="border-top: 1px solid #EEF0F3; vertical-align: top">
-            <td style="padding: 12px 16px"><div style="font-weight: 600">{{row.name}}</div><div style="color: #5B6472">{{row.folder}}</div></td>
+            <td style="padding: 12px 16px; overflow-wrap: anywhere"><div style="font-weight: 600">{{row.name}}</div><div style="color: #5B6472">{{row.folder}}</div></td>
             <td style="padding: 12px 16px"><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 500; white-space: nowrap; background: {{row.bg}}; color: {{row.fg}}">{{row.reason}}</span></td>
-            <td style="padding: 12px 16px; color: #3D4552">{{row.detail}}</td>
+            <td style="padding: 12px 16px; color: #3D4552; overflow-wrap: anywhere">{{row.detail}}</td>
             <td style="padding: 12px 16px">
-              <sc-if value="{{row.hasLink}}" hint-placeholder-val="{{true}}"><a href="https://www.flickr.com/" style="font: inherit; font-size: 12px; font-weight: 500; padding: 4px 12px; min-height: 32px; display: inline-flex; align-items: center; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; text-decoration: none; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">View</a></sc-if>
-              <sc-if value="{{row.noLink}}" hint-placeholder-val="{{false}}"><span style="color: #5B6472">—</span></sc-if>
+              <div style="display: flex; gap: 8px; align-items: center">
+                <sc-if value="{{row.hasLink}}" hint-placeholder-val="{{true}}"><a href="https://www.flickr.com/" style="font: inherit; font-size: 12px; font-weight: 500; padding: 4px 12px; min-height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; text-decoration: none; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">View</a></sc-if>
+                <sc-if value="{{row.noLink}}" hint-placeholder-val="{{false}}"><span style="color: #5B6472">—</span></sc-if>
+                <sc-if value="{{row.hasAction}}" hint-placeholder-val="{{false}}"><button type="button" style="font: inherit; font-size: 12px; font-weight: 500; padding: 4px 12px; min-height: 32px; white-space: nowrap; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">{{row.action}}</button></sc-if>
+              </div>
             </td>
             <td style="padding: 12px 16px; color: #5B6472; white-space: nowrap">{{row.when}}</td>
           </tr>
@@ -106,7 +111,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
   </div>
 
   <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; color: #5B6472; font-size: 13px">
-    <span>Showing 1–10 of 187,860</span>
+    <span>Showing 1–12 of 188,006</span>
     <div style="display: flex; gap: 8px">
       <button type="button" disabled style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; box-shadow: 0 1px 2px rgba(20,23,28,0.10); opacity: 0.5; cursor: default">Previous</button>
       <button type="button" style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Next</button>
@@ -115,7 +120,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1480}}'>
 class Component extends DCLogic {
   renderVals() {
     const tone = {
@@ -132,16 +137,17 @@ class Component extends DCLogic {
       label, count, pressed: on ? 'true' : 'false',
       bg: on ? '#14171C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#14171C', border: on ? '#14171C' : '#CDD2DA'
     });
-    const row = (name, folder, kind, reason, detail, link, when) =>
-      ({ name, folder, reason, detail, when, hasLink: link, noLink: !link, ...tone[kind] });
+    const row = (name, folder, kind, reason, detail, link, when, action) =>
+      ({ name, folder, reason, detail, when, action, hasAction: !!action, hasLink: link, noLink: !link, ...tone[kind] });
     return {
       reasons: [
-        chip('All', '187,992', true),
+        chip('All', '188,006', true),
         chip('Already on Flickr', '186,410', false),
         chip('Uploaded by another computer', '402', false),
         chip('Claimed by another computer', '3', false),
-        chip('Copy of a local file', '812', false),
-        chip('Marked same in Review', '41', false),
+        chip('Duplicate of a local file', '812', false),
+        chip('Marked "same" in Review', '41', false),
+        chip('Possible match on Flickr', '14', false),
         chip('Unsupported format', '168', false),
         chip('Too large', '19', false),
         chip('Empty file', '5', false),
@@ -149,15 +155,16 @@ class Component extends DCLogic {
       ],
       rows: [
         row('IMG_8812.HEIC', 'C:\\Users\\you\\Pictures\\2024\\Fall', 'flickr', 'Already on Flickr', 'Matched by date taken + dimensions (HEIC)', true, 'Today 12:24'),
-        row('IMG_7002.JPG', 'C:\\Users\\you\\Pictures\\Phone backup', 'other', 'Uploaded by another computer', 'LAPTOP uploaded it today at 12:05', true, 'Today 12:25'),
+        row('IMG_7002.JPG', 'C:\\Users\\you\\Pictures\\Phone backup', 'other', 'Uploaded by another computer', 'LAPTOP uploaded it', true, 'Today 12:25'),
         row('DSC_7702.JPG', 'E:\\Photos Archive\\2023\\Hawaii', 'flickr', 'Already on Flickr', 'Confirmed by identical file size', true, 'Today 12:19'),
-        row('DSC_7702 (1).JPG', 'E:\\Photos Archive\\2023\\Hawaii copy', 'local', 'Copy of a local file', 'Same content as E:\\Photos Archive\\2023\\Hawaii\\DSC_7702.JPG', true, 'Today 12:19'),
-        row('IMG_5398.JPG', 'C:\\Users\\you\\Pictures\\2022\\Iceland', 'review', 'Marked same in Review', 'You chose Flickr photo IMG_5398', true, 'Today 11:58'),
+        row('DSC_7702 (1).JPG', 'E:\\Photos Archive\\2023\\Hawaii copy', 'local', 'Duplicate of a local file', 'Same as E:\\Photos Archive\\2023\\Hawaii\\DSC_7702.JPG', true, 'Today 12:19'),
+        row('IMG_5398.JPG', 'C:\\Users\\you\\Pictures\\2022\\Iceland', 'review', 'Marked "same" in Review', 'You chose Flickr photo IMG_5398', true, 'Today 11:58'),
         row('IMG_0412.CR2', 'C:\\Users\\you\\Pictures\\2024\\Fall', 'format', 'Unsupported format', 'RAW (.CR2): Flickr does not accept RAW files', false, 'Today 12:02'),
         row('IMG_0413.CR2', 'C:\\Users\\you\\Pictures\\2024\\Fall', 'format', 'Unsupported format', 'RAW (.CR2): Flickr does not accept RAW files', false, 'Today 12:02'),
         row('DJI_0081.MP4', 'E:\\Photos Archive\\2022\\Drone', 'size', 'Too large', '2.4 GB, over Flickr’s 1 GB video limit', false, 'Yesterday'),
         row('GOPR0007.MP4', 'E:\\Photos Archive\\2021\\Ski', 'flickr', 'Already on Flickr', 'Matched by name + date (video)', true, 'Yesterday'),
-        row('IMG_3310.JPG', 'E:\\Photos Archive\\2019\\Paris', 'deleted', 'Deleted on Flickr', 'Deleted by Flickr Organizer on Nov 19 (duplicate) · never re-uploaded unless you choose Upload again', true, 'Nov 19'),
+        row('IMG_3310.JPG', 'E:\\Photos Archive\\2019\\Paris', 'deleted', 'Deleted on Flickr', 'Deleted by Flickr Organizer on Nov 19 · never uploaded again unless you choose to', true, 'Nov 19', 'Upload again'),
+        row('DSC_1044.JPG', 'E:\\Photos Archive\\2019\\Paris', 'review', 'Possible match on Flickr', 'Several photos on Flickr look like it', true, 'Nov 19', 'Upload anyway'),
         row('scan_0001.jpg', 'E:\\Photos Archive\\Scans', 'empty', 'Empty file', '0 bytes', false, 'Nov 19')
       ]
     };

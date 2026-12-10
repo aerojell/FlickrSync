@@ -19,12 +19,13 @@ from cedarwoodcommon import memory
 from flickrsync import backuptab
 from flickrsync import drivespace
 from flickrsync import pickfolder
+from flickrsync import review as review_mod
 from flickrsync import db as db_mod
 from flickrsync import scanner as scanner_mod
 from flickrsync import setuptab
 from flickrsync import shared
 from flickrsync import stats
-from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS, WORKING_MAX
+from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS, WHY, WORKING_MAX
 
 LISTS_TTL_S = 15
 RECENT_N = 10
@@ -361,9 +362,9 @@ class ListsCache:
 
 _SKIP_UNION = (
     "SELECT f.id AS id, d.folder_id AS folder_id, CASE WHEN d.path = '' THEN f.name ELSE d.path || '/' || f.name END "
-    "AS path, f.reason AS reason, f.how AS how, f.flickr_id AS flickr_id, f.peer AS peer, f.status_t AS t "
-    "FROM files f JOIN dirs d ON d.id = f.dir_id WHERE f.status = %d AND f.reason IS NOT NULL "
-    "UNION ALL SELECT -a.id, a.folder_id, a.path, a.reason, a.how, a.flickr_id, a.peer, a.t FROM skip_archive a"
+    "AS path, f.reason AS reason, f.how AS how, f.flickr_id AS flickr_id, f.peer AS peer, f.status_t AS t, "
+    "f.size AS size, f.dup_id AS dup_id FROM files f JOIN dirs d ON d.id = f.dir_id WHERE f.status = %d AND f.reason IS NOT NULL "
+    "UNION ALL SELECT -a.id, a.folder_id, a.path, a.reason, a.how, a.flickr_id, a.peer, a.t, a.size, NULL FROM skip_archive a"
 ) % STATUS.SKIPPED
 
 
@@ -383,6 +384,7 @@ def _skip_where(reason: Optional[int], folder: Optional[int], search: str) -> Tu
 
 
 _SKIP_FROM = f"FROM ({_SKIP_UNION}) s LEFT JOIN folders fo ON fo.id = s.folder_id"
+_SKIP_COLS = "s.id, s.folder_id, s.path, s.reason, s.how, s.flickr_id, s.peer, s.t, s.size, s.dup_id"
 
 
 def skip_counts(services: Any, folder: Optional[int] = None) -> Dict[int, int]:
@@ -399,22 +401,99 @@ def skip_counts(services: Any, folder: Optional[int] = None) -> Dict[int, int]:
     return counts
 
 
-def _detail(services: Any, reason: int, how: Optional[int], peer: Optional[str]) -> str:
-    if reason in (REASON.BY_OTHER, REASON.CLAIMED_BY_OTHER) and peer:
-        name = next((p.hb.name for p in services.peer_info if p.id == peer), None)
-        return name or "another computer"
-    if reason == REASON.ON_FLICKR and how:
-        return f"matched by {HOW.label(how)}"
+#: How a match was found, in plain words (the Skipped tab's Detail and the CSV).
+_HOW_TEXT = {HOW.exact: "Same file FlickrSync uploaded", HOW.strong: "Matched by date taken, dimensions and name",
+             HOW.size: "Confirmed by identical file size", HOW.heic: "Matched by date taken + dimensions (HEIC)",
+             HOW.video: "Matched by name + date (video)", HOW.review: "You chose it in Review"}
+_WHY_TEXT = {WHY.SEVERAL: "Several photos on Flickr look like it",
+             WHY.UNCONFIRMED: "Something on Flickr looks like it, but it couldn't be confirmed",
+             WHY.TOMBSTONE: "It looks like something that was deleted from Flickr"}
+
+
+def _computer(services: Any, peer: Optional[str]) -> str:
+    return next((p.hb.name for p in services.peer_info if p.id == peer), None) or "Another computer"
+
+
+def _day(t: int, now: float) -> str:
+    when = time.localtime(t)
+    text = f"{time.strftime('%b', when)} {when.tm_mday}"
+    return text if when.tm_year == time.localtime(now).tm_year else f"{text}, {when.tm_year}"
+
+
+def _size_text(n: int) -> str:
+    unit, name = (1 << 30, "GB") if n >= 1 << 30 else (1 << 20, "MB")
+    tenths = -(-n * 10 // unit)  # rounded up, so a file just over a limit never reads as the limit itself
+    return f"{tenths // 10}.{tenths % 10} {name}" if tenths % 10 else f"{tenths // 10} {name}"
+
+
+def _full_path(services: Any, file_id: Optional[int]) -> str:
+    row = services.db.con.execute(
+        "SELECT o.path, d.path, f.name FROM files f JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id "
+        "WHERE f.id = ?", (file_id,)).fetchone() if file_id else None
+    return os.path.join(row[0], *[part for part in row[1].split("/") if part], row[2]) if row else ""
+
+
+def _detail(services: Any, file_id: int, name: str, reason: int, how: Optional[int], flickr_id: Optional[int],
+            peer: Optional[str], size: Optional[int], dup_id: Optional[int]) -> str:
+    """The Detail column, built only from what is stored. A file that has left the disk may have less."""
+    con = services.db.con
+    ext = os.path.splitext(name)[1].lower()
+    if reason == REASON.ON_FLICKR:
+        return _HOW_TEXT.get(how, "")
+    if reason == REASON.BY_OTHER:
+        return _computer(services, peer) + " uploaded it"
+    if reason == REASON.CLAIMED_BY_OTHER:
+        return _computer(services, peer) + " is expected to upload it"
+    if reason == REASON.LOCAL_COPY:
+        other = _full_path(services, dup_id)
+        return "Same as " + other if other else ""
+    if reason == REASON.MARKED_SAME:
+        row = con.execute("SELECT d.computer FROM files f JOIN decisions d ON d.sha1 = f.sha1 WHERE f.id = ?",
+                          (file_id,)).fetchone()
+        who = "You" if row is None or row[0] == services.me else _computer(services, row[0])
+        got = con.execute("SELECT title FROM cat.photos WHERE id = ?", (flickr_id,)).fetchone()
+        return f"{who} chose Flickr photo {got[0]}" if got and got[0] else f"{who} chose a Flickr photo"
+    if reason == REASON.UNSUPPORTED:
+        if ext in scanner_mod.RAW_EXTENSIONS:
+            return f"RAW ({ext.upper()}): Flickr does not accept RAW files"
+        return "Its contents aren't a photo or video Flickr accepts"
+    if reason == REASON.TOO_LARGE and size:
+        limits = scanner_mod.Limits.from_settings(services.settings)
+        video = ext in scanner_mod.VIDEO_EXTENSIONS
+        return (f"{_size_text(size)}, over the {_size_text(limits.video if video else limits.photo)} "
+                f"{'video' if video else 'photo'} limit")
+    if reason == REASON.EMPTY:
+        return "0 bytes"
+    if reason == REASON.TYPE_OFF:
+        return ("Videos" if ext in scanner_mod.VIDEO_EXTENSIONS else "Photos") + " are turned off in Settings"
+    if reason == REASON.DELETED:
+        row = con.execute("SELECT deleted_t, source FROM cat.tombstones WHERE id = ?", (flickr_id,)).fetchone()
+        gone = ""
+        if row:
+            day, source = _day(row[0], services.clock()), row[1] or ""
+            gone = (f"Deleted by {source[4:]} on {day}" if source.startswith("app:")
+                    else f"Found missing from Flickr on {day}") + " \u00b7 "
+        return gone + ("never uploaded again unless you choose to" if gone else
+                       "Never uploaded again unless you choose to")
+    if reason == REASON.POSSIBLE_MATCH:
+        row = con.execute("SELECT why FROM review WHERE file_id = ?", (file_id,)).fetchone()
+        return _WHY_TEXT.get(row[0], "") if row else ""
     return ""
 
 
 def _rows(services: Any, rows: List[tuple], folders: Dict[int, str]) -> List[Dict[str, Any]]:
     out = []
-    for _id, folder_id, path, reason, how, flickr_id, peer, t in rows:
+    for file_id, folder_id, path, reason, how, flickr_id, peer, t, size, dup_id in rows:
         name = path.rsplit("/", 1)[-1]
-        out.append({"name": name, "folder": folders.get(folder_id, ""), "sub": path[:-len(name)].rstrip("/").replace("/", os.sep),
-                    "reason": reason, "reason_text": REASON.label(reason), "detail": _detail(services, reason, how, peer),
-                    "url": _flickr_url(services.nsid, flickr_id), "t": t})
+        folder, sub = folders.get(folder_id, ""), path[:-len(name)].rstrip("/").replace("/", os.sep)
+        action = None  # only for a file still on disk (an archived entry has a negative id)
+        if file_id > 0 and reason in review_mod.SKIP_DECIDABLE:
+            action = "again" if reason == REASON.DELETED else "anyway"
+        out.append({"id": file_id, "name": name, "folder": folder, "sub": sub,
+                    "where": os.path.join(folder, sub) if sub else folder,
+                    "reason": reason, "reason_text": REASON.label(reason),
+                    "detail": _detail(services, file_id, name, reason, how, flickr_id, peer, size, dup_id),
+                    "url": _flickr_url(services.nsid, flickr_id), "action": action, "t": t})
     return out
 
 
@@ -441,7 +520,7 @@ def skipped_page(services: Any, *, reason: Optional[int] = None, folder: Optiona
     if not capped:
         where, args = _skip_where(reason, folder, search)
         rows = services.db.con.execute(
-            f"SELECT s.id, s.folder_id, s.path, s.reason, s.how, s.flickr_id, s.peer, s.t {_SKIP_FROM}{where} "
+            f"SELECT {_SKIP_COLS} {_SKIP_FROM}{where} "
             "ORDER BY s.t DESC, s.id DESC LIMIT ? OFFSET ?", args + [PAGE_SIZE, offset]).fetchall()
     reasons = [{"reason": r, "text": REASON.label(r), "count": counts[r]} for r in SKIP_REASON_ORDER if counts.get(r)]
     return {"total": total, "all": all_total, "page": page, "page_size": PAGE_SIZE, "max_rows": MAX_OFFSET,
@@ -486,7 +565,7 @@ def skipped_csv(services: Any, *, reason: Optional[int] = None, folder: Optional
             extra = (" AND " if where else " WHERE ") + "(s.t < ? OR (s.t = ? AND s.id < ?))"
             a += [last[0], last[0], last[1]]
         rows = services.db.con.execute(
-            f"SELECT s.id, s.folder_id, s.path, s.reason, s.how, s.flickr_id, s.peer, s.t {_SKIP_FROM}{where}{extra} "
+            f"SELECT {_SKIP_COLS} {_SKIP_FROM}{where}{extra} "
             "ORDER BY s.t DESC, s.id DESC LIMIT ?", a + [CSV_CHUNK]).fetchall()
         if not rows:
             return

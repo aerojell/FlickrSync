@@ -8,7 +8,7 @@ function estimateCard(e) {
   card.append(h("p", { class: "mute2 small" }, "Based on " + days + (days === 1 ? " day" : " days") + " of history, " + n0(e.uploads_7d) + " uploads in the last 7 days."));
   if (e.state === "estimating") card.append(h("p", {}, "Not enough history yet for a good figure" + (e.wall_s ? ": roughly " + dur(e.wall_s) + "." : ".")));
   else {
-    card.append(h("div", { class: "num", style: "font-size:34px;line-height:1.2" }, "About " + dur(e.wall_s)));
+    card.append(h("div", { class: "num", style: "font-size:34px;line-height:1.2" }, e.wall_s < 90 ? "Under a minute" : "About " + dur(e.wall_s)));
     if (e.finish_t) card.append(h("p", {}, "Done around " + when(e.finish_t) + (e.range_s ? " (likely between " + when(e.finish_t - e.wall_s + e.range_s[0]) + " and " + when(e.finish_t - e.wall_s + e.range_s[1]) + ")" : "")));
   }
   card.append(h("p", { class: "small" }, n0(e.uploaded_total) + " uploaded so far, about " + n0(Math.round(e.expected_uploads)) + " more expected from " + n0(e.left_n) + " files left to check."));
