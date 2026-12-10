@@ -22,3 +22,9 @@ Each item: what, why, cost or catch, and where it came from.
 - **Show a pairing request outside Settings** (open question from decision #178).
 
 Bugs are in `docs/KNOWN-ISSUES.md`, and checks you still owe are in `docs/STATUS.md` (*Waiting on you*). They are not repeated here.
+
+## Shared folder
+
+- **Resolve the one shared file every computer may write** (`shared/FOR-OTHER-APPS.md`, accepted for now as an exception to safety rule 9). Either remove the copy, or give each computer its own and have apps take the newest.
+  - Catch: first check what the spec says about the copy; changing that follows its *Versions* rules. Two computers writing at once can leave a Google Drive conflict copy.
+  - Raised in the 9e-2b review (decision #184); accepted 10 Dec 2026 (#190).

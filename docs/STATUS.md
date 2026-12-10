@@ -38,7 +38,6 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **Rule 9 (#184):** every computer writes the one shared spec file, the newest version winning. Say if this exception should be added to safety rule 9 in `CLAUDE.md`, or if the spec copy should go.
 - **9e-2a (#180, #181):** say if a requested file that a local app later moves or deletes should be followed (today it just becomes a Problem). The Cancel button's two lines are accepted, and it is centred in its row.
 - **9e-1 (#178):** say if the three answers the spec doesn't cover should change (a held-back file is `unsupported_format`, a Problem file is `unreadable`, reading the library is `recovering`), and whether a pairing request should also show outside Settings.
 - **No screen (#174):** nothing has been tried on a real Linux or macOS computer.
