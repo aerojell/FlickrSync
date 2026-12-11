@@ -153,8 +153,8 @@ def _package(services: Any, now: int) -> Dict[str, Any]:
             "folder": str(Path(services.drive_folder) / setupcheck.EXPORT_DIR) if services.drive_folder else None}
 
 
-def _parallel_now(services: Any, now: int) -> Optional[Dict[str, Any]]:
-    """The "Now: 3 at a time" line: only while Automatic is chosen and something is uploading."""
+def parallel_now(services: Any, now: int) -> Optional[Dict[str, Any]]:
+    """The "Now: 3 at a time" line (Settings, and this computer's card on the Overview): only while Automatic is chosen and something is uploading."""
     uploader = services.uploader  # one read: the engine can set it to None while the page is being built
     level = uploader.level_now(now) if uploader is not None else None
     if level is None:
@@ -217,7 +217,7 @@ def page(services: Any, now: int) -> Dict[str, Any]:
     return {"values": values, "scopes": scopes, "ranges": {k: list(v) for k, v in RANGES.items()}, "changed": changed,
             "account": _account(services), "drive": _drive(services, now), "computers": _computers(services), "package": _package(services, now),
             "apps": _apps(services), "pairing": pairing(services), "startup": _startup(services), "heic": heic, "version": services.version,
-            "parallel_now": _parallel_now(services, now), "app_folders": _app_folders(services),
+            "parallel_now": parallel_now(services, now), "app_folders": _app_folders(services),
             "default_name": config.default_computer_name(), "problems": list(s.problems)}
 
 

@@ -30,14 +30,23 @@ function computersCard(ov) {
     h("div", { class: "iline" }, icon("monitor"), h("strong", {}, c.name), c.me ? h("span", { class: "small mute2" }, "this computer") : "", h("span", { class: "spacer" }), pill(c.online ? c.status : "offline", c.online ? (c.status === "running" ? "good" : "") : "warn")),
     h("div", { class: "small mute" }, (c.me ? "" : "Last seen " + ago(c.last_seen_t) + " · ") + "Version " + c.version + (c.version !== (sec("app") || {}).version ? " (different)" : "")),
     h("div", { class: "small" }, "API calls this hour: " + n0(c.calls_hour) + " of " + n0(c.allowance)),
+    c.parallel_now ? h("div", { class: "tiny okc" }, nowText(c.parallel_now)) : "",
     c.finish_t ? h("div", { class: "small" }, "Finish about " + when(c.finish_t)) : "");
   if (cs.length <= 4) card.append(h("div", { class: "grid wide" }, cs.map(mk)));
   else card.append(h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Computer", "Status", "Last seen", "API calls", "Version", "Finish"].map(x => h("th", {}, x)))),
-    h("tbody", {}, cs.map(c => h("tr", {}, h("td", {}, c.name + (c.me ? " (this one)" : "")), h("td", {}, c.online ? c.status : "offline"), h("td", {}, c.me ? "now" : ago(c.last_seen_t)),
+    h("tbody", {}, cs.map(c => h("tr", {}, h("td", {}, c.name + (c.me ? " (this one)" : "")), h("td", {}, c.online ? c.status : "offline", c.parallel_now ? h("div", { class: "tiny okc" }, nowText(c.parallel_now)) : ""), h("td", {}, c.me ? "now" : ago(c.last_seen_t)),
       h("td", {}, n0(c.calls_hour) + " / " + n0(c.allowance)), h("td", {}, c.version), h("td", {}, c.finish_t ? when(c.finish_t) : "—")))))));
   return card;
 }
 function listCard(title, kids, extra) { return h("div", { class: "card" }, h("div", { class: "split" }, h("h2", {}, title), extra || ""), kids.length ? kids : h("p", { class: "mute2" }, "Nothing yet.")); }
+// one line: each offline, scanning or uploading folder by its path (at most six, then how many more), then how many wait for Review
+function folderNotes(fs) {
+  const notes = (fs.attention || []).map(a => [h("span", { class: "ptext" }, a.path), " is " + (a.state === "uploading" ? "uploading (" + a.percent + "%)" : a.state)]);
+  if (fs.more) notes.push(["and " + fs.more + " more"]);
+  const r = fs.review || {}, n = (r.once || 0) + (r.watched || 0);
+  if (n) notes.push([n + (!r.watched ? " upload-once folder" : !r.once ? " watched folder" : " folder") + (n === 1 ? " is" : "s are") + " waiting for Review"]);
+  return notes.length ? h("div", { class: "small mute2" }, notes.flatMap((x, i) => i ? [" \u00b7 ", ...x] : x)) : "";
+}
 function mountOverview(panel) {
   const root = h("div", { class: "page" }); panel.append(root);
   return () => {
@@ -54,7 +63,7 @@ function mountOverview(panel) {
     const fs = ov.folders_summary || {};
     kids.push(h("div", { class: "card info" }, h("span", { class: "itile" }, icon("folder")),
       h("div", { class: "grow" }, h("div", { class: "strong" }, fs.watched + " watched folder" + (fs.watched === 1 ? "" : "s") + " · " + fs.once + " upload-once folder" + (fs.once === 1 ? "" : "s")),
-        (fs.attention || []).map(a => h("div", { class: "small mute2" }, h("span", { class: "ptext" }, a.path), " is " + (a.state === "uploading" ? "uploading (" + a.percent + "%)" : a.state === "review" ? "waiting for Review" : a.state)))),
+        folderNotes(fs)),
       h("button", { class: "linkbtn", type: "button", style: "font-size:15px", onclick: () => setTab("Folders") }, "Manage folders")));
     const recent = listCard("Recent uploads", (lists.recent || []).map(r => h("div", { class: "row" }, h("span", { class: "ok" }, icon("check")), h("div", { class: "grow" }, h("div", {}, h("span", { class: "strong" }, r.name), r.note ? h("span", { class: "small mute2" }, " " + r.note) : ""), h("div", { class: "small mute2 ptext" }, r.folder)), h("span", { class: "small mute2" }, ago(r.t)), r.url ? h("a", { class: "btn sm", href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View on Flickr") : "")));
     const pr = lists.problems || { files: [], jobs: [] };

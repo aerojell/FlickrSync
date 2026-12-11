@@ -168,6 +168,9 @@ a{color:#1F5BD8}a:hover{color:#163F99}
               <div style="width: {{c.apiWidth}}; height: 100%; background: #1F5BD8"></div>
             </div>
           </div>
+          <sc-if value="{{c.rate}}" hint-placeholder-val="{{true}}">
+            <div style="color: #16603C; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums">{{c.rate}}</div>
+          </sc-if>
           <div style="color: #5B6472; font-size: 12px">{{c.seen}}</div>
         </div>
       </sc-for>
@@ -181,6 +184,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
     </div>
     <div style="flex: 1 1 360px; min-width: 0">
       <div style="font-weight: 600">3 watched folders · 4 upload-once folders</div>
+      <!-- At most six folders are named, then "and 2 more". With five or more computers (a table), the "Now:" line sits under Status. -->
       <div style="color: #5B6472; font-size: 13px">F:\Travel 2019-2024 is offline · E:\Old Phone Backup 2014 is uploading (62%) · 1 upload-once folder is waiting for Review</div>
     </div>
     <a href="Folders.dc.html" style="font-weight: 500; padding: 10px 4px; min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center">Manage folders</a>
@@ -257,7 +261,7 @@ class Component extends DCLogic {
       ],
       computers: [
         { name: 'DESKTOP-OFFICE', tag: 'this computer', state: 'Uploading',
-          stats: '1,284 uploaded · est. finish Sat 11 PM · Windows 11', api: '612 of 2,262 · borrowing spare from idle LAPTOP', apiPct: 27, apiWidth: '27%', seen: 'Last seen just now' },
+          stats: '1,284 uploaded · est. finish Sat 11 PM · Windows 11', api: '612 of 2,262 · borrowing spare from idle LAPTOP', apiPct: 27, apiWidth: '27%', rate: 'Now: 3 at a time · 1,140 photos/hour', seen: 'Last seen just now' },
         { name: 'LAPTOP', tag: '', state: 'Idle',
           stats: '402 uploaded · nothing left to upload · Windows 11', api: '38 used · 200 always reserved', apiPct: 2, apiWidth: '2%', seen: 'Last seen 2 min ago (via shared folder)' }
       ],

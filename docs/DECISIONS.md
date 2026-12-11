@@ -566,3 +566,17 @@ In `docs/archive/DECISIONS-112-125.md`.
 - **Scan now stays enabled during setup.** #127 and the plan said half strength, and the app never did that. Scanning runs before **Start upload now** (#143), so Review and Skipped can fill early. Rejected: dimming it.
 - **The test line** says *Your other files are never touched*, not *Nothing else on your Drive is touched*: the test also creates a missing subfolder.
 - **The mockup follows the app:** no *Adding a computer later* card (it spoke of the package; the library comes from the shared folder, #167), no operating-system tabs or details in step 9 (Windows only, #191), steps 4, 5 and 7 as on the Flickr states board, and the app's wording, order and buttons elsewhere.
+
+**204. Overview folders summary and the paused state after the screen check** (11 Dec 2026; the user said "yes").
+- The summary is one line, as in the mockup: each offline, scanning or uploading folder by its path, then how many wait for Review (counted, not named).
+- The paused pill and banner already match; no change. They were checked by feeding the demo page made-up values.
+- The upload level on the current-upload line was proposed for now and not built: that line belongs to the *Now uploading* card, deferred by #116.
+
+**205. The upload level on this computer's card** (11 Dec 2026; the user said "yes" to the mockup, then to building it).
+- Overview, *Computers*: **Now: 3 at a time · 1,140 photos/hour**, worded and styled as on Settings, only while Automatic is chosen and something is uploading. **Why:** the line the plan meant belongs to the *Now uploading* card, which waits (#116).
+- Other computers' cards don't have it: heartbeats don't carry the level, and adding it would change the shared files. Rejected: the status pill (it already counts files uploading) and the estimate card.
+
+**206. Fixes from the review of #204 and #205** (11 Dec 2026; the user said "yes").
+- The Review count takes every folder holding files for Review: a watched folder never has the *review* state, so it was never counted, nor was an upload-once folder that was offline or still uploading. Such a folder can be both named and counted.
+- With five or more computers (the table), this computer's upload level sits under Status.
+- The line still names at most six folders, then says **and 2 more**.

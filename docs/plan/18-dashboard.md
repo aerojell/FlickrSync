@@ -5,12 +5,12 @@
   - Status: Setup not finished / Reading library / Running / Paused (with reason) / Waiting for drive / Waiting for shared folder / Waiting for API allowance
   - Totals and current file progress and speed
   - **Estimated time to finish** card (see *Upload statistics and time estimate*)
-  - **Folders** summary line: counts of watched and upload-once folders, anything offline, uploading or waiting for Review, with a link to the Folders tab
+  - **Folders** summary line: counts of watched and upload-once folders, then one line naming each folder that is offline, scanning or uploading (with its percentage), at most six and then **and 2 more**, and counting those holding files for Review, whatever their state (decisions #204, #206), with a link to the Folders tab
   - **Computers** card:
     - For each computer: name, status, last seen, uploads, estimated finish, FlickrSync version (flagged when it differs)
     - API calls used against its current allowance, including its share of idle computers' spare
     - Shared-folder status and claims settling. The card's heading row has a green pill, **Shared folder reachable · synced 30 s ago** (the time of this computer's last successful heartbeat write and read, every 30 seconds), the folder path in Inter, and, only when the Google Drive level is not OK, an amber link to the Backups tab, **Google Drive space getting low · 3.8 GB free** (read from the last Drive-space check, never measured here; decision #189)
-    - Up to four computers show as cards; more switch to a compact table. Inactive computers are collapsed.
+    - Up to four computers show as cards; more switch to a compact table, where this computer's upload level sits under Status (decision #206). Inactive computers are collapsed.
   - Catalog sync progress
   - Recent uploads linking to Flickr
 - **Folders:** known drives from your other computers (when any are suggested), an Add-a-folder bar (press **Browse…** for the system's folder window, which shows the chosen path as plain text, then **Watch** or **Upload once**; with Upload once an optional **Tags for this folder's uploads** box appears under the Browse note and **Add folder** moves below it; with Watch the box is hidden and Add folder stays beside the choice), and two sections:

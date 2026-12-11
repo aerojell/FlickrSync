@@ -9,7 +9,7 @@
   - **The speed cap** is shared by all uploads together and paces the bytes read for each upload.
   - **External hard drives:** at most 2 at once for files on removable drives, so a spinning disk isn't made to jump between files. Internal drives and SSDs can use up to 4.
   - **HEIC:** conversions normally run one at a time. With at least 1 GB of free memory, two may run at once (about 50 MB more).
-  - **Shown on Settings** ("Now: 3 at a time · 1,140 photos/hour") and on Overview's current-upload line.
+  - **Shown on Settings** ("Now: 3 at a time · 1,140 photos/hour") and on this computer's card under *Computers* on the Overview (decision #205; the mockup's *Now uploading* card, not built yet, shows it too).
   - **Expected gain:** roughly 2× the photos per hour of one at a time on a fast connection, about the same as two at a time on a slow one, never worse. The API budget limits the real gain, especially with several computers.
 - **Statistics.** Each file that reaches a final outcome gets one `upload_stats` row: uploaded, already on Flickr (including uploaded by another computer), other skip, or error (a Flickr rejection, or a failed try that will be retried). A file that vanished, changed or is still waiting gets none. For an upload, `upload_ms` is the time to send the bytes and `wait_ms` the time after the last byte until Flickr answered; `hash_ms` and `check_ms` are measured when the file is claimed.
 - Files are streamed from disk.

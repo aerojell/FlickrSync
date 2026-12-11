@@ -22,6 +22,7 @@ from flickrsync import pickfolder
 from flickrsync import review as review_mod
 from flickrsync import db as db_mod
 from flickrsync import scanner as scanner_mod
+from flickrsync import settingstab
 from flickrsync import setuptab
 from flickrsync import shared
 from flickrsync import stats
@@ -163,7 +164,8 @@ def computers(services: Any, now: int) -> List[Dict[str, Any]]:
     own = {"id": me, "name": services.computer_name, "me": True, "online": True, "version": services.version,
            "status": status(services)["kind"], "last_seen_t": None, "calls_hour": services.calls_hour(now),
            "allowance": services.allowance(now, True),
-           "finish_t": services.estimate.finish_t if services.estimate is not None else None}
+           "finish_t": services.estimate.finish_t if services.estimate is not None else None,
+           "parallel_now": settingstab.parallel_now(services, now)}  # only this computer knows its level
     rows = [own]
     gone = shared.forgotten_computers(services.db)
     for p in sorted(services.peer_info, key=lambda p: -p.hb.last_seen_t):
@@ -179,7 +181,8 @@ def overview_section(services: Any, now: int) -> Dict[str, Any]:
     cat = services.catalog
     ready = bool(cat.ready)
     folders = folders_section(services)
-    wanted = [f for f in folders if f["state"] in ("offline", "uploading", "review", "scanning")]
+    wanted = [f for f in folders if f["state"] in ("offline", "uploading", "scanning")]
+    review = [f["mode"] for f in folders if f["review"]]  # any folder holding files for Review, whatever its state; counted, not named
     return {
         "status": status(services),
         "totals": totals(services),
@@ -192,7 +195,9 @@ def overview_section(services: Any, now: int) -> Dict[str, Any]:
         "folders_summary": {"watched": sum(1 for f in folders if f["mode"] == "watched"),
                             "once": sum(1 for f in folders if f["mode"] == "once"),
                             "attention": [{"path": f["path"], "state": f["state"], "percent": f["percent"]}
-                                          for f in wanted][:6]},
+                                          for f in wanted][:6],
+                            "more": max(0, len(wanted) - 6),
+                            "review": {"once": review.count("once"), "watched": review.count("watched")}},
         "findings": findings(services),
     }
 

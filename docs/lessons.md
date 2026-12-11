@@ -32,3 +32,4 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** plain `python` here is 3.10 and gave eight false test failures. Run the tests with `py -3.14`.
 - **Watch for:** a screen check that compares looks misses order of use: the step 3 box was disabled until **Test access**, and the user found it. Follow the numbered steps in order on an empty data folder.
 - **Watch for:** the published canvas can lag the repo (seven old boards) or hold the user's own edits. Compare first, then publish every board a commit changes.
+- **Slowed us down:** `/wrapup` in a background job can't edit the main checkout. Run it where the work was done.

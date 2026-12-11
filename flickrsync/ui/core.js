@@ -37,6 +37,7 @@ function dur(s) {
 const when = t => t ? new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "\u2014";
 const day = t => t ? new Date(t * 1000).toLocaleDateString([], { dateStyle: "medium" }) : "\u2014";
 const sec = name => state.sections[name];
+const nowText = p => "Now: " + p.level + " at a time" + (p.per_hour ? " \u00b7 " + p.per_hour.toLocaleString() + " photos/hour" : "");
 function pill(text, kind) { return h("span", { class: "pill " + (kind || "") }, text); }
 const ICONS = { stack: '<path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5"/>', folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', check: '<path d="m5 12 5 5 9-10"/>', shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/>',

@@ -95,7 +95,7 @@ function mountSettings(panel) {
     check("strip_people", "Remove people tags from uploads", "Names and face areas stored inside a photo (by Lightroom, digiKam, Windows Photos, your photo app…) are removed from the copy sent to Flickr. Your files aren't changed."),
     field("Uploads at the same time", "parallel", h("div", {}, pulldown("parallel", [["auto", "Automatic (up to 4)"], [1, "1"], [2, "2"], [3, "3"], [4, "4"]])),
       "Automatic starts at 2 and adds a third or fourth only while it makes uploads faster and there's room in your connection and API allowance. It drops back for large videos, the speed limit, errors or Flickr asking to slow down, and stays at 2 or fewer for files on external hard drives.",
-      data.parallel_now ? h("div", { class: "tiny okc" }, "Now: " + data.parallel_now.level + " at a time" + (data.parallel_now.per_hour ? " · " + data.parallel_now.per_hour.toLocaleString() + " photos/hour" : "")) : ""));
+      data.parallel_now ? h("div", { class: "tiny okc" }, nowText(data.parallel_now)) : ""));
   const scanCard = () => h("div", { class: "card" }, h("h2", {}, "Scanning and duplicates"), fields(
     number("scan_min", "Rescan folders every (minutes)", "Quick rescan of changed folders. A full rescan runs every 6 hours and whenever a drive is plugged in.", "minutes"),
     field("Rescan external drives every", "external_rescan_min", pulldown("external_rescan_min", [[360, "6 hours (lets drives sleep)"], [15, "15 minutes"]]),

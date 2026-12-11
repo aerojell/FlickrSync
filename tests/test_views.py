@@ -83,6 +83,36 @@ class TestOverview(Data):
         self.assertEqual(a["folders_summary"]["watched"], 2)
         self.assertEqual(a["folders_summary"]["once"], 1)
 
+    def test_folders_waiting_for_review_are_counted_not_named(self):
+        self.assertEqual(views.overview_section(self.svc, NOW)["folders_summary"]["review"], dict(once=0, watched=0))
+        self.file(self.once, "e.jpg", STATUS.REVIEW)
+        fs = views.overview_section(self.svc, NOW)["folders_summary"]
+        self.assertEqual(fs["review"], dict(once=1, watched=0))
+        self.assertNotIn("review", [a["state"] for a in fs["attention"]])
+
+    def test_a_folder_counts_for_review_whatever_its_state(self):
+        self.file(self.watched, "a.jpg", STATUS.REVIEW)
+        self.file(self.once, "b.jpg", STATUS.REVIEW)
+        self.file(self.once, "c.jpg", STATUS.QUEUED)  # so it is uploading, and named as that too
+        fs = views.overview_section(self.svc, NOW)["folders_summary"]
+        self.assertEqual(fs["review"], dict(once=1, watched=1))
+        self.assertIn("uploading", [a["state"] for a in fs["attention"]])
+
+    def test_folders_past_the_sixth_are_counted(self):
+        self.assertEqual(views.overview_section(self.svc, NOW)["folders_summary"]["more"], 0)
+        for i in range(7):
+            self.folder("/s/%d" % i, MODE.WATCHED, scan_t=None)
+        fs = views.overview_section(self.svc, NOW)["folders_summary"]
+        self.assertEqual(len(fs["attention"]), 6)
+        self.assertEqual(fs["more"], 2)  # the seven, and the unscanned one from setUp
+
+    def test_this_computers_card_carries_the_upload_level(self):
+        self.assertIsNone(views.computers(self.svc, NOW)[0]["parallel_now"])  # nothing is uploading
+        up = mock.Mock()
+        up.level_now.return_value = (3, 1139.6)
+        with mock.patch.object(self.svc, "uploader", up):
+            self.assertEqual(views.computers(self.svc, NOW)[0]["parallel_now"], {"level": 3, "per_hour": 1140})
+
     def test_overview_once_the_library_has_been_read(self):
         self.svc.catalog.set_meta("full_read_t", NOW)
         self.svc.catalog.set_meta("changed_t", NOW - 5)
