@@ -18,6 +18,8 @@ import realcheck  # noqa: E402
 import realcheck_flickr as rf  # noqa: E402
 from cedarwoodcommon import files  # noqa: E402
 from flickrsync import config, flickr, strip  # noqa: E402
+from test_matcher import NOW  # noqa: E402
+from test_uploader import WAIT, UploaderBase  # noqa: E402
 
 URL = "https://live.staticflickr.com/1/{}_o"
 COMPUTER = "Test PC (A-1)"
@@ -35,12 +37,22 @@ class FakeClient:
         self.user, self.photos, self.originals, self.calls = user, [], {}, []
         self.pool = self
 
-    def add(self, path: Path, original: bytes, by: str = f'flickrsync:by="{COMPUTER}"', tags: str = "keepmerealcheck"):
+    def add(self, path: Path, original: bytes, by: str = f'flickrsync:by="{COMPUTER}"', tags: str = "keepmerealcheck",
+            free: bool = False, secret: bool = True):
+        """``free``: Flickr gives no ``url_o`` (a free account); ``secret``: it still gives the original's secret."""
         fid = len(self.photos) + 1
         sha1 = hashlib.sha1(path.read_bytes()).hexdigest()
-        self.originals[URL.format(fid)] = original
-        self.photos.append({"id": str(fid), "media": "photo", "url_o": URL.format(fid), "tags": tags,
-                            "dateupload": "1000", "machine_tags": f"flickrsync:sha1={sha1} {by}"})
+        photo = {"id": str(fid), "media": "photo", "tags": tags, "dateupload": "1000", "server": "7",
+                 "machine_tags": f"flickrsync:sha1={sha1} {by}"}
+        if free:
+            if secret:
+                photo.update(originalsecret="abc", originalformat="jpg")
+            built = f"https://live.staticflickr.com/7/{fid}_abc_o.jpg"
+            self.originals[built] = original
+        else:
+            photo["url_o"] = URL.format(fid)
+            self.originals[URL.format(fid)] = original
+        self.photos.append(photo)
 
     def call(self, method, params=None, **kw):
         self.calls.append(method)
@@ -68,14 +80,14 @@ class RealcheckFlickrTest(unittest.TestCase):
         self.data.mkdir()
         config.save_login(self.data, config.Login("k", "s", "t", "ts", "1@N00", "tester"))
         files.atomic_write_json(self.data / config.SETTINGS_FILE,
-                                {"v": 1, config.LOCAL: {"computer_name": COMPUTER}})
+                                {"v": 1, config.LOCAL: {"name": COMPUTER}})
         with redirect_stdout(io.StringIO()):
             rf.cmd_samples(argparse.Namespace(folder=str(self.photos)))
         self.paths = sorted(self.photos.iterdir())
 
-    def run_check(self, client, account="1@N00", data=None):
+    def run_check(self, client, account="1@N00", data=None, originals=None):
         args = argparse.Namespace(folder=str(self.photos), account=account, data=str(data or self.data), name=None,
-                                  wait=0)
+                                  wait=0, originals=originals)
         with redirect_stdout(io.StringIO()):
             report = realcheck.Report("flickr")
             code = rf.check(args, report, client=client)
@@ -132,6 +144,64 @@ class RealcheckFlickrTest(unittest.TestCase):
         self.assertEqual(code, 1)  # files not on Flickr: incomplete, never a pass
         self.assertIn("INCOMPLETE", report)
 
+    def test_free_account_original_is_fetched_by_its_secret(self):
+        client = FakeClient()
+        for p in self.paths:
+            client.add(p, stripped(p), free=True, by="flickrsync:by=testpca1")
+        code, report = self.run_check(client)
+        self.assertEqual(code, 0, report)
+        self.assertIn("an address built from the original's secret", report)
+        self.assertIn("simplified by Flickr", report)
+        self.assertNotIn("CHANGED", report)
+
+    def test_free_account_unstripped_original_still_fails(self):
+        client = FakeClient()
+        client.add(self.paths[0], self.paths[0].read_bytes(), free=True)
+        code, report = self.run_check(client)
+        self.assertEqual(code, 1)
+        self.assertIn("the original on Flickr holds", report)
+
+    def test_no_address_and_no_secret_asks_for_a_hand_download_then_uses_it(self):
+        client = FakeClient()
+        client.add(self.paths[0], b"", free=True, secret=False)
+        code, report = self.run_check(client)
+        self.assertEqual(code, 1)
+        self.assertIn("--originals", report)
+        mine = Path(self.tmp.name) / "mine"
+        mine.mkdir()
+        (mine / "people-jpeg_1_o.jpg").write_bytes(stripped(self.paths[0]))
+        code, report = self.run_check(client, originals=mine)
+        self.assertIn("1 passed, 0 FAILED", report)
+        self.assertIn("the file you downloaded", report)
+        (mine / "people-jpeg_1_o.jpg").write_bytes(self.paths[0].read_bytes())  # a hand copy that still has the data
+        code, report = self.run_check(client, originals=mine)
+        self.assertIn("0 passed, 1 FAILED", report)
+
+    def test_a_429_from_the_image_server_is_waited_out_then_gives_up_with_a_hint(self):
+        client = FakeClient()
+        client.add(self.paths[0], stripped(self.paths[0]))
+        real = client.request
+        busy = [429, 429]  # two "too many requests", then the file
+
+        def request(method, url, headers, **kw):
+            if busy:
+                return argparse.Namespace(status=busy.pop(), headers={"retry-after": "7"}, body=b"")
+            return real(method, url, headers, **kw)
+        client.request = request
+        waits = []
+        with mock.patch.object(rf, "_pause", waits.append):
+            code, report = self.run_check(client)
+        self.assertEqual(waits, [7, 7])
+        self.assertIn("1 passed, 0 FAILED", report)
+        client.request = lambda *a, **k: argparse.Namespace(status=429, headers={}, body=b"")
+        waits.clear()
+        with mock.patch.object(rf, "_pause", waits.append):
+            code, report = self.run_check(client)
+        self.assertEqual(waits, [60, 60, 60])
+        self.assertIn("HTTP 429", report)
+        self.assertIn("--originals", report)
+        self.assertEqual(code, 1)
+
     def test_wrong_account_checks_nothing(self):
         client = FakeClient(user="9@N99")
         with self.assertRaises(SystemExit) as caught:
@@ -154,6 +224,78 @@ class RealcheckFlickrTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as caught:
             self.run_check(client)
         self.assertIn("not a test account", str(caught.exception))
+
+
+class WireCheckTest(unittest.TestCase):
+    """What FlickrSync's upload code puts on the wire, caught by a server on this computer."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.photos = Path(self.tmp.name) / "photos"
+        with redirect_stdout(io.StringIO()):
+            rf.cmd_samples(argparse.Namespace(folder=str(self.photos)))
+        self.paths = sorted(self.photos.iterdir())
+
+    def run_wire(self):
+        report = realcheck.Report("wire")
+        with redirect_stdout(io.StringIO()):
+            code = rf.wire_check(report, self.paths, [rf.NAME])
+        return code, report.buf.getvalue()
+
+    def test_the_bytes_sent_hold_no_people_data(self):
+        code, report = self.run_wire()
+        self.assertEqual(code, 0, report)
+        self.assertIn("3 passed, 0 FAILED", report)
+
+    def test_it_fails_when_the_stripper_is_bypassed(self):
+        real = strip.open_for_upload
+        with mock.patch.object(strip, "open_for_upload", lambda path, remove_people=True: real(path, False)):
+            code, report = self.run_wire()
+        self.assertEqual(code, 1)
+        self.assertIn(f"the bytes sent hold {rf.NAME}", report)
+
+    def test_a_video_is_not_counted_as_checked(self):
+        video = self.photos / "clip.mp4"
+        video.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"x" * 40)
+        self.paths = [video]
+        code, report = self.run_wire()
+        self.assertEqual(code, 1)  # nothing was checked, so it is never a pass
+        self.assertIn("0 passed, 0 FAILED, 1 not checked", report)
+
+    def test_the_server_only_ever_sees_this_computer(self):
+        server = rf.CaptureServer()
+        self.addCleanup(server.close)
+        ep = server.client().endpoints
+        for url in (ep.rest, ep.upload, ep.oauth):
+            self.assertTrue(url.startswith("http://127.0.0.1:"), url)
+
+
+class RealUploaderOverHttp(UploaderBase):
+    """The real Uploader and the real client, sending the samples over HTTP to a server on this computer."""
+
+    def sent(self, strip_people):
+        self.settings["strip_people"] = strip_people
+        server = rf.CaptureServer()
+        self.addCleanup(server.close)
+        self.up.client = server.client()
+        for name, data in (("people-jpeg.jpg", rf._jpeg(320, 240, 60)), ("people-png.png", rf._png(264, 200, 90)),
+                           ("people-tiff.tif", rf._tiff(232, 184, 160))):
+            self.add(name, data=data)
+            self.run_to_ready()
+            self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded", name)
+        return [got["photo"] for got in server.received]
+
+    def test_nothing_identifying_is_sent(self):
+        photos = self.sent(True)
+        self.assertEqual(len(photos), 3)
+        for photo in photos:
+            self.assertEqual(rf._holds(photo, [rf.NAME]), [])
+            self.assertIn(rf.KEEP.encode(), photo)
+
+    def test_with_stripping_off_the_same_files_do_carry_it(self):
+        for photo in self.sent(False):
+            self.assertIn(rf.NAME, rf._holds(photo, [rf.NAME]))
 
 
 if __name__ == "__main__":

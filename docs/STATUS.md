@@ -8,14 +8,13 @@
 - **9d-4 (a second computer):** built; the "seen by another computer" check, step 7's library source and the Known drives card are not yet tried on your two computers.
 - **9f:** the HTTP end-to-end test (#185) and the slow tests (on 3.14) are done. In the screen check, the Overview (#186, #187, #189, folders summary #204) and the paused state (#204) are done; this computer's card now shows the upload level (#205); both are code reviewed (fixes #206) and committed. Folders (#192), Review (#193) and Skipped (#194) are done, and the Skipped buttons no longer send what another computer has sent (#195); not seen on Folders: the Edit tags box, the Cancel the rest question.
 - **11 Dec:** Python 3.14 or newer is required (#197); the Drive space check on the test Drive agrees with Google's figure (#200).
-- **Backups tab:** matches the screen check (#201), code reviewed and committed; the mockup canvas is republished.
-- **Settings tab:** matches the screen check (#202), code reviewed and committed; the mockup canvas is republished; not seen with a Flickr connection, other computers or apps, or a ready package.
+- **Backups tab (#201) and Settings tab (#202):** match the screen check, reviewed and committed, canvas republished; Settings not seen with a Flickr connection, other computers or apps, or a ready package.
 - **Setup screens:** both match the screen check (#203), code reviewed and committed; every canvas board now matches the repo. The step 3 offline box can be ticked before **Test access** (fixed after the review). Seen only from code: the connected, reading and account-mismatch states.
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## Next
 
-**Pick up here: the real-service checks** (step 2 below). The people-data check is built (#207) and waits for you to run it (*Waiting on you*).
+**Pick up here: the real-service checks** (step 2 below). The people-data check is built (#207, #209): on the test account the Flickr tags are clean and the bytes sent contain no people data (the `wire` check); only a look at an original from a Pro account is left, after the first small real upload.
 
 **Check these first in a new session:**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen passed (the Setup commit, 11 Dec); nothing after it has run there.
@@ -38,7 +37,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **Run the people-data check** on the test account: the five steps in `REAL-SERVICE-CHECKS.md`, then paste the report. Nothing real is uploaded until it passes.
+- **People-data check (#209):** say if the wire check and the clean Flickr tags are enough to start a small real upload, with a look at one original on your Pro account afterwards.
 - **Restart FlickrSync** (**Settings → Restart**) to get the Setup and Overview changes, and say if the step 3 box now ticks as expected.
 - **Old-versions check:** look at the test account's Storage total again (0.28 GB right after the change, so the old version didn't count yet), then run `versions --cleanup`.
 - **Add the Google account FlickrSync will use** to Drive for desktop, then run the Drive space check on it (`REAL-SERVICE-CHECKS.md`).
@@ -53,7 +52,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,850 quick tests pass** (Windows, Python 3.14, 3 skipped). The slow ones passed on 11 Dec, before the Backups and Settings changes (screen and read-only figures, so no rerun needed; the Setup changes are page-only too). **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
+- **All 1,861 quick tests pass** (Windows, Python 3.14, 3 skipped). The slow ones passed on 11 Dec, before the Backups and Settings changes (screen and read-only figures, so no rerun needed; the Setup changes are page-only too). **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests and the document check on every push, on Windows with Python 3.14, the oldest version the app accepts (#197).
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

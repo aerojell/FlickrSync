@@ -202,6 +202,11 @@ class RealServices(Services):
             self.jobs.shared_changed()
         self._refresh_pauses()
 
+    def refresh_name(self) -> None:
+        """This computer's name was saved: the uploader tags new uploads with it from now on (decision #208)."""
+        if self._uploader is not None:
+            self._uploader.set_name(self.computer_name)
+
     def _publish_spec(self) -> None:
         """Put the data-exchange spec in the shared folder for the other apps to read (written only when it differs).
         It is the spec of this version, not data from the local exchange. A failure never stops FlickrSync."""

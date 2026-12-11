@@ -285,6 +285,8 @@ def save(services: Any, values: Dict[str, Any], now: int, startup_kind: Optional
             services.engine.make_due("shared-settings")
         if "drive_location" in changed:
             services.rewire()
+        if "name" in changed:
+            services.refresh_name()
     return {"changed": changed, "problems": problems}
 
 

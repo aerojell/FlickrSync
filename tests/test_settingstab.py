@@ -100,6 +100,16 @@ class TestSave(SettingsData):
                           again.get("parallel")), ("friends", 500, "Desk", 3))
         self.assertEqual(again.shared_value("privacy").t, NOW)
 
+    def test_a_new_computer_name_reaches_the_uploader_without_a_rewire(self):
+        up, claims, wired = self.svc.uploader, self.svc.claims, self.svc.uploader._rewires
+        self.assertIsNotNone(up)
+        self.assertNotEqual(up.name, "Desk")
+        settingstab.save(self.svc, {"name": "Desk"}, NOW)
+        self.assertEqual(up.name, "Desk")  # the tag on the next upload
+        self.assertEqual((self.svc.claims, up._rewires), (claims, wired))  # claims were not settled again
+        settingstab.save(self.svc, {"parallel": 2}, NOW)  # another setting leaves the name alone
+        self.assertEqual(up.name, "Desk")
+
     def test_one_bad_value_saves_nothing(self):
         for bad in ({"privacy": "everyone"}, {"scan_min": 1}, {"scan_min": True}, {"tags": ["x"]},
                     {"name": ""}, {"parallel": 9}, {"claim_wait_min": "10"}):

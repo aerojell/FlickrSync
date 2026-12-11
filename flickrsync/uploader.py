@@ -243,6 +243,12 @@ class Uploader:
             self._retry.clear()
             self.block = None
 
+    def set_name(self, computer_name: str) -> None:
+        """This computer was renamed: new uploads carry the new name in their ``flickrsync:by`` tag from now on.
+        Nothing else changes (claims stay settled), unlike ``rewire``."""
+        with self._lock:
+            self.name = computer_name
+
     # ------------------------------------------------------------- helpers
 
     def _order(self) -> str:

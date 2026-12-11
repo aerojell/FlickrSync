@@ -9,16 +9,19 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.server
 import os
 import re
 import struct
 import sys
+import threading
 import time
 import zlib
 from pathlib import Path
 
 from cedarwoodcommon import files
 from flickrsync import catalog, config, flickr, scanner, strip
+from flickrsync.shared import plain_name
 
 NAME = "Zzyzx Realcheck"  # the made-up person in the samples
 KEEP = "keepme-realcheck"  # an ordinary keyword that must survive
@@ -152,7 +155,7 @@ def _test_data_folder(given) -> Path:
 def _computer_name(data: Path) -> str:
     obj, _ = files.read_json(data / config.SETTINGS_FILE)
     local = (obj or {}).get(config.LOCAL)
-    return (local or {}).get("computer_name") or config.default_computer_name()
+    return (local or {}).get("name") or config.default_computer_name()
 
 
 def _letters(text: str) -> str:
@@ -186,16 +189,48 @@ def _library(client) -> list:
     return items
 
 
+def _pause(seconds: float) -> None:
+    time.sleep(seconds)
+
+
 def _download(client, url: str) -> bytes:
+    """GET an original. On 429 ("too many requests") wait as long as Flickr says (60 s if it doesn't, at most 5
+    minutes) and ask again, up to three more times."""
     if not client._image_url_ok(url):
         raise flickr.fc.FlickrClientError("the original's address is not on Flickr's image servers")
-    reply = client.pool.request("GET", url, {"User-Agent": "FlickrSync-realcheck"}, max_bytes=MAX_ORIGINAL)
-    if reply.status != 200:
-        raise flickr.fc.FlickrClientError(f"HTTP {reply.status} fetching the original")
-    return reply.body
+    for attempt in range(4):
+        reply = client.pool.request("GET", url, {"User-Agent": "FlickrSync-realcheck"}, max_bytes=MAX_ORIGINAL)
+        if reply.status == 429 and attempt < 3:
+            try:
+                wait = min(max(int(reply.headers.get("retry-after", "")), 1), 300)
+            except (ValueError, AttributeError):
+                wait = 60
+            print(f"Flickr's image server says too many requests; waiting {wait} s")
+            _pause(wait)
+            continue
+        if reply.status != 200:
+            raise flickr.fc.FlickrClientError(f"HTTP {reply.status} fetching the original")
+        return reply.body
+    raise AssertionError("unreachable")
 
 
-def _check_file(r, client, path: Path, item: dict, names, computer: str) -> bool:
+def _original(client, item: dict, originals):
+    """(the original's bytes, where they came from). Flickr gives some accounts no ``url_o``; then the address is built
+    from the item's server, ID, original secret and format. Failing that, a copy the user downloaded by hand."""
+    if originals:
+        for p in sorted(Path(originals).glob(f"*{item['id']}*")):
+            return p.read_bytes(), f"the file you downloaded ({p.name})"
+    url = item["url_o"]
+    how = "Flickr's original address"
+    if not url and item["server"] and item["osecret"] and item["format"]:
+        url = f"https://live.staticflickr.com/{item['server']}/{item['id']}_{item['osecret']}_o.{item['format']}"
+        how = "an address built from the original's secret"
+    if not url:
+        raise flickr.fc.FlickrClientError("Flickr gave no address or secret for the original")
+    return _download(client, url), how
+
+
+def _check_file(r, client, path: Path, item: dict, names, computer: str, originals=None) -> bool:
     """Report one uploaded file. False if people data reached Flickr or the original isn't what was sent."""
     ok = True
 
@@ -210,15 +245,20 @@ def _check_file(r, client, path: Path, item: dict, names, computer: str) -> bool
     in_tags = [n for n in names if _letters(n) in _letters(item["tags"])]
     verdict(not in_tags, "no person in its Flickr tags" if not in_tags else f"Flickr tags name {', '.join(in_tags)}")
     r.line(f"       machine tags as returned: {item['machine_tags']!r}")
-    r.line(f"       computer name {'kept' if item['by'] == computer else 'CHANGED (a finding)'}: "
-           f"sent {computer!r}, read back {item['by']!r}")
+    state = ("kept" if item["by"] == computer else
+             "simplified by Flickr (lower case, no punctuation); the app compares it the same way, so fine"
+             if plain_name(item["by"] or "") == plain_name(computer) else "CHANGED (a finding)")
+    r.line(f"       computer name {state}: sent {computer!r}, read back {item['by']!r}")
     if item["media"] == "video":
         r.line("       a video: it is sent unchanged and its original isn't checked here")
         return ok
-    if not item["url_o"]:
-        verdict(False, "Flickr gave no address for the original, so it wasn't checked")
+    try:
+        got, how = _original(client, item, originals)
+    except flickr.fc.FlickrClientError as exc:
+        verdict(False, f"the original couldn't be fetched ({exc}); download it by hand from Flickr into a folder "
+                       "and run again with --originals <folder>")
         return ok
-    got = _download(client, item["url_o"])
+    r.line(f"       original read from {how}: {len(got)} bytes")
     left = _holds(got, names)
     verdict(not left, "no people data in the original on Flickr" if not left else
             f"the original on Flickr holds {', '.join(left)}")
@@ -235,8 +275,6 @@ def _check_file(r, client, path: Path, item: dict, names, computer: str) -> bool
         kept = KEEP.encode() in sent
         if kept:
             verdict(KEEP.encode() in got, "the ordinary keyword survived")
-    size = client.head_size(item["url_o"])
-    r.line(f"       size check (HEAD) says {size}, downloaded {len(got)}: {'equal' if size == len(got) else 'DIFFERENT'}")
     return ok
 
 
@@ -292,7 +330,7 @@ def check(args: argparse.Namespace, r, client=None, sleep=time.sleep, clock=time
             r.line(f"  listed by {seen_at[p] - found[0]['uploaded']:.0f} s after Flickr's upload time "
                    "(at most: it is only looked at every 15 s)")
         try:
-            good = all([_check_file(r, client, p, item, names, computer) for item in found])
+            good = all([_check_file(r, client, p, item, names, computer, args.originals) for item in found])
         except (flickr.fc.FlickrClientError, strip.StripError, OSError) as exc:
             r.line(f"  FAIL could not be checked: {exc}")
             good = False
@@ -302,6 +340,115 @@ def check(args: argparse.Namespace, r, client=None, sleep=time.sleep, clock=time
     r.line("PASS" if passed and not failed and not missing else
            "NOT PASSED" if failed else "INCOMPLETE")
     return 1 if failed or not passed or missing else 0
+
+
+# -------------------------------------------------------------------------------------------------------- wire
+
+CONTENT_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".tif": "image/tiff",
+                 ".tiff": "image/tiff"}
+
+
+def parse_multipart(content_type: str, body: bytes) -> dict:
+    """The fields of an upload request, by name (the file is ``photo``)."""
+    boundary = content_type.split("boundary=", 1)[1].strip().encode()
+    fields = {}
+    for chunk in body.split(b"--" + boundary):
+        if not chunk.startswith(b"\r\n"):
+            continue
+        head, _, data = chunk[2:].partition(b"\r\n\r\n")
+        name = re.search(rb'name="([^"]*)"', head)
+        if name:
+            fields[name.group(1).decode()] = data[:-2] if data.endswith(b"\r\n") else data
+    return fields
+
+
+class CaptureServer:
+    """A web server on this computer that stands in for every Flickr address and keeps what it is sent."""
+
+    def __init__(self):
+        self.received = []
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                outer.received.append(parse_multipart(self.headers["Content-Type"], body))
+                reply = b'<?xml version="1.0"?><rsp stat="ok"><photoid>%d</photoid></rsp>' % (1000 + len(outer.received))
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(reply)))
+                self.end_headers()
+                self.wfile.write(reply)
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self.httpd.server_address[1]
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def client(self):
+        """The app's own client (its allowlist, its upload code) with every address on this computer."""
+        base = f"http://127.0.0.1:{self.port}"
+        endpoints = flickr.fc.Endpoints(rest=base + "/rest", upload=base + "/upload/", oauth=base + "/oauth/",
+                                        image_scheme="http", image_hosts=("127.0.0.1",))
+        return flickr.fc.FlickrClient("key", "secret", allowed=flickr.ALLOWED, token="token", token_secret="token-secret",
+                                      endpoints=endpoints, user_agent="FlickrSync")
+
+    def close(self) -> None:
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+def wire_check(r, paths, names, computer: str = "Test PC (A-1)") -> int:
+    """Send each file through the app's upload code to a server on this computer and look at the bytes that arrive."""
+    server = CaptureServer()
+    client = server.client()
+    passed = failed = skipped = 0
+    try:
+        for path in paths:
+            r.head(path.name)
+            if path.suffix.lower() not in CONTENT_TYPES:
+                skipped += 1
+                r.line("  not checked: only JPEG, PNG and TIFF files are stripped (a video is sent as it is; a HEIC is "
+                       "converted first)")
+                continue
+            before = hashlib.sha1(path.read_bytes()).digest()
+            local = path.read_bytes()
+            ok = True
+
+            def verdict(good: bool, text: str) -> None:
+                nonlocal ok
+                ok = ok and good
+                r.line(f"  {'ok  ' if good else 'FAIL'} {text}")
+
+            r.line(f"  local file holds people data: {', '.join(_holds(local, names)) or 'NONE (this file proves nothing)'}")
+            seen = len(server.received)
+            with strip.open_for_upload(path, True) as stream:
+                flickr.upload(client, stream, stream.size, path.name,
+                              flickr.upload_params(privacy="private", tags=[], sha1_hex=before.hex(), computer_name=computer),
+                              content_type=CONTENT_TYPES[path.suffix.lower()])
+            got = server.received[seen]
+            sent, tags = got["photo"], got["tags"].decode("utf-8")
+            left = _holds(sent, names)
+            verdict(not left, f"no people data in the {len(sent)} bytes sent" if not left else
+                    f"the bytes sent hold {', '.join(left)}")
+            in_tags = [n for n in names if _letters(n) in _letters(tags)]
+            verdict(not in_tags, "none in the tags sent" if not in_tags else f"the tags sent name {', '.join(in_tags)}")
+            with strip.open_for_upload(path, True) as stream:
+                want = b"".join(iter(lambda: stream.read(1 << 16), b""))
+            verdict(sent == want, "the bytes sent are exactly what the stripper produces" if sent == want else
+                    f"the bytes sent differ from the stripper's output ({len(sent)} against {len(want)})")
+            if KEEP.encode() in local:
+                verdict(KEEP.encode() in sent, "the ordinary keyword is still in the file")
+            verdict(hashlib.sha1(path.read_bytes()).digest() == before, "the original file is unchanged")
+            passed, failed = passed + ok, failed + (not ok)
+    finally:
+        server.close()
+    r.head("Result")
+    r.line(f"{passed} passed, {failed} FAILED, {skipped} not checked, of {len(paths)} files")
+    r.line("(nothing was sent to Flickr: every address was on this computer)")
+    r.line("PASS" if passed and not failed else "NOT PASSED")
+    return 1 if failed or not passed else 0
 
 
 def add_commands(sub, report_class) -> None:
@@ -318,10 +465,28 @@ def add_commands(sub, report_class) -> None:
         r.save()
         return code
 
+    def wire(args: argparse.Namespace) -> int:
+        folder = Path(args.folder)
+        if not folder.is_dir():
+            sys.exit(f"{folder} is not a folder")
+        paths = sorted(p for p in folder.rglob("*") if p.is_file())
+        if not paths:
+            sys.exit(f"{folder} holds no files")
+        r = report_class("wire")
+        code = wire_check(r, paths, [NAME] + list(args.name or []))
+        r.save()
+        return code
+
+    w = sub.add_parser("wire", help="check the bytes FlickrSync sends, with no Flickr account (nothing leaves this computer)")
+    w.add_argument("--folder", required=True)
+    w.add_argument("--name", action="append", help="another made-up name to look for (can repeat)")
+    w.set_defaults(fn=wire)
+
     f = sub.add_parser("flickr", help="check what reached the test account")
     f.add_argument("--folder", required=True, help="the folder that was uploaded")
     f.add_argument("--account", required=True, help="the test account's ID, as Setup step 5 shows it")
     f.add_argument("--data", help="the test copy's data folder (default: FLICKRSYNC_DATA)")
     f.add_argument("--name", action="append", help="another made-up name to look for (can repeat)")
+    f.add_argument("--originals", help="a folder of originals downloaded by hand (file names holding the Flickr ID)")
     f.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="keep looking this long for new uploads")
     f.set_defaults(fn=run)
