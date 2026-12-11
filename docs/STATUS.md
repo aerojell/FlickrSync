@@ -17,7 +17,7 @@
 - **Mockup** (`Backups.dc.html`): the chosen interval button is dark; no "Skipped · no changes" row; **Where** is *This computer* or *Google Drive*; **Check now** before **Manage Google storage**; the app's shorter growth sentence.
 
 **Check these first in a new session:**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen (11 Dec, the Drive space check) passed; commits after it are documents only and were not pushed.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen (11 Dec, the Drive space check) passed; the wrap-up pushed after it changes documents only.
 - **By eye:** on Skipped, that a refused upload scrolls into view (added after the browser check); the busy demo needs `--reset`; on Folders the Edit tags box and the Cancel the rest question; on Review the two bulk questions and Show more.
 
 The order for version 1 (*Build order*):
