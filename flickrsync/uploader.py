@@ -38,7 +38,7 @@ from flickrcommon import flickrclient as fc
 from flickrcommon.match import Local
 from flickrsync import flickr, heic, scanner, stats, strip
 from flickrsync import log as _log
-from flickrsync.db import EVENT, FORMAT, KIND, LEVEL, REASON, STATUS, WORKING_MAX, Database
+from flickrsync.db import EVENT, FORMAT, HOW, KIND, LEVEL, MODE, REASON, STATUS, WORKING_MAX, Database
 from flickrsync.matcher import Matcher, cant_read_message
 from flickrsync.parallel import Job, Parallelism, SpeedLimiter, Throttled
 from flickrsync.shared import Claims, plain_name
@@ -59,6 +59,8 @@ LEDGER_BATCH_S = 10  #: "upload finished" and "failed" lines are written at most
 RECOVER_WAIT_S = 30 * 60  #: an interrupted upload not yet in the library list may still be on its way to appearing
 RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this long goes to Problems
 HASH_CHUNK = 1 << 20
+MATCH_HASH_MAX = 200 << 20  #: a matched file over this size is not fingerprinted afterwards (decision #211)
+MATCH_HASH_HOWS = ("strong", "size", "heic", "video")  #: the rules whose matches get a fingerprint afterwards
 MESSAGE_MAX = 200
 
 #: Flickr's upload error codes, as listed on flickr.com/services/api/upload.api.html (read 24 Nov 2026; decision #88).
@@ -325,6 +327,71 @@ class Uploader:
                                 "until the ledger is written again)", lost.e)
             self._backlog.append(line)
         self.flush_ledger(force=False)
+
+    def matches_hashable(self) -> bool:
+        """True once the first scan has finished: nothing waits to be checked and every folder has been scanned.
+        Fingerprinting matched files before that would compete with the scan and the first matching."""
+        con = self.db.con
+        if con.execute("SELECT 1 FROM files WHERE status = ? LIMIT 1", (STATUS.PENDING,)).fetchone():
+            return False
+        return con.execute("SELECT 1 FROM folders WHERE scan_t IS NULL AND mode != ? LIMIT 1",
+                           (MODE.REQUESTED,)).fetchone() is None
+
+    def hash_matches(self, now: int, *, limit: int = 20, stop: Optional[Callable[[], bool]] = None,
+                     allowed: Optional[Callable[[str], bool]] = None,
+                     hasher: Optional[Callable[..., Optional[bytes]]] = None) -> int:
+        """Remember files that matched something on Flickr by content (decision #211): read each one once, keep its
+        SHA-1 on its row and queue one ``match`` ledger line, so the same bytes elsewhere, or on another computer,
+        are an exact match. Only files matched by the strong, HEIC, video or size rule, not over
+        ``MATCH_HASH_MAX``, and only when the file is still as it was scanned. Returns how many were fingerprinted;
+        a full batch means there may be more. Reads local files and writes only the ledger; nothing goes to Flickr."""
+        hasher = hasher or sha1_of
+        with self._lock:
+            if len(self._backlog) >= LEDGER_BACKLOG // 2 or not self.ledger.shared.is_dir():
+                return 0  # lines are not leaving; don't read files to make more
+        if not self.matches_hashable():
+            return 0
+        names = {code: name for name, code in HOW}
+        codes = [HOW.code(n) for n in MATCH_HASH_HOWS]
+        done = last = examined = 0
+        while done < limit and examined < 10 * limit:
+            found = self.db.con.execute(
+                "SELECT f.id, f.how, f.flickr_id FROM files f WHERE f.status = ? AND f.reason = ? AND f.sha1 IS NULL "
+                f"AND f.how IN ({','.join('?' * len(codes))}) AND f.flickr_id IS NOT NULL AND f.size <= ? "
+                "AND f.id > ? ORDER BY f.id LIMIT ?",
+                (STATUS.SKIPPED, REASON.ON_FLICKR, *codes, MATCH_HASH_MAX, last, limit)).fetchall()
+            if not found:
+                break
+            for fid, how, flickr_id in found:
+                last = fid
+                examined += 1
+                if done >= limit or (stop is not None and stop()):
+                    return done
+                row = self._row(fid)
+                if row is None or (allowed is not None and not allowed(row.root)):
+                    continue
+                try:
+                    st = os.stat(row.path)
+                    if st.st_size != row.size or int(st.st_mtime) != row.mtime:
+                        continue  # changed since it was scanned: the scan deals with it
+                    digest = hasher(row.path, stop)
+                except OSError:
+                    continue
+                if digest is None:
+                    return done
+                with self.db.transaction() as con:
+                    twin = con.execute("SELECT 1 FROM files WHERE sha1 = ? AND status = ? AND reason = ? LIMIT 1",
+                                       (digest, STATUS.SKIPPED, REASON.ON_FLICKR)).fetchone()
+                    changed = con.execute(
+                        "UPDATE files SET sha1 = ? WHERE id = ? AND status = ? AND sha1 IS NULL AND size = ? "
+                        "AND mtime = ?", (digest, fid, STATUS.SKIPPED, row.size, row.mtime)).rowcount
+                if not changed:
+                    continue
+                done += 1
+                if twin is None:  # a second copy of the same bytes adds no second line
+                    row.sha1 = digest
+                    self._write_ledger(self._line("match", row, now, id=flickr_id, how=names[how]))
+        return done
 
     def _known_fingerprint(self, row: "_Row") -> Optional[bytes]:
         """A fingerprint another app already worked out. It saves reading the file; it can never cause an upload."""

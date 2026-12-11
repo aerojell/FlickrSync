@@ -27,7 +27,7 @@ FlickrSync/shared/
                                           allowance, estimated finish time, the Setup tests it has seen from
                                           other computers, and a short fingerprint of the API key in use (a hash, never the key or secret)
   ledger/<computer-id>/<YYYY-MM>.jsonl    one line when an upload starts and one when it finishes (fingerprint, folder and path
-                                          → Flickr ID), plus one per confirmed match; exact fields in docs/FOR-OTHER-APPS.md
+                                          → Flickr ID), plus one per confirmed match (written once the matched file has been hashed, PLAN.md -> *Duplicate detection* 6); exact fields in docs/FOR-OTHER-APPS.md
   claims/<computer-id>/<YYYY-MM-DD>.jsonl "I intend to upload fingerprint X" + times, and releases; one file per day, and the owner
                                           deletes its own files older than 2 days
   decisions/<computer-id>.jsonl           Review decisions (keyed by file content) and "forget computer" choices and their undo

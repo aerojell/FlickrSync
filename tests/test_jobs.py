@@ -90,7 +90,7 @@ class TestTable(JobsBase):
             "catalog": {"library-first", "library-refresh", "library-reread", "snapshot-import", "snapshot-write",
                         "other-apps", "backup", "drive-backup", "drive-space", "drives"},
             "shared": {"memory", "heartbeat", "ledgers", "shared-settings", "flush-ledger", "estimate", "activity", "pause-check", "known-drives"},
-            "uploader": {"check", "review-hash", "claim", "recover", "recovery", "housekeeping", "idle-housekeeping"},
+            "uploader": {"check", "review-hash", "match-hash", "claim", "recover", "recovery", "housekeeping", "idle-housekeeping"},
         }
         for group, names in want.items():
             self.assertEqual({j.name for j in s.engine.jobs(group)}, names, group)
@@ -99,7 +99,7 @@ class TestTable(JobsBase):
         s = self.build()
         heavy = {j.name for j in s.engine.jobs() if j.heavy}
         self.assertEqual(heavy, {"scan-full", "library-reread", "snapshot-write", "backup", "drive-backup", "check",
-                                 "review-hash", "housekeeping"})
+                                 "review-hash", "match-hash", "housekeeping"})
         self.assertEqual({j.name for j in s.engine.jobs() if j.pausable}, set())  # "claim" checks for itself
 
     def test_the_upload_workers_run_the_services_step(self):
@@ -115,6 +115,29 @@ class TestCopiedComputer(JobsBase):
         with mock.patch.object(s.uploader, "keep_claims") as keep:
             s.jobs.claim(self.now)
         keep.assert_not_called()
+
+
+class TestMatchHash(JobsBase):
+    """Decision #211: the job that fingerprints matched files calls the uploader, and only when it may."""
+
+    def test_the_job_calls_the_uploader_unless_paused_or_copied(self):
+        s = self.build()
+        with mock.patch.object(s.uploader, "hash_matches", return_value=0) as hashed:
+            s.jobs.match_hash(self.now)
+            hashed.assert_called_once()
+            hashed.reset_mock()
+            s.jobs._pauses["clone"] = "copied"
+            s.jobs.match_hash(self.now)
+            hashed.assert_not_called()
+            del s.jobs._pauses["clone"]
+            with mock.patch.object(s.engine, "pause_reason", return_value="Paused"):
+                s.jobs.match_hash(self.now)
+            hashed.assert_not_called()
+
+    def test_a_full_batch_asks_to_run_again(self):
+        s = self.build()
+        with mock.patch.object(s.uploader, "hash_matches", return_value=20):
+            self.assertIs(s.jobs.match_hash(self.now), J.AGAIN)
 
 
 class TestStoppedSync(JobsBase):

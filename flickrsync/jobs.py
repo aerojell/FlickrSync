@@ -64,6 +64,7 @@ ACTIVITY_EVERY = 30
 CHECK_EVERY = 10
 CHECK_LIMIT = 200
 REVIEW_HASH_EVERY = 60
+MATCH_HASH_EVERY = 120  #: fingerprinting files that matched Flickr (decision #211)
 CLAIM_EVERY = 10
 RECOVER_EVERY = 120
 HOUSEKEEPING_EVERY = 3600
@@ -140,6 +141,7 @@ class Jobs:
 
         e("uploader", Job("check", self.check, CHECK_EVERY, ready=lib_ready, heavy=True))
         e("uploader", Job("review-hash", self.review_hash, REVIEW_HASH_EVERY, ready=lib_ready, heavy=True))
+        e("uploader", Job("match-hash", self.match_hash, MATCH_HASH_EVERY, ready=lib_ready, heavy=True))
         e("uploader", Job("claim", self.claim, CLAIM_EVERY,  # while paused it still releases claims (#160)
                           ready=lambda: svc.uploader is not None and self.catalog.ready))
         e("uploader", Job("recover", self.recover, RECOVER_EVERY,
@@ -660,6 +662,16 @@ class Jobs:
     def review_hash(self, now: int):
         done = hash_review(self.db, now, stop=self.stopping,
                            allowed=lambda root: not self.svc.is_removable(root))  # let external drives sleep
+        if done >= 20:
+            return AGAIN
+
+    def match_hash(self, now: int):
+        """After the first scan, fingerprint what matched Flickr and write its ``match`` ledger line (decision #211).
+        Held while paused, in a clone or newer-format state, and for external drives (so they can sleep)."""
+        if self._pauses.get("clone") or self.svc.guard.reason() or self.engine.pause_reason():
+            return
+        done = self.svc.uploader.hash_matches(now, stop=self.stopping,
+                                              allowed=lambda root: not self.svc.is_removable(root))
         if done >= 20:
             return AGAIN
 

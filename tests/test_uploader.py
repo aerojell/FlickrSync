@@ -1140,3 +1140,118 @@ class Statistics(UploaderBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RememberedMatches(UploaderBase):
+    """Decision #211: a file matched by content-free rules is fingerprinted afterwards and gets a ``match`` line."""
+
+    def matched(self, name="IMG_0001.jpg", fid=77, data=None, **kw):
+        self.flickr(fid, **kw)
+        p = self.make(name, data if data is not None else photo())
+        self.scan()
+        self.m.check_pending(NOW)
+        return p
+
+    def sha1(self, name):
+        return self.con.execute("SELECT sha1 FROM files WHERE name = ?", (name,)).fetchone()[0]
+
+    def match_lines(self):
+        return [x for x in self.ledger_lines() if x["e"] == "match"]
+
+    def test_a_matched_file_gets_its_fingerprint_and_one_match_line(self):
+        p = self.matched()
+        self.assertEqual(self.status("IMG_0001.jpg"), ST.SKIPPED)
+        self.assertIsNone(self.sha1("IMG_0001.jpg"))
+        self.assertEqual(self.up.hash_matches(NOW), 1)
+        sha = hashlib.sha1(p.read_bytes())
+        self.assertEqual(self.sha1("IMG_0001.jpg"), sha.digest())
+        lines = self.match_lines()
+        self.assertEqual(len(lines), 1)
+        self.assertEqual((lines[0]["sha1"], lines[0]["id"], lines[0]["how"], lines[0]["path"]),
+                         (sha.hexdigest(), "77", "strong", "IMG_0001.jpg"))
+        self.assertEqual(self.client.calls, [])  # nothing went to Flickr
+        self.assertEqual(self.up.hash_matches(NOW), 0)  # once only
+        self.assertEqual(len(self.match_lines()), 1)
+
+    def test_the_line_reads_back_as_a_valid_ledger_line(self):
+        self.matched()
+        self.up.hash_matches(NOW)
+        self.assertIsNotNone(exchange.parse_ledger(self.match_lines()[0]))
+
+    def test_nothing_happens_before_the_first_scan_has_finished(self):
+        self.matched()
+        self.con.execute("UPDATE folders SET scan_t = NULL")
+        self.assertEqual(self.up.hash_matches(NOW), 0)
+        self.assertIsNone(self.sha1("IMG_0001.jpg"))
+        self.con.execute("UPDATE folders SET scan_t = ?", (NOW,))
+        self.make("new.jpg", photo(taken="2018:04:01 10:00:00", scan=b"n" * 64))
+        self.scan()  # a new file is waiting to be checked
+        self.assertEqual(self.up.hash_matches(NOW), 0)
+        self.m.check_pending(NOW)
+        self.assertEqual(self.up.hash_matches(NOW), 1)
+
+    def test_a_file_over_the_limit_is_left_alone(self):
+        self.matched()
+        old = U.MATCH_HASH_MAX
+        U.MATCH_HASH_MAX = 10
+        self.addCleanup(setattr, U, "MATCH_HASH_MAX", old)
+        self.assertEqual(self.up.hash_matches(NOW), 0)
+        self.assertEqual(self.match_lines(), [])
+
+    def test_a_file_that_changed_since_the_scan_is_not_fingerprinted(self):
+        p = self.matched()
+        p.write_bytes(p.read_bytes() + b"x")
+        self.assertEqual(self.up.hash_matches(NOW), 0)
+        self.assertIsNone(self.sha1("IMG_0001.jpg"))
+        self.assertEqual(self.match_lines(), [])
+
+    def test_files_not_matched_by_those_rules_are_left_alone(self):
+        self.add("up.jpg")  # waiting to upload, not matched
+        self.assertEqual(self.up.hash_matches(NOW), 0)
+        self.con.execute("UPDATE files SET status = ?, reason = ?, how = ?, flickr_id = 5",
+                         (ST.SKIPPED, RE.ON_FLICKR, D.HOW.exact))
+        self.assertEqual(self.up.hash_matches(NOW), 0)  # exact matches already have their fingerprint on Flickr
+        self.con.execute("UPDATE files SET how = ?, reason = ?", (D.HOW.strong, RE.MARKED_SAME))
+        self.assertEqual(self.up.hash_matches(NOW), 0)  # a Review choice is already recorded in the decisions
+        self.assertEqual(self.match_lines(), [])
+
+    def test_a_second_copy_of_the_same_bytes_writes_no_second_line(self):
+        data = photo()
+        self.flickr(77)
+        self.make("a/IMG_0001.jpg", data)
+        self.make("b/IMG_0001.jpg", data)
+        self.scan()
+        self.m.check_pending(NOW)
+        self.assertEqual(self.up.hash_matches(NOW), 2)
+        self.assertEqual(self.sha1("IMG_0001.jpg") is not None, True)
+        self.assertEqual(len(self.match_lines()), 1)
+
+    def test_it_waits_while_the_ledger_cannot_be_written(self):
+        self.matched()
+        self.up._backlog.extend([object()] * (U.LEDGER_BACKLOG // 2))
+        self.assertEqual(self.up.hash_matches(NOW), 0)
+        self.assertIsNone(self.sha1("IMG_0001.jpg"))
+
+    def test_it_stops_when_asked_and_skips_drives_that_may_not_be_read(self):
+        self.matched()
+        self.assertEqual(self.up.hash_matches(NOW, stop=lambda: True), 0)
+        self.assertEqual(self.up.hash_matches(NOW, allowed=lambda root: False), 0)
+        self.assertIsNone(self.sha1("IMG_0001.jpg"))
+        self.assertEqual(self.up.hash_matches(NOW), 1)
+
+    def test_the_original_file_is_never_changed(self):
+        p = self.matched()
+        before = (p.read_bytes(), os.stat(p).st_mtime)
+        self.up.hash_matches(NOW)
+        self.assertEqual((p.read_bytes(), os.stat(p).st_mtime), before)
+
+    def test_another_computer_finds_it_by_fingerprint_with_no_size_lookup(self):
+        """The point of the feature: the other computer reads the line and knows the bytes are on Flickr."""
+        p = self.matched()
+        self.up.hash_matches(NOW)
+        self.up.flush_ledger()
+        other = D.Database(self.tmp / "data2")
+        self.addCleanup(other.close)
+        pl = shared.PeerLedger(other, self.shared, OTHER)
+        pl.poll(NOW)
+        self.assertEqual(pl.lookup(hashlib.sha1(p.read_bytes()).digest()), (D.PEER.MATCH, 77, ME))

@@ -1,5 +1,6 @@
 """flickrsync.shared: heartbeats, claims and shared settings between simulated computers."""
 import json
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -565,3 +566,22 @@ class SetupEchoTest(TmpTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MatchLedgerSizeTest(unittest.TestCase):
+    """Decision #211: a first run writes one ``match`` line per matched file (up to ~150,000 at today's scale).
+    The plan says about 250 bytes a line and ~40 MB; this measures real lines."""
+
+    def test_a_first_run_of_match_lines_stays_inside_the_planned_size(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            lines = [exchange.LedgerLine(
+                NOW + i, "match", hashlib.sha1(str(i).encode()).digest(), "aaaaaa", "photo", 6_100_422 + i,
+                "E:\\Photos Archive", "5A1B-3C2D", f"2023/Hawaii/Day {i % 30}/DSC_{7000 + i}.JPG",
+                40_112_233_445 + i, "strong") for i in range(3000)]
+            exchange.LedgerWriter(folder, "aaaaaa").append(lines)
+            size = sum(p.stat().st_size for p in folder.rglob("*.jsonl"))
+            per_line = size / len(lines)
+            print(f"\nmatch ledger: {per_line:.0f} bytes a line, {per_line * 150_000 / (1 << 20):.0f} MB for 150,000 lines")
+            self.assertLess(per_line, 330)
+            self.assertLess(per_line * 150_000, 50 * (1 << 20))
