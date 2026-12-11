@@ -7,6 +7,7 @@
 - **Steps 0 to 8 and 11, and 9a to 9e** (the whole dashboard and the local API): built, committed and code reviewed (details in `DECISIONS.md` and `docs/archive/STATUS-history.md`). No real app has called the local API yet.
 - **9d-4 (a second computer):** built; the "seen by another computer" check, step 7's library source and the Known drives card are not yet tried on your two computers.
 - **9f:** the HTTP end-to-end test (#185) and the slow tests (on 3.14) are done. In the screen check, the Overview is done except its folders summary (#186, #187, #189). Folders (#192), Review (#193) and Skipped (#194) are done, and the Skipped buttons no longer send what another computer has sent (#195); not seen on Folders: the Edit tags box, the Cancel the rest question.
+- **11 Dec:** Python 3.14 or newer is required (#197); the Drive space check on the test Drive agrees with Google's figure (#200).
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## Next
@@ -16,7 +17,7 @@
 - **Mockup** (`Backups.dc.html`): the chosen interval button is dark; no "Skipped · no changes" row; **Where** is *This computer* or *Google Drive*; **Check now** before **Manage Google storage**; the app's shorter growth sentence.
 
 **Check these first in a new session:**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push. The one before (the Skipped tab, 10 Dec) passed.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen (11 Dec, the Drive space check) passed; commits after it are documents only and were not pushed.
 - **By eye:** on Skipped, that a refused upload scrolls into view (added after the browser check); the busy demo needs `--reset`; on Folders the Edit tags box and the Cancel the rest question; on Review the two bulk questions and Show more.
 
 The order for version 1 (*Build order*):
@@ -30,9 +31,11 @@ The order for version 1 (*Build order*):
 
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - A folder doesn't follow its drive to a new letter: it shows Offline until removed and added again (left for a later version, #196).
+- **Skipped tab buttons:** a second upload is still possible in a narrow window, before another computer's files or Flickr's listing arrive.
 
 ## Waiting on you
 
+- **Start FlickrSync again** (it wasn't running on 11 Dec), and close the busy demo left open from 10 Dec.
 - **Old-versions check:** look at the test account's Storage total again (0.28 GB right after the change, so the old version didn't count yet), then run `versions --cleanup`.
 - **Add the Google account FlickrSync will use** to Drive for desktop, then run the Drive space check on it (`REAL-SERVICE-CHECKS.md`).
 - **Check that the second computer has Python 3.14** before updating it (`py -0` lists what is installed).

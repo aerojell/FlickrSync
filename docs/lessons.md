@@ -25,3 +25,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** a mock that accepts anything. The local API's *upload again* passed no Flickr ID, which the real writer refuses; its `Mock(record=...)` test passed for weeks. Run each write path once against the real class.
 - **Worked well:** comparing plan, mockup and app together in the screen check: it found two buttons the plan promised that were never built.
 - **Watch for:** `run_busy_demo.py --reset` while a demo is already running deletes what it can of that demo's files. Look for a running one first, or seed a copy in the scratchpad.
+- **Worked well:** the reviewer on a duplicate-protection fix whose own tests passed: it found a "Same, skip" that was ignored and a button that could vanish for good. Review these even when the tests are green.
+- **Watch for:** two Google accounts on one computer. A storage figure from one was compared with the other drive and a check closed on it. Ask which account a figure comes from before concluding.
+- **Slowed us down:** a multi-line PowerShell block pasted by the user ran in reverse order. Give commands meant for pasting as one line.
