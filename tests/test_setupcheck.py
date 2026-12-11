@@ -331,6 +331,20 @@ class RootsTest(Tmp):
         got = SC.drive_roots("win32", isdir=lambda p: p in dirs, label_of=lambda r: labels.get(r, ""))
         self.assertEqual(got, [Path("G:\\My Drive"), Path("H:\\My Drive")])  # two accounts, two places; E: has no My Drive
 
+    def test_windows_finds_a_drive_whose_long_address_cut_the_label_short(self):
+        # the real label of a long address: cut at 32 characters, so only "- Goo..." is left
+        real = "someone.lon@example.com - Goo..."
+        self.assertEqual(len(real), 32)
+        labels = {"G:\\": real, "H:\\": "short@x.com - Google Drive", "E:\\": "Backup - Photos...",
+                  "F:\\": "Holiday - Google Photos", "D:\\": "a - Go..."}
+        dirs = {f"{c}:\\" for c in "GHEFD"} | {f"{c}:\\My Drive" for c in "GHEFD"}
+        got = SC.drive_roots("win32", isdir=lambda p: p in dirs, label_of=lambda r: labels.get(r, ""))
+        # D: also matches (a prefix of "google drive"); E: and F: don't, though they have a My Drive folder
+        self.assertEqual(got, [Path("D:\\My Drive"), Path("G:\\My Drive"), Path("H:\\My Drive")])
+        # the real label alone, without a My Drive folder, is not offered
+        got = SC.drive_roots("win32", isdir=lambda p: p == "G:\\", label_of=lambda r: real)
+        self.assertEqual(got, [])
+
     def test_windows_without_a_my_drive_folder_uses_the_root(self):
         got = SC.drive_roots("win32", isdir=lambda p: p == "H:\\", label_of=lambda r: "Google Drive (H)")
         self.assertEqual(got, [Path("H:\\")])

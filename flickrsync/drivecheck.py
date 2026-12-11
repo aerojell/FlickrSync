@@ -65,6 +65,17 @@ def _volume_label(root: str) -> str:
     return info.label if info else ""
 
 
+def _address_label(label: str) -> bool:
+    """True for ``<address> - Google Drive`` as Drive for desktop labels a volume: the whole label is cut at 32
+    characters with "..." at the end, so a long address leaves only ``- Goo...`` (checked on a real computer, 11 Dec).
+    ``label`` is lower case. What follows the last " - " must be the start of "google drive" (one letter is enough)."""
+    head, sep, tail = label.rpartition(" - ")
+    if not sep or not head:
+        return False
+    tail = tail[:-3] if tail.endswith("...") else tail
+    return bool(tail) and "google drive".startswith(tail)
+
+
 def drive_roots(platform: Optional[str] = None, *, isdir: Callable[[str], bool] = os.path.isdir,
                 label_of: Callable[[str], str] = _volume_label, home: Optional[Path] = None,
                 letters: str = "DEFGHIJKLMNOPQRSTUVWXYZ") -> List[Path]:
@@ -85,7 +96,7 @@ def drive_roots(platform: Optional[str] = None, *, isdir: Callable[[str], bool] 
                 continue
             label = label_of(root).lower()
             mine = ntpath.join(root, "My Drive")
-            if label.startswith("google drive") or (" - google" in label and isdir(mine)):
+            if label.startswith("google drive") or (_address_label(label) and isdir(mine)):
                 out.append(Path(mine if isdir(mine) else root))
     elif plat == "darwin":
         base = (home or Path.home()) / "Library" / "CloudStorage"

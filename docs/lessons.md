@@ -24,10 +24,10 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** `run_busy_demo.py --reset` while a demo is already running deletes what it can of that demo's files. Look for a running one first, or seed a copy in the scratchpad.
 - **Worked well:** the reviewer on a duplicate-protection fix whose own tests passed: it found a "Same, skip" that was ignored and a button that could vanish for good. Review these even when the tests are green.
 - **Watch for:** two Google accounts on one computer. A storage figure from one was compared with the other drive and a check closed on it. Ask which account a figure comes from before concluding.
-- **Watch for:** demo data that the app recalculates at start. A faked Google account was overwritten by the real disk's figures; look at the demo before saying it can show a state.
 - **Watch for:** a screen check that compares looks misses order of use: the step 3 box was disabled until **Test access**, and the user found it. Follow the numbered steps in order on an empty data folder.
 - **Watch for:** the published canvas can lag the repo (seven old boards) or hold the user's own edits. Compare first, then publish every board a commit changes.
 - **Slowed us down:** `/wrapup` in a background job can't edit the main checkout. Run it where the work was done.
 - **Slowed us down:** a free Flickr account gives no originals back (no address; the built one got HTTP 429), so the read-back check couldn't finish. Ask what the test account can return before designing a check on it; prove the bytes on the wire instead.
-- **Slowed us down:** the 10-minute claim wait made the first run look empty. Say how long a step takes, and give a longer wait.
-- **Slowed us down:** the user's shell was Command Prompt, not PowerShell (`$env:`, and `set X=y ` with a trailing space, failed). Ask which shell; give `set "X=y"`.
+- **Slowed us down:** STATUS said the branch was not pushed, but it was and its GitHub run had failed. Run `gh run list` and `git branch -vv` before trusting STATUS on what is pushed.
+- **Slowed us down:** a test that passes only because the real data folder is connected fails on GitHub. Make tests that touch the usual data folder not depend on the computer.
+- **Watch for:** the user's shell here is Command Prompt: give `set "X=y"`; a step that waits (the 10-minute claim wait) needs its length said.
