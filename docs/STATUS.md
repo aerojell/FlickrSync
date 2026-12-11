@@ -8,15 +8,16 @@
 - **9d-4 (a second computer):** built; the "seen by another computer" check, step 7's library source and the Known drives card are not yet tried on your two computers.
 - **9f:** the HTTP end-to-end test (#185) and the slow tests (on 3.14) are done. In the screen check, the Overview is done except its folders summary (#186, #187, #189). Folders (#192), Review (#193) and Skipped (#194) are done, and the Skipped buttons no longer send what another computer has sent (#195); not seen on Folders: the Edit tags box, the Cancel the rest question.
 - **11 Dec:** Python 3.14 or newer is required (#197); the Drive space check on the test Drive agrees with Google's figure (#200).
+- **Backups tab:** matches the screen check (#201), code reviewed and committed; the mockup canvas is republished.
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## Next
 
-**Pick up here: the Settings screen check** (in Chrome, run `/chrome` first). The Backups fixes (#201) are built and checked in the busy demo, light and dark.
+**Pick up here: the Settings screen check** (in Chrome, run `/chrome` first). Nothing is half-built.
 
 **Check these first in a new session:**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen (11 Dec, the Drive space check) passed; the wrap-up pushed after it changes documents only.
-- **By eye:** on Skipped, that a refused upload scrolls into view (added after the browser check); the busy demo needs `--reset`; on Folders the Edit tags box and the Cancel the rest question; on Review the two bulk questions and Show more; on Backups the red warning (Almost full, Full) and a listed automatic recovery, which the demo can't show.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen (11 Dec) passed; check the run for the Backups commit and the wrap-up.
+- **By eye:** on Skipped, that a refused upload scrolls into view (added after the browser check); the busy demo needs `--reset`; on Folders the Edit tags box and the Cancel the rest question; on Review the two bulk questions and Show more; on Backups the red warning (Almost full, Full) a listed automatic recovery (the demo can't show either), and the review fixes made after the browser check (**Needs a look**, the *Getting low* wording, folder names on one line).
 
 The order for version 1 (*Build order*):
 
@@ -33,7 +34,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **Start FlickrSync again** (it wasn't running on 11 Dec), and close the busy demo left open from 10 Dec.
+- **Start FlickrSync again** (it wasn't running on 11 Dec).
 - **Old-versions check:** look at the test account's Storage total again (0.28 GB right after the change, so the old version didn't count yet), then run `versions --cleanup`.
 - **Add the Google account FlickrSync will use** to Drive for desktop, then run the Drive space check on it (`REAL-SERVICE-CHECKS.md`).
 - **Check that the second computer has Python 3.14** before updating it (`py -0` lists what is installed).
@@ -47,14 +48,14 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,829 quick tests pass** (Windows, Python 3.14, 3 skipped). The slow ones passed on 11 Dec. **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
+- **All 1,829 quick tests pass** (Windows, Python 3.14, 3 skipped). The slow ones passed on 11 Dec, before the Backups change (screen only, so no rerun needed). **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests and the document check on every push, on Windows with Python 3.14, the oldest version the app accepts (#197).
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 
 ## Working notes
 
 - **After a code change,** restart FlickrSync (**Settings → Restart**): a second launch only reopens the running copy's dashboard.
-- **To look at any tab with lots of data,** double-click `Start busy demo.cmd` (`--reset` rebuilds the data), or run `python docs/mockup/drafts/run_busy_demo.py` (fake data; address printed, 8766 while your real FlickrSync runs).
+- **To look at any tab with lots of data,** double-click `Start busy demo.cmd` (to rebuild the data, in PowerShell: `& ".\Start busy demo.cmd" --reset`), or run `python docs/mockup/drafts/run_busy_demo.py` (fake data; address printed, 8766 while your real FlickrSync runs).
 - **Commands:** `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review`, `/busy-demo`; a read-only `code-reviewer` agent, given a pack from `python tools/review_pack.py` (decision #168); `/wrapup` at the end of a session.
 - **Deferred design work and other ideas** are in `docs/NEXT-VERSION.md`.
 

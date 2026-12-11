@@ -28,3 +28,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** the reviewer on a duplicate-protection fix whose own tests passed: it found a "Same, skip" that was ignored and a button that could vanish for good. Review these even when the tests are green.
 - **Watch for:** two Google accounts on one computer. A storage figure from one was compared with the other drive and a check closed on it. Ask which account a figure comes from before concluding.
 - **Slowed us down:** a multi-line PowerShell block pasted by the user ran in reverse order. Give commands meant for pasting as one line.
+- **Watch for:** demo data that the app recalculates at start. A faked Google account was overwritten by the real disk's figures; look at the demo before saying it can show a state.
+- **Slowed us down:** a command given as `Start busy demo.cmd --reset` fails in PowerShell. Give `& ".\Start busy demo.cmd" --reset`.
+- **Worked well:** the reviewer on a screen-only change: a fallback headline claimed "Recovered" after a failed restore. Check what each fallback says in the failure states.
