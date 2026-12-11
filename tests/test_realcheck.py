@@ -211,12 +211,19 @@ class RealcheckFlickrTest(unittest.TestCase):
 
     def test_refuses_the_real_data_folder(self):
         client = FakeClient()
-        usual = config.data_dir(env={k: v for k, v in os.environ.items() if k != config.DATA_ENV})
-        for folder in (usual, usual / "inside"):
-            with self.assertRaises(SystemExit) as caught:
-                self.run_check(client, data=folder)
-            self.assertIn("real FlickrSync", str(caught.exception))
-        self.assertEqual(client.calls, [])
+        # The "real" folder is a made-up one that exists, so the test gives the same answer on a computer with no
+        # real FlickrSync (the check compares folders that exist, so it needs one).
+        usual = self.data.parent / "real-flickrsync"
+        usual.mkdir()
+        with mock.patch.object(config, "data_dir", return_value=usual):
+            for folder in (usual, usual / "inside"):
+                with self.assertRaises(SystemExit) as caught:
+                    self.run_check(client, data=folder)
+                self.assertIn("real FlickrSync", str(caught.exception))
+            self.assertEqual(client.calls, [])
+            # a different folder is not refused as the real one: the check runs
+            self.run_check(client)
+            self.assertIn(flickr.TEST_LOGIN, client.calls)
 
     def test_refuses_a_big_library(self):
         client = FakeClient()

@@ -6,8 +6,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** an agreed or suggested change can already exist, or be impossible or pointless as written. Search `docs/plan/` and check the code before proposing or building it.
 - **Watch for:** a new rule can leave old answers behind: a stored result, a line read only once, or code that treats a now temporary state as final. List them for each rule.
 - **Slowed us down:** claim changes that passed their own tests and failed review. Before changing claims, compare old and new rules over several days of both computers acting (`tools/claims_model.py`).
-- **Watch for:** a weak spot judged by reasoning alone can be much worse. Measure it before saying how bad it is.
-- **Worked well:** driving headless Edge over its DevTools port to probe every tab found handlers that had never worked. It follows the system theme, so force light and dark both ways. Faking a computer with no screen (patch the picker) is worth doing too.
 - **Slowed us down:** a Python heredoc with backslashes in the text has failed repeatedly. Write the script with the Write tool, or use Edit, and check `git diff` after.
 - **Watch for:** in this computer's Git Bash, `python` is 3.10. Use `py -3.14` and check the version before recording a test result.
 - **Slowed us down:** repeating test runs. Send the output to a file, run only the affected tests while fixing, and start the slow run after the review.
@@ -21,7 +19,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** a mockup that shows what the app can't know (a file size for a Flickr match; the library copy holds none). Check where the data comes from before drawing it, and before calling it a gap.
 - **Slowed us down:** a new feature the busy demo had no data for (time left needs upload history). Add the demo data in the same change, and use `stats.UPLOADED`, not `STATUS.UPLOADED`, in statistics rows.
 - **Watch for:** a mock that accepts anything. The local API's *upload again* passed no Flickr ID, which the real writer refuses; its `Mock(record=...)` test passed for weeks. Run each write path once against the real class.
-- **Watch for:** `run_busy_demo.py --reset` while a demo is already running deletes what it can of that demo's files. Look for a running one first, or seed a copy in the scratchpad.
 - **Worked well:** the reviewer on a duplicate-protection fix whose own tests passed: it found a "Same, skip" that was ignored and a button that could vanish for good. Review these even when the tests are green.
 - **Watch for:** two Google accounts on one computer. A storage figure from one was compared with the other drive and a check closed on it. Ask which account a figure comes from before concluding.
 - **Watch for:** a screen check that compares looks misses order of use: the step 3 box was disabled until **Test access**, and the user found it. Follow the numbered steps in order on an empty data folder.
@@ -31,3 +28,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** STATUS said the branch was not pushed, but it was and its GitHub run had failed. Run `gh run list` and `git branch -vv` before trusting STATUS on what is pushed.
 - **Slowed us down:** a test that passes only because the real data folder is connected fails on GitHub. Make tests that touch the usual data folder not depend on the computer.
 - **Watch for:** the user's shell here is Command Prompt: give `set "X=y"`; a step that waits (the 10-minute claim wait) needs its length said.
+- **Worked well:** breaking the new code one edit at a time showed which tests could fail; one first attempt broke the syntax instead. Make each break a rename or a removed call, not a text splice.
+- **Watch for:** a spec feature can have readers and tests but no writer (`match` ledger lines). Search for who writes a line before assuming it exists.

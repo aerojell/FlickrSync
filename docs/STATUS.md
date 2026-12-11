@@ -14,11 +14,11 @@
 
 ## Next
 
-**Pick up here: fix the failing GitHub test, merge the branch, then a small first real upload** (one folder), then the other real-service checks.
+**Pick up here: fix the failing GitHub test, review #211, merge the branch, then a small first real upload** (one folder), then the other real-service checks.
 
 **Check these first in a new session:**
-- **GitHub run FAILED** for the last push of `worktree-realcheck-flickr` (not in `main`): `test_realcheck` (the refusal of the real data folder, around line 217) got "isn't connected to Flickr" instead of "real FlickrSync", because on a computer with no real FlickrSync the connection check comes first. It passes here only because the real folder is connected. Make the test not depend on the computer, then merge and push and check `gh run list --limit 3`.
-- **Slow tests** (`py -3.14 tools/run_tests.py --slow`): not run since the uploader, settings and services changed (#208), nor since the Backups, Settings, Setup and Overview changes.
+- **GitHub test fixed:** `test_refuses_the_real_data_folder` failed on GitHub because the refusal compares folders that exist and GitHub has no real FlickrSync folder. The test now makes its own "real" folder (and checks another folder is not refused). Not yet seen passing on GitHub. The `.cmd` change, #211 and this fix are committed but **not pushed**; after pushing, check `gh run list --limit 3`.
+- **Slow tests** (`py -3.14 tools/run_tests.py --slow`) and a **code review** (`python tools/review_pack.py`) of #211: neither run. The slow tests are also owed for #208 and the Backups, Settings, Setup and Overview changes.
 - **Mockup canvas:** the Overview board (#205, #206) may be stale; compare and publish.
 - **By eye** (light and dark): on the Overview, the folders line and **Now: N at a time**; on Skipped, that a refused upload scrolls into view; on Folders, Edit tags and Cancel the rest; on Review, the bulk questions and Show more; on Backups, the red warning and a listed automatic recovery (the demo can't show either); on Setup, the restore box, HEIC not installed, the change-location question, the final check and step 11; on Settings, the computer tables, other apps and a ready package. The busy demo needs `--reset`.
 
@@ -40,7 +40,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **Merge, then restart both computers:** `git merge worktree-realcheck-flickr`, then close and restart FlickrSync on each (a running copy keeps the old code, including the name bug). Say if the step 3 box now ticks.
 - **Clear up the test:** close the test copy; delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos` and `H:\My Drive\test_20261211_001`; delete the three sample photos from the test Flickr account by hand.
 - **The first real upload:** you said the check is enough (#209). Update both computers first, add one small folder, press **Start upload now** in your real copy, then tell me; I'll add the command to scan an original you download from your Pro account.
-- **Remembered matches (#211):** built and tested, not tried on your files. After the first scan, matched files get a fingerprint and a `match` ledger line (background, skips files over 200 MB). Restart both computers to use it.
+- **Remembered matches (#211):** built and tested, not tried on your files. After the first scan, matched files get a fingerprint and a `match` ledger line (background, skips files over 200 MB). Restart to use it.
 - **Old-versions check:** look at the test account's Storage total again (0.28 GB), then `versions --cleanup`.
 - **Real Drive:** `G:` (the real account) is signed in on this computer; restart FlickrSync and check Setup offers it, then recheck the Drive space figure once it holds data.
 - **Check the second computer has Python 3.14** (`py -0`) before updating it.
