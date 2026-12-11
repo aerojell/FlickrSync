@@ -15,7 +15,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** two reviewers with different focuses (security; tests and spec) each found things the other did not, and the tests that could fail caught three of my own wrong test setups. A test that sends fewer bytes than its Content-Length makes the server wait out its 15-second drain.
 - **Watch for:** a test that passes because the code under test never ran. With the test engine stopped, `jobs.scan` ends at once, so my "nothing lists the drive" test proved nothing. Give such a test a control that must act (a watched folder that does get scanned).
 - **Slowed us down:** changing a format's tables after building demo data on it (`place` added to format 8): the demo failed with "isn't answering". Run `Start busy demo.cmd --reset` after any schema change; the log (`flickrsync.log` in the demo's data folder) names the cause.
-- **Worked well:** adding a folder kind meant touching every `FROM folders`; listing them first and then letting two reviewers hunt for missed ones found the rest.
 - **Worked well:** breaking the code on purpose (one edit at a time, restoring after each) showed that three new tests could not fail. Do it for every new guard or limit.
 - **Watch for:** a plan that says "one hook" may be wrong: about twenty places wrote `files`. Search for every writer before promising a single place; a database-level trigger on each connection solved it without a migration.
 - **Watch for:** a reviewer's suggested fix can miss the cause (the drive rule was passed the wrong kind of path; asking about the file's folder would not have fixed it). Reproduce the case before applying it.
@@ -29,7 +28,7 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** two Google accounts on one computer. A storage figure from one was compared with the other drive and a check closed on it. Ask which account a figure comes from before concluding.
 - **Slowed us down:** a multi-line PowerShell block pasted by the user ran in reverse order. Give commands meant for pasting as one line.
 - **Watch for:** demo data that the app recalculates at start. A faked Google account was overwritten by the real disk's figures; look at the demo before saying it can show a state.
-- **Slowed us down:** a command given as `Start busy demo.cmd --reset` fails in PowerShell. Give `& ".\Start busy demo.cmd" --reset`.
 - **Worked well:** the reviewer on a screen-only change: a fallback headline claimed "Recovered" after a failed restore. Check what each fallback says in the failure states.
-- **Watch for:** the published mockup canvas can hold the user's own edits. Compare it with the repo before publishing over it.
 - **Slowed us down:** plain `python` here is 3.10 and gave eight false test failures. Run the tests with `py -3.14`.
+- **Watch for:** a screen check that compares looks misses order of use: the step 3 box was disabled until **Test access**, and the user found it. Follow the numbered steps in order on an empty data folder.
+- **Watch for:** the published canvas can lag the repo (seven old boards) or hold the user's own edits. Compare first, then publish every board a commit changes.

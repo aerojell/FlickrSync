@@ -559,3 +559,10 @@ In `docs/archive/DECISIONS-112-125.md`.
 - The mockup follows the app where it shows what the app can't say or has since changed: no count of cleaned uploads (nothing records one), no "tags" among the shared settings (#112), weekly Drive copies, "all computers", and no external drive lists in the new-computer package (they stay in Google Drive).
 - No code ID beside the version and no different-version note on Settings: a zip install has no code ID, and the Overview already marks a different version.
 - The right-hand column stays in view while scrolling, as built.
+
+**203. Setup after the screen check** (11 Dec 2026; the user said "yes" to all ten points).
+- **App:** step 3 no longer repeats *Click Test access.* and says what the test writes; the instruction numbers and the *Before uploads can start* list are indented as in the mockup; the *Setup isn't finished* banner is hidden on the Setup tab only, where the steps already say which. Other pause banners still show there.
+- **Found by the user afterwards:** after **Browse…** the offline box in step 3 stayed disabled until **Test access** saved the folder. Ticking it now saves the folder first (a change of a saved location is still confirmed).
+- **Scan now stays enabled during setup.** #127 and the plan said half strength, and the app never did that. Scanning runs before **Start upload now** (#143), so Review and Skipped can fill early. Rejected: dimming it.
+- **The test line** says *Your other files are never touched*, not *Nothing else on your Drive is touched*: the test also creates a missing subfolder.
+- **The mockup follows the app:** no *Adding a computer later* card (it spoke of the package; the library comes from the shared folder, #167), no operating-system tabs or details in step 9 (Windows only, #191), steps 4, 5 and 7 as on the Flickr states board, and the app's wording, order and buttons elsewhere.

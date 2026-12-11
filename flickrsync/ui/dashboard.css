@@ -143,6 +143,7 @@
   .chk { display:flex; gap:8px; align-items:flex-start; } .chk .mk { flex:none; width:16px; text-align:center; font-weight:600; } .chk .warnmk { color:var(--warn); } .chk .okmk { color:var(--gooddot); } .chk .badmk { color:var(--bad); }
   ul.plain { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px; }
   .set2 { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:20px; align-items:start; } .set2 .side { position:sticky; top:16px; display:flex; flex-direction:column; gap:20px; } .set2 ul { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:8px; }
+  .set2 ol { margin:0; padding-left:20px; } .set2 ul.plain { padding-left:0; }
   @media (max-width:1000px) { .set2 { grid-template-columns:1fr; } .set2 .side { position:static; } }
   .err { color:var(--bad); }
   a { color:var(--accent); }

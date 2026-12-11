@@ -10,20 +10,21 @@
 - **11 Dec:** Python 3.14 or newer is required (#197); the Drive space check on the test Drive agrees with Google's figure (#200).
 - **Backups tab:** matches the screen check (#201), code reviewed and committed; the mockup canvas is republished.
 - **Settings tab:** matches the screen check (#202), code reviewed and committed; the mockup canvas is republished; not seen with a Flickr connection, other computers or apps, or a ready package.
+- **Setup screens:** both match the screen check (#203), code reviewed and committed; every canvas board now matches the repo. The step 3 offline box can be ticked before **Test access** (fixed after the review). Seen only from code: the connected, reading and account-mismatch states.
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## Next
 
-**Pick up here: the two Setup screen checks** (in Chrome, run `/chrome` first). Nothing is half-built.
+**Pick up here: the paused screen check** (in Chrome, run `/chrome` first). Nothing is half-built.
 
 **Check these first in a new session:**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen passed (the Backups wrap-up, 11 Dec); check the run for the Settings commit and this wrap-up.
-- **By eye:** on Skipped, that a refused upload scrolls into view (added after the browser check); the busy demo needs `--reset`; on Folders the Edit tags box and the Cancel the rest question; on Review the two bulk questions and Show more; on Backups the red warning (Almost full, Full) a listed automatic recovery (the demo can't show either), and the review fixes made after the browser check (**Needs a look**, the *Getting low* wording, folder names on one line); on Settings the connected account, the computer tables, the other-apps table, a ready package and the **Now: N at a time** line.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen passed (the Settings commit, 11 Dec); nothing since has run there, so check the run for the Setup commit and this wrap-up.
+- **By eye:** on Skipped, that a refused upload scrolls into view (added after the browser check); the busy demo needs `--reset`; on Folders the Edit tags box and the Cancel the rest question; on Review the two bulk questions and Show more; on Backups the red warning (Almost full, Full) a listed automatic recovery (the demo can't show either), and the review fixes made after the browser check (**Needs a look**, the *Getting low* wording, folder names on one line); on Setup the restore box, HEIC not installed, the change-location question, the final check's results, step 11 before it is pressed and the no-screen note; on Settings the connected account, the computer tables, the other-apps table, a ready package and the **Now: N at a time** line.
 - **Overview:** the plan and mockup also put the upload level on the current-upload line; it isn't built.
 
 The order for version 1 (*Build order*):
 
-1. **The screen check,** in Chrome (run `/chrome` first), one tab at a time: Backups (#201) and Settings (#202) are done; then both Setups and paused (5+ computers and dark theme wait, #198). The Overview's folders summary is still open (one line recommended).
+1. **The screen check,** in Chrome (run `/chrome` first), one tab at a time: Backups (#201), Settings (#202) and both Setups (#203) are done; then paused (5+ computers and dark theme wait, #198). The Overview's folders summary is still open (one line recommended).
 2. **Real-service checks.** People-tag stripping comes before any real upload. Some checks wait (#199).
 3. **Trial on your two computers.**
 4. **Release (step 10):** README, version 1.0.0, migrations, slow tests, tag.
@@ -36,7 +37,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **Start FlickrSync again** (it wasn't running on 11 Dec).
+- **Restart FlickrSync** (**Settings → Restart**) to get the Setup changes, and say if the step 3 box now ticks as expected.
 - **Old-versions check:** look at the test account's Storage total again (0.28 GB right after the change, so the old version didn't count yet), then run `versions --cleanup`.
 - **Add the Google account FlickrSync will use** to Drive for desktop, then run the Drive space check on it (`REAL-SERVICE-CHECKS.md`).
 - **Check that the second computer has Python 3.14** before updating it (`py -0` lists what is installed).
@@ -50,7 +51,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,834 quick tests pass** (Windows, Python 3.14, 3 skipped). The slow ones passed on 11 Dec, before the Backups and Settings changes (screen and read-only figures, so no rerun needed). **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
+- **All 1,837 quick tests pass** (Windows, Python 3.14, 3 skipped). The slow ones passed on 11 Dec, before the Backups and Settings changes (screen and read-only figures, so no rerun needed; the Setup changes are page-only too). **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests and the document check on every push, on Windows with Python 3.14, the oldest version the app accepts (#197).
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

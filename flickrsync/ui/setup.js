@@ -259,8 +259,10 @@ function mountSetup(panel) {
     const start = (label, steps) => { if (moving) { driveAsk = { label, steps }; msg = ""; draw(); } else driveDo(label, steps); };
     const test = h("button", { class: "act primary", type: "button", disabled: !!driveBusy || !shown, onclick: () =>
       start("test", (unsaved ? [location(false)] : []).concat([["/api/setup/drive/test", {}]])) }, driveBusy === "test" ? "Testing\u2026" : "Test access");
-    const box = h("input", { type: "checkbox", id: "setup_offline", checked: d.confirmed && !unsaved, disabled: !!driveBusy || !d.location || unsaved,
-      onchange: ev => driveDo("box", [["/api/setup/drive/offline", { on: ev.target.checked }]]) });
+    const box = h("input", { type: "checkbox", id: "setup_offline", checked: d.confirmed && !unsaved, disabled: !!driveBusy || !shown,
+      // A folder just picked with Browse is saved first, so the steps work in the order they are written.
+      onchange: ev => { const tick = ["/api/setup/drive/offline", { on: ev.target.checked }];
+        if (unsaved) start("box", [location(false), tick]); else driveDo("box", [tick]); } });
     const typed = data.python.picker.no_screen && !data.python.picker.available;   // no screen: the folder is typed in a terminal
     const steps = d.linux ? [
       "Google has no Linux app: use a sync tool you provide (for example Insync) that keeps a folder in step with your Google Drive, with the same Google account on every computer.",
@@ -283,13 +285,14 @@ function mountSetup(panel) {
           first ? h("button", { class: "act", type: "button", disabled: !!driveBusy || !shown, onclick: () => start("create", [location(true)]) }, driveBusy === "create" ? "Creating\u2026" : "Create folders") : "", test),
         data.python.picker.no_screen && !data.python.picker.available ? noScreenDrive(!!d.location, first, true)
           : h("span", { class: "tiny mute" }, data.python.picker.available ? (first ? "FlickrSync creates its own folder inside the folder you choose." : "FlickrSync uses the FlickrSync folder already inside the folder you choose.") : "No folder window can be shown here (see step 1), so the location can't be chosen.")),
+      h("p", { class: "small mute2" }, "The test writes one small file in each folder and deletes it afterwards. Your other files are never touched."),
       driveAsk ? h("div", { class: "banner warn", role: "alert", style: "margin:0" },
         h("p", { style: "margin:0 0 8px" }, h("strong", {}, "Change the Google Drive location?"), " FlickrSync will use the FlickrSync folder at ", h("span", { class: "path" }, shown),
           " and stop reading the one at ", h("span", { class: "path" }, d.location), ". Other computers must use the same Google Drive folder, or the same photos could be uploaded twice."),
         h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", onclick: () => driveDo(driveAsk.label, driveAsk.steps) }, "Change location"),
           h("button", { class: "act", type: "button", onclick: () => { driveAsk = null; driveChosen = null; draw(); } }, "Back"))) : "",
       d.location && !unsaved ? h("pre", { class: "out" }, d.root + (d.exists ? "" : "   not there yet") + "\n" + d.folders.map(f => "  " + f.name.padEnd(13) + (f.there || !d.exists ? about[f.name] : "missing")).join("\n")) : "",
-      !t && s.detail ? h("p", { class: "small mute2" }, s.detail) : "",
+      !t && s.detail && s.detail !== "Click Test access." ? h("p", { class: "small mute2" }, s.detail) : "",
       t && t.note ? h("div", { class: "banner warn", style: "margin:0" }, t.note) : "",
       t && !unsaved ? h("div", { class: "list" }, h("div", { class: "item small strong" }, "Test results \u00b7 " + when(t.t)), ...t.checks.map(checkRow)) : "");
   }

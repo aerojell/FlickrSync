@@ -10,7 +10,9 @@ function renderHeader() {
   pb.textContent = app.user_paused ? "Resume uploads" : "Pause uploads";
   const pause = document.getElementById("pause");
   // waiting only for "Start upload now" is said by the status bar, not as a warning banner
-  const other = app.pause && !app.user_paused && !(st.kind === "setup" && st.text === app.pause);
+  // nor, on the Setup tab, that setup isn't finished: the steps there say which
+  const here = state.tab === "Setup" && String(app.pause).startsWith("Setup isn't finished");
+  const other = app.pause && !app.user_paused && !here && !(st.kind === "setup" && st.text === app.pause);
   pause.hidden = !other;
   pause.textContent = other ? "Uploads are paused: " + app.pause : "";
   const f = (ov.findings || {}), msgs = [];

@@ -483,6 +483,27 @@ class Drive(TabData):
         self.assertNotIn("Available offline", text)
 
 
+class WordsThePageLooksFor(unittest.TestCase):
+    """The page matches two sentences the app writes (decision #203). If one is reworded, change both places."""
+
+    def read(self, name):
+        return (Path(__file__).resolve().parents[1] / "flickrsync" / name).read_text(encoding="utf-8")
+
+    def test_the_setup_tab_hides_the_unfinished_setup_banner(self):
+        words = "Setup isn't finished"
+        self.assertIn('state.tab === "Setup" && String(app.pause).startsWith("%s")' % words, self.read("ui/header.js"))
+        self.assertIn('reason = "%s: step ' % words, self.read("services.py"))
+
+    def test_step_3_does_not_repeat_click_test_access(self):
+        self.assertIn('s.detail !== "Click Test access."', self.read("ui/setup.js"))
+        self.assertIn('NEEDS, "Click Test access.")', self.read("setupcheck.py"))
+
+    def test_the_offline_box_can_be_ticked_before_test_access(self):
+        js = self.read("ui/setup.js")
+        self.assertIn('disabled: !!driveBusy || !shown,\n', js)
+        self.assertIn('if (unsaved) start("box", [location(false), tick]);', js)
+
+
 class NoScreen(unittest.TestCase):
     def test_only_linux_without_a_display_has_no_screen(self):
         self.assertTrue(pickfolder.no_screen("linux", {}))
