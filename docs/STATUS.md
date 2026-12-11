@@ -15,7 +15,7 @@
 
 ## Next
 
-**Pick up here: the real-service checks** (step 2 below). Nothing is half-built.
+**Pick up here: the real-service checks** (step 2 below). The people-data check is built (#207) and waits for you to run it (*Waiting on you*).
 
 **Check these first in a new session:**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen passed (the Setup commit, 11 Dec); nothing after it has run there.
@@ -38,6 +38,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
+- **Run the people-data check** on the test account: the five steps in `REAL-SERVICE-CHECKS.md`, then paste the report. Nothing real is uploaded until it passes.
 - **Restart FlickrSync** (**Settings → Restart**) to get the Setup and Overview changes, and say if the step 3 box now ticks as expected.
 - **Old-versions check:** look at the test account's Storage total again (0.28 GB right after the change, so the old version didn't count yet), then run `versions --cleanup`.
 - **Add the Google account FlickrSync will use** to Drive for desktop, then run the Drive space check on it (`REAL-SERVICE-CHECKS.md`).
@@ -46,13 +47,13 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **9e-1 (#178):** say if the three answers the spec doesn't cover should change (a held-back file is `unsupported_format`, a Problem file is `unreadable`, reading the library is `recovering`), and whether a pairing request should also show outside Settings.
 - **9d-4c:** try the Known drives card with a drive that has been in both computers (update and restart both).
 - **9d-4b:** try step 7 and the new Settings wording after a restart.
-- **Don't press Start upload now** before the people-tag stripping check on a test account (safety rule 13). Update both computers before uploading from either.
+- **Don't press Start upload now** in your real copy before that check passes (safety rule 13). Update both computers before uploading from either.
 - **Local branches** `backup/before-reword-20261202` and `backup/before-combine-20261202` can be deleted once you are happy with the rewritten history. An older clone needs `git fetch` and `git reset --hard origin/main` (save local work first).
 - **Build-process task, Stage 4** (two lines in `CLAUDE.md` and a closing report) waits for "apply".
 
 ## Tests
 
-- **All 1,841 quick tests pass** (Windows, Python 3.14, 3 skipped). The slow ones passed on 11 Dec, before the Backups and Settings changes (screen and read-only figures, so no rerun needed; the Setup changes are page-only too). **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
+- **All 1,850 quick tests pass** (Windows, Python 3.14, 3 skipped). The slow ones passed on 11 Dec, before the Backups and Settings changes (screen and read-only figures, so no rerun needed; the Setup changes are page-only too). **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests and the document check on every push, on Windows with Python 3.14, the oldest version the app accepts (#197).
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

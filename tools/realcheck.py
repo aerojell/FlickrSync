@@ -1,4 +1,4 @@
-r"""Checks against the real services, run by hand on a TEST setup (docs/STATUS.md -> *Verify against the real services*).
+r"""Checks against the real services, run by hand on a TEST setup (docs/REAL-SERVICE-CHECKS.md).
 
 This is a throwaway helper, not part of FlickrSync. Standard library only. Group 1 (no Flickr account):
 
@@ -8,10 +8,15 @@ This is a throwaway helper, not part of FlickrSync. Standard library only. Group
     python tools/realcheck.py fs --folder "E:\\some-test-folder"    folder times and file locking on a drive
     python tools/realcheck.py wheels                                 can Pillow and pillow-heif be installed here?
 
+Group 2 and 3 (a TEST Flickr account; ``realcheck_flickr.py``). The upload itself is done by a second copy of FlickrSync:
+
+    python tools/realcheck.py samples --folder C:\\FlickrSyncTest-photos   photos holding made-up people data
+    python tools/realcheck.py flickr --data C:\\FlickrSyncTest --account <ID> --folder C:\\FlickrSyncTest-photos --wait 600
+
 Safety: ``versions`` works only inside a location that holds the marker file written by ``--init`` (so it can't be
 pointed at your real Drive by mistake) and writes one folder of its own there. ``drive`` without ``--init`` only
-reads, so it is safe on any Drive. ``fs`` writes one temporary folder inside the folder you name and removes it. Nothing here touches Flickr, the app's data
-folder or any photo. Each command prints its report and saves it as ``realcheck-<command>.txt`` in the current folder.
+reads, so it is safe on any Drive. ``fs`` writes one temporary folder inside the folder you name and removes it. The group 1 commands touch neither Flickr, the app's data
+folder nor any photo. Each command prints its report and saves it as ``realcheck-<command>.txt`` in the current folder.
 """
 from __future__ import annotations
 
@@ -31,6 +36,8 @@ sys.path.insert(0, str(REPO))
 
 from cedarwoodcommon import volumes  # noqa: E402
 from flickrsync import setupcheck  # noqa: E402
+
+import realcheck_flickr  # noqa: E402  (beside this file)
 
 MARKER = ".flickrsync-realcheck-test"
 VERSIONS_DIR = "realcheck-versions"
@@ -371,6 +378,7 @@ def main(argv=None) -> int:
     f.set_defaults(fn=cmd_fs)
     w = sub.add_parser("wheels")
     w.set_defaults(fn=cmd_wheels)
+    realcheck_flickr.add_commands(sub, Report)
     args = p.parse_args(argv)
     return args.fn(args)
 

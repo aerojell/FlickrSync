@@ -580,3 +580,8 @@ In `docs/archive/DECISIONS-112-125.md`.
 - The Review count takes every folder holding files for Review: a watched folder never has the *review* state, so it was never counted, nor was an upload-once folder that was offline or still uploading. Such a folder can be both named and counted.
 - With five or more computers (the table), this computer's upload level sits under Status.
 - The line still names at most six folders, then says **and 2 more**.
+
+**207. The app uploads the test set; the check tool only reads** (11 Dec 2026; the user said "go"). Replaces the tool uploading in #98.
+- `tools/realcheck.py samples` writes photos holding made-up people data; a second copy of FlickrSync with its own data folder, connected to the test account, uploads them; `realcheck.py flickr` then checks what arrived. This tests the real upload path and adds no second piece of upload code.
+- `flickr` refuses the real data folder, any account but the ID given, and a library of more than 2,000 items. It makes only the login check and the listing call (through the app's allowlisted client), downloads originals from Flickr's image servers, and writes only its report, which holds no addresses or keys.
+- It fails a file if a person's name or a people block is left in the original or the Flickr tags, or if the original isn't byte for byte the stripped copy. A computer name read back differently, or a format Flickr converted, is reported as a finding.
