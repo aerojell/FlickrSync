@@ -544,5 +544,5 @@ In `docs/archive/DECISIONS-112-125.md`.
 - Deferred: parallel upload speed and push-back, compressed replies, same-second scans and exFAT folder times, moving or deleting a file while it uploads, macOS and Linux. Getting these wrong would cost speed or delay, not a duplicate or people data.
 - Kept, though offered for deferral: Drive free space on the real Drive, and whether Drive keeps old versions and counts them toward storage.
 
-**200. The Drive space levels stay as built** (11 Dec 2026; the user said "yes").
-- On the real Drive, Windows reported 1.19 GB used and the account 0.26 GB, so warnings and the pause of the Drive backup copy come about 0.9 GB early. **Why no change:** early is the safe side.
+**200. The Drive space check stays open** (11 Dec 2026).
+- It was closed that day on figures from two different accounts, and neither `G:` nor `H:` is the account FlickrSync will use. The levels are unchanged; run the check once that account is set up.
