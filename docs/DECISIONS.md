@@ -553,3 +553,9 @@ In `docs/archive/DECISIONS-112-125.md`.
 - **Settled when building** (the user said "go" to the defaults): free space in the bar is grey (`--track`) in both, since green reads as a status; **Back up now** and **Open backups folder** stay beside the page title and the mockup follows; the third Recovery box says **Restore from a backup**, because the weekly Drive copy can be off. The colour key uses the Summary tile's round dot (new *Storage bar* component).
 - **Intro sentence** (the user's "yes"): it says FlickrSync recovers by itself from a crash or a damaged file, not from a failed disk, which needs Setup and the Drive copy.
 - **Also fixed:** the bar's parts shared the toggle control's class and picked up its padding. The row-line fix adds the missing lines on Settings and Folders tables too.
+
+**202. Settings after the screen check** (11 Dec 2026; the user said "go" to all 13 points).
+- The app gains what the mockup has: fields side by side with hints below, the current upload level and photos per hour, the Live Photo line, an inset panel for the account and the Drive folders, the pause warning, where other apps are found, the package and Startup details as label and value lists, and a one-row Backups card.
+- The mockup follows the app where it shows what the app can't say or has since changed: no count of cleaned uploads (nothing records one), no "tags" among the shared settings (#112), weekly Drive copies, "all computers", and no external drive lists in the new-computer package (they stay in Google Drive).
+- No code ID beside the version and no different-version note on Settings: a zip install has no code ID, and the Overview already marks a different version.
+- The right-hand column stays in view while scrolling, as built.

@@ -127,6 +127,11 @@ body{margin:0;background:#F6F7F9;color:#14171C;font-family:Inter,system-ui,sans-
         </tbody>
       </table>
     </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: start">
+      <div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; font-weight: 500">Field grid</span><div style="background: #FFFFFF; border: 1px solid #CDD2DA; border-radius: 8px; padding: 10px 12px; min-height: 44px; box-sizing: border-box">Value</div><span style="font-size: 12px; color: #5B6472">Fields side by side, as many as fit</span></div>
+      <div style="padding: 12px 16px; border: 1px solid #E3E6EB; border-radius: 10px; background: #F6F7F9; font-size: 13px">Inset panel: something set apart inside a card</div>
+      <dl style="margin: 0; display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 4px 16px; font-size: 13px"><dt style="color: #5B6472">Detail list</dt><dd style="margin: 0">A label and its value</dd><dt style="color: #5B6472">Status</dt><dd style="margin: 0">On</dd></dl>
+    </div>
   </section>
 
   <section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 8px">

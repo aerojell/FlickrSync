@@ -52,7 +52,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
 
     <section aria-labelledby="acct" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
       <h2 id="acct" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Flickr account</h2>
-      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 16px; border-radius: 10px; background: #F6F7F9">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 16px; border: 1px solid #E3E6EB; border-radius: 10px; background: #F6F7F9">
         <div style="width: 44px; height: 44px; border-radius: 50%; background: #DDE5F7; color: #163F99; display: flex; align-items: center; justify-content: center; font-weight: 600">YN</div>
         <div style="flex: 1 1 260px">
           <div style="font-weight: 600">Connected as [YOUR FLICKR NAME]</div>
@@ -96,7 +96,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       </div>
       <label style="display: flex; align-items: flex-start; gap: 12px; min-height: 44px; cursor: pointer">
         <input type="checkbox" checked style="width: 20px; height: 20px; margin-top: 2px; accent-color: #1F5BD8">
-        <span>Remove people tags from uploads <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 11px; font-weight: 600">Shared</span><br><span style="color: #5B6472; font-size: 12px">Names and face areas stored inside a photo (by Lightroom, digiKam, Windows Photos, your photo app…) are removed from the copy sent to Flickr. Your files aren't changed. 1,204 uploads cleaned so far.</span></span>
+        <span>Remove people tags from uploads <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 11px; font-weight: 600">Shared</span><br><span style="color: #5B6472; font-size: 12px">Names and face areas stored inside a photo (by Lightroom, digiKam, Windows Photos, your photo app…) are removed from the copy sent to Flickr. Your files aren't changed.</span></span>
       </label>
       <div style="display: flex; flex-direction: column; gap: 6px">
         <label for="parallel" style="font-size: 13px; font-weight: 500; color: #3D4552">Uploads at the same time <span style="margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 11px; font-weight: 600">This computer</span></label>
@@ -108,7 +108,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
           <option>4</option>
         </select>
         <span style="color: #5B6472; font-size: 12px">Automatic starts at 2 and adds a third or fourth only while it makes uploads faster and there's room in your connection and API allowance. It drops back for large videos, the speed limit, errors or Flickr asking to slow down, and stays at 2 or fewer for files on external hard drives.</span>
-        <span style="color: #16603C; font-size: 12px; font-weight: 500">Now: 3 at a time · 1,140 photos/hour (1 at a time was 560)</span>
+        <span style="color: #16603C; font-size: 12px; font-weight: 500">Now: 3 at a time · 1,140 photos/hour</span>
       </div>
     </section>
 
@@ -170,7 +170,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       </div>
       <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 16px; background: #F6F7F9; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.7; color: #3D4552; overflow-x: auto; white-space: pre">G:\My Drive\Apps\<strong>FlickrSync</strong>\        in use
   shared\        available offline · heartbeats, upload history, claims, decisions, settings, drives
-  backups\       online-only · each computer's daily backups
+  backups\       online-only · weekly Google Drive backup copies
   export\        online-only · one-time new-computer packages
   drive-index\   online-only · file lists of external drives</div>
       <div style="display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px">
@@ -279,7 +279,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
           </table>
         </div>
       </div>
-      <div style="color: #5B6472; font-size: 12px">Found in <span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">G:\My Drive\Apps\CedarwoodApps\</span> and, on this computer, <span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">%LOCALAPPDATA%\CedarwoodApps-local\</span>. The format for other apps is described in <span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">FlickrSync\shared\FOR-OTHER-APPS.md</span>.</div>
+      <div style="color: #5B6472; font-size: 12px">Apps are looked for in <span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">G:\My Drive\Apps\CedarwoodApps\</span> and, on this computer, in <span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">%LOCALAPPDATA%\CedarwoodApps-local\</span>. The format for other apps is described in <span style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace">FlickrSync\shared\FOR-OTHER-APPS.md</span>.</div>
     </section>
 
     <section aria-labelledby="exportH" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
@@ -291,8 +291,8 @@ a{color:#1F5BD8}a:hover{color:#163F99}
     <dl style="margin: 0; display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 6px 16px; font-size: 13px">
       <dt style="color: #5B6472">Package</dt><dd style="margin: 0">Created today 1:50 PM · 18 MB · expires Nov 28 if not used</dd>
       <dt style="color: #5B6472">Saved to</dt><dd style="margin: 0; font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all">G:\My Drive\Apps\FlickrSync\export\</dd>
-      <dt style="color: #5B6472">Includes</dt><dd style="margin: 0">A consistent copy of everything a new computer needs in one file: Flickr library list with its sync point, upload history and fingerprints, Review decisions, shared settings, known external drives with upload-once results, and their file indexes</dd>
-      <dt style="color: #5B6472">Never includes</dt><dd style="margin: 0">Your Flickr API key, secret or login, files on this computer's own disks, the skip log and statistics</dd>
+      <dt style="color: #5B6472">Includes</dt><dd style="margin: 0">A consistent copy of what a new computer needs, in one file: Flickr library list with its sync point, upload history and fingerprints, Review decisions, shared settings and the Flickr account ID</dd>
+      <dt style="color: #5B6472">Never includes</dt><dd style="margin: 0">Your Flickr API key, secret or login, your photos and videos themselves, file lists of this computer's disks, the skip log and statistics</dd>
       <dt style="color: #5B6472">Last package</dt><dd style="margin: 0">Imported by DESKTOP-OFFICE on Nov 21, 11:48 AM, then deleted</dd>
     </dl>
     <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
@@ -326,7 +326,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         <input type="checkbox" checked style="width: 20px; height: 20px; margin-top: 2px; accent-color: #1F5BD8">
         <span>{{os.toggle}}<br><span style="color: #5B6472; font-size: 12px">{{os.how}}</span></span>
       </label>
-      <div style="display: flex; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #EAF1FD; color: #1D3F8F; font-size: 13px">
+      <div style="display: flex; gap: 8px; padding: 12px 16px; border: 1px solid #163F99; border-radius: 10px; background: #EAF0FC; color: #163F99; font-size: 13px">
         <span><strong>Starts at your next {{os.when}}.</strong> FlickrSync is already running now, so turning this on doesn't open a second copy. Turning it off keeps FlickrSync running until you close it. If you move the FlickrSync folder, this shows &ldquo;Out of date&rdquo; with a <strong>Fix</strong> button.</span>
       </div>
 
@@ -394,7 +394,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <li>Possible duplicates wait for you on the Review tab.</li>
       <li>Each computer writes only its own files in the shared folders; the databases never live on Google Drive.</li>
       <li>No upload starts unless the shared folder is reachable.</li>
-      <li>API use stays under 2,500 calls an hour across both computers, well below Flickr’s limit.</li>
+      <li>API use stays under 2,500 calls an hour across all computers, well below Flickr’s limit.</li>
     </ul>
   </aside>
   </div>
@@ -449,7 +449,7 @@ class Component extends DCLogic {
       { what: 'Upload history', why: 'So no computer uploads what another already did', when: 'just now' },
       { what: 'Upload claims', why: 'So two computers never upload the same new file', when: '2 min ago' },
       { what: 'Review decisions', why: 'Decide once, applied everywhere', when: 'Nov 20, 4:12 PM' },
-      { what: 'Shared settings', why: 'Privacy, tags, order and rules match on every computer', when: 'Nov 20, 9:02 AM' },
+      { what: 'Shared settings', why: 'Privacy, order and rules match on every computer', when: 'Nov 20, 9:02 AM' },
       { what: 'Known external drives', why: 'Suggest folders and keep upload-once results when a drive moves', when: '1 h ago' },
       { what: 'Drive file indexes', why: 'A drive plugged into another computer is scanned quickly; sent only when its files change', when: 'Nov 20, 6:40 PM' },
       { what: 'Library snapshot', why: 'Shares the weekly Flickr re-read', when: 'Sun, 3:10 AM (LAPTOP)' }

@@ -31,3 +31,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** demo data that the app recalculates at start. A faked Google account was overwritten by the real disk's figures; look at the demo before saying it can show a state.
 - **Slowed us down:** a command given as `Start busy demo.cmd --reset` fails in PowerShell. Give `& ".\Start busy demo.cmd" --reset`.
 - **Worked well:** the reviewer on a screen-only change: a fallback headline claimed "Recovered" after a failed restore. Check what each fallback says in the failure states.
+- **Watch for:** the published mockup canvas can hold the user's own edits. Compare it with the repo before publishing over it.
+- **Slowed us down:** plain `python` here is 3.10 and gave eight false test failures. Run the tests with `py -3.14`.

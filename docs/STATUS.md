@@ -9,19 +9,21 @@
 - **9f:** the HTTP end-to-end test (#185) and the slow tests (on 3.14) are done. In the screen check, the Overview is done except its folders summary (#186, #187, #189). Folders (#192), Review (#193) and Skipped (#194) are done, and the Skipped buttons no longer send what another computer has sent (#195); not seen on Folders: the Edit tags box, the Cancel the rest question.
 - **11 Dec:** Python 3.14 or newer is required (#197); the Drive space check on the test Drive agrees with Google's figure (#200).
 - **Backups tab:** matches the screen check (#201), code reviewed and committed; the mockup canvas is republished.
+- **Settings tab:** matches the screen check (#202), code reviewed and committed; the mockup canvas is republished; not seen with a Flickr connection, other computers or apps, or a ready package.
 - **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
 
 ## Next
 
-**Pick up here: the Settings screen check** (in Chrome, run `/chrome` first). Nothing is half-built.
+**Pick up here: the two Setup screen checks** (in Chrome, run `/chrome` first). Nothing is half-built.
 
 **Check these first in a new session:**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen (11 Dec) passed; check the run for the Backups commit and the wrap-up.
-- **By eye:** on Skipped, that a refused upload scrolls into view (added after the browser check); the busy demo needs `--reset`; on Folders the Edit tags box and the Cancel the rest question; on Review the two bulk questions and Show more; on Backups the red warning (Almost full, Full) a listed automatic recovery (the demo can't show either), and the review fixes made after the browser check (**Needs a look**, the *Getting low* wording, folder names on one line).
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen passed (the Backups wrap-up, 11 Dec); check the run for the Settings commit and this wrap-up.
+- **By eye:** on Skipped, that a refused upload scrolls into view (added after the browser check); the busy demo needs `--reset`; on Folders the Edit tags box and the Cancel the rest question; on Review the two bulk questions and Show more; on Backups the red warning (Almost full, Full) a listed automatic recovery (the demo can't show either), and the review fixes made after the browser check (**Needs a look**, the *Getting low* wording, folder names on one line); on Settings the connected account, the computer tables, the other-apps table, a ready package and the **Now: N at a time** line.
+- **Overview:** the plan and mockup also put the upload level on the current-upload line; it isn't built.
 
 The order for version 1 (*Build order*):
 
-1. **The screen check,** in Chrome (run `/chrome` first), one tab at a time: Backups is done (#201); then Settings, both Setups and paused (5+ computers and dark theme wait, #198). The Overview's folders summary is still open (one line recommended).
+1. **The screen check,** in Chrome (run `/chrome` first), one tab at a time: Backups (#201) and Settings (#202) are done; then both Setups and paused (5+ computers and dark theme wait, #198). The Overview's folders summary is still open (one line recommended).
 2. **Real-service checks.** People-tag stripping comes before any real upload. Some checks wait (#199).
 3. **Trial on your two computers.**
 4. **Release (step 10):** README, version 1.0.0, migrations, slow tests, tag.
@@ -48,7 +50,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,829 quick tests pass** (Windows, Python 3.14, 3 skipped). The slow ones passed on 11 Dec, before the Backups change (screen only, so no rerun needed). **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
+- **All 1,834 quick tests pass** (Windows, Python 3.14, 3 skipped). The slow ones passed on 11 Dec, before the Backups and Settings changes (screen and read-only figures, so no rerun needed). **`python tools/run_tests.py`** takes about a minute and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests and the document check on every push, on Windows with Python 3.14, the oldest version the app accepts (#197).
 - "Logging error" tracebacks in the output are noise, probably from `test_run.py`.
 

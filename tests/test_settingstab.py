@@ -36,6 +36,22 @@ class TestPage(SettingsData):
         self.assertNotIn("tags", d["values"])  # tags belong to Upload once folders (decision #112)
         self.assertEqual(d["version"], self.svc.version)
 
+    def test_the_upload_level_is_shown_only_while_something_uploads(self):
+        self.assertIsNone(settingstab.page(self.svc, NOW)["parallel_now"])  # nothing is uploading
+        up = mock.Mock()
+        up.level_now.return_value = (3, 1139.6)
+        self.svc.uploader = up
+        self.assertEqual(settingstab.page(self.svc, NOW)["parallel_now"], {"level": 3, "per_hour": 1140})
+        up.level_now.return_value = (2, None)
+        self.assertEqual(settingstab.page(self.svc, NOW)["parallel_now"], {"level": 2, "per_hour": None})
+        up.level_now.return_value = None
+        self.assertIsNone(settingstab.page(self.svc, NOW)["parallel_now"])
+
+    def test_where_other_apps_are_looked_for(self):
+        folders = settingstab.page(self.svc, NOW)["app_folders"]
+        self.assertEqual(folders["local"], str(self.svc.local_apps_root))
+        self.assertEqual(folders["drive"], str(Path(self.svc.settings.get("drive_location")) / "CedarwoodApps"))
+
     def test_the_ranges_shown_agree_with_what_is_allowed(self):
         for key, (lo, hi) in settingstab.RANGES.items():
             spec = config.SPEC_BY_KEY[key]

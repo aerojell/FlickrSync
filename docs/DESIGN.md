@@ -99,6 +99,9 @@ Each component has one look. Use it as written; do not make a second version.
 | **Progress bar** | 6 high, radius 999, `--track` track, `--accent` fill, max 420 wide. |
 | **Storage bar** | One bar split into parts (Google Drive space on Backups): 12 high, radius 999, `--mute` for other things, `--accent` for FlickrSync, `--track` for free. Under it a colour key, 13 `--mute`, one entry per part: an 8 round dot in the part's colour (the Summary tile's dot), the name and the size; entries wrap, 16 apart. |
 | **Table** | Header in `--mute2` 12 / 600; rows divided by `--soft`; numbers right-aligned with tabular figures; inside a card, scrolling sideways when narrow. A row that holds a button (Backups) centres its cells vertically, so the text lines up with the button. A path or other long text goes under the item's name in its first column, never in its own narrow column; a time stays on one line. A table that is a list of its own (Requested by other apps) has a `--line` edge, radius 10 and a `--bg` header. |
+| **Field grid** | The fields of a Settings card side by side: a grid of columns at least 240 wide (as many as fit), 16 apart. Each field is label (with its Shared / This computer tag), box or menu, then hint. |
+| **Inset panel** | Something set apart inside a card (Settings: the Flickr account, the Drive folder list): `--bg` fill, 1 px `--line` edge, radius 10, padding 12 16. |
+| **Detail list** | Label and value pairs in two columns (the new-computer package, Startup): labels `--mute2`, 13, rows 4 apart, columns 16 apart. |
 | **Save card** | The last card on Settings, scrolling with the page, with its own title, the save status, **Discard changes** and **Save settings** (blue). While there are unsaved edits an **Unsaved changes** pill (warn) shows beside the page title. A confirmation that needs an answer (changing the Google Drive location) is a notice inside the card it belongs to, and the page scrolls to it. |
 
 Rules of thumb:

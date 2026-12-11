@@ -730,6 +730,14 @@ class Uploader:
         with self._lock:
             return len(self._active)
 
+    def level_now(self, now: int) -> Optional[Tuple[int, Optional[float]]]:
+        """:meth:`Parallelism.current` while something is uploading, else None."""
+        with self._lock:
+            jobs = list(self._active.values())
+        if not jobs or self._parallel is None:
+            return None
+        return self._parallel.current(now, any(j.large for j in jobs), all(j.removable for j in jobs))
+
     # ------------------------------------------------------------- 3. upload
 
     def _retry_in(self, file_id: int, now: int, tries: Optional[int] = None, after: Optional[int] = None) -> None:

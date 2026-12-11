@@ -23,7 +23,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from typing import IO, Any, Callable, Dict, Optional, Sequence
+from typing import IO, Any, Callable, Dict, Optional, Sequence, Tuple
 
 WINDOW_S = 600  #: how often the automatic level is judged
 GAIN = 1.15  #: a step up must make uploads at least this much faster
@@ -81,6 +81,19 @@ class Parallelism:
         with self._lock:
             self._evaluate(now)
             return 1 if now < self._cooldown_until else self.level
+
+    def current(self, now: int, large: bool = False, removable: bool = False) -> Optional[Tuple[int, Optional[float]]]:
+        """What Settings says about Automatic: the level now and the photos an hour measured at it (None until a
+        window has been judged there). None for a fixed setting. ``removable``: everything running is on external
+        drives, which are held to ``REMOVABLE_MAX``. Only reads; never moves the level."""
+        if self._setting() != "auto":
+            return None
+        with self._lock:
+            if large or self._cap() > 0 or now < self._cooldown_until:
+                return 1, None
+            if removable and self.level > REMOVABLE_MAX:
+                return REMOVABLE_MAX, None
+            return self.level, self._rates.get(self.level)
 
     def _evaluate(self, now: int) -> None:
         if self._start is None:

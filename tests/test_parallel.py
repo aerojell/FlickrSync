@@ -116,6 +116,32 @@ class Controller(unittest.TestCase):
         lim, t = self.window(p, 0, n=1)
         self.assertEqual(lim, 2)
 
+    def test_what_settings_shows_for_automatic(self):
+        p = self.make()
+        self.assertEqual(p.current(0), (2, None))  # nothing judged yet
+        _, t = self.window(p, 0, n=20)
+        self.assertEqual(p.level, 3)
+        self.assertEqual(p.current(t), (3, None))  # a new level has no figure of its own yet
+        _, t = self.window(p, t, n=10)  # three was no faster, so back to two, which was measured at 120 an hour
+        self.assertEqual(p.current(t), (2, 120.0))
+        self.assertEqual(p.current(t, large=True), (1, None))
+        p.level = P.MAX_LEVEL
+        self.assertEqual(p.current(t, removable=True), (P.REMOVABLE_MAX, None))
+        self.assertEqual(p.current(t), (P.MAX_LEVEL, None))
+        self.cap = 500
+        self.assertEqual(p.current(t), (1, None))
+
+    def test_reading_the_level_never_moves_it_and_a_fixed_setting_says_nothing(self):
+        p = self.make()
+        p.limit(0)
+        for _ in range(20):
+            p.finished(1, SMALL, True, 10.0)
+        self.assertEqual(p.current(P.WINDOW_S * 2), (2, None))
+        self.assertEqual(p.level, 2)
+        p.finished(5, SMALL, False, 1.0)
+        self.assertEqual(p.current(6), (1, None))  # after an error
+        self.assertIsNone(self.make(setting=3).current(0))
+
     def test_the_number_at_once_is_respected(self):
         p = self.make(setting=2)
         self.assertTrue(p.allow(0, [SMALL], SMALL))

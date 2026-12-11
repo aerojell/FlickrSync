@@ -118,6 +118,7 @@ class RealServices(Services):
         self._client_factory = client_factory
         self._utc_offset = utc_offset
         self._local_root = Path(local_apps_root) if local_apps_root is not None else apps.local_exchange_root()
+        self.local_apps_root = self._local_root  #: where Settings says other apps on this computer are looked for
         self.version = _version()
         self.work = self.data / WORK_DIR
         self.dashboard_url: Optional[str] = None  # set by start() once the dashboard has a port

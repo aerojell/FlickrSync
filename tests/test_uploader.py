@@ -1058,6 +1058,18 @@ class Concurrency(UploaderBase):
         self.assertEqual(self.con.execute("SELECT cap_kbs FROM upload_stats WHERE outcome = 0").fetchone()[0], 1)
 
 
+class LevelNow(UploaderBase):
+    def test_the_level_is_told_only_while_something_uploads(self):
+        par = parallel.Parallelism(lambda: "auto")
+        up = U.Uploader(self.db, self.m, self.client, self.claims, self.ledger, ME, "Desk",
+                        self.settings.__getitem__, parallel=par)
+        self.assertIsNone(up.level_now(NOW))
+        up._active[1] = parallel.Job(size=1000)
+        self.assertEqual(up.level_now(NOW), (2, None))
+        up._active[2] = parallel.Job(size=parallel.LARGE_BYTES + 1)
+        self.assertEqual(up.level_now(NOW), (1, None))
+
+
 class Statistics(UploaderBase):
     def rows(self):
         return self.con.execute(
