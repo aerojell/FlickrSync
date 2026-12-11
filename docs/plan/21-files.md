@@ -40,7 +40,7 @@ FlickrSync's own files:
 
 ```
 run.py, README.md
-Start FlickrSync.cmd        Windows start-up file: checks for Python 3.10+, offers winget install, starts and opens the dashboard
+Start FlickrSync.cmd        Windows start-up file: checks for Python 3.14+, offers winget install, starts and opens the dashboard
 Stop FlickrSync.cmd         Windows: ends a running FlickrSync from outside the dashboard (reads its process id from `instance.json`, checks that the process is `run.py`, then ends it at once, like Task Manager's End task)
 Start FlickrSync.command    macOS start-up file (same checks)
 start-flickrsync.sh         Linux start-up file (same checks)
@@ -193,7 +193,7 @@ tests/            quick tests run by default (`python -m unittest discover -s te
                   loaded until needed, start-up file prefers the venv Python, install endpoint ignores input,
                   uploads blocked until required steps pass, path switches automatically when other
                   computers are or aren't found, venv created only in the data folder, start-up file
-                  refuses Python older than 3.10 and never installs without confirmation),
+                  refuses Python older than 3.14 and never installs without confirmation),
                   autostart files generated correctly for each system,
                   installing and updating (code folder and data folder independent, backup before a
                   migration, older version refuses migrated databases and offers the backup, version

@@ -519,3 +519,30 @@ In `docs/archive/DECISIONS-112-125.md`.
 - The Overview says **Under a minute**, not "About under a minute".
 - A local duplicate reads **Same as** (the other copy's path), not "Same content as": a HEIC and its JPG twin differ in content.
 - **Upload again** names the deleted Flickr item, as the spec asks. The local API's confirmed-deleted upload now uses the same function: it passed no item ID, which the real decision writer refuses, so it could never have worked (its test used a stand-in that accepted anything).
+
+**195. The Skipped tab's buttons never send what is already there** (11 Dec 2026; the user said "yes").
+- **The bug** (code review of #194): a skipped file often has no fingerprint, so another computer's choice never reached it. Pressing the button later recorded a newer choice, which hid the earlier upload, and a second copy was sent. A paired app's confirmed upload did the same.
+- The button now fingerprints the file and reads **all** of the other computers' choices and histories first. In the library list, or marked *Same, skip* elsewhere: nothing is queued and the entry says so. Being sent by another computer, or a shared file or folder that can't be read: refused, nothing recorded.
+- **Only a history names it:** nothing is queued and the button stays. **Why:** the copy may have been deleted since, and changing the entry would take the button away for good. A full library read a day after the upload that still lacks it counts as deleted.
+- An earlier choice to upload keeps its time. A new one is recorded only if there was none, or the copy it led to has gone.
+- A paired app is told *already on Flickr*, not *accepted*, when nothing was queued.
+- Also: a gone or changed file is refused even with a stored fingerprint, today's type and size settings apply, and an app can only re-send a deleted file.
+- **Left as it is:** a *Too large* entry's detail shows today's limit; the old one would need a new value stored for every such file.
+
+**196. A folder following its drive to a new letter waits for a later version** (11 Dec 2026; the user asked).
+- Version 1 keeps today's behaviour: the folder shows Offline, and removing and adding it again is the way round it. Nothing is uploaded twice, because matching is by content, not path.
+
+**197. Python 3.14 or newer is required** (11 Dec 2026; the user's choice).
+- It was 3.10. **Why:** daily use has been on 3.14, 3.11 isn't installed to try, and the one slow-test failure was on 3.10.
+- The start-up files, `run.py`, Setup step 1, the mockup and GitHub (3.14 only) say so. The test that kept the code to 3.10 syntax and library is removed.
+- **For later, with Linux:** most distributions' own `python3` is older than 3.14.
+
+**198. The 5+ computers view and the dark theme wait for a later version** (11 Dec 2026; the user asked).
+- Both stay as built. Only their screen checks, and bringing the five-computer table up to the mockup, are left out. **Why:** the user has two computers.
+
+**199. Some real-service checks wait for a later version** (11 Dec 2026; the user's choice).
+- Deferred: parallel upload speed and push-back, compressed replies, same-second scans and exFAT folder times, moving or deleting a file while it uploads, macOS and Linux. Getting these wrong would cost speed or delay, not a duplicate or people data.
+- Kept, though offered for deferral: Drive free space on the real Drive, and whether Drive keeps old versions and counts them toward storage.
+
+**200. The Drive space levels stay as built** (11 Dec 2026; the user said "yes").
+- On the real Drive, Windows reported 1.19 GB used and the account 0.26 GB, so warnings and the pause of the Drive backup copy come about 0.9 GB early. **Why no change:** early is the safe side.

@@ -14,8 +14,10 @@ function mountSkipped(panel) {
     button.disabled = true;
     let got;
     try { got = await post("/api/skipped/upload", { id: r.id }); } catch (e) { got = { ok: false, body: {} }; }
-    said.textContent = got.ok ? r.name + " is waiting to upload." : got.body.error || "That didn't work. Try again.";
-    if (got.ok) load(); else { button.disabled = false; said.scrollIntoView({ block: "nearest" }); }   // a refusal must be seen
+    const notSent = got.ok ? got.body.message : got.body.error || "That didn't work. Try again.";
+    said.textContent = notSent || r.name + " is waiting to upload.";
+    if (got.ok) load(); else button.disabled = false;
+    if (notSent) said.scrollIntoView({ block: "nearest" });   // "nothing was sent" must be seen
   }
   const actions = r => h("div", { class: "acts" }, r.url ? h("a", { class: "btn sm", href: r.url, target: "_blank", rel: "noopener noreferrer" }, "View") : "",
     r.action ? h("button", { class: "act sm", type: "button", onclick: e => send(r, e.currentTarget) }, LABEL[r.action]) : "", r.url || r.action ? "" : "\u2014");

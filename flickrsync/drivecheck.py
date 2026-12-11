@@ -6,7 +6,7 @@ written are the ``FlickrSync`` folder with its subfolders, when the user asks fo
 subfolder during the Drive test, removed again at once.
 
 :class:`Check` and the check states live here because the final check in :mod:`setupcheck` uses them too.
-:mod:`setupcheck` re-exports the public names. Standard library only; Python 3.10+.
+:mod:`setupcheck` re-exports the public names. Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

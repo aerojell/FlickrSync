@@ -20,7 +20,7 @@ app has started from the entry. The only commands run are fixed ``systemctl --us
 caller ends up in a command line. Every outside effect (the platform, the folders, the environment, the interpreter,
 the command runner) is passed in, so the tests touch none of them.
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

@@ -3,7 +3,7 @@
 The only things written are FlickrSync's own Python environment (``<data folder>/venv``) and the two packages in it
 (safety rule 7). The install takes no input. :mod:`setupcheck` re-exports the public names.
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

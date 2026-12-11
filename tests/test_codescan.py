@@ -71,29 +71,5 @@ class ImportScanTest(unittest.TestCase):
         self.assertNotEqual(S.import_problems("x.py", lazy, "flickrcommon"), [])  # shared code: never
 
 
-class CompatScanTest(unittest.TestCase):
-    def test_newer_features_are_caught(self):
-        bad = [
-            "import tomllib",
-            "from datetime import UTC",
-            "import datetime\nx = datetime.UTC",
-            "import datetime as dt\nx = dt.UTC",
-            "from typing import Self",
-            "import itertools\nitertools.batched([], 2)",
-            "from enum import StrEnum",
-            "raise ExceptionGroup('x', [])",
-            "type Point = tuple[int, int]",  # 3.12 syntax
-            "def f[T](x: T) -> T:\n    return x",  # 3.12 syntax
-        ]
-        for src in bad:
-            with self.subTest(src):
-                self.assertNotEqual(S.compat_problems("x.py", src), [])
-
-    def test_310_code_is_fine(self):
-        ok = "from __future__ import annotations\nimport datetime\nx = datetime.timezone.utc\n" \
-             "match x:\n    case _:\n        pass\ndef f(a: int | None) -> list[str]:\n    return []\n"
-        self.assertEqual(S.compat_problems("x.py", ok), [])
-
-
 if __name__ == "__main__":
     unittest.main()

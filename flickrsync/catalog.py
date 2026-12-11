@@ -22,7 +22,7 @@ Reading:
   to appear). At most every 5 minutes.
 
 Nothing here talks to Flickr except through the client it is given, and only
-``get_photos_page`` is used. Standard library only; Python 3.10+.
+``get_photos_page`` is used. Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

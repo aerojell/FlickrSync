@@ -6,7 +6,7 @@ refused before a request is built. Login asks for ``write`` permission, never
 ``delete``. There is no code for the replace endpoint, and nothing here edits,
 tags, moves or deletes an existing item or touches albums.
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

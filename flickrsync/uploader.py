@@ -21,7 +21,7 @@ Everything held in memory has a fixed size: at most ``READY_MAX`` files ready, `
 timers and ``LEDGER_BACKLOG`` ledger lines waiting for the shared folder (files that can't be read are
 counted by ``matcher.Unread``).
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

@@ -17,7 +17,7 @@ hook; a newer database is refused with :class:`NewerDatabase`.
 
 The databases must never be in Google Drive (CLAUDE.md safety rule 9).
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

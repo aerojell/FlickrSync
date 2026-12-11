@@ -25,7 +25,7 @@ is reported with ``deleted=True``: "Deleted on Flickr", never re-uploaded
 unless the user says so. Aliases (earlier dates and titles) count like the
 current values.
 
-Contains no Flickr method names. Standard library only; Python 3.10+.
+Contains no Flickr method names. Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

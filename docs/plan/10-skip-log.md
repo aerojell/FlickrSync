@@ -19,6 +19,7 @@ Every photo or video that is not uploaded gets a permanent entry. Entries are ne
 - For files still on disk, the entry is the file's own row in the file index: status, reason code, match method or other detail (as codes or IDs), Flickr ID (if any), and time. When a skipped file disappears from disk, its entry moves to the small `skip_archive` table (folder, relative path, size and the same codes), so the log stays permanent. The readable wording is built when shown or exported.
 - One entry per file. If the reason changes later (e.g. a file is edited and re-checked), the entry is updated.
 - If a skipped file is later uploaded (e.g. "Upload anyway"), its entry is removed.
+- **Upload again** and **Upload anyway** are refused, with the reason, for a file that is gone or has changed, whose type is turned off, or that is over the size limit. If the file turns out to be on Flickr already, nothing is sent and the entry changes to say so (decision #195).
 - Other files (documents, sidecars like `.AAE`/`.XMP`, system files) are not logged; they aren't photos or videos.
 - Files Flickr rejects during upload are **Problems**, not skips. They have their own list with Retry.
 

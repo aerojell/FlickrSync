@@ -61,7 +61,7 @@ class StateTest(Tmp):
 
 
 def ready_facts(**kw):
-    f = Facts(python=(3, 12, 1), python_path="/usr/bin/python3", heic="ready", drive_location="G:\\My Drive",
+    f = Facts(python=(3, 14, 1), python_path="/usr/bin/python3", heic="ready", drive_location="G:\\My Drive",
               drive_test={"ok": True, "state": "ok", "detail": "All checks passed."}, drive_folder_exists=True,
               api_key=True, connected=True, account_nsid="1@N00", name="Desk", library_ready=True, folders=2,
               start_at_login=True, final_ok=True, path=FIRST, started=True)
@@ -81,7 +81,7 @@ class StepsTest(unittest.TestCase):
         self.assertEqual(SC.header(steps), "Setup finished")
 
     def test_a_fresh_computer_needs_the_required_steps_and_the_optional_ones_dont_block(self):
-        fresh = Facts(python=(3, 12, 0), python_path="py", heic="missing")
+        fresh = Facts(python=(3, 14, 0), python_path="py", heic="missing")
         steps = SC.evaluate(fresh)
         got = {s.number: s.state for s in steps}
         self.assertEqual(got, {1: DONE, 2: OPTIONAL, 3: NEEDS, 4: NEEDS, 5: NEEDS, 6: NEEDS, 7: NEEDS, 8: NEEDS,
@@ -143,8 +143,8 @@ class GatherTest(Tmp):
         findings = SimpleNamespace(key_mismatch=["bbbbbb"], duplicate_names=["aaaaaa"])
         f = SC.gather(data_dir=self.data, settings=SimpleNamespace(get=settings.get), login=login,
                       state=SetupState(FIRST, {"ok": True}, {"ok": False}), db=db, catalog=SimpleNamespace(ready=True),
-                      findings=findings, me="aaaaaa", find_spec=lambda name: object(), version_info=(3, 11, 4))
-        self.assertEqual((f.python, f.heic, f.drive_folder_exists, f.folders), ((3, 11, 4), "ready", True, 3))
+                      findings=findings, me="aaaaaa", find_spec=lambda name: object(), version_info=(3, 14, 0))
+        self.assertEqual((f.python, f.heic, f.drive_folder_exists, f.folders), ((3, 14, 0), "ready", True, 3))
         self.assertEqual((f.api_key, f.connected, f.account_nsid, f.name, f.name_clash), (True, True, "1@N00", "Desk", True))
         self.assertEqual((f.library_ready, f.start_at_login, f.final_ok, f.key_mismatch), (True, True, False, ("bbbbbb",)))
 

@@ -15,7 +15,7 @@ Flickr item IDs are strings in JSON and integers here and in SQLite.
 Fingerprints are 20-byte ``bytes``. Dates taken are wall-clock seconds
 (:func:`cedarwoodcommon.files.taken_to_seconds`).
 
-Contains no Flickr method names. Standard library only; Python 3.10+.
+Contains no Flickr method names. Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

@@ -15,7 +15,7 @@ Implements the ground rules of spec/v1/FOR-OTHER-APPS.md (sections 1 and 3):
 
 Also holds the spec's common encodings (date taken, fingerprints).
 
-Nothing here knows about Flickr. Standard library only; Python 3.10+.
+Nothing here knows about Flickr. Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

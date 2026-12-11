@@ -565,6 +565,7 @@ class PeerLedger:
 
     def __init__(self, database: Database, shared: Path, me: str):
         self.db, self.shared, self.me = database, Path(shared), me
+        self.unreadable = False  #: the last look couldn't open a file, so it is short
 
     def _positions(self) -> Dict[str, int]:
         raw = self.db.get_state(PEER_POSITIONS_KEY)
@@ -585,6 +586,7 @@ class PeerLedger:
                 n += 1
                 self._apply(con, line, now)
             self.db.set_state(PEER_POSITIONS_KEY, json.dumps(reader.positions, sort_keys=True, separators=(",", ":")))
+        self.unreadable = reader.stats.unreadable
         return n
 
     @staticmethod
@@ -713,6 +715,7 @@ class Decisions:
     def __init__(self, database: Database, shared: Path, me: str):
         self.db, self.shared, self.me = database, Path(shared), me
         self._writer = exchange.DecisionWriter(shared, me)
+        self.unreadable = False  #: the last look couldn't open a file, so it is short
 
     def _state(self, key: str, default):
         raw = self.db.get_state(key)
@@ -741,6 +744,7 @@ class Decisions:
             self.db.set_state(DECISION_POSITIONS_KEY, json.dumps(reader.positions, sort_keys=True, separators=(",", ":")))
             self._save_forgotten(forgotten)
             self.db.set_state(DECISION_READER_KEY, DECISION_READER)
+        self.unreadable = reader.stats.unreadable
         return n
 
     @staticmethod

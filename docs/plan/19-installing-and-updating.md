@@ -4,7 +4,7 @@
 
 **Install (once per computer).**
 1. `git clone <your repository address> Cedarwood`, e.g. into `Documents`. Without git, a zip of the repository unpacked to the same place works too.
-2. Double-click the start-up file. It checks for Python 3.10+, uses FlickrSync's own Python environment if Setup step 2 has created one (the start-up file never creates it), starts FlickrSync and opens the dashboard.
+2. Double-click the start-up file. It checks for Python 3.14+, uses FlickrSync's own Python environment if Setup step 2 has created one (the start-up file never creates it), starts FlickrSync and opens the dashboard.
 
 The one folder holds every app and the shared packages (`cedarwoodcommon`, `flickrcommon`, `flickrsync`, `organizer`, `localphotoapp`), so they're always at matching versions.
 

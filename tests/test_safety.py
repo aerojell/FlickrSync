@@ -4,7 +4,6 @@
   in the shared packages; the replace endpoint appears nowhere.
 * Dependencies go one way: apps -> flickrcommon -> cedarwoodcommon, standard
   library only, with Pillow imported only on first use.
-* The code runs on Python 3.10.
 
 The checks themselves are tested in test_codescan.py.
 """
@@ -46,10 +45,6 @@ class DependencyTest(unittest.TestCase):
                              timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr)
 
-
-class CompatibilityTest(unittest.TestCase):
-    def test_python_310(self):
-        self.assertEqual(codescan.scan_compat(), [])
 
 
 if __name__ == "__main__":

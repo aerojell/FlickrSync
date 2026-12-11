@@ -11,7 +11,7 @@ Imported by `CLAUDE.md`, and just as binding.
 
 ## Technical constraints
 
-- **Python 3.10+, standard library only.** The one optional dependency is `pillow` + `pillow-heif` (HEIC to JPEG), installed only into FlickrSync's own venv in its data folder, imported only when first needed. The start-up files check for Python 3.10+ first.
+- **Python 3.14+, standard library only.** The one optional dependency is `pillow` + `pillow-heif` (HEIC to JPEG), installed only into FlickrSync's own venv in its data folder, imported only when first needed. The start-up files check for Python 3.14+ first.
 - **Windows for version 1;** macOS and Linux are for a later version (decision #191). Their code stays: don't remove it, and don't spend work on it. Still use `pathlib` and `os.path`; never hard-code path separators. Writes are atomic (temporary name, then rename).
 - **Fonts are bundled** (Inter, Space Grotesk, JetBrains Mono, in `flickrsync/fonts/`) and served by the app. Never default to system fonts, link a font host, or remove a bundled file; a new font file gets its licence text beside it (`docs/DESIGN.md` Type).
 - **Dashboard security:** bind to 127.0.0.1 only, check the Host header, require a custom header on every POST.
@@ -20,7 +20,7 @@ Imported by `CLAUDE.md`, and just as binding.
 
 ## Testing
 
-- Run the quick tests with `python tools/run_tests.py` (they include the document check; `python -m unittest discover -s tests` runs the same tests one at a time). A name runs just those files: `python tools/run_tests.py uploader`. Add new tests alongside the code you change.
+- Run the quick tests with `python tools/run_tests.py` (they include the document check; `python -m unittest discover -s tests` runs the same tests one at a time). Use Python 3.14 (`py -3.14` where `python` is older). A name runs just those files: `python tools/run_tests.py uploader`. Add new tests alongside the code you change.
 - Run the slow soak and footprint tests too, with `python tools/run_tests.py --slow`, before a release and after changes to the engine, storage or sharing.
 - **Tests never call the real Flickr API.** Use the fake Flickr client. Multi-computer behaviour is tested with simulated computers sharing a temp folder.
 - The safety allowlist test and the database size-budget tests must always pass.

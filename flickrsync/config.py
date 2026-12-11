@@ -14,7 +14,7 @@ Files in the data folder (each replaced in one step, never appended):
   copied to Google Drive, never shown again once saved, never logged.
 * ``flickrsync.lock``: held open while FlickrSync runs, so it can't run twice.
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

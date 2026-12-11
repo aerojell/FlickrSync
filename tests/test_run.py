@@ -683,10 +683,10 @@ class TestStartFiles(unittest.TestCase):
         for name in ("Start FlickrSync.cmd", "start-flickrsync.sh", "Start FlickrSync.command"):
             self.read(name).decode("ascii")
 
-    def test_they_check_python_3_10_and_never_create_the_environment(self):
+    def test_they_check_python_3_14_and_never_create_the_environment(self):
         for name in ("Start FlickrSync.cmd", "start-flickrsync.sh"):
             text = self.read(name).decode()
-            self.assertIn("(3, 10)", text, name)
+            self.assertIn("(3, 14)", text, name)
             self.assertIn("FLICKRSYNC_DATA", text, name)
             self.assertIn("venv", text, name)
             self.assertNotIn("-m venv", text, name)
@@ -725,7 +725,7 @@ class TestStartFiles(unittest.TestCase):
             r = subprocess.run(["cmd.exe", "/c", "call", str(odd / "Start FlickrSync.cmd")],
                                capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL, timeout=60)
             self.assertEqual(r.returncode, 1)
-            self.assertIn("needs Python 3.10", r.stdout)
+            self.assertIn("needs Python 3.14", r.stdout)
             self.assertIn("winget install Python.Python.3.14", r.stdout)
 
     def test_real_run_of_the_sh_files(self):
@@ -734,7 +734,8 @@ class TestStartFiles(unittest.TestCase):
             self.skipTest("no sh")
         with tempfile.TemporaryDirectory() as tmp:
             odd = self._copy_to_odd_folder(Path(tmp))
-            env = dict(os.environ, FLICKRSYNC_DATA=str(Path(tmp) / "data"))
+            env = dict(os.environ, FLICKRSYNC_DATA=str(Path(tmp) / "data"),  # this Python first: an older one may be on PATH
+                       PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
             for name in ("start-flickrsync.sh", "Start FlickrSync.command"):
                 r = subprocess.run([sh, name, "--version"], cwd=odd, capture_output=True, text=True, env=env,
                                    stdin=subprocess.DEVNULL, timeout=60)

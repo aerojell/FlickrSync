@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start FlickrSync on Linux (and macOS from a terminal). It finds Python 3.10 or newer, then runs run.py
+# Start FlickrSync on Linux (and macOS from a terminal). It finds Python 3.14 or newer, then runs run.py
 # with whatever you pass it. It never creates FlickrSync's own Python environment; the Setup page or
 # "python3 run.py --install-heic" does that.
 
@@ -16,14 +16,14 @@ fi
 PY=
 for candidate in "$DATA/venv/bin/python" python3 python; do
     if command -v "$candidate" >/dev/null 2>&1 &&
-        "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+        "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 14) else 1)' >/dev/null 2>&1; then
         PY=$candidate
         break
     fi
 done
 
 if [ -z "$PY" ]; then
-    echo "FlickrSync needs Python 3.10 or newer, and it isn't installed here."
+    echo "FlickrSync needs Python 3.14 or newer, and it isn't installed here."
     echo
     if [ "$(uname -s)" = "Darwin" ]; then
         echo "  - Install it from python.org, or with Homebrew: brew install python"

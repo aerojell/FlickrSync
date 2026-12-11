@@ -586,6 +586,11 @@ class Jobs:
         svc.setup_echo.observe(peers, now)
         self._pause("clone", CLONE if found.clone else None)
 
+    def decisions_changed(self) -> None:
+        """Choices were read outside :meth:`ledgers`: apply them to the waiting files at the next check."""
+        self._decisions_changed = True
+        self.engine.wake("uploader")
+
     def ledgers(self, now: int):
         svc = self.svc
         decisions, peer_ledger, claims = svc.decisions, svc.peer_ledger, svc.claims

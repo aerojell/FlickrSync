@@ -1,5 +1,5 @@
 @echo off
-rem Start FlickrSync on Windows. It finds Python 3.10 or newer, then runs run.py with whatever you pass it.
+rem Start FlickrSync on Windows. It finds Python 3.14 or newer, then runs run.py with whatever you pass it.
 rem It never creates FlickrSync's own Python environment; the Setup page or "run.py --install-heic" does that.
 setlocal EnableExtensions
 set "HERE=%~dp0"
@@ -24,7 +24,7 @@ if not "%CODE%"=="0" (
 exit /b %CODE%
 
 :try
-"%~1" %~2 -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul
+"%~1" %~2 -c "import sys; sys.exit(0 if sys.version_info >= (3, 14) else 1)" >nul 2>nul
 if not errorlevel 1 (
   set "PY=%~1"
   set "PYARG=%~2"
@@ -32,7 +32,7 @@ if not errorlevel 1 (
 exit /b 0
 
 :nopython
-echo FlickrSync needs Python 3.10 or newer, and it isn't installed here.
+echo FlickrSync needs Python 3.14 or newer, and it isn't installed here.
 echo.
 echo   - In PowerShell, run:  winget install Python.Python.3.14
 echo   - Or download the installer from python.org and tick "Add python.exe to PATH".

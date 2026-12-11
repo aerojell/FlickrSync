@@ -284,6 +284,40 @@ class TestSkippedUpload(Reviewing):
         self.assertEqual(self.status_of(fid), STATUS.QUEUED)
         self.assertEqual(self.svc.decisions.lookup(hashlib.sha1(b"abc").digest())[0], DECISION.UPLOAD)
 
+    def test_a_file_already_in_the_library_is_not_queued(self):
+        fid = self.skipped("maybe.jpg", REASON.POSSIBLE_MATCH, flickr_id=101)
+        self.add_photo(555)
+        self.con.execute("UPDATE cat.photos SET sha1 = ? WHERE id = 555", (hashlib.sha1(b"abc").digest(),))
+        status, body = review.upload_skipped(self.svc, fid)
+        self.assertEqual(status, 200)
+        self.assertIn("already on Flickr", body["message"])
+        self.assertEqual(self.con.execute("SELECT status, reason, flickr_id FROM files WHERE id = ?", (fid,)).fetchone(),
+                         (STATUS.SKIPPED, REASON.ON_FLICKR, 555))
+        self.assertIsNone(self.svc.decisions.lookup(hashlib.sha1(b"abc").digest()))
+
+    def test_a_gone_file_keeps_its_entry_even_with_a_fingerprint(self):
+        fid = self.skipped("gone.jpg", REASON.DELETED, flickr_id=103)
+        self.con.execute("UPDATE files SET sha1 = ? WHERE id = ?", (hashlib.sha1(b"abc").digest(), fid))
+        (self.root / "gone.jpg").unlink()
+        self.assertEqual(review.upload_skipped(self.svc, fid)[0], 409)
+        self.assertEqual(self.status_of(fid), STATUS.SKIPPED)
+
+    def test_the_type_and_size_settings_still_apply(self):
+        fid = self.skipped("big.jpg", REASON.POSSIBLE_MATCH, data=b"x" * ((1 << 20) + 1))
+        for name, value, said in (("upload_photos", False, "turned off"), ("max_photo_mb", 1, "size limit")):
+            was = self.svc.settings.get(name)
+            self.svc.settings.set(name, value, NOW)
+            status, body = review.upload_skipped(self.svc, fid)
+            self.assertEqual((status, self.status_of(fid)), (409, STATUS.SKIPPED), name)
+            self.assertIn(said, body["error"])
+            self.svc.settings.set(name, was, NOW)
+        self.assertEqual(review.upload_skipped(self.svc, fid)[0], 200)
+
+    def test_a_paired_app_can_only_send_a_deleted_file(self):
+        fid = self.skipped("maybe.jpg", REASON.POSSIBLE_MATCH, flickr_id=101)
+        self.assertEqual(review.upload_skipped(self.svc, fid, only=REASON.DELETED)[0], 409)
+        self.assertEqual(self.status_of(fid), STATUS.SKIPPED)
+
     def test_no_other_file_can_be_sent_from_the_skip_log(self):
         others = [r for r, _name in REASON.labels.items() if r not in (REASON.DELETED, REASON.POSSIBLE_MATCH)]
         for i, reason in enumerate(others):

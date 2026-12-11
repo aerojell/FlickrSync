@@ -9,7 +9,7 @@ last Drive test, the last final check, the last health check).
 The Drive test and the folder creation are in :mod:`drivecheck`, "Install for me" is in :mod:`heicinstall`, and their
 public names are re-exported here.
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from flickrsync.heicinstall import (HEIC_MODULES, HEIC_PACKAGES, HeicInstaller, 
 
 SETUP_FILE = "setup.json"
 START_STEP = 11  #: **Start upload now** (decision #143)
-MIN_PYTHON = (3, 10)
+MIN_PYTHON = (3, 14)
 HEALTH_EVERY_S = 86400
 ECHO_WAIT_S = 600  #: how long the "seen by another computer" check waits
 MIN_FREE_MEMORY = 200 << 20  #: for HEIC conversion (final check)
@@ -162,7 +162,7 @@ def evaluate(f: Facts) -> List[Step]:
     if f.python[:2] >= MIN_PYTHON:
         add(1, "python", "Python", DONE, f"Python {ver} at {f.python_path}")
     else:
-        add(1, "python", "Python", NEEDS, f"Python {ver} is too old: 3.10 or newer is needed. {python_help()}")
+        add(1, "python", "Python", NEEDS, f"Python {ver} is too old: 3.14 or newer is needed. {python_help()}")
 
     if f.installing:
         add(2, "heic", "HEIC support", RUNNING, "Installing…", required=False)

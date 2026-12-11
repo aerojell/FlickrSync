@@ -4,8 +4,22 @@ Things that are **not** in the current build order (`docs/plan/22-build-order.md
 
 Each item: what, why, cost or catch, and where it came from.
 
+## Folders and drives
+
+- **A folder follows its drive to a new letter or mount point** (today it shows Offline until it is removed and added again; `KNOWN-ISSUES.md`).
+  - Catch: needs its own plan; Browse can also add the same folder twice under the new letter.
+  - Left out of version 1 on 11 Dec 2026 (decision #196).
+
+## Real-service checks left out of version 1 (decision #199)
+
+- Parallel uploads (2 to 4): how much they help and whether Flickr pushes back. Compressed replies from Flickr.
+- A file added in the same second as a scan, exFAT folder times, and moving or deleting a file while it uploads.
+- The macOS and Linux items. Detail for all of these is in `REAL-SERVICE-CHECKS.md`.
+
 ## Dashboard
 
+- **The Computers table for five or more computers, as the mockup has it** (summary tiles above it, Uploaded today and Total columns). Today it is a plain table. Left out of version 1 on 11 Dec 2026 (decision #198).
+- **A dark theme pass,** screen by screen. The dark theme stays as built, unchecked on Skipped and Folders (decision #198).
 - **"Last asked" time on each paired app** (Settings › Your other photo apps). Shows when the app last called the local API, or "Waiting for changes now" while its change feed is open. Helps spot an app that has gone quiet, or a token still in use that you meant to revoke.
   - Catch: a UI change, so mockup first. Memory only (resets on restart) needs no storage. Saving it in `state.db` needs a write limit in the plan, for example at most one write a minute per app.
   - Suggested timing: a small step once a real app is paired. Raised in the 9e-2b proposal, 9 Dec 2026.

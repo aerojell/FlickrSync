@@ -205,7 +205,7 @@ function mountSetup(panel) {
     help.open = helpOpen;
     const pk = py.picker;
     return stepCard(s,
-      py.ok ? h("p", {}, "Python " + py.version + " found at ", h("span", { class: "path" }, py.path), ". FlickrSync needs ", h("strong", {}, "Python 3.10 or newer"), " (the HEIC support package requires it).")
+      py.ok ? h("p", {}, "Python " + py.version + " found at ", h("span", { class: "path" }, py.path), ". FlickrSync needs ", h("strong", {}, "Python 3.14 or newer"), " (the HEIC support package requires it).")
             : h("p", {}, s.detail),
       h("div", { class: "iline" }, pill(pk.available ? "Found" : "Not available", pk.available ? "good" : "warn"),
         h("span", { class: "small" }, h("strong", {}, "Folder picker"), pk.no_screen && !pk.available
@@ -367,7 +367,7 @@ function mountSetup(panel) {
 
   const needCard = () => h("div", { class: "card" }, h("h2", {}, "What you need"),
     h("h3", {}, "Install yourself"),
-    h("ul", { class: "small" }, h("li", {}, "Python 3.10 or newer (step 1)"), h("li", {}, data.drive.linux ? "A sync tool you provide that keeps a folder in step with Google Drive (step 3)" : "Google Drive for desktop (step 3)"), h("li", {}, "A web browser, for this dashboard"),
+    h("ul", { class: "small" }, h("li", {}, "Python 3.14 or newer (step 1)"), h("li", {}, data.drive.linux ? "A sync tool you provide that keeps a folder in step with Google Drive (step 3)" : "Google Drive for desktop (step 3)"), h("li", {}, "A web browser, for this dashboard"),
       h("li", {}, "Ubuntu or Debian only: ", h("code", {}, "python3-venv"), ", and ", h("code", {}, "python3-tk"), " for the Browse buttons")),
     h("h3", {}, "Installed by Setup"), h("ul", { class: "small" }, h("li", {}, "HEIC support: pillow and pillow-heif (step 2)")),
     h("h3", {}, "Accounts"), h("ul", { class: "small" }, h("li", {}, "Your Flickr account (the same on every computer); creating the API key needs a paid (Pro) account"), h("li", {}, "Your Google account (the same on every computer)")),

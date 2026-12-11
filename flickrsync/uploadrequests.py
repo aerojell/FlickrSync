@@ -135,7 +135,11 @@ class UploadRequests:
                 elif state == "review":
                     reject(i, "in_review")
                 elif state == "deleted_on_flickr":
-                    if again and confirmed < MAX_CONFIRMED_PER_CALL and self._confirm(known, vol, path, size, mtime):
+                    got = self._confirm(known, vol, path, size, mtime) if again and confirmed < MAX_CONFIRMED_PER_CALL \
+                        else None
+                    if got is not None and "message" in got:  # it turned out to be on Flickr already
+                        reject(i, "on_flickr", flickr_id=str(got["flickr_id"]))
+                    elif got is not None:
                         confirmed += 1
                         accepted_known.append(i)
                         known_ids[i] = known.file_id(vol, path)
@@ -223,18 +227,20 @@ class UploadRequests:
         return int(con.execute("INSERT INTO folders (path, vol, mode, added_t, scan_t) VALUES (?,?,?,?,?)",
                                (mount, vol, MODE.REQUESTED, now, now)).lastrowid)
 
-    def _confirm(self, known: Any, vol: str, path: str, size: int, mtime: int) -> bool:
+    def _confirm(self, known: Any, vol: str, path: str, size: int, mtime: int) -> Optional[Dict[str, Any]]:
         """The app says the user confirmed a file that was deleted on Flickr: record it like **Upload again** and put it
-        back in the queue. Reads the file once, to fingerprint it. ``False`` if that can't be done."""
+        back in the queue. Reads the file once, to fingerprint it. ``None`` if that can't be done, else the answer of
+        ``review.upload_skipped`` (with a ``message`` when nothing needed queuing)."""
         from flickrsync import review
         s = self.s
         fid = known.file_id(vol, path)
         if not fid or s.decisions is None:
-            return False
+            return None
         now_row = s.db.con.execute("SELECT status, reason FROM files WHERE id = ?", (fid,)).fetchone()
         if now_row != (STATUS.SKIPPED, REASON.DELETED):  # settled meanwhile: nothing is shared for it
-            return False
-        return review.upload_skipped(s, fid)[0] == 200
+            return None
+        status, answer = review.upload_skipped(s, fid, only=REASON.DELETED)
+        return answer if status == 200 else None
 
     # --------------------------------------------------------------------------------------- one request, cancel
 

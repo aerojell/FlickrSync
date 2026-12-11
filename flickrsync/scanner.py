@@ -19,7 +19,7 @@ The scanner only fills the file index (status "waiting to be checked", or
 "skipped" for unsupported, empty and too-large files). Dates, dimensions and
 fingerprints come later (matcher, uploader).
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

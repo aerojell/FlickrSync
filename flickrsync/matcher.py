@@ -16,7 +16,7 @@ a few candidates are looked up with HEAD requests to the image server (not API
 calls), only when the metadata alone isn't conclusive. Checking waits until
 the catalog has been read completely.
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 
@@ -546,14 +546,20 @@ class Matcher:
         """"Upload anyway", or "Upload again" for a file skipped as deleted: the user's own choice."""
         return self._decide_from(file_id, now, STATUS.QUEUED)
 
+    def decide_sent(self, file_id: int, now: int, reason: int, flickr_id: Optional[int],
+                    peer: Optional[str] = None) -> bool:
+        """The user asked to upload it, but it turns out to be on Flickr already (decision #195)."""
+        return self._decide_from(file_id, now, STATUS.SKIPPED, reason=reason, flickr_id=flickr_id, peer=peer,
+                                 how=_HOW_CODE["exact"] if reason == REASON.ON_FLICKR else None)
+
     def _decide_from(self, file_id: int, now: int, status: int, **kw) -> bool:
         with self.db.transaction() as con:
             row = con.execute("SELECT status, reason FROM files WHERE id = ?", (file_id,)).fetchone()
             if row is None or not _decidable(*row):
                 return False
-            con.execute("UPDATE files SET status = ?, status_t = ?, reason = ?, how = ?, flickr_id = ?, peer = NULL, "
+            con.execute("UPDATE files SET status = ?, status_t = ?, reason = ?, how = ?, flickr_id = ?, peer = ?, "
                         "dup_id = NULL WHERE id = ?",
-                        (status, now, kw.get("reason"), kw.get("how"), kw.get("flickr_id"), file_id))
+                        (status, now, kw.get("reason"), kw.get("how"), kw.get("flickr_id"), kw.get("peer"), file_id))
             con.execute("DELETE FROM review WHERE file_id = ?", (file_id,))
         return True
 

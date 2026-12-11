@@ -3,12 +3,14 @@
 The cases are those of ``tools/claims_model.py``. Each computer holds the same files, has its own copy of the shared
 folder, and sees another's upload in its library list ten minutes later. A file must be sent exactly once.
 """
+import dataclasses
 import hashlib
 import os
 import random
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import support  # noqa: F401
@@ -17,6 +19,7 @@ from flickrcommon import flickrclient as fc
 from flickrsync import db as D
 from flickrsync import jobs
 from flickrsync import matcher as M
+from flickrsync import review
 from flickrsync import scanner
 from flickrsync import shared as SH
 from flickrsync import uploader as U
@@ -354,6 +357,152 @@ class Cases(unittest.TestCase):
         w.b.c.peers.poll(w.now)
         local = type("L", (), {"sha1": sha1})()
         self.assertEqual(w.b.c.peers.check(local, w.now, w.now - 60)[0], RE.CLAIMED_BY_OTHER)
+
+    # ---- the Skipped tab's buttons (decision #195)
+
+    def press(self, w, node, jobs=None):
+        """**Upload anyway** / **Upload again** on this computer's Skipped tab."""
+        services = SimpleNamespace(
+            db=node.c.db, matcher=node.m, decisions=node.c.decisions, peer_ledger=node.c.peers, jobs=jobs, peer_info=[SimpleNamespace(id="aaaaaa", hb=SimpleNamespace(name="DESKTOP"))],
+            settings={"max_photo_mb": 200, "max_video_mb": 1024, "upload_photos": True, "upload_videos": True},
+            engine=SimpleNamespace(wake=lambda name: None), clock=lambda: w.now)
+        return review.upload_skipped(services, node.c.db.con.execute("SELECT id FROM files").fetchone()[0])
+
+    def skipped(self, node, reason=RE.POSSIBLE_MATCH, flickr_id=None):
+        node.c.db.con.execute("UPDATE files SET status = ?, reason = ?, flickr_id = ?, sha1 = NULL, peer = NULL",
+                              (ST.SKIPPED, reason, flickr_id))
+
+    def test_the_button_does_not_send_what_another_computer_already_sent(self):
+        w = World(self)
+        for n in w.nodes:
+            self.skipped(n)
+        self.assertEqual(self.press(w, w.a), (200, {"ok": True}))
+        w.run(2 * HOUR)
+        self.assertEqual((w.sent(), w.b.status("f0.jpg")[0]), ([1], ST.SKIPPED))  # no fingerprint: not told
+        status, body = self.press(w, w.b)
+        self.assertEqual((status, w.b.status("f0.jpg")), (200, (ST.SKIPPED, RE.BY_OTHER)))
+        self.assertIn("DESKTOP", body["message"])
+        w.run(8 * HOUR)
+        self.assertEqual(w.sent(), [1])
+
+    def test_a_second_press_keeps_the_first_choices_time(self):
+        w = World(self)
+        for n in w.nodes:
+            self.skipped(n)
+        self.press(w, w.a)
+        first = w.a.c.decisions.dated(self.sha1(w.a))
+        w.a.sync()
+        w.now += STEP
+        w.b.sync()
+        self.assertEqual(self.press(w, w.b)[0], 200)  # not sent yet: it is queued
+        self.assertEqual(w.b.c.decisions.dated(self.sha1(w.b)), first)
+        w.run(8 * HOUR)
+        self.assertEqual(w.sent(), [1])
+
+    def test_the_button_waits_while_another_computer_is_sending(self):
+        w = World(self)
+        self.skipped(w.b)
+        w.a.c.ledger.append([w.a.up._line("start", dataclasses.replace(w.a.up._row(1), sha1=self.sha1(w.a)), w.now)])
+        w.a.sync()
+        w.b.sync()
+        status, body = self.press(w, w.b)
+        self.assertEqual((status, w.b.status("f0.jpg")[0]), (409, ST.SKIPPED))
+        self.assertIn("DESKTOP is uploading", body["error"])
+        self.assertIsNone(w.b.c.decisions.dated(self.sha1(w.b)))
+
+    def test_upload_again_after_every_deletion(self):
+        w = World(self)
+        w.run(2 * HOUR)
+        for times in (2, 3):
+            item = w.items[-1][3]
+            for n in w.nodes:
+                n.read_library(w.now)
+                self.assertTrue(n.c.cat.tombstone(item, w.now, "reread"))
+                self.skipped(n, RE.DELETED, item)
+            w.now += STEP
+            self.assertEqual(self.press(w, w.a), (200, {"ok": True}))
+            w.run(w.now - NOW + 2 * HOUR)
+            self.assertEqual(w.sent(), [times])
+
+    def test_another_computers_same_choice_is_kept(self):
+        w = World(self)
+        w.items.append(("0" * 40, NOW - DAY, "DESKTOP", 555))
+        for n in w.nodes:
+            n.read_library(NOW)
+            self.skipped(n)
+        w.a.c.decisions.record(self.sha1(w.a), D.DECISION.SAME, 555, w.now)
+        w.a.sync()
+        w.b.sync()
+        status, body = self.press(w, w.b)
+        self.assertEqual((status, w.b.status("f0.jpg")), (200, (ST.SKIPPED, RE.MARKED_SAME)))
+        self.assertEqual(body["flickr_id"], 555)
+        self.assertEqual(w.b.c.decisions.dated(self.sha1(w.b))[0], D.DECISION.SAME)
+
+    def sent_but_not_listed(self):
+        """A has sent the file; B has A's history but not yet the library list."""
+        w = World(self)
+        for n in w.nodes:
+            self.skipped(n)
+        self.press(w, w.a)
+        w.b.asleep_until = NOW + 2 * HOUR
+        w.run(2 * HOUR)
+        w.b.sync()
+        self.assertEqual(w.sent(), [1])
+        return w
+
+    def test_an_upload_not_yet_listed_keeps_the_button(self):
+        w = self.sent_but_not_listed()
+        status, body = self.press(w, w.b)
+        self.assertEqual((status, w.b.status("f0.jpg")), (200, (ST.SKIPPED, RE.POSSIBLE_MATCH)))
+        self.assertIn("hasn't seen it", body["message"])
+        w.run(8 * HOUR)
+        self.assertEqual(w.sent(), [1])
+
+    def test_an_upload_gone_before_it_was_ever_listed_can_be_sent_again(self):
+        w = self.sent_but_not_listed()
+        w.now += 3 * DAY
+        w.b.listed = len(w.items)  # deleted on Flickr before this computer's list ever had it
+        w.b.c.cat.set_meta("full_read_t", w.now)
+        self.assertEqual(self.press(w, w.b), (200, {"ok": True}))
+        w.run(w.now - NOW + 2 * HOUR)
+        self.assertEqual(w.sent(), [2])
+
+    def test_nothing_is_decided_when_the_shared_folder_cant_be_read(self):
+        w = World(self)
+        self.skipped(w.b)
+        w.a.c.ledger.append([w.a.up._line("start", dataclasses.replace(w.a.up._row(1), sha1=self.sha1(w.a)), w.now)])
+        w.a.sync()
+        w.b.sync()
+        with mock.patch("cedarwoodcommon.files.open", side_effect=PermissionError(13, "held"), create=True):
+            self.assertEqual(self.press(w, w.b)[0], 503)
+        shared = w.b.c.decisions.shared
+        shared.rename(shared.with_name("unmounted"))
+        self.assertEqual(self.press(w, w.b)[0], 503)
+        self.assertFalse(shared.exists())
+        self.assertEqual(w.b.status("f0.jpg")[0], ST.SKIPPED)
+
+    def test_a_long_backlog_is_read_to_the_end(self):
+        w = World(self)
+        self.skipped(w.b)
+        row = w.a.up._row(1)
+        w.a.c.ledger.append([w.a.up._line("start", dataclasses.replace(row, sha1=bytes([i]) * 20), w.now)
+                             for i in range(3)] + [w.a.up._line("start", dataclasses.replace(row, sha1=self.sha1(w.a)), w.now)])
+        w.a.sync()
+        w.b.sync()
+        with mock.patch.object(review, "READ_BATCH", 2):
+            self.assertEqual(self.press(w, w.b)[0], 409)  # the last line says it is being sent
+
+    def test_the_jobs_hear_of_new_choices_only_once_the_file_is_settled(self):
+        w = World(self)
+        for n in w.nodes:
+            self.skipped(n)
+        self.press(w, w.a)
+        w.a.sync()
+        w.b.sync()
+        seen = []
+        jobs_double = SimpleNamespace(decisions_changed=lambda: seen.append(w.b.status("f0.jpg")[0]))
+        self.assertEqual(self.press(w, w.b, jobs_double)[0], 200)
+        self.assertEqual(seen, [ST.QUEUED])
 
     def test_an_upload_once_folder_is_not_completed_while_a_file_is_left_to_another_computer(self):
         w = World(self)

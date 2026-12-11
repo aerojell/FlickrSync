@@ -6,7 +6,7 @@ imported only when a HEIC is first converted or thumbnailed, never at start-up
 only read; nothing is written to disk, not even a temporary file.
 
 Standard library only apart from those two, which are imported inside functions.
-Python 3.10+.
+Python 3.14+.
 """
 from __future__ import annotations
 

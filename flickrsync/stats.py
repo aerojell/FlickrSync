@@ -8,7 +8,7 @@ housekeeping in ``db.py``.
 :class:`ActivityClock` writes ``activity_hours`` (how each hour was spent) and :class:`Estimator` turns the last
 7 days of statistics and the last 14 days of activity into the time to finish.
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

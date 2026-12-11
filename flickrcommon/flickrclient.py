@@ -18,7 +18,7 @@
 * **Original size checks** with HEAD requests to the image servers (not API
   calls), at most 10 a second.
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 

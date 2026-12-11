@@ -75,7 +75,7 @@ Design mockup with sample data.
 
 ## Requirements
 
-- Python 3.10 or newer (standard library only)
+- Python 3.14 or newer (standard library only)
 - Windows. macOS and Linux are planned for a later version and are not supported yet
 - A Flickr account and an API key (creating a key needs a paid Flickr Pro account; the account you upload to can be a different one)
 - Google Drive for desktop

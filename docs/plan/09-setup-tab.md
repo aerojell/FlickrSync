@@ -14,7 +14,7 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 
 | # | Step | First computer | Adding another computer | Required |
 |---|---|---|---|---|
-| 1 | Python | Shows the version and location found; Python 3.10+ is required. Includes install instructions for reference (see *Getting Python*). A second line, **Folder picker**, shows whether the Browse buttons' folder window is available (`tkinter` imports and, on Linux, a screen is set). If not, it says folders can't be chosen yet and gives the fix, `sudo apt install python3-tk` on Ubuntu/Debian, with a copy button and **Check again**; on Linux with no screen it says that instead, with no fix to run (the Folders tab's note does the same, decision #129). It never stops anything already running | Same | Yes for Python; the folder picker is needed only to add or change a folder (Ubuntu/Debian) |
+| 1 | Python | Shows the version and location found; Python 3.14+ is required. Includes install instructions for reference (see *Getting Python*). A second line, **Folder picker**, shows whether the Browse buttons' folder window is available (`tkinter` imports and, on Linux, a screen is set). If not, it says folders can't be chosen yet and gives the fix, `sudo apt install python3-tk` on Ubuntu/Debian, with a copy button and **Check again**; on Linux with no screen it says that instead, with no fix to run (the Folders tab's note does the same, decision #129). It never stops anything already running | Same | Yes for Python; the folder picker is needed only to add or change a folder (Ubuntu/Debian) |
 | 2 | HEIC support | "Install for me" (below) | Same | No: HEIC files wait under Problems without it |
 | 3 | Google Drive folders | Install Google Drive for desktop and sign in. **Choose a location** in Google Drive; **Create folders** makes `FlickrSync` and its subfolders there. Set `FlickrSync/shared` to available offline and tick the box saying so. Then **Test access**; the cross-computer check is skipped | Sign in with the **same Google account**, **choose the same location** (the existing `FlickrSync` folder is found and reused), set `shared` to available offline and tick the box, **Test access**, including the cross-computer echo (below) | Yes |
 | 4 | Flickr API key | **Create** the app: link to Flickr's *Create an App* → non-commercial key, named FlickrSync; paste the key and secret | **Copy** the key and secret from Flickr's "your apps" page. Warns if the key doesn't match the other computers' | Yes |
@@ -36,7 +36,7 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 
 **What you need** (a panel beside the steps on both paths):
 - **Install yourself:**
-  - Python 3.10 or newer
+  - Python 3.14 or newer
   - Google Drive for desktop
   - A web browser
   - On Ubuntu/Debian only, the `python3-venv` package, and `python3-tk`, which gives the **Browse** buttons (Folders tab, Google Drive location) their folder window. There is no path text box anywhere, so without it no folder can be added or changed until it is installed; uploads from folders already added keep running. Windows and macOS need nothing extra (the usual Python installers include it)
@@ -51,7 +51,7 @@ A dashboard tab that walks through first-run setup on each computer. Every step 
 - **Linux:** usually already installed. On Ubuntu/Debian, `sudo apt install python3 python3-venv python3-tk` (`python3-tk` is only for the Browse buttons, but they are the only way to choose a folder).
 - The Setup tab itself needs Python to open, so the **start-up file** is what helps on a computer without it:
   - `Start FlickrSync.cmd` on Windows, `Start FlickrSync.command` on macOS, `start-flickrsync.sh` on Linux.
-  - It checks for Python 3.10+ before starting anything. **If FlickrSync's own environment exists, it uses that Python directly** and skips searching for a system Python, so normal starts (including at login) are quick.
+  - It checks for Python 3.14+ before starting anything. **If FlickrSync's own environment exists, it uses that Python directly** and skips searching for a system Python, so normal starts (including at login) are quick.
   - If Python is missing or too old, it prints the steps above and waits. On Windows it offers to run the winget command, but only after you type **y**.
   - Once Python is there, it starts FlickrSync and opens the dashboard.
 

@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest]  # version 1 is Windows only (decision #191)
-        python: ["3.10", "3.14"]
+        python: ["3.14"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

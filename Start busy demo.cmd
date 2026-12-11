@@ -1,7 +1,7 @@
 @echo off
 rem Start the FlickrSync busy demo: fake data in a temporary folder, never your real one. Close the window or press Ctrl+C to stop it.
 rem Pass --reset to throw the demo data away and build it again. Building the demo data needs Pillow, so this picks the first
-rem Python (3.10 or newer) that has it.
+rem Python (3.14 or newer) that has it.
 setlocal EnableExtensions
 set "HERE=%~dp0"
 
@@ -22,7 +22,7 @@ if not "%CODE%"=="0" (
 exit /b %CODE%
 
 :try
-"%~1" %~2 -c "import sys, PIL; sys.exit(0 if sys.version_info >= (3, 10) else 1)" >nul 2>nul
+"%~1" %~2 -c "import sys, PIL; sys.exit(0 if sys.version_info >= (3, 14) else 1)" >nul 2>nul
 if not errorlevel 1 (
   set "PY=%~1"
   set "PYARG=%~2"
@@ -30,7 +30,7 @@ if not errorlevel 1 (
 exit /b 0
 
 :nopython
-echo The busy demo needs Python 3.10 or newer with Pillow, and none was found.
+echo The busy demo needs Python 3.14 or newer with Pillow, and none was found.
 echo.
 echo   - Install Pillow with:  py -3 -m pip install pillow
 echo.

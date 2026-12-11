@@ -13,6 +13,11 @@ from flickrsync import scanner, uploadrequests as U
 from flickrsync.db import DECISION, MODE, REASON, STATUS
 
 
+def decisions_double(real, record):
+    """Shared decisions with nothing in them, which hand what is recorded to ``record``."""
+    return mock.Mock(record=record, shared=real.shared, unreadable=False, poll=lambda *a, **k: 0, dated=lambda *a: None)
+
+
 class Requests(ApiBase):
     def setUp(self):
         super().setUp()
@@ -108,12 +113,24 @@ class TestAccepting(Requests):
         status, _h, body = self.post([ref])
         self.assertEqual(body["rejected"], [{"i": 0, "reason": "deleted_on_flickr", "flickr_id": "5"}])
         self.assertEqual(self.con.execute("SELECT status FROM files WHERE id = ?", (fid,)).fetchone()[0], STATUS.SKIPPED)
-        recorded = []
-        self.svc.decisions = mock.Mock(record=lambda *a: recorded.append(a))
+        recorded, real = [], self.svc.decisions
+        self.svc.decisions = decisions_double(real, lambda *a: recorded.append(a))
         status, _h, body = self.post([ref], even_if_deleted=True)
         self.assertEqual((body["accepted"], body["rejected"]), ([0], []))
         self.assertEqual(self.con.execute("SELECT status FROM files WHERE id = ?", (fid,)).fetchone()[0], STATUS.QUEUED)
         self.assertEqual([(a[1], a[2]) for a in recorded], [(DECISION.UPLOAD_AGAIN, 5)])  # shared like "Upload again"
+
+    def test_a_confirmed_file_that_is_on_flickr_already_is_not_accepted(self):
+        ref = self.make("Downloads/gone.jpg")
+        st = os.stat(self.drive / "Downloads" / "gone.jpg")
+        self.con.execute("UPDATE folders SET path = ? WHERE id = ?", (self.mount, self.folder))
+        self.file("gone.jpg", STATUS.SKIPPED, size=st.st_size, mtime=int(st.st_mtime), sub="Downloads",
+                  reason=REASON.DELETED, flickr_id=5)
+        answer = (200, {"ok": True, "message": "already there", "flickr_id": 9})
+        with mock.patch("flickrsync.review.upload_skipped", return_value=answer):
+            body = self.post([ref], even_if_deleted=True)[2]
+        self.assertEqual(body["accepted"], [])
+        self.assertEqual(body["rejected"], [{"i": 0, "reason": "on_flickr", "flickr_id": "9"}])
 
     def test_a_confirmation_that_cannot_be_shared_or_read_changes_nothing(self):
         ref = self.make("Downloads/gone.jpg")
@@ -123,10 +140,11 @@ class TestAccepting(Requests):
 
         def boom(*a):
             raise OSError("shared folder gone")
-        self.svc.decisions = mock.Mock(record=boom)
+        real = self.svc.decisions
+        self.svc.decisions = decisions_double(real, boom)
         self.assertEqual(self.post([ref], even_if_deleted=True)[2]["rejected"][0]["reason"], "deleted_on_flickr")
         recorded = []
-        self.svc.decisions = mock.Mock(record=lambda *a: recorded.append(a))
+        self.svc.decisions = decisions_double(real, lambda *a: recorded.append(a))
         with mock.patch("flickrsync.review._fingerprint", lambda *a: None):  # the file can't be read just now
             self.assertEqual(self.post([ref], even_if_deleted=True)[2]["rejected"][0]["reason"], "deleted_on_flickr")
         self.con.execute("UPDATE files SET status = ?, reason = NULL WHERE id = ?", (STATUS.QUEUED, fid))

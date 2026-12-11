@@ -6,8 +6,8 @@ HERE = str(Path(__file__).resolve().parent)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-if sys.version_info < (3, 10):
-    sys.exit("FlickrSync needs Python 3.10 or newer. This is Python %d.%d." % sys.version_info[:2])
+if sys.version_info < (3, 14):
+    sys.exit("FlickrSync needs Python 3.14 or newer. This is Python %d.%d." % sys.version_info[:2])
 
 from flickrsync.__main__ import main  # noqa: E402
 

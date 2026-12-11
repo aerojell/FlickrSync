@@ -4,7 +4,7 @@
 
 | Topic | Decision |
 |---|---|
-| Platform | Native Windows (not WSL); **Python 3.10 or newer** (the HEIC package requires 3.10). A start-up file checks for Python and shows how to install it if it's missing |
+| Platform | Native Windows (not WSL); **Python 3.14 or newer** (decision #197). A start-up file checks for Python and shows how to install it if it's missing |
 | Installing and updating | `git clone` of your repository (or a zip of it) into one folder, e.g. `Cedarwood`; the start-up file does the rest. `git pull` + restart to update. Code and data are kept apart, so updates never touch your data. No installer or standalone app for now |
 | Dashboard | Browser page at `http://localhost:8765`, usable only from this computer |
 | Existing Flickr items | Never modified, tagged, re-titled, moved or deleted |
@@ -35,5 +35,5 @@
 | Backups | Database and settings backed up every 4 hours (adjustable) plus on shutdown, before updates and before imports; verified after each backup; a weekly copy without the Flickr login goes to the shared Google Drive folder. A damaged database is restored automatically at start-up without re-uploading anything |
 | Database footprint | Two compact SQLite files: `state.db` (what only this computer knows) and `catalog.db` (the rebuildable Flickr library list). Numeric IDs and codes, relative paths, binary fingerprints, partial indexes, a skip log derived from the file index, automatic space reclaim. About 57 MB per computer at today's scale, enforced by size-budget tests |
 | Efficiency | Quick rescans, sleeping external drives, catalog refresh every 5 minutes instead of per upload, reused and compressed connections, parallel size checks, adaptive parallel photo uploads (automatic, up to 4), change-driven heartbeats, one shared library snapshot, lean dashboard polling (see *Efficiency*) |
-| Dependencies | **Install yourself:** Python 3.10+, Google Drive for desktop (on Linux, where Google has no client, a sync tool you choose; decision #130), a web browser (Ubuntu/Debian also `python3-venv`, and `python3-tk` for the Browse buttons, which are the only way to choose a folder), and Git if you install with `git clone` (a zip download needs no Git). **Installed by Setup:** `pillow` + `pillow-heif`, into FlickrSync's own Python environment in its data folder. Without them, HEIC files are listed under Problems. Nothing else is needed |
+| Dependencies | **Install yourself:** Python 3.14+, Google Drive for desktop (on Linux, where Google has no client, a sync tool you choose; decision #130), a web browser (Ubuntu/Debian also `python3-venv`, and `python3-tk` for the Browse buttons, which are the only way to choose a folder), and Git if you install with `git clone` (a zip download needs no Git). **Installed by Setup:** `pillow` + `pillow-heif`, into FlickrSync's own Python environment in its data folder. Without them, HEIC files are listed under Problems. Nothing else is needed |
 

@@ -16,7 +16,7 @@ each start.
 
 ``SpeedLimiter`` paces the bytes of all uploads together to the cap (KB/s, 0 = none).
 
-Standard library only; Python 3.10+.
+Standard library only; Python 3.14+.
 """
 from __future__ import annotations
 
