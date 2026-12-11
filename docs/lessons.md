@@ -7,7 +7,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** a new rule can leave old answers behind: a stored result, a line read only once, or code that treats a now temporary state as final. List them for each rule.
 - **Slowed us down:** claim changes that passed their own tests and failed review. Before changing claims, compare old and new rules over several days of both computers acting (`tools/claims_model.py`).
 - **Watch for:** a weak spot judged by reasoning alone can be much worse. Measure it before saying how bad it is.
-- **Worked well:** setting up the second computer for real found problems the tests had not.
 - **Worked well:** driving headless Edge over its DevTools port to probe every tab found handlers that had never worked. It follows the system theme, so force light and dark both ways. Faking a computer with no screen (patch the picker) is worth doing too.
 - **Slowed us down:** a Python heredoc with backslashes in the text has failed repeatedly. Write the script with the Write tool, or use Edit, and check `git diff` after.
 - **Watch for:** in this computer's Git Bash, `python` is 3.10. Use `py -3.14` and check the version before recording a test result.
@@ -22,14 +21,13 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** a mockup that shows what the app can't know (a file size for a Flickr match; the library copy holds none). Check where the data comes from before drawing it, and before calling it a gap.
 - **Slowed us down:** a new feature the busy demo had no data for (time left needs upload history). Add the demo data in the same change, and use `stats.UPLOADED`, not `STATUS.UPLOADED`, in statistics rows.
 - **Watch for:** a mock that accepts anything. The local API's *upload again* passed no Flickr ID, which the real writer refuses; its `Mock(record=...)` test passed for weeks. Run each write path once against the real class.
-- **Worked well:** comparing plan, mockup and app together in the screen check: it found two buttons the plan promised that were never built.
 - **Watch for:** `run_busy_demo.py --reset` while a demo is already running deletes what it can of that demo's files. Look for a running one first, or seed a copy in the scratchpad.
 - **Worked well:** the reviewer on a duplicate-protection fix whose own tests passed: it found a "Same, skip" that was ignored and a button that could vanish for good. Review these even when the tests are green.
 - **Watch for:** two Google accounts on one computer. A storage figure from one was compared with the other drive and a check closed on it. Ask which account a figure comes from before concluding.
-- **Slowed us down:** a multi-line PowerShell block pasted by the user ran in reverse order. Give commands meant for pasting as one line.
 - **Watch for:** demo data that the app recalculates at start. A faked Google account was overwritten by the real disk's figures; look at the demo before saying it can show a state.
-- **Worked well:** the reviewer on a screen-only change: a fallback headline claimed "Recovered" after a failed restore. Check what each fallback says in the failure states.
-- **Slowed us down:** plain `python` here is 3.10 and gave eight false test failures. Run the tests with `py -3.14`.
 - **Watch for:** a screen check that compares looks misses order of use: the step 3 box was disabled until **Test access**, and the user found it. Follow the numbered steps in order on an empty data folder.
 - **Watch for:** the published canvas can lag the repo (seven old boards) or hold the user's own edits. Compare first, then publish every board a commit changes.
 - **Slowed us down:** `/wrapup` in a background job can't edit the main checkout. Run it where the work was done.
+- **Slowed us down:** a free Flickr account gives no originals back (no address; the built one got HTTP 429), so the read-back check couldn't finish. Ask what the test account can return before designing a check on it; prove the bytes on the wire instead.
+- **Slowed us down:** the 10-minute claim wait made the first run look empty. Say how long a step takes, and give a longer wait.
+- **Slowed us down:** the user's shell was Command Prompt, not PowerShell (`$env:`, and `set X=y ` with a trailing space, failed). Ask which shell; give `set "X=y"`.
