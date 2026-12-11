@@ -12,17 +12,15 @@
 
 ## Next
 
-**Pick up here: the Backups fixes (#201).** Change the mockup first, then the app, then republish the canvas.
-- **App** (`ui/backups.js`, `ui/dashboard.css`): (1) row lines run under the names in *Storage on this computer* (`th { border-top:0 }` removes them); (2) the intro sentence under the title (`pageHead`); (3) **Today** / **Yesterday** with the time in the backup list; (4) a warning notice on the Drive card when the level isn't OK; (5) a colour key for the space bar (add *Storage bar* to `DESIGN.md` and the Style guide first); (6) a **Holds** column in the Drive folder table; (7) **Recovery** as three boxes.
-- **Mockup** (`Backups.dc.html`): the chosen interval button is dark; no "Skipped · no changes" row; **Where** is *This computer* or *Google Drive*; **Check now** before **Manage Google storage**; the app's shorter growth sentence.
+**Pick up here: the Settings screen check** (in Chrome, run `/chrome` first). The Backups fixes (#201) are built and checked in the busy demo, light and dark.
 
 **Check these first in a new session:**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen (11 Dec, the Drive space check) passed; the wrap-up pushed after it changes documents only.
-- **By eye:** on Skipped, that a refused upload scrolls into view (added after the browser check); the busy demo needs `--reset`; on Folders the Edit tags box and the Cancel the rest question; on Review the two bulk questions and Show more.
+- **By eye:** on Skipped, that a refused upload scrolls into view (added after the browser check); the busy demo needs `--reset`; on Folders the Edit tags box and the Cancel the rest question; on Review the two bulk questions and Show more; on Backups the red warning (Almost full, Full) and a listed automatic recovery, which the demo can't show.
 
 The order for version 1 (*Build order*):
 
-1. **The screen check,** in Chrome (run `/chrome` first), one tab at a time: Backups is compared and its fixes agreed (#201), **not built yet**; then Settings, both Setups and paused (5+ computers and dark theme wait, #198). The Overview's folders summary is still open (one line recommended).
+1. **The screen check,** in Chrome (run `/chrome` first), one tab at a time: Backups is done (#201); then Settings, both Setups and paused (5+ computers and dark theme wait, #198). The Overview's folders summary is still open (one line recommended).
 2. **Real-service checks.** People-tag stripping comes before any real upload. Some checks wait (#199).
 3. **Trial on your two computers.**
 4. **Release (step 10):** README, version 1.0.0, migrations, slow tests, tag.

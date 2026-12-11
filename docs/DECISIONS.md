@@ -547,6 +547,9 @@ In `docs/archive/DECISIONS-112-125.md`.
 **200. The Drive space check stays open** (11 Dec 2026).
 - It was closed that day on figures from two different accounts, and neither `G:` nor `H:` is the account FlickrSync will use. The levels are unchanged; run the check once that account is set up.
 
-**201. Backups tab after the screen check** (11 Dec 2026; the user said "yes"; not built yet).
+**201. Backups tab after the screen check** (11 Dec 2026; the user said "yes"; built the same day).
 - The app gains what the mockup has: full row lines, the intro sentence, Today / Yesterday, a warning notice and a colour key for Drive space, a Holds column, and Recovery as three boxes.
 - The mockup follows the app where it shows what the app can't say: no skipped-backup rows, and no sizes in Where. It also takes the app's dark chosen button, button order and shorter growth sentence.
+- **Settled when building** (the user said "go" to the defaults): free space in the bar is grey (`--track`) in both, since green reads as a status; **Back up now** and **Open backups folder** stay beside the page title and the mockup follows; the third Recovery box says **Restore from a backup**, because the weekly Drive copy can be off. The colour key uses the Summary tile's round dot (new *Storage bar* component).
+- **Intro sentence** (the user's "yes"): it says FlickrSync recovers by itself from a crash or a damaged file, not from a failed disk, which needs Setup and the Drive copy.
+- **Also fixed:** the bar's parts shared the toggle control's class and picked up its padding. The row-line fix adds the missing lines on Settings and Folders tables too.

@@ -25,8 +25,8 @@
 - **Backups:**
   - Backup status, interval, Google Drive copy, space used, list with Restore…, Back up now, Open backups folder.
   - The size of `state.db` and `catalog.db` by table, with their free space.
-  - **Google Drive space:** account storage used/free with FlickrSync's share, FlickrSync's use per subfolder, weekly growth, the space level (OK / Getting low / Almost full / Full) with what each means, **Check now** and **Manage Google storage**.
-  - A **Recovery** card: last start-up check, any automatic recoveries, and how to restore a rebuilt computer.
+  - **Google Drive space:** account storage used/free with FlickrSync's share, FlickrSync's use per subfolder, weekly growth, the space level (OK / Getting low / Almost full / Full) with what each means, **Check now** and **Manage Google storage**. The space bar has a colour key, the folder table says what each folder holds, and a level other than OK also shows a warning notice.
+  - A **Recovery** card in three boxes: last start-up check, any automatic recoveries, and how to restore a rebuilt computer.
 - **Settings:**
   - Flickr account: who's connected (upload-only access) and Disconnect. The API key and connecting are handled on the Setup tab (steps 4 and 5), which Settings links to; Settings doesn't show the key or secret
   - Privacy, scan interval, external-drive rescan interval, speed cap, "Uploads at the same time" (Automatic up to 4, or 1–4) with the current level and photos per hour

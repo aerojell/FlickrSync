@@ -208,5 +208,12 @@ peer.note_drive("0000-DEMO", "WEDDING-2TB", now)
 peer.add_folder("0000-DEMO", "Wedding 2016", MODE.ONCE, now, ["wedding", "2016"], now - 86400)
 peer.record_result("0000-DEMO", "Wedding 2016", now, completed_t=now - 20 * 86400)
 
+# ---- files in the FlickrSync folders, so the Backups tab's Drive table has sizes (the free space shown is this disk's)
+for name, mb in (("backups", 24), ("shared", 8), ("export", 0), ("drive-index", 5)):
+    folder = BASE / "Google Drive" / "FlickrSync" / name
+    folder.mkdir(parents=True, exist_ok=True)
+    if mb:
+        (folder / (ident.computer_id + "-demo.bin")).write_bytes(bytes(mb << 20))
+
 database.close()
 print("seeded", n_files, "files in", DATA)

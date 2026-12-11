@@ -1,6 +1,12 @@
 // ---- Backups (decision #110): schedule, the list with Restore, database sizes, Google Drive space, Recovery
 const sz = b => b == null ? "\u2014" : b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : b >= 1048576 ? Math.round(b / 1048576) + " MB" : b >= 1024 ? Math.round(b / 1024) + " KB" : b + " B";
 const SPACE = { ok: ["OK", "good"], low: ["Getting low", "warn"], almost_full: ["Almost full", "bad"], full: ["Full", "bad"] };
+const SPACE_MEANS = {   // what the warning notice on the Drive card says under its first line
+  low: "Under 5 GB or 10% of your storage is free. If it drops under 1 GB, FlickrSync pauses its weekly Google Drive copy and new-computer packages, and keeps backing up on this computer.",
+  almost_full: "The weekly Google Drive copy and new-computer packages are paused. Backups on this computer continue.",
+  full: "Google Drive can\u2019t save FlickrSync\u2019s shared files, so uploads are paused until space is freed."
+};
+const HOLDS = { backups: "Weekly backup copies from your computers", shared: "Upload history, library snapshot, heartbeats, claims, decisions, settings, drives", export: "One-time new-computer packages", "drive-index": "File lists of external drives" };
 function mountBackups(panel) {
   const msg = h("div", { class: "err small" });
   const body = h("div", { class: "page" });
@@ -26,6 +32,7 @@ function mountBackups(panel) {
   const line = (...k) => h("div", { class: "small" }, ...k);
   const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const dayWord = t => { const d = new Date(t * 1000), n = new Date(); return d.toDateString() === n.toDateString() ? "today" : d.toDateString() === new Date(n - 86400000).toDateString() ? "yesterday" : day(t); };
+  const dayTime = t => { const w = dayWord(t); return w === "today" || w === "yesterday" ? w[0].toUpperCase() + w.slice(1) + " " + clock(t) : when(t); };
   const tile = (label, big, small, extra) => h("div", { class: "tile" }, h("span", { class: "tlabel" }, label), h("span", { class: "tbig" }, big), h("span", { class: "small mute" }, small), extra || "");
   const opened = {};   // which folded sections the user has opened; kept when the tab redraws
   const folded = (title, ...k) => {
@@ -60,7 +67,7 @@ function mountBackups(panel) {
     const rows = d.list.map(b => {
       const asking = confirming === b.name;
       return h("tr", {},
-        h("td", {}, when(b.t)), h("td", {}, b.kind), h("td", {}, b.where), h("td", {}, sz(b.size)), h("td", {}, b.check === "verified" ? "\u2713 Verified" : "\u2014"),
+        h("td", {}, dayTime(b.t)), h("td", {}, b.kind), h("td", {}, b.where), h("td", {}, sz(b.size)), h("td", {}, b.check === "verified" ? "\u2713 Verified" : "\u2014"),
         h("td", {}, b.restorable ? (asking ? h("div", { class: "stk" },
           h("div", { class: "small" }, "Restore this backup? FlickrSync will close, put it back and start again. Your current database is kept aside, not deleted. Uploads wait until it has caught up."),
           h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: busy || !!d.restore_pending, onclick: () => restore(b.name) }, "Restore and restart"),
@@ -74,21 +81,37 @@ function mountBackups(panel) {
     if (!sp) return h("div", { class: "card" }, h("h2", {}, "Google Drive space"), h("p", { class: "mute" }, "Google Drive isn't set up yet. Setup (or Settings) asks for its location."));
     const [txt, kind] = SPACE[sp.level] || [sp.level, ""];
     const a = sp.account, f = sp.flickrsync;
-    const parts = a.total ? [["Other things in your Google account", a.other, "seg other"], ["FlickrSync", f.total, "seg mine"], ["Free", a.free, "seg free"]] : [];
+    const parts = a.total ? [["Other things in your Google account", a.other, "other"], ["FlickrSync", f.total, "mine"], ["Free", a.free, "free"]] : [];
+    const notice = sp.level === "ok" || !SPACE_MEANS[sp.level] ? "" : h("div", { class: "banner " + (kind === "bad" ? "bad" : "warn") },
+      h("div", { class: "strong" }, sp.level === "full" ? "Google Drive is full" : sz(a.free) + " free in your Google account"), h("div", { class: "small" }, SPACE_MEANS[sp.level]),
+      sp.note ? h("div", { class: "small" }, sp.note) : "");
     return h("div", { class: "card" }, h("h2", {}, "Google Drive space ", pill(txt, kind)),
       h("p", { class: "mute small" }, sp.checked ? "Checked " + ago(sp.checked) : "Not checked yet"),
+      notice,
       a.total ? h("div", {}, h("p", {}, h("strong", {}, sz(a.free) + " free"), " of " + sz(a.total) + " in your Google account"),
         h("div", { class: "stack" }, ...parts.map(([l, v, c]) => h("i", { class: c, title: l + " " + sz(v), style: "width:" + Math.max(0.5, 100 * v / a.total) + "%" }))),
-        h("div", { class: "small mute" }, parts.map(([l, v]) => l + " " + sz(v)).join(" \u00b7 "))) : h("p", { class: "mute" }, "The free space on the Google Drive volume can't be read right now."),
-      sp.note ? h("p", { class: "small mute" }, sp.note) : "",
-      h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["FlickrSync folder", "Size"].map(t => h("th", {}, t)))),
-        h("tbody", {}, ...Object.entries(f.by_folder || {}).map(([k, v]) => h("tr", {}, h("td", {}, k + "\\"), h("td", {}, sz(v)))), h("tr", {}, h("td", {}, h("strong", {}, "Total (this computer's own share " + sz(f.mine) + ")")), h("td", {}, sz(f.total)))))),
+        h("div", { class: "key small mute" }, ...parts.map(([l, v, c]) => h("span", {}, h("i", { class: c, "aria-hidden": "true" }), l + " \u00b7 " + sz(v))))) : h("p", { class: "mute" }, "The free space on the Google Drive volume can't be read right now."),
+      sp.note && !notice ? h("p", { class: "small mute" }, sp.note) : "",
+      h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["FlickrSync folder", "Holds", "Size"].map(t => h("th", { class: t === "Size" ? "num" : "" }, t)))),
+        h("tbody", {}, ...Object.entries(f.by_folder || {}).map(([k, v]) => h("tr", {}, h("td", { class: "path", style: "white-space:nowrap" }, k + "\\"), h("td", { class: "mute" }, HOLDS[k] || ""), h("td", { class: "num" }, sz(v)))),
+          h("tr", {}, h("td", {}, h("strong", {}, "Total")), h("td", { class: "mute" }, "This computer\u2019s own share: " + sz(f.mine)), h("td", { class: "num" }, sz(f.total)))))),
       sp.weekly_growth != null ? h("p", { class: "small mute" }, "FlickrSync's use grows about " + sz(Math.max(0, sp.weekly_growth)) + " a week.") : "",
       h("p", { class: "small mute" }, "Only file sizes are counted; Google keeps replaced versions for up to 30 days. FlickrSync never deletes anything to make room, apart from its own old backups."),
       folded("What the warnings mean", h("div", { class: "small" }, h("div", {}, pill("OK", "good"), " at least 5 GB and 10% of your storage free."), h("div", {}, pill("Getting low", "warn"), " under 5 GB or 10% free. Shown here and on Overview."),
         h("div", {}, pill("Almost full", "bad"), " under 1 GB free. The weekly Google Drive copy and new-computer packages pause; backups on this computer continue."), h("div", {}, pill("Full", "bad"), " Google Drive can't save FlickrSync's shared files, so uploads pause until space is freed."))),
       h("div", { class: "toolbar" }, h("button", { class: "act pair", type: "button", disabled: busy, onclick: () => run("/api/backups/space-check") }, sp.checking ? "Checking\u2026" : "Check now"),
         h("a", { class: "btn pair", href: sp.manage_url, target: "_blank", rel: "noopener noreferrer" }, "Manage Google storage")));
+  };
+  const recoveryCard = rc => {
+    const box = (label, big, ...k) => h("div", { class: "tile" }, h("span", { class: "tlabel" }, label), h("span", { class: "strong" }, big), ...k);
+    const note = t => h("span", { class: "small mute" }, t);
+    const some = rc.banner || rc.notes.length;
+    return h("div", { class: "card" }, h("h2", {}, "Recovery"), h("div", { class: "tiles" },
+      box("Last start-up check", rc.pending.length ? "Recovering from a backup\u2026" : h("span", { class: "okc" }, "\u2713 Databases and settings healthy"), rc.checked_t ? note(dayTime(rc.checked_t)) : ""),
+      some ? box("Automatic recoveries", rc.banner || "Needs a look", ...rc.notes.map(note),
+          h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", onclick: () => run("/api/backups/dismiss-recovery") }, "Dismiss")))
+        : box("Automatic recoveries", "None needed so far", note("If one happens, it\u2019s listed here with what was restored and replayed.")),
+      box("Rebuilding this computer?", "Restore from a backup", note("On the new install, Setup offers \u201cRestore this computer from a backup\u201d, including from the Google Drive copy."))));
   };
   const draw = () => {
     const d = data;
@@ -98,9 +121,9 @@ function mountBackups(panel) {
     body.replaceChildren(
       d.restore_pending ? h("div", { class: "banner warn" }, "A restore of " + d.restore_pending + " is on its way. FlickrSync is closing and will start again by itself.") : "",
       st.problem ? h("div", { class: "banner bad" }, st.problem) : "",
-      h("div", { class: "phead" }, h("h1", {}, "Backups"),
-          h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: busy, onclick: () => run("/api/backups/now", {}, "Backed up.") }, "Back up now"),
-            h("button", { class: "act", type: "button", onclick: () => run("/api/backups/open-folder") }, "Open backups folder"))),
+      pageHead("Backups", "FlickrSync backs up its databases and settings so it can recover by itself from a crash or a damaged file. Your photos and videos aren\u2019t part of this; they\u2019re never changed.",
+        h("button", { class: "act primary", type: "button", disabled: busy, onclick: () => run("/api/backups/now", {}, "Backed up.") }, "Back up now"),
+        h("button", { class: "act", type: "button", onclick: () => run("/api/backups/open-folder") }, "Open backups folder")),
       h("div", { class: "card" },
         h("div", { class: "tiles" },
           tile("Last backup", st.last ? clock(st.last.t) : "None yet", st.last ? h("span", { class: "okc" }, "\u2713 Verified \u00b7 " + dayWord(st.last.t)) : "Press Back up now"),
@@ -123,11 +146,7 @@ function mountBackups(panel) {
       ),
       storageCard(d.sizes, d),
       spaceCard(d.space),
-      h("div", { class: "card" }, h("h2", {}, "Recovery"),
-        line(h("strong", {}, "Last start-up check "), rc.pending.length ? "Recovering from a backup\u2026" : "\u2713 Databases and settings healthy", rc.checked_t ? " \u00b7 " + when(rc.checked_t) : ""),
-        rc.banner || rc.notes.length ? h("div", { class: "small", style: "margin-top:8px" }, h("strong", {}, "Automatic recoveries"), rc.banner ? h("div", {}, rc.banner) : "", ...rc.notes.map(n => h("div", {}, n)),
-          h("div", { style: "margin-top:12px" }, h("button", { class: "act", type: "button", onclick: () => run("/api/backups/dismiss-recovery") }, "Dismiss"))) : h("div", { class: "small mute", style: "margin-top:8px" }, "Automatic recoveries: none needed so far. If one happens, it is listed here with what was restored and replayed."),
-        h("p", { class: "small mute" }, "Rebuilding this computer? On the new install, Setup offers \u201cRestore this computer from a backup\u201d, including from the Google Drive copy.")));
+      recoveryCard(rc));
   };
   load();
   return () => { if (!document.hidden && !busy && Date.now() - loadedAt > (data && data.space && data.space.checking ? 2000 : 20000)) load(); };

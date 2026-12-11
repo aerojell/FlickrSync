@@ -43,20 +43,18 @@ a{color:#1F5BD8}a:hover{color:#163F99}
 </header>
 
 <main style="max-width: 1280px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px">
   <div style="max-width: 760px">
     <h1 style="margin: 0 0 4px; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600">Backups</h1>
-    <p style="margin: 0; color: #4A5260">FlickrSync backs up its databases and settings so it can recover by itself from a crash, a damaged file or a failed disk. Your photos and videos aren't part of this; they're never changed.</p>
+    <p style="margin: 0; color: #4A5260">FlickrSync backs up its databases and settings so it can recover by itself from a crash or a damaged file. Your photos and videos aren't part of this; they're never changed.</p>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; gap: 8px">
+    <button type="button" style="font: inherit; font-weight: 600; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Back up now</button>
+    <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Open backups folder</button>
+  </div>
   </div>
 
-  <section aria-labelledby="backups" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 18px">
-    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px">
-      <h2 id="backups" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 18px; font-weight: 600">Backups</h2>
-      <div style="display: flex; flex-wrap: wrap; gap: 8px">
-        <button type="button" style="font: inherit; font-weight: 600; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Back up now</button>
-        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Open backups folder</button>
-      </div>
-    </div>
-
+  <section aria-label="Backups" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 18px">
     <div style="display: flex; flex-wrap: wrap; gap: 12px">
       <div style="flex: 1 1 200px; border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px">
         <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #5B6472">Last backup</span>
@@ -80,7 +78,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <div style="display: flex; flex-direction: column; gap: 6px">
         <span style="font-size: 13px; font-weight: 600; color: #3D4552" id="bkEvery">Back up every</span>
         <div role="group" aria-labelledby="bkEvery" style="display: flex; flex-wrap: wrap; gap: 6px">
-          <button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">1 hour</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">3 hours</button><button type="button" aria-pressed="true" style="font: inherit; font-size: 13px; font-weight: 600; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">4 hours</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">6 hours</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">12 hours</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">24 hours</button>
+          <button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">1 hour</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">3 hours</button><button type="button" aria-pressed="true" style="font: inherit; font-size: 13px; font-weight: 600; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #14171C; background: #14171C; color: #FFFFFF; cursor: pointer">4 hours</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">6 hours</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">12 hours</button><button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; border-radius: 999px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">24 hours</button>
         </div>
       </div>
       <label style="display: flex; align-items: flex-start; gap: 12px; min-height: 44px; cursor: pointer; max-width: 360px">
@@ -187,15 +185,11 @@ a{color:#1F5BD8}a:hover{color:#163F99}
         <span><strong>96.2 GB</strong> of 100 GB used</span>
         <span style="color: #5B6472">3.8 GB free</span>
       </div>
-      <div role="img" aria-label="Google account storage: 95.8 GB used by other things, 0.4 GB by FlickrSync, 3.8 GB free" style="display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: #EEF0F3">
-        <div style="width: 95.8%; background: #9AA3B0"></div>
+      <div role="img" aria-label="Google account storage: 95.8 GB used by other things, 0.4 GB by FlickrSync, 3.8 GB free" style="display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: #E3E6EB">
+        <div style="width: 95.8%; background: #4A5260"></div>
         <div style="width: 0.4%; min-width: 4px; background: #1F5BD8"></div>
       </div>
-      <div style="display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: #4A5260">
-        <span><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #9AA3B0; margin-right: 6px"></span>Other things in your Google account · 95.8 GB</span>
-        <span><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #1F5BD8; margin-right: 6px"></span>FlickrSync · 393 MB</span>
-        <span><span aria-hidden="true" style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #EEF0F3; border: 1px solid #CDD2DA; margin-right: 6px"></span>Free · 3.8 GB</span>
-      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: #4A5260"><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 999px; background: #4A5260"></span>Other things in your Google account · 95.8 GB</span><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 999px; background: #1F5BD8"></span>FlickrSync · 393 MB</span><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 999px; background: #E3E6EB"></span>Free · 3.8 GB</span></div>
     </div>
 
     <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow-x: auto">
@@ -213,7 +207,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       </table>
     </div>
 
-    <div style="color: #4A5260; font-size: 13px">FlickrSync's use is capped by backup retention: it grows only about <strong>20 MB a week</strong> (upload history), so at this rate its own growth would take years to use the free space.</div>
+    <div style="color: #4A5260; font-size: 13px">FlickrSync's use grows about 20 MB a week.</div>
 
     <details style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 16px; font-size: 13px; color: #4A5260">
       <summary style="cursor: pointer; font-weight: 600; color: #3D4552; min-height: 28px">What the warnings mean</summary>
@@ -226,8 +220,8 @@ a{color:#1F5BD8}a:hover{color:#163F99}
     </details>
 
     <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
-      <a href="https://one.google.com/storage" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 210px">Manage Google storage</a>
       <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); box-sizing: border-box; width: 210px">Check now</button>
+      <a href="https://one.google.com/storage" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 210px">Manage Google storage</a>
       <span style="color: #5B6472; font-size: 12px">FlickrSync never deletes anything to make room, apart from its own old backups under its retention rules.</span>
     </div>
   </section>
@@ -247,8 +241,8 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       </div>
       <div style="border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px 16px">
         <div style="color: #4A5260; font-size: 12px; font-weight: 500">Rebuilding this computer?</div>
-        <div style="font-weight: 600">Restore from Google Drive</div>
-        <div style="color: #5B6472; font-size: 12px">On the new install, Setup offers "Restore this computer from a backup".</div>
+        <div style="font-weight: 600">Restore from a backup</div>
+        <div style="color: #5B6472; font-size: 12px">On the new install, Setup offers "Restore this computer from a backup", including from the Google Drive copy.</div>
       </div>
     </div>
   </section>
@@ -269,10 +263,10 @@ class Component extends DCLogic {
       backups: [
         { when: 'Today 2:00 PM', kind: 'Scheduled', where: 'This computer', size: '12 MB', check: '✓ Verified', restorable: true },
         { when: 'Today 10:00 AM', kind: 'Scheduled', where: 'This computer', size: '12 MB', check: '✓ Verified', restorable: true },
-        { when: 'Today 6:00 AM', kind: 'Skipped · no changes', where: '—', size: '—', check: '—', restorable: false },
-        { when: 'Today 3:00 AM', kind: 'Daily (incl. library here)', where: 'This computer 21 MB · Google Drive 12 MB', size: '21 MB', check: '✓ Verified', restorable: true },
+        { when: 'Today 3:00 AM', kind: 'Daily (incl. library here)', where: 'This computer', size: '21 MB', check: '✓ Verified', restorable: true },
+        { when: 'Today 3:00 AM', kind: 'Weekly copy', where: 'Google Drive', size: '12 MB', check: '—', restorable: false },
         { when: 'Yesterday 11:42 PM', kind: 'On shutdown', where: 'This computer', size: '12 MB', check: '✓ Verified', restorable: true },
-        { when: 'Sun Nov 16, 3:00 AM', kind: 'Weekly', where: 'This computer + Google Drive', size: '12 MB', check: '✓ Verified', restorable: true }
+        { when: 'Sun Nov 16, 3:00 AM', kind: 'Weekly', where: 'This computer', size: '12 MB', check: '✓ Verified', restorable: true }
       ],
     };
   }
