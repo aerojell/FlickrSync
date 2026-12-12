@@ -1,6 +1,6 @@
 """flickrsync.shared: heartbeats, claims and shared settings between simulated computers."""
-import json
 import hashlib
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -563,11 +563,6 @@ class SetupEchoTest(TmpTest):
         with self.assertRaises(ValueError):
             h.write(NOW, "PC", "running", None, 0, False, 0, extra={"machine": "x"})
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-
 class MatchLedgerSizeTest(unittest.TestCase):
     """Decision #211: a first run writes one ``match`` line per matched file (up to ~150,000 at today's scale).
     The plan says about 250 bytes a line and ~40 MB; this measures real lines."""
@@ -585,3 +580,7 @@ class MatchLedgerSizeTest(unittest.TestCase):
             print(f"\nmatch ledger: {per_line:.0f} bytes a line, {per_line * 150_000 / (1 << 20):.0f} MB for 150,000 lines")
             self.assertLess(per_line, 330)
             self.assertLess(per_line * 150_000, 50 * (1 << 20))
+
+
+if __name__ == "__main__":
+    unittest.main()

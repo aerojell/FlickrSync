@@ -30,3 +30,4 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** the user's shell here is Command Prompt: give `set "X=y"`; a step that waits (the 10-minute claim wait) needs its length said.
 - **Worked well:** breaking the new code one edit at a time showed which tests could fail; one first attempt broke the syntax instead. Make each break a rename or a removed call, not a text splice.
 - **Watch for:** a spec feature can have readers and tests but no writer (`match` ledger lines). Search for who writes a line before assuming it exists.
+- **Worked well:** a review of a background job that "does a batch each run" found a starvation bug no test had: rows skipped every time stay first in line. For any job that restarts from the top, ask what happens when the first N rows are always skipped, and write that test.

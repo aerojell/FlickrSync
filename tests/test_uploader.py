@@ -1239,6 +1239,27 @@ class RememberedMatches(UploaderBase):
         self.assertIsNone(self.sha1("IMG_0001.jpg"))
         self.assertEqual(self.up.hash_matches(NOW), 1)
 
+    def test_rows_that_are_skipped_every_time_cannot_starve_the_rest(self):
+        """More unreadable rows than one run looks at, ahead of a good one: later runs carry on past them."""
+        for i in range(12):
+            self.matched(f"BAD_{i:02d}.jpg", fid=100 + i, data=photo() + bytes([i]), title=f"BAD_{i:02d}")
+        self.matched("GOOD.jpg", fid=200, data=photo() + b"good", title="GOOD")
+
+        def hasher(path, stop=None):
+            if "BAD_" in str(path):
+                raise OSError("unreadable")
+            return hashlib.sha1(Path(path).read_bytes()).digest()
+
+        got = [self.up.hash_matches(NOW, limit=1, hasher=hasher) for _ in range(3)]
+        self.assertEqual(sum(got), 1)
+        self.assertIsNotNone(self.sha1("GOOD.jpg"))
+        self.assertEqual([x["id"] for x in self.match_lines()], ["200"])
+
+    def test_the_line_is_on_disk_when_the_run_ends(self):
+        self.matched()
+        self.up.hash_matches(NOW)
+        self.assertEqual(len(self.match_lines()), 1)  # no flush_ledger() here
+
     def test_the_original_file_is_never_changed(self):
         p = self.matched()
         before = (p.read_bytes(), os.stat(p).st_mtime)

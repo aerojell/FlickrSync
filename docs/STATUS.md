@@ -14,11 +14,11 @@
 
 ## Next
 
-**Pick up here: fix the failing GitHub test, review #211, merge the branch, then a small first real upload** (one folder), then the other real-service checks.
+**Pick up here: push the branch and check GitHub, merge it, then a small first real upload** (one folder), then the other real-service checks.
 
 **Check these first in a new session:**
-- **GitHub test fixed:** `test_refuses_the_real_data_folder` failed on GitHub because the refusal compares folders that exist and GitHub has no real FlickrSync folder. The test now makes its own "real" folder (and checks another folder is not refused). Not yet seen passing on GitHub. The `.cmd` change, #211 and this fix are committed but **not pushed**; after pushing, check `gh run list --limit 3`.
-- **Slow tests** (`py -3.14 tools/run_tests.py --slow`) and a **code review** (`python tools/review_pack.py`) of #211: neither run. The slow tests are also owed for #208 and the Backups, Settings, Setup and Overview changes.
+- **GitHub test fixed:** `test_refuses_the_real_data_folder` failed on GitHub because the refusal compares folders that exist and GitHub has no real FlickrSync folder. The test now makes its own "real" folder (and checks another folder is not refused). Not yet seen passing on GitHub (two earlier runs failed). The `.cmd` change, #211 and this fix are committed but **not pushed**; after pushing, check `gh run list --limit 3`.
+- **#211 code review and slow tests: done** (12 Dec). The review's fixes are in (the fingerprint job keeps its place between runs, and writes its lines at the end of each run); all 1,878 slow tests pass on 3.14 after them.
 - **Mockup canvas:** the Overview board (#205, #206) may be stale; compare and publish.
 - **By eye** (light and dark): on the Overview, the folders line and **Now: N at a time**; on Skipped, that a refused upload scrolls into view; on Folders, Edit tags and Cancel the rest; on Review, the bulk questions and Show more; on Backups, the red warning and a listed automatic recovery (the demo can't show either); on Setup, the restore box, HEIC not installed, the change-location question, the final check and step 11; on Settings, the computer tables, other apps and a ready package. The busy demo needs `--reset`.
 
@@ -40,7 +40,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **Merge, then restart both computers:** `git merge worktree-realcheck-flickr`, then close and restart FlickrSync on each (a running copy keeps the old code, including the name bug). Say if the step 3 box now ticks.
 - **Clear up the test:** close the test copy; delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos` and `H:\My Drive\test_20261211_001`; delete the three sample photos from the test Flickr account by hand.
 - **The first real upload:** you said the check is enough (#209). Update both computers first, add one small folder, press **Start upload now** in your real copy, then tell me; I'll add the command to scan an original you download from your Pro account.
-- **Remembered matches (#211):** built and tested, not tried on your files. After the first scan, matched files get a fingerprint and a `match` ledger line (background, skips files over 200 MB). Restart to use it.
+- **Remembered matches (#211):** built, code reviewed, slow tests passed, not tried on your files. After the first scan, matched files get a fingerprint and a `match` ledger line (background, skips files over 200 MB). Restart to use it.
 - **Old-versions check:** look at the test account's Storage total again (0.28 GB), then `versions --cleanup`.
 - **Real Drive:** `G:` (the real account) is signed in on this computer; restart FlickrSync and check Setup offers it, then recheck the Drive space figure once it holds data.
 - **Check the second computer has Python 3.14** (`py -0`) before updating it.
@@ -51,7 +51,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,876 quick tests pass here** (Windows, Python 3.14, 3 skipped); on GitHub one fails (see Next). The slow ones last passed on 11 Dec, before the changes listed under Next. **`python tools/run_tests.py`** takes about two minutes and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
+- **All quick tests pass here** (Windows, Python 3.14); the GitHub failure is fixed here but not yet seen passing there (see Next). The slow ones passed on 12 Dec (1,878 tests, 28 minutes). **`python tools/run_tests.py`** takes about two minutes and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests and the document check on every push, on Windows with Python 3.14 (#197).
 
 ## Working notes

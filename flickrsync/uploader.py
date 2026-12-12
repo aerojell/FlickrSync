@@ -224,6 +224,7 @@ class Uploader:
         self._ledger_t = clock()  # when the ledger was last written
         self._ledger_down = False  # the last write failed (so one line is logged per outage)
         self._ledger_dropped = 0  # lines lost to a full queue since the last write
+        self._hash_last = 0  # where the next ``hash_matches`` starts (file id), so skipped rows can't starve the rest
         self._ledger_io = threading.Lock()  # one ledger write at a time; never taken while holding ``_lock`` first
         self._deferred_at: Optional[Tuple[int, int]] = None  # (status_t, id) reached in the current look
         self._deferred_t: Optional[int] = None  # when the last look at the deferred files began
@@ -353,45 +354,57 @@ class Uploader:
             return 0
         names = {code: name for name, code in HOW}
         codes = [HOW.code(n) for n in MATCH_HASH_HOWS]
-        done = last = examined = 0
-        while done < limit and examined < 10 * limit:
-            found = self.db.con.execute(
-                "SELECT f.id, f.how, f.flickr_id FROM files f WHERE f.status = ? AND f.reason = ? AND f.sha1 IS NULL "
-                f"AND f.how IN ({','.join('?' * len(codes))}) AND f.flickr_id IS NOT NULL AND f.size <= ? "
-                "AND f.id > ? ORDER BY f.id LIMIT ?",
-                (STATUS.SKIPPED, REASON.ON_FLICKR, *codes, MATCH_HASH_MAX, last, limit)).fetchall()
-            if not found:
-                break
-            for fid, how, flickr_id in found:
-                last = fid
-                examined += 1
-                if done >= limit or (stop is not None and stop()):
-                    return done
-                row = self._row(fid)
-                if row is None or (allowed is not None and not allowed(row.root)):
+        done = examined = 0
+        last = self._hash_last  # carries over, so rows that are skipped each time can't hold up the ones behind them
+        wrapped = last == 0
+        try:
+            while done < limit and examined < 10 * limit:
+                found = self.db.con.execute(
+                    "SELECT f.id, f.how, f.flickr_id FROM files f WHERE f.status = ? AND f.reason = ? "
+                    "AND f.sha1 IS NULL "
+                    f"AND f.how IN ({','.join('?' * len(codes))}) AND f.flickr_id IS NOT NULL AND f.size <= ? "
+                    "AND f.id > ? ORDER BY f.id LIMIT ?",
+                    (STATUS.SKIPPED, REASON.ON_FLICKR, *codes, MATCH_HASH_MAX, last, limit)).fetchall()
+                if not found:
+                    last = 0  # reached the end: start again from the first row next time
+                    if wrapped:
+                        break
+                    wrapped = True
                     continue
-                try:
-                    st = os.stat(row.path)
-                    if st.st_size != row.size or int(st.st_mtime) != row.mtime:
-                        continue  # changed since it was scanned: the scan deals with it
-                    digest = hasher(row.path, stop)
-                except OSError:
-                    continue
-                if digest is None:
-                    return done
-                with self.db.transaction() as con:
-                    twin = con.execute("SELECT 1 FROM files WHERE sha1 = ? AND status = ? AND reason = ? LIMIT 1",
-                                       (digest, STATUS.SKIPPED, REASON.ON_FLICKR)).fetchone()
-                    changed = con.execute(
-                        "UPDATE files SET sha1 = ? WHERE id = ? AND status = ? AND sha1 IS NULL AND size = ? "
-                        "AND mtime = ?", (digest, fid, STATUS.SKIPPED, row.size, row.mtime)).rowcount
-                if not changed:
-                    continue
-                done += 1
-                if twin is None:  # a second copy of the same bytes adds no second line
-                    row.sha1 = digest
-                    self._write_ledger(self._line("match", row, now, id=flickr_id, how=names[how]))
-        return done
+                for fid, how, flickr_id in found:
+                    last = fid
+                    examined += 1
+                    if done >= limit or (stop is not None and stop()):
+                        return done
+                    row = self._row(fid)
+                    if row is None or (allowed is not None and not allowed(row.root)):
+                        continue
+                    try:
+                        st = os.stat(row.path)
+                        if st.st_size != row.size or int(st.st_mtime) != row.mtime:
+                            continue  # changed since it was scanned: the scan deals with it
+                        digest = hasher(row.path, stop)
+                    except OSError:
+                        continue
+                    if digest is None:
+                        return done
+                    with self.db.transaction() as con:
+                        twin = con.execute("SELECT 1 FROM files WHERE sha1 = ? AND status = ? AND reason = ? LIMIT 1",
+                                           (digest, STATUS.SKIPPED, REASON.ON_FLICKR)).fetchone()
+                        changed = con.execute(
+                            "UPDATE files SET sha1 = ? WHERE id = ? AND status = ? AND sha1 IS NULL AND size = ? "
+                            "AND mtime = ?", (digest, fid, STATUS.SKIPPED, row.size, row.mtime)).rowcount
+                    if not changed:
+                        continue
+                    done += 1
+                    if twin is None:  # a second copy of the same bytes adds no second line
+                        row.sha1 = digest
+                        self._write_ledger(self._line("match", row, now, id=flickr_id, how=names[how]))
+            return done
+        finally:
+            self._hash_last = last
+            if self._backlog:  # the fingerprints are kept already; don't leave their lines only in memory
+                self.flush_ledger(force=True)
 
     def _known_fingerprint(self, row: "_Row") -> Optional[bytes]:
         """A fingerprint another app already worked out. It saves reading the file; it can never cause an upload."""
