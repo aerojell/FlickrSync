@@ -619,3 +619,10 @@ In `docs/archive/DECISIONS-112-125.md`.
 **214. Changing the Flickr account from Setup step 5** (12 Dec 2026; the user approved the mockup). The user hit a different account on the second computer and saw no way out.
 - Step 5 has **Disconnect** (asks first), says when another computer is on another account, and tells how to switch Flickr's own sign-in.
 - The two refused states look different: red with numbered steps when other computers settle the account, amber with two choices when only the library list is in the way. **Why:** they read alike.
+**215. `realcheck.py original` checks a hand-downloaded original** (12 Dec 2026; the user said "yes").
+- It compares a file downloaded from Flickr with the photo it came from: no people data in it, and for JPEG, PNG and TIFF byte for byte what the stripper sends. It makes no request and needs no login, so it serves the real account. **Why:** the `flickr` check refuses the real data folder and any library over 2,000 items (#207), and #209 leaves one original to be looked at on Pro.
+- Names given with `--name` show as `name 1`, `name 2` in the report, so it can be pasted back. A photo with no people data gives **PROVES NOTHING**, not a pass.
+**216. Four faults in the moved-data-folder answers, found by the review of #212 to #214** (12 Dec 2026; the user said "yes").
+- **It's the same computer** led to a clone pause, because the computer's own heartbeat still named the old machine. `identity.json` now keeps the old fingerprint (`was`), accepted until the first heartbeat is written.
+- **This is a new computer** kept the old Drive test, offline tick and final check, so step 3 showed Done on an untested computer and two computers might not have seen each other's uploads. They are cleared, and Setup switches to **Adding another computer**.
+- It also takes this PC's default name, and the old ID's local backups are removed (the Drive copies stay). The backup made on closing is under the new ID.

@@ -278,6 +278,56 @@ class WireCheckTest(unittest.TestCase):
             self.assertTrue(url.startswith("http://127.0.0.1:"), url)
 
 
+class OriginalCheckTest(unittest.TestCase):
+    """``original``: a hand-downloaded file against the photo it came from (decision #215)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        with redirect_stdout(io.StringIO()):
+            rf.cmd_samples(argparse.Namespace(folder=str(self.tmp / "photos")))
+        self.source = self.tmp / "photos" / "people-jpeg.jpg"
+
+    def run_check(self, got: bytes, source: Path = None, names=(rf.NAME,)):
+        downloaded = self.tmp / "12345_abc_o.jpg"
+        downloaded.write_bytes(got)
+        r = realcheck.Report("original")
+        with redirect_stdout(io.StringIO()):
+            code = rf.original_check(r, downloaded, source or self.source, list(names))
+        return code, r.buf.getvalue()
+
+    def test_the_stripped_copy_passes_and_the_report_hides_the_name(self):
+        code, text = self.run_check(stripped(self.source))
+        self.assertEqual(code, 0, text)
+        self.assertIn("PASS", text)
+        self.assertNotIn(rf.NAME, text)
+        self.assertIn("name 1", text)
+
+    def test_the_unstripped_photo_fails(self):
+        code, text = self.run_check(self.source.read_bytes())
+        self.assertEqual(code, 1)
+        self.assertIn("NOT PASSED", text)
+        self.assertNotIn(rf.NAME, text)
+
+    def test_a_changed_download_fails(self):
+        code, text = self.run_check(stripped(self.source) + b"x")
+        self.assertEqual(code, 1)
+        self.assertIn("differs", text)
+
+    def test_a_photo_without_people_proves_nothing(self):
+        plain = self.tmp / "plain.jpg"
+        plain.write_bytes(stripped(self.source))
+        code, text = self.run_check(plain.read_bytes(), source=plain)
+        self.assertEqual(code, 1)
+        self.assertIn("PROVES NOTHING", text)
+
+    def test_the_command_needs_both_files(self):
+        args = argparse.Namespace(file=str(self.tmp / "none.jpg"), source=str(self.source), name=None)
+        with self.assertRaises(SystemExit):
+            rf.cmd_original(args, realcheck.Report)
+
+
 class RealUploaderOverHttp(UploaderBase):
     """The real Uploader and the real client, sending the samples over HTTP to a server on this computer."""
 

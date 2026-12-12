@@ -25,10 +25,12 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** `/wrapup` in a background job can't edit the main checkout. Run it where the work was done.
 - **Slowed us down:** a free Flickr account gives no originals back (no address; the built one got HTTP 429), so the read-back check couldn't finish. Ask what the test account can return before designing a check on it; prove the bytes on the wire instead.
 - **Slowed us down:** STATUS said the branch was not pushed, but it was and its GitHub run had failed. Run `gh run list` and `git branch -vv` before trusting STATUS on what is pushed.
-- **Slowed us down:** a test that passes only because the real data folder is connected fails on GitHub. Make tests that touch the usual data folder not depend on the computer.
+- **Slowed us down:** a test that needed the real data folder failed on GitHub. Don't depend on the computer.
 - **Watch for:** the user's shell here is Command Prompt: give `set "X=y"`; a step that waits (the 10-minute claim wait) needs its length said.
-- **Worked well:** breaking the new code one edit at a time showed which tests could fail; one first attempt broke the syntax instead. Make each break a rename or a removed call, not a text splice.
+- **Worked well:** breaking the new code one edit at a time shows which tests can fail. Break by a rename or a removed call, not a text splice.
 - **Watch for:** a spec feature can have readers and tests but no writer (`match` ledger lines). Search for who writes a line before assuming it exists.
 - **Worked well:** a review of a background job that "does a batch each run" found a starvation bug no test had: rows skipped every time stay first in line. For any job that restarts from the top, ask what happens when the first N rows are always skipped, and write that test.
 
 - **Watch for:** two states that read alike. The user nearly dismissed one as a repeat of the other. Give a dead end and a choice different headlines, colours and ways forward.
+- **Worked well:** a review before the first upload found two faults the tests missed.
+- **Slowed us down:** start slow tests after review findings are settled.

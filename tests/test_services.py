@@ -8,7 +8,7 @@ from pathlib import Path
 import support  # noqa: F401  (makes the repository importable)
 
 from flickrsync import __main__ as M, views
-from flickrsync import backup, config, db, flickr, services as S
+from flickrsync import backup, config, db, flickr, jobs as jobs_mod, services as S, setupcheck, shared as shared_mod
 
 NOW = 1_800_000_000
 NSID = "12345678@N00"
@@ -44,10 +44,14 @@ class Base(unittest.TestCase):
         self.svc = None
         self.addCleanup(self.cleanup)
 
-    def cleanup(self):
+    def cleanup_services(self):
         if self.svc is not None:
             self.svc.stop()
             self.svc.close()
+            self.svc = None
+
+    def cleanup(self):
+        self.cleanup_services()
         self.backups.close()
         self.database.close()
 
@@ -91,6 +95,14 @@ class TestMovedFolder(Base):
     def test_a_new_computer_gets_an_id_and_drops_the_old_claims(self):
         s = self.moved()
         old = s.me
+        state = s.setup  # what the old machine had tested and confirmed
+        state.path, state.drive_test, state.final_check = "first", {"ok": True}, {"ok": True}
+        state.confirm_shared_offline(NOW, str(self.gdrive))
+        s.settings.set("name", "Old PC", NOW)
+        backups = self.data / "backups"
+        backups.mkdir(exist_ok=True)
+        (backups / f"flickrsync-backup-{old}-20261201-0000.zip").write_bytes(b"old")
+        (backups / "flickrsync-backup-other1-20261201-0000.zip").write_bytes(b"other")
         with s.db.transaction() as con:
             con.execute("INSERT INTO own_claims (sha1, since, t) VALUES (?,?,?)", (b"x" * 20, NOW, NOW))
         self.assertTrue(s.answer_moved("new", NOW))
@@ -99,7 +111,14 @@ class TestMovedFolder(Base):
         self.assertFalse(now.moved)
         self.assertEqual(s.db.con.execute("SELECT COUNT(*) FROM own_claims").fetchone()[0], 0)
         self.assertFalse(s.setup.started)
+        saved = setupcheck.SetupState.load(self.data)
+        self.assertEqual((saved.path, saved.drive_test, saved.final_check, saved.offline_ack),
+                         (setupcheck.ANOTHER, None, None, None))
+        self.assertEqual(s.settings.get("name"), config.default_computer_name())
+        self.assertEqual([p.name for p in backups.glob("*.zip")], ["flickrsync-backup-other1-20261201-0000.zip"])
         self.assertTrue(s.restart_ready.is_set())
+        s.shutdown_backup()  # the restart closes first
+        self.assertFalse(list(backups.glob(f"flickrsync-backup-{old}-*.zip")))
         self.assertFalse(s.answer_moved("same", NOW))  # answered once
 
     def test_the_same_computer_keeps_its_id(self):
@@ -107,6 +126,27 @@ class TestMovedFolder(Base):
         self.assertTrue(s.answer_moved("same", NOW))
         now = config.load_identity(self.data, NOW)
         self.assertEqual((now.computer_id, now.moved), (s.me, False))
+
+    def old_heartbeat(self, me):
+        """This computer's heartbeat as the machine before the reinstall wrote it."""
+        shared = self.gdrive / "FlickrSync" / "shared"
+        shared.mkdir(parents=True, exist_ok=True)
+        shared_mod.Heartbeats(shared, me, "another-machine", "1").write(NOW, "PC", "idle", None, 0, False, 0)
+
+    def test_the_same_computer_is_not_taken_for_a_clone_after_the_restart(self):
+        s = self.moved()
+        me = s.me
+        self.old_heartbeat(me)
+        self.assertTrue(s.answer_moved("same", NOW))
+        self.cleanup_services()
+        self.ctx.identity = config.load_identity(self.data, NOW)
+        s = self.build()
+        s.jobs.heartbeat(NOW)
+        self.assertNotEqual(s.engine.pause_reason(), jobs_mod.CLONE)
+        self.assertFalse(s.findings.clone)
+        self.old_heartbeat(me)  # the old machine writes again: it really is running
+        s.jobs.heartbeat(NOW + 30)
+        self.assertTrue(s.findings.clone)
 
     def test_there_is_nothing_to_answer_on_an_ordinary_start(self):
         s = self.build()

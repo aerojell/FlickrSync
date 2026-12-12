@@ -186,10 +186,11 @@ class SetupEcho:
 class Heartbeats:
     """Writes this computer's heartbeat and reads everyone's."""
 
-    def __init__(self, shared: Path, me: str, machine: str, version: str):
+    def __init__(self, shared: Path, me: str, machine: str, version: str, former: Optional[str] = None):
         if not valid_computer_id(me):
             raise ValueError("bad computer ID")
         self.shared, self.me, self.machine, self.version = Path(shared), me, machine, version
+        self.former = former  #: this computer's old fingerprint, accepted until our first write (#216)
         self._last: Optional[dict] = None  #: what was last written, without the time
         self._last_t = 0
 
@@ -227,6 +228,7 @@ class Heartbeats:
                 return False
         files.atomic_write_json(exchange.heartbeat_file(self.shared, self.me), rec)
         self._last, self._last_t = body, now
+        self.former = None  # the file is ours now: the old fingerprint there again is another machine
         return True
 
     # ---- reading
@@ -236,7 +238,8 @@ class Heartbeats:
         afterwards the file holds our own fingerprint."""
         obj, _status = files.read_json(exchange.heartbeat_file(self.shared, self.me))
         peer = parse_peer(obj) if obj is not None else None
-        return peer is not None and peer.id == self.me and peer.machine is not None and peer.machine != self.machine
+        return (peer is not None and peer.id == self.me and peer.machine is not None
+                and peer.machine not in (self.machine, self.former))
 
     def read(self, now: int, my_key_fp: Optional[str] = None, my_name: Optional[str] = None,
              forgotten=frozenset()) -> Tuple[List[PeerInfo], Findings]:

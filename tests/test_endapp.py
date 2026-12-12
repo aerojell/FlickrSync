@@ -32,6 +32,18 @@ class Buttons(TabData):
         self.assertFalse(self.svc.restart_ready.is_set())
 
 
+class Identity(TabData):
+    """The banner's two buttons (decision #213)."""
+
+    def test_the_choice_reaches_the_service_and_nothing_to_answer_is_refused(self):
+        asked = []
+        self.svc.answer_moved = lambda choice, now: asked.append(choice) or choice == "same"
+        self.assertEqual(self.call("POST", "/api/identity", {"choice": "same"})[0], 200)
+        self.assertEqual(self.call("POST", "/api/identity", {"choice": "nonsense"})[0], 400)
+        self.assertEqual(self.call("POST", "/api/identity", [1])[0], 400)
+        self.assertEqual(asked, ["same", "nonsense", None])
+
+
 class RunLoop(unittest.TestCase):
     def test_the_waiting_loop_ends_when_quit_is_asked(self):
         services = type("S", (), {})()

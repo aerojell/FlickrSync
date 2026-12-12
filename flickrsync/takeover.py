@@ -292,13 +292,7 @@ def _tidy(data: Path, drive: Path, shared: Path, mine: str, computer: str, now: 
             _unlink(copy.path)
         with contextlib.suppress(OSError):
             os.rmdir(drive / drivebackup.DRIVE_BACKUPS / mine)
-    folder = data / B.BACKUP_DIR
-    with contextlib.suppress(OSError):
-        for p in list(folder.iterdir()):
-            m = B.NAME_RE.match(p.name)
-            if m and m.group(1) == mine:
-                _unlink(p)
-    _unlink(folder / B.MANIFEST)  # it is rebuilt from the files, and held the other ID's Drive-copy times
+    B.remove_local(data, mine)
 
 
 def _unforget(shared: Path, mine: str, computer: str, now: int) -> None:

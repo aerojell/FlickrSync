@@ -4,6 +4,9 @@ r"""The Flickr half of ``realcheck.py``: did people data really stay off a TEST 
 connected to the test account, uploads them. ``flickr`` then reads back what arrived. This module uploads nothing: it
 asks Flickr who is logged in, reads the photo list (both through the app's allowlisted client) and downloads originals
 from Flickr's image servers. It writes only the report.
+
+``original`` compares one original the user downloaded by hand with the photo it came from (decision #215). It makes no
+request at all, so it also serves a real account.
 """
 from __future__ import annotations
 
@@ -451,6 +454,72 @@ def wire_check(r, paths, names, computer: str = "Test PC (A-1)") -> int:
     return 1 if failed or not passed else 0
 
 
+# ---------------------------------------------------------------------------------------------------- original
+
+
+def _hide(text: str, names) -> str:
+    """``text`` with each name replaced by its number, so a report can be pasted elsewhere."""
+    for i, name in enumerate(names, 1):
+        text = re.sub(re.escape(name), f"name {i}", text, flags=re.IGNORECASE)
+    return text
+
+
+def original_check(r, downloaded: Path, source: Path, names) -> int:
+    """Is a downloaded original free of people data? ``source`` is the photo on this computer it was uploaded from."""
+    ok = True
+
+    def verdict(good: bool, text: str) -> None:
+        nonlocal ok
+        ok = ok and good
+        r.line(f"  {'ok  ' if good else 'FAIL'} {text}")
+
+    got, local = downloaded.read_bytes(), source.read_bytes()
+    with strip.open_for_upload(source, True) as up:
+        sent = b"".join(iter(lambda: up.read(1 << 16), b""))
+    converted = source.suffix.lower() not in CONTENT_TYPES  # HEIC: what was sent is a converted JPEG
+    held = _holds(local, names)
+    proves = bool(held) if converted else sent != local or bool(held)
+
+    r.head(_hide(source.name, names))
+    r.line(f"  local file holds people data: {_hide(', '.join(held), names) or ('yes' if proves else 'NONE')}")
+    r.line(f"  downloaded file: {len(got)} bytes")
+    left = _holds(got, names)
+    verdict(not left, "no people data found in the downloaded file" if not left else
+            f"the downloaded file holds {_hide(', '.join(left), names)}")
+    if converted:
+        r.line("       HEIC: sent as a converted JPEG, so the bytes aren't compared (only the names you gave are looked for)")
+    else:
+        verdict(got == sent, f"byte for byte what FlickrSync sends for this photo ({len(sent)} bytes)" if got == sent else
+                f"differs from what FlickrSync sends: {len(sent)} bytes against {len(got)} (check it is the same photo, "
+                "unchanged since the upload, and downloaded as Original)")
+
+    r.head("Result")
+    if not ok:
+        r.line("NOT PASSED")
+    elif not proves:
+        r.line("PROVES NOTHING: the local photo holds no people data. Use one with a tagged face or person.")
+    else:
+        r.line("PASS")
+    return 0 if ok and proves else 1
+
+
+def cmd_original(args: argparse.Namespace, report_class) -> int:
+    downloaded, source = Path(args.file), Path(args.source)
+    for path in (downloaded, source):
+        if not path.is_file():
+            sys.exit(f"{path} is not a file")
+    kinds = set(CONTENT_TYPES) | {".heic", ".heif"}
+    if source.suffix.lower() not in kinds:
+        sys.exit("--source must be a JPEG, PNG, TIFF or HEIC photo (a video is sent as it is)")
+    r = report_class("original")
+    try:
+        code = original_check(r, downloaded, source, [NAME] + list(args.name or []))
+    except (strip.StripError, OSError) as exc:
+        sys.exit(f"could not be checked: {exc}")
+    r.save()
+    return code
+
+
 def add_commands(sub, report_class) -> None:
     s = sub.add_parser("samples", help="write test photos holding made-up people data")
     s.add_argument("--folder", required=True)
@@ -490,3 +559,9 @@ def add_commands(sub, report_class) -> None:
     f.add_argument("--originals", help="a folder of originals downloaded by hand (file names holding the Flickr ID)")
     f.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="keep looking this long for new uploads")
     f.set_defaults(fn=run)
+
+    o = sub.add_parser("original", help="check an original you downloaded from Flickr (no Flickr, no login)")
+    o.add_argument("--file", required=True, help="the file downloaded from Flickr")
+    o.add_argument("--source", required=True, help="the photo on this computer it was uploaded from")
+    o.add_argument("--name", action="append", help="a person in the photo (repeat for more); hidden in the report")
+    o.set_defaults(fn=lambda args: cmd_original(args, report_class))

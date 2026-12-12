@@ -110,6 +110,19 @@ def _unlink(path: Path) -> None:
         log.warning("couldn't remove %s: %s", path.name, exc)
 
 
+def remove_local(data: Path, computer: str) -> None:
+    """Delete the local backups named for an ID this computer no longer uses. Best effort."""
+    try:
+        found = list((Path(data) / BACKUP_DIR).iterdir())
+    except OSError:
+        return
+    for p in found:
+        m = NAME_RE.match(p.name)
+        if m and m.group(1) == computer:
+            _unlink(p)
+    _unlink(Path(data) / BACKUP_DIR / MANIFEST)  # rebuilt from the files; it held the old ID's Drive-copy times
+
+
 def table_counts(path: Path) -> Dict[str, int]:
     """Row count of every table in a database file."""
     con = sqlite3.connect(str(path), timeout=30)

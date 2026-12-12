@@ -389,6 +389,7 @@ class Identity:
     machine: str  #: fingerprint of the machine this data folder was created on
     created_t: int
     moved: bool = False  #: the data folder is now on a different machine (copied or restored)
+    was: Optional[str] = None  #: the machine before "It's the same computer": its last heartbeat is ours (#216)
 
 
 def load_identity(folder: Path, now: int, machine: Optional[str] = None,
@@ -405,7 +406,8 @@ def load_identity(folder: Path, now: int, machine: Optional[str] = None,
     if obj is not None:
         cid, mach, created = obj.get("computer_id"), obj.get("machine"), obj.get("created_t")
         if isinstance(cid, str) and _ID_RE.match(cid) and isinstance(mach, str) and isinstance(created, int):
-            return Identity(cid, mach, created, moved=(mach != machine))
+            was = obj.get("was")
+            return Identity(cid, mach, created, moved=(mach != machine), was=was if isinstance(was, str) else None)
         raise ConfigError("identity.json is damaged; restore a backup or make this a new computer")
     if status == files.JSON_NEWER:
         raise ConfigError("identity.json is from a newer FlickrSync; update this copy first")
@@ -417,9 +419,10 @@ def load_identity(folder: Path, now: int, machine: Optional[str] = None,
 
 
 def save_identity(folder: Path, ident: Identity) -> None:
-    files.atomic_write_json(Path(folder) / IDENTITY_FILE,
-                            {"v": 1, "computer_id": ident.computer_id, "machine": ident.machine,
-                             "created_t": ident.created_t})
+    rec = {"v": 1, "computer_id": ident.computer_id, "machine": ident.machine, "created_t": ident.created_t}
+    if ident.was:
+        rec["was"] = ident.was
+    files.atomic_write_json(Path(folder) / IDENTITY_FILE, rec)
 
 
 def become_new_computer(folder: Path, now: int, machine: Optional[str] = None,

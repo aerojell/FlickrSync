@@ -11,7 +11,12 @@
 - **People-data check on the free test account (#207 to #209):** Flickr made no tag from the person's name, and kept the ordinary keyword, in JPEG, PNG and TIFF. The bytes sent hold no people data (`realcheck.py wire`). One original is still to be looked at on Pro. Drive detection for a long account address is fixed (#210).
 - **Remembered matches (#211):** built and code reviewed; not tried on your files.
 - **12 Dec:** folders summary and upload level on the Overview (#204, #205); safety review, with two clone-protection faults fixed and a banner for a data folder from another computer (#212, #213); Setup step 5 has **Disconnect** and clearer wrong-account states (#214).
+- **Review of #212 to #214:** four faults in the two answers on the new-computer banner, fixed (#216). `realcheck.py original` checks a downloaded original (#215).
 - **The second computer is set up** as far as step 10, on the wrong Flickr account; **Start upload now** is not pressed on either.
+
+## In progress
+
+- **Real-service checks:** the first small real upload has not been made.
 
 ## Next
 
@@ -19,15 +24,15 @@
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push.
-- **Slow tests:** not run since the changes for #212 to #214. Run before a release.
-- **Code review:** not done on #212 to #214.
-- **By hand:** the new-computer banner's two buttons were not clicked in a browser, and step 5 was seen only with made-up account data.
+- **Code review:** not done on the fixes in #216.
+- **`realcheck.py original`** (#215): tested with made-up files only, not yet on a file downloaded from Flickr.
+- **By hand:** the new-computer banner's two buttons were not clicked in a browser, Setup after **This is a new computer** was not seen, and step 5 was seen only with made-up account data.
 - **By eye** (light and dark): on the Overview, the folders line and **Now: N at a time**; on Skipped, that a refused upload scrolls into view; on Folders, Edit tags and Cancel the rest; on Review, the bulk questions and Show more; on Backups, the red warning and a listed automatic recovery; on Setup, the restore box, HEIC not installed, the change-location question, the final check and step 11; on Settings, the computer tables, other apps and a ready package.
 
 The order for version 1 (*Build order*):
 
 1. **The screen check:** done, apart from what waits (5+ computers and dark theme, #198).
-2. **Real-service checks.** Left: one original looked at on Pro after the first small real upload (`realcheck.py` has no command to scan a downloaded file yet), Drive space on the account FlickrSync will use, Drive's old versions, start at login after a real sign-out. Some wait (#199).
+2. **Real-service checks.** Left: one original looked at on Pro after the first small real upload (`realcheck.py original`, #215), Drive space on the account FlickrSync will use, Drive's old versions, start at login after a real sign-out. Some wait (#199).
 3. **Trial on your two computers:** a small folder first, then an external drive.
 4. **Release (step 10):** README, version 1.0.0, migrations, slow tests, tag.
 
@@ -39,10 +44,10 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **Second computer (#214):** run `git pull` there, restart, then in step 5 press **Disconnect**, sign out on flickr.com and connect the right account.
+- **Second computer (#214):** run `git pull` there, restart, then in Setup step 5 press **Disconnect**, sign out on flickr.com and connect the right account.
 - **Restart this computer** too (a running copy keeps the old code). Say if the step 3 box now ticks.
 - **Clear up the test:** close the test copy; delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos` and `H:\My Drive\test_20261211_001`; delete the three sample photos from the test Flickr account by hand.
-- **The first real upload:** you said the check is enough (#209). Update both computers, add one small folder, press **Start upload now** in your real copy, then tell me; I'll add the command to scan an original you download from your Pro account.
+- **The first real upload:** you said the check is enough (#209). Update both computers, add one small folder with a photo that has a tagged face or person (or make test ones in a new subfolder: `py -3.14 tools/realcheck.py samples --folder <folder>\people-test`, and delete them from Flickr by hand afterwards), press **Start upload now** in your real copy, then download that original from your Pro account and check it (`REAL-SERVICE-CHECKS.md`, step 6).
 - **Remembered matches (#211):** after the first scan, matched files get a fingerprint and a `match` ledger line (background, skips files over 200 MB).
 - **Old-versions check:** look at the test account's Storage total again (0.28 GB), then `versions --cleanup`.
 - **Real Drive:** `G:` (the real account) is signed in on this computer; restart FlickrSync and check Setup offers it, then recheck the Drive space figure once it holds data.
@@ -53,7 +58,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,885 quick tests pass here** (3 skipped; Windows, Python 3.14, 12 Dec). The slow ones last passed before #212 (1,878 tests, 28 minutes). `python tools/run_tests.py` takes about two minutes; run `--slow` before a release and after engine, storage or sharing changes.
+- **All 1,892 tests pass here**, the slow ones included (Windows, Python 3.14, 12 Dec, after #216). `python tools/run_tests.py` takes about two minutes; run `--slow` before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests and the document check on every push, on Windows with Python 3.14 (#197).
 
 ## Working notes

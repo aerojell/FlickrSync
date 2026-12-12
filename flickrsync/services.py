@@ -25,6 +25,7 @@ from typing import Any, Callable, List, Optional, Sequence
 from cedarwoodcommon import apps, memory, power, volumes
 from flickrcommon import exchange
 from flickrsync import budget, config, flickr, log, scanner, setupcheck, stats, transfer
+from flickrsync import backup as backup_mod
 from flickrsync import catalog as catalog_mod
 from flickrsync import drivebackup, drives, drivespace, engine as engine_mod, jobs as jobs_mod
 from flickrsync import matcher as matcher_mod
@@ -257,7 +258,8 @@ class RealServices(Services):
         self.ledger = exchange.LedgerWriter(sh, me)
         self.decisions = shared_mod.Decisions(self.db, sh, me)
         self.peer_ledger = shared_mod.PeerLedger(self.db, sh, me)
-        self.heartbeats = shared_mod.Heartbeats(sh, me, self.ctx.identity.machine, self.version)
+        self.heartbeats = shared_mod.Heartbeats(sh, me, self.ctx.identity.machine, self.version,
+                                                former=self.ctx.identity.was)
         self.settings_sync = shared_mod.SettingsSync(sh, me)
         self.snapshots = snapshots.SharedSnapshots(sh, me, self.work, self.catalog)
         self.packages = transfer.Packages(drive, sh, me, self.work)
@@ -310,16 +312,20 @@ class RealServices(Services):
         old = self.ctx.identity
         if choice == "same":
             config.save_identity(self.data, config.Identity(old.computer_id, config.machine_fingerprint(),
-                                                            old.created_t))
+                                                            old.created_t, was=old.machine))
         else:
-            self.setup.ask_to_start_again()  # first: if a later step fails, nothing starts without a new press
+            self.setup.become_new_computer()  # first: if a later step fails, nothing starts without a new press
             self.setup.save(Path(self.data))
+            self.settings.set("name", config.default_computer_name(), now)  # the old name stays with the old computer
+            self.settings.save()
             with self.db.transaction() as con:  # the old ID's claims and unfinished uploads are not this computer's
                 con.execute("DELETE FROM own_claims")
                 con.execute("UPDATE files SET status = ? WHERE status = ?", (STATUS.QUEUED, STATUS.CLAIMED))
                 con.execute("UPDATE files SET status = ?, status_t = ?, reason = ? WHERE status = ?",
                             (STATUS.PROBLEM, now, REASON.INTERRUPTED, STATUS.UPLOADING))
-            config.become_new_computer(self.data, now, taken=(old.computer_id,))
+            new = config.become_new_computer(self.data, now, taken=(old.computer_id,))
+            self.backups.computer = new.computer_id  # the backup made on closing is the new ID's
+            backup_mod.remove_local(self.data, old.computer_id)  # nothing would ever list or prune them
         self.ending = "restart"
         self.restart_ready.set()
         return True

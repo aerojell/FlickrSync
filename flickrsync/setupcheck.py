@@ -68,6 +68,14 @@ class SetupState:
         """After switching accounts. Not ``None``: that would let earlier uploads count as a press again."""
         self.uploads_started = {"again": True}
 
+    def become_new_computer(self) -> None:
+        """A copied data folder was said to be a new computer (decision #216): nothing tested or confirmed on the old
+        machine counts here, and it joins as an added computer."""
+        self.path = ANOTHER
+        self.drive_test = self.final_check = self.health = self.offline_ack = None
+        self.restored_as = self.restore_failed = None
+        self.ask_to_start_again()
+
     def shared_offline_confirmed(self, location: Optional[str]) -> bool:
         """Did the user confirm it for this Google Drive location? A different location asks again."""
         ack = self.offline_ack or {}
