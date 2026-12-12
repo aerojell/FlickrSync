@@ -286,6 +286,16 @@ class Restoring(Rebuilt):
             self.assertTrue(p.exists(), p)
         self.assertTrue(list((self.drive / "backups" / OLD).iterdir()))
 
+    def test_a_copied_folders_id_keeps_its_shared_files(self):
+        obj, _ = files.read_json(self.data / config.IDENTITY_FILE)
+        obj["machine"] = "another-machine"
+        files.atomic_write_json(self.data / config.IDENTITY_FILE, obj)
+        self.run_restore()
+        self.assertEqual(self.identity()["computer_id"], OLD)
+        for p in self.temp_files[:-1]:  # the last one is in this computer's own data folder
+            self.assertTrue(p.exists(), p)
+        self.assertFalse(self.temp_files[-1].exists())
+
     def test_a_forgotten_computer_comes_back(self):
         exchange.DecisionWriter(self.shared_dir, "bbbbbb").append(
             [exchange.Decision(NOW + 900, "forget_computer", "bbbbbb", forget=OLD)])  # a clock that runs ahead

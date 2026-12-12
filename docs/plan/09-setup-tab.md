@@ -42,6 +42,7 @@ The header shows "Setup not finished". **Scan now** stays enabled, since scannin
   - On Ubuntu/Debian only, the `python3-venv` package, and `python3-tk`, which gives the **Browse** buttons (Folders tab, Google Drive location) their folder window. There is no path text box anywhere, so without it no folder can be added or changed until it is installed; uploads from folders already added keep running. Windows and macOS need nothing extra (the usual Python installers include it)
 - **Installed by Setup:** HEIC support (`pillow`, `pillow-heif`). The HEIC library is bundled with `pillow-heif` on Windows, macOS and Linux (x86-64 and ARM64), so nothing else is needed for it.
 - **Accounts:** the same Flickr account and the same Google account on every computer.
+- **Changing the account (step 5, decision #214):** once connected it has **Disconnect** (asks first) and says when another computer is on a different account. A refused account shows red numbered steps when other computers settle which one it is, or amber with two choices (keep, or forget the library list) when only the list is in the way. Flickr approves whichever account the browser is signed in to, so the card says to sign out on flickr.com first.
 - **Git:** required to install and update with `git clone` / `git pull`. Downloading the repository as a zip instead needs no Git.
 - **Not needed:** ffmpeg, ExifTool, compilers, separate HEIC libraries.
 

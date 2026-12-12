@@ -30,7 +30,7 @@ function endingNote() {
 function showStopped() {
   clearTimeout(timer);
   view = null;
-  for (const id of ["ending", "offline", "pause", "findings", "tabs"]) document.getElementById(id).hidden = true;
+  for (const id of ["ending", "offline", "moved", "pause", "findings", "tabs"]) document.getElementById(id).hidden = true;
   for (const id of ["pausebtn", "scanbtn"]) document.getElementById(id).disabled = true;
   document.getElementById("dot").className = "dot";
   document.getElementById("statustext").textContent = "Stopped";
@@ -38,8 +38,8 @@ function showStopped() {
     h("p", {}, "Uploads and scans are off. Start it again with the start-up file in the FlickrSync folder: ", h("span", { class: "path", style: "white-space:nowrap" }, "Start FlickrSync.cmd"), " (Windows), ",
       h("span", { class: "path", style: "white-space:nowrap" }, "Start FlickrSync.command"), " (macOS) or ", h("span", { class: "path", style: "white-space:nowrap" }, "start-flickrsync.sh"), " (Linux). You can close this page.")));
 }
-async function endApp(kind) {
-  const r = await post("/api/" + kind, {});
+async function endApp(kind, url, body) {   // url and body: another button that also ends in a restart
+  const r = await post(url || "/api/" + kind, body || {});
   if (!r.ok) { alert(r.body.error || "That didn't work (" + r.status + ")"); return; }
   ending.kind = kind; ending.since = Date.now(); ending.epoch = state.epoch;
   endingNote(); poll();

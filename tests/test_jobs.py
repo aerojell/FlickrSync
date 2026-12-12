@@ -322,7 +322,17 @@ class TestShared(JobsBase):
         self.assertTrue(s.peers_fresh)
         self.assertIsNotNone(s.findings)
 
-    def test_a_clone_pauses_and_clears(self):
+    def test_a_clone_seen_before_our_write_stays_paused(self):
+        s = self.build()
+        other = shared.Heartbeats(s.shared, s.me, "another-machine", "1")
+        other.write(NOW, "COPY", "running", None, 0, False, 0)
+        self.tick("shared")  # reads it, then writes over it
+        self.assertEqual(s.engine.pause_reason(), J.CLONE)
+        self.tick("shared", NOW + 600)  # only our own file is there now
+        self.assertEqual(s.engine.pause_reason(), J.CLONE)
+        self.assertTrue(s.findings.clone)
+
+    def test_a_clone_stays_paused_until_a_restart(self):
         s = self.build()
         found = shared.Findings(clone=True)
         with mock.patch.object(s.heartbeats, "read", return_value=([], found)):
@@ -330,7 +340,7 @@ class TestShared(JobsBase):
         self.assertEqual(s.engine.pause_reason(), J.CLONE)
         with mock.patch.object(s.heartbeats, "read", return_value=([], shared.Findings())):
             self.tick("shared", NOW + 60)
-        self.assertIsNone(s.engine.pause_reason())
+        self.assertEqual(s.engine.pause_reason(), J.CLONE)
 
     def test_an_unwritable_shared_folder_pauses(self):
         s = self.build()

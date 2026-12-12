@@ -7,7 +7,7 @@ function mountSetup(panel) {
   let heicSeen = 0, helpOpen = false, drawn = "";
   let msgAt = null;   // the step whose card shows msg, so a refusal appears beside the button that was pressed
   let driveAsk = null;   // a change of location waiting for the user to confirm it
-  let keyDraft = "", secretDraft = "", codeDraft = "", replacing = false, flickrBusy = "", mismatch = null, forgetAsk = false;   // steps 4, 5 and 7
+  let keyDraft = "", secretDraft = "", codeDraft = "", replacing = false, flickrBusy = "", mismatch = null, forgetAsk = false, disconnectAsk = false;   // steps 4, 5 and 7
   let driveChosen = null, driveBusy = "";   // the folder Browse picked and not yet saved; what is running
   let restorePick = null, restoreAsk = false, restoreBusy = false;   // step 7: carry on as another computer
   const body = h("div", { class: "page" });
@@ -54,6 +54,7 @@ function mountSetup(panel) {
   const stepCard = (s, ...kids) => {
     const lib7 = data.flickr.library;
     if (s.n === 7 && lib7.state === "failed") s = { ...s, state: "needs_action" };
+    if (s.n === 5 && data.flickr.other) s = { ...s, state: "needs_action" };   // connected, but not to the account in use
     let [label, kind] = STEP_STATE[s.state] || ["", ""];
     const lib = data.flickr.library;
     if (s.n === 7 && lib.state === "waiting") label = "Next";
@@ -66,7 +67,7 @@ function mountSetup(panel) {
         msg && msgAt === s.n ? h("div", { class: "banner bad", style: "margin:0", role: "alert" }, msg) : ""));
   };
   async function flickrDo(what, path, payload, at, then) {
-    flickrBusy = what; msg = ""; msgAt = at; mismatch = null; forgetAsk = false; draw();
+    flickrBusy = what; msg = ""; msgAt = at; mismatch = null; forgetAsk = false; disconnectAsk = false; draw();
     const r = await send(path, payload);
     flickrBusy = "";
     if (r.ok) { if (then) then(r.body); }
@@ -102,8 +103,18 @@ function mountSetup(panel) {
   }
   function connectCard(s) {
     const f = data.flickr;
-    if (f.connected) return stepCard(s, h("p", {}, "Connected", f.name ? [" as ", h("strong", {}, f.name)] : "", f.nsid ? [", account ID ", accountLink(f.nsid), " (opens that account's photos)"] : "",
-      ", with upload-only access (no delete). Disconnect is on the Settings tab."));
+    if (f.connected && disconnectAsk) return stepCard(s,
+      h("div", { class: "banner warn", style: "margin:0", role: "alert" }, h("strong", {}, "Disconnect from Flickr?"), " Uploads stop until you connect again. Nothing on Flickr and none of your files change."),
+      h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("disconnect", "/api/settings/disconnect", {}, 5) }, "Disconnect"),
+        h("button", { class: "act", type: "button", onclick: () => { disconnectAsk = false; draw(); } }, "Back")));
+    if (f.connected) return stepCard(s,
+      f.other ? h("div", { class: "banner bad", style: "margin:0", role: "alert" }, h("strong", {}, f.other.name), " uses a different Flickr account (", accountLink(f.other.nsid),
+        "). Uploads are paused until both use the same one. If this computer is on the wrong one, disconnect it and connect again.") : "",
+      h("p", {}, "Connected", f.name ? [" as ", h("strong", {}, f.name)] : "", f.nsid ? [", account ID ", accountLink(f.nsid), " (opens that account's photos)"] : "",
+        ", with upload-only access (no delete)."),
+      h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => { disconnectAsk = true; draw(); } }, "Disconnect")));
+    const site = () => outLink(f.site_url, "flickr.com");
+    const hint = () => h("p", { class: "small mute2" }, "Wrong account? Flickr approves whichever account this browser is signed in to. Sign out on ", site(), " first, then connect again.");
     const start = () => {
       const tab = window.open("", "_blank");   // opened at once, while this is still the click; the address follows
       flickrDo("connect", "/api/setup/connect", {}, 5, body => { codeDraft = ""; if (tab) { tab.opener = null; tab.location = body.url; } })
@@ -114,7 +125,8 @@ function mountSetup(panel) {
       field("Code from Flickr", "setup_code", "text", codeDraft, v => codeDraft = v),
       h("div", { class: "toolbar" },
         h("button", { class: "act primary", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("finish", "/api/setup/connect/finish", { code: codeDraft }, 5, () => codeDraft = "") }, flickrBusy === "finish" ? "Connecting\u2026" : "Finish connecting"),
-        h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("cancel", "/api/setup/connect/cancel", {}, 5) }, "Cancel")));
+        h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("cancel", "/api/setup/connect/cancel", {}, 5) }, "Cancel")),
+      hint());
     const m = mismatch && mismatch.mismatch;
     if (m && forgetAsk) return stepCard(s,
       h("div", { class: "banner warn", style: "margin:0", role: "alert" }, h("strong", {}, "Forget the library list?"), " This computer drops its list of what is on account ", ...m.others.map(accountLink),
@@ -123,15 +135,24 @@ function mountSetup(panel) {
       h("div", { class: "toolbar" },
         h("button", { class: "act primary", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("forget", "/api/setup/library/forget", {}, 5) }, "Forget list"),
         h("button", { class: "act", type: "button", onclick: () => { forgetAsk = false; draw(); } }, "Back")));
+    // two cases that must not look alike: other computers settle which account it is (red), or only the list is in the way (amber)
+    const box = (kind, title, ...kids) => h("div", { class: "banner " + kind, style: "margin:0", role: "alert" }, h("h3", {}, title), ...kids);
+    const approved = () => ["You approved ", h("strong", {}, m.name || "an account"), ", ", accountLink(m.nsid), ". "];
+    const theirs = m && m.computer;
     return stepCard(s,
-      m ? h("div", { class: "banner bad", style: "margin:0", role: "alert" }, h("div", {}, mismatch.error),
-          h("div", {}, "You just approved: ", h("strong", {}, m.name || "an account"), ", account ID ", accountLink(m.nsid)),
-          h("div", {}, m.peers ? "Your other computers: account ID " : "The library list: account ID ", ...m.others.map(accountLink)),
-          h("div", {}, m.computer ? [h("strong", {}, m.computer.name), " uses that account (" + m.computer.nsid + ", last seen " + ago(m.computer.seen_t) + "). Connect it to this account, or if you no longer use it, forget it in Settings."]
-            : "Sign in to that account and try again, or forget the list to switch accounts."))
-        : h("p", {}, "You'll be asked to approve upload access. Delete access is never requested."),
+      !m ? h("p", {}, "You'll be asked to approve upload access. Delete access is never requested.")
+        : m.peers ? box("bad", "Wrong account: sign in to a different one",
+          h("p", {}, theirs ? [h("strong", {}, theirs.name), " uses ", accountLink(theirs.nsid), ". "] : "", approved(), "FlickrSync did not connect, so there's nothing to disconnect.",
+            mismatch.error.startsWith("Not all") ? " Not all your computers are on this account." : ""),
+          h("ol", {}, h("li", {}, "Sign out on ", site(), "."), h("li", {}, "Sign in as ", theirs ? theirs.nsid : "the other computers' account", "."), h("li", {}, "Press ", h("strong", {}, "Connect to Flickr"), ".")),
+          theirs ? h("p", { class: "small" }, "No longer use " + theirs.name + "? ", h("button", { class: "linkbtn", type: "button", onclick: () => setTab("Settings") }, "Forget it in Settings"), ".") : "")
+        : box("warn", "Do you want to switch accounts?",
+          h("p", {}, "This computer's library list is from ", ...m.others.map(accountLink), ". ", approved(), "Nothing was saved."),
+          h("ul", {}, h("li", {}, h("strong", {}, "Keep the old account:"), " sign in to it on ", site(), ", then connect again."),
+            h("li", {}, h("strong", {}, "Switch to the new one:"), " forget the library list, then connect again."))),
       h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: !!flickrBusy || !f.key_tail, onclick: start }, flickrBusy === "connect" ? "Opening\u2026" : "Connect to Flickr"),
-        m && !m.peers ? h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => { forgetAsk = true; draw(); } }, "Forget library list") : ""));
+        m && !m.peers ? h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => { forgetAsk = true; draw(); } }, "Forget library list") : ""),
+      m ? "" : hint());
   }
   // Step 7 on a rebuilt computer (decisions #166, #173). The server checks both rules again.
   function restoreBox() {
@@ -382,7 +403,7 @@ function mountSetup(panel) {
   function draw() {
     if (!data) return;
     // Redraw only when something shown has changed, and put the reader's place back afterwards.
-    const now = JSON.stringify([data, heicLines, heicSeen, heicNote, heicPoll, finalBusy, driveChosen, driveBusy, driveAsk, replacing, flickrBusy, mismatch, forgetAsk, restorePick, restoreAsk, restoreBusy, msg, msgAt]);
+    const now = JSON.stringify([data, heicLines, heicSeen, heicNote, heicPoll, finalBusy, driveChosen, driveBusy, driveAsk, replacing, flickrBusy, mismatch, forgetAsk, disconnectAsk, restorePick, restoreAsk, restoreBusy, msg, msgAt]);
     if (now === drawn) return;
     drawn = now;
     const focusable = () => Array.from(body.querySelectorAll("button, input, summary"));

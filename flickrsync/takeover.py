@@ -235,7 +235,8 @@ def apply(data: Path, req: Mapping[str, Any], now: int) -> str:
     state.restore_failed = None
     state.restored_as = {"t": int(now), "name": name}
     state.save(data)
-    _tidy(data, drive, shared, mine, computer, now)
+    # a copied data folder's ID may belong to a computer that is still running: leave its shared files alone
+    _tidy(data, drive, shared, mine, computer, now, own=mine_ident["machine"] == config.machine_fingerprint())
     return name
 
 
@@ -271,24 +272,26 @@ def _reread_other_apps(state_db: Path) -> None:
         con.close()
 
 
-def _tidy(data: Path, drive: Path, shared: Path, mine: str, computer: str, now: int) -> None:
-    """Best effort. Only files of the two IDs that are now this computer's own (safety rule 9)."""
+def _tidy(data: Path, drive: Path, shared: Path, mine: str, computer: str, now: int, own: bool = True) -> None:
+    """Best effort. Only files of the two IDs that are now this computer's own (safety rule 9). With ``own`` false,
+    ``mine`` came from another machine, so nothing of it in Google Drive is removed."""
     try:
         _unforget(shared, mine, computer, now)
     except OSError as exc:
         log.warning("%s couldn't be taken off the forgotten list: %s", computer, exc)
     _unlink(exchange.heartbeat_file(shared, computer))  # it names the old machine; ours is written at once
-    _unlink(exchange.heartbeat_file(shared, mine))
-    _unlink(shared / drives.DRIVES_DIR / f"{mine}.jsonl")
-    _unlink(exchange.snapshot_file(shared, mine))
-    shutil.rmtree(shared / shared_mod.CLAIMS_DIR / mine, ignore_errors=True)
-    with contextlib.suppress(OSError):
-        for vol in os.scandir(drive / drives.INDEX_DIR):
-            _unlink(Path(vol.path) / f"{mine}.fsdb.gz")
-    for copy in drivebackup.copies(drive, mine):
-        _unlink(copy.path)
-    with contextlib.suppress(OSError):
-        os.rmdir(drive / drivebackup.DRIVE_BACKUPS / mine)
+    if own:
+        _unlink(exchange.heartbeat_file(shared, mine))
+        _unlink(shared / drives.DRIVES_DIR / f"{mine}.jsonl")
+        _unlink(exchange.snapshot_file(shared, mine))
+        shutil.rmtree(shared / shared_mod.CLAIMS_DIR / mine, ignore_errors=True)
+        with contextlib.suppress(OSError):
+            for vol in os.scandir(drive / drives.INDEX_DIR):
+                _unlink(Path(vol.path) / f"{mine}.fsdb.gz")
+        for copy in drivebackup.copies(drive, mine):
+            _unlink(copy.path)
+        with contextlib.suppress(OSError):
+            os.rmdir(drive / drivebackup.DRIVE_BACKUPS / mine)
     folder = data / B.BACKUP_DIR
     with contextlib.suppress(OSError):
         for p in list(folder.iterdir()):

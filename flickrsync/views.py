@@ -53,6 +53,7 @@ def app_section(services: Any) -> Dict[str, Any]:
         "running": bool(engine.running),
         "pause": engine.pause_reason(),
         "user_paused": services.user_paused,
+        "moved": getattr(services, "moved", False),
         "restart_pending": services.restart_ready.is_set(),
         "restoring": services.restart_ready.is_set() and bool(getattr(services, "restore_requested", None)),
         "setup": setuptab.progress(services, int(services.clock())),  # the tab bar's "7/10"
@@ -109,6 +110,8 @@ def drive_space_note(services: Any, now: float) -> Optional[Dict[str, Any]]:
 
 def status(services: Any) -> Dict[str, str]:
     """The status bar: one of setup, reading, paused, running (PLAN.md -> *Dashboard*)."""
+    if getattr(services, "moved", False):
+        return {"kind": "paused", "text": "Paused: is this a new computer?"}
     if services.client is None or services.drive_folder is None:
         return {"kind": "setup", "text": "Setup not finished"}
     if not services.catalog.ready:

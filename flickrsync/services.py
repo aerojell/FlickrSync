@@ -54,6 +54,8 @@ STALE_CHECK_S = 60  #: how often the library list is looked at for a shared fold
 STALE = ("{name} has uploaded to Flickr, but its files aren\u2019t reaching this computer. Check that Google "
          "Drive is syncing on both. If {name} is gone for good, forget it in Settings.")
 USER_PAUSE = "You paused uploads."
+MOVED = ("This FlickrSync data folder was made on a different computer. Say which this is at the top of the "
+         "page.")
 OTHER_ACCOUNT = ("{name} uses a different Flickr account ({nsid}). Connect both computers to the same one, "
                  "or forget it in Settings.")
 NO_LOGIN = "Connect FlickrSync to your Flickr account in Setup before uploading."
@@ -114,6 +116,7 @@ class RealServices(Services):
         self.db = ctx.database
         self.settings = ctx.settings
         self.me = ctx.identity.computer_id
+        self.moved = ctx.identity.moved  #: a data folder from another machine, not yet answered (decision #213)
         self.clock = clock
         self._client_factory = client_factory
         self._utc_offset = utc_offset
@@ -232,7 +235,8 @@ class RealServices(Services):
             self._uploader.client = self.client
 
     def _wire_shared(self) -> None:
-        loc = self.settings.get("drive_location")
+        # until the user says which computer this is, nothing under this ID may be written to Google Drive
+        loc = None if self.moved else self.settings.get("drive_location")
         self.drive_folder = Path(loc) / setupcheck.FOLDER_NAME if loc else None
         shared = shared_mod.shared_folder(self.drive_folder) if self.drive_folder is not None else None
         self.shared = shared if shared is not None and shared.is_dir() else None
@@ -282,6 +286,7 @@ class RealServices(Services):
         now = int(self.clock())
         space = self.drive_space.blocks_uploads(now) if self.drive_folder is not None else False
         want = {
+            "moved": MOVED if self.moved else None,  # first: it is the one to tell
             "account": self._account_reason(now),
             "setup": self._setup_reason() if REQUIRE_SETUP else None,
             "login": None if self.client is not None else NO_LOGIN,
@@ -296,6 +301,28 @@ class RealServices(Services):
             if self._pause_state.get(key, "unset") != reason:
                 self._pause_state[key] = reason
                 self.engine.set_pause(key, reason)
+
+    def answer_moved(self, choice: str, now: int) -> bool:
+        """The answer to "is this a new computer?": ``"new"`` gets a fresh ID and waits for **Start upload now**;
+        ``"same"`` keeps the ID and notes this machine. FlickrSync then restarts. False if there is nothing to answer."""
+        if not self.moved or choice not in ("new", "same") or self.restart_ready.is_set():
+            return False
+        old = self.ctx.identity
+        if choice == "same":
+            config.save_identity(self.data, config.Identity(old.computer_id, config.machine_fingerprint(),
+                                                            old.created_t))
+        else:
+            self.setup.ask_to_start_again()  # first: if a later step fails, nothing starts without a new press
+            self.setup.save(Path(self.data))
+            with self.db.transaction() as con:  # the old ID's claims and unfinished uploads are not this computer's
+                con.execute("DELETE FROM own_claims")
+                con.execute("UPDATE files SET status = ? WHERE status = ?", (STATUS.QUEUED, STATUS.CLAIMED))
+                con.execute("UPDATE files SET status = ?, status_t = ?, reason = ? WHERE status = ?",
+                            (STATUS.PROBLEM, now, REASON.INTERRUPTED, STATUS.UPLOADING))
+            config.become_new_computer(self.data, now, taken=(old.computer_id,))
+        self.ending = "restart"
+        self.restart_ready.set()
+        return True
 
     def _account_reason(self, now: int) -> Optional[str]:
         """Uploads wait while any computer in use is on another Flickr account (decision #154)."""

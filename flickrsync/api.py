@@ -262,6 +262,12 @@ def register(dash: server.Dashboard, services: Any) -> None:
             return 200, {"ok": True, "ending": services.ending}
         return run
 
+    def identity_answer(body: Any) -> Reply:
+        choice = body.get("choice") if isinstance(body, dict) else None
+        if not services.answer_moved(choice, int(services.clock())):
+            return 400, {"error": "There is nothing to answer."}
+        return 200, {"ok": True}
+
     def setup_page(query: Dict[str, str]) -> Reply:
         return 200, setuptab.page(services, int(services.clock()))
 
@@ -407,6 +413,7 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.get("/api/setup/heic", setup_heic_status)
     dash.post("/api/setup/final-check", setup_final)
     dash.post("/api/restart", end_app("restart"))
+    dash.post("/api/identity", identity_answer)
     dash.post("/api/quit", end_app("quit"))
     dash.post("/api/settings/save", settings_save)
     dash.post("/api/settings/disconnect", settings_disconnect)

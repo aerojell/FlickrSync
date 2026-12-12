@@ -231,6 +231,13 @@ class Heartbeats:
 
     # ---- reading
 
+    def someone_else(self) -> bool:
+        """True if this computer's heartbeat file was written by another machine. Ask this *before* :meth:`write`:
+        afterwards the file holds our own fingerprint."""
+        obj, _status = files.read_json(exchange.heartbeat_file(self.shared, self.me))
+        peer = parse_peer(obj) if obj is not None else None
+        return peer is not None and peer.id == self.me and peer.machine is not None and peer.machine != self.machine
+
     def read(self, now: int, my_key_fp: Optional[str] = None, my_name: Optional[str] = None,
              forgotten=frozenset()) -> Tuple[List[PeerInfo], Findings]:
         """Every computer's heartbeat (this one's included, if its file exists), and what they tell us.

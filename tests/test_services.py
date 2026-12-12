@@ -7,7 +7,7 @@ from pathlib import Path
 
 import support  # noqa: F401  (makes the repository importable)
 
-from flickrsync import __main__ as M
+from flickrsync import __main__ as M, views
 from flickrsync import backup, config, db, flickr, services as S
 
 NOW = 1_800_000_000
@@ -67,6 +67,51 @@ class Base(unittest.TestCase):
         kw.setdefault("clock", lambda: self.now)
         self.svc = S.RealServices(self.ctx, **kw)
         return self.svc
+
+
+class TestMovedFolder(Base):
+    """A data folder from another machine (decision #213)."""
+
+    def moved(self):
+        self.ctx.identity = config.Identity(self.ctx.identity.computer_id, "another-machine", NOW, moved=True)
+        config.save_identity(self.data, self.ctx.identity)
+        return self.build()
+
+    def test_it_is_paused_and_writes_nothing_to_google_drive(self):
+        s = self.moved()
+        before = sorted(p for p in self.gdrive.rglob("*"))
+        self.assertIsNone(s.shared)
+        self.assertIsNone(s.drive_folder)
+        self.assertEqual(s.engine.pause_reason(), S.MOVED)
+        self.assertEqual(views.status(s)["text"], "Paused: is this a new computer?")
+        for group in ("shared", "catalog", "uploader"):
+            s.engine.tick(group, NOW)
+        self.assertEqual(sorted(p for p in self.gdrive.rglob("*")), before)
+
+    def test_a_new_computer_gets_an_id_and_drops_the_old_claims(self):
+        s = self.moved()
+        old = s.me
+        with s.db.transaction() as con:
+            con.execute("INSERT INTO own_claims (sha1, since, t) VALUES (?,?,?)", (b"x" * 20, NOW, NOW))
+        self.assertTrue(s.answer_moved("new", NOW))
+        now = config.load_identity(self.data, NOW)
+        self.assertNotEqual(now.computer_id, old)
+        self.assertFalse(now.moved)
+        self.assertEqual(s.db.con.execute("SELECT COUNT(*) FROM own_claims").fetchone()[0], 0)
+        self.assertFalse(s.setup.started)
+        self.assertTrue(s.restart_ready.is_set())
+        self.assertFalse(s.answer_moved("same", NOW))  # answered once
+
+    def test_the_same_computer_keeps_its_id(self):
+        s = self.moved()
+        self.assertTrue(s.answer_moved("same", NOW))
+        now = config.load_identity(self.data, NOW)
+        self.assertEqual((now.computer_id, now.moved), (s.me, False))
+
+    def test_there_is_nothing_to_answer_on_an_ordinary_start(self):
+        s = self.build()
+        self.assertFalse(s.answer_moved("new", NOW))
+        self.assertFalse(s.restart_ready.is_set())
 
 
 class TestGraph(Base):

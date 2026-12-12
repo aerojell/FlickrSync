@@ -72,7 +72,7 @@ IDLE_HOUSEKEEPING_EVERY = 1800
 HOUSEKEEPING_KEY = "housekeeping_t"
 HOUSEKEEPING_GAP_S = 22 * 3600
 UNREACHABLE = "The shared Google Drive folder can't be written to right now."
-CLONE = "Another computer is using this computer's ID (a copied FlickrSync data folder). Close one of them."
+CLONE = "Another computer is using this computer's ID (a copied FlickrSync data folder). Close one of them, then restart this one."
 SECONDS_PER_DAY = 86400
 
 
@@ -97,6 +97,7 @@ class Jobs:
         self._decisions_changed = True
         self._last_clean = 0
         self._pauses: Dict[str, Optional[str]] = {}
+        self._cloned = False  #: another machine used our ID since FlickrSync started
         self.unplugged: Set[str] = set()  #: volume IDs whose drive has just gone: their file list is written once more
         self._prefilled: Set[int] = set()  #: folders whose shared file list has been looked at this run
         self._drive_cache: Dict[int, tuple] = {}  #: folder -> (volume ID, label, path from the volume root) while online
@@ -568,6 +569,7 @@ class Jobs:
         key_fp = svc.login.key_fingerprint() if svc.login is not None else None
         est = svc.estimate
         finish_t = est.finish_t if est is not None and est.state == stats.READY else None
+        self._cloned = self._cloned or beats.someone_else()  # read before our own write covers it
         try:
             beats.write(now, svc.computer_name, status, key_fp, svc.calls_hour(now), busy,
                                  svc.allowance(now, busy), svc.nsid, finish_t,
@@ -584,9 +586,11 @@ class Jobs:
         svc.peer_info = list(peers)
         svc.peers_read_t = now
         svc.peers_fresh = True
+        self._cloned = self._cloned or found.clone
+        found.clone = self._cloned  # seen once, it stays until a restart (decision #212)
         svc.findings = found
         svc.setup_echo.observe(peers, now)
-        self._pause("clone", CLONE if found.clone else None)
+        self._pause("clone", CLONE if self._cloned else None)
 
     def decisions_changed(self) -> None:
         """Choices were read outside :meth:`ledgers`: apply them to the waiting files at the next check."""

@@ -267,10 +267,16 @@ def page(services: Any, now: int) -> Dict[str, Any]:
     login = services.login
     pending = getattr(services, "setup_login", None)
     connected = bool(login is not None and login.connected and services.client is not None)
-    return {"key_tail": login.api_key[-4:] if login is not None else None,
+    other = None  # a computer in use on another account than this one: uploads are paused until that is settled
+    if connected and login.user_nsid:
+        theirs = _other_computers(services, login.user_nsid, now)
+        if theirs:
+            other = {k: theirs["computer"][k] for k in ("name", "nsid")}
+    return {"other": other,
+            "key_tail": login.api_key[-4:] if login is not None else None,
             "connected": connected,
             "name": login.user_name if connected else None,
             "nsid": login.user_nsid if connected else None,
             "approve_url": pending["url"] if pending else None,
-            "create_url": CREATE_APP, "apps_url": MY_APPS, "photos_url": PHOTOS,
+            "create_url": CREATE_APP, "apps_url": MY_APPS, "photos_url": PHOTOS, "site_url": PHOTOS.split("photos/")[0],
             "library": library(services, now)}

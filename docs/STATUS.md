@@ -1,6 +1,6 @@
 # Status
 
-**As of 11 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
+**As of 12 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -8,24 +8,26 @@
 - **9d-4 (a second computer):** built; the "seen by another computer" check, step 7's library source and the Known drives card are not yet tried on your two computers.
 - **9f:** the HTTP end-to-end test (#185), the slow tests (on 3.14) and the screen check of every tab and the Setup screens (#186 to #206), code reviewed and committed. The Skipped buttons no longer send what another computer has sent (#195). Not seen: see the by-eye list under Next.
 - **11 Dec:** Python 3.14 or newer is required (#197); the Drive space check on the test Drive agrees with Google's figure (#200).
-- **People-data check on the free test account (#207 to #209), on the branch (see Next):** Flickr made no tag from the person's name, and kept the ordinary keyword, in JPEG, PNG and TIFF. `realcheck.py wire` shows the bytes FlickrSync sends hold no people data, face regions included, and the real uploader is tested over HTTP. A renamed computer now tags new uploads with its new name at once (#208). Free accounts give no originals back: one original is still to be looked at on Pro.
-- **Drive detection (#210):** the real `G:` Drive was not offered in Setup (its label is cut short); now it is. Drive space read 0.00 GB on the empty account. Committed with the branch.
-- **The second computer is set up** as far as step 10; **Start upload now** is not pressed on either.
+- **People-data check on the free test account (#207 to #209):** Flickr made no tag from the person's name, and kept the ordinary keyword, in JPEG, PNG and TIFF. The bytes sent hold no people data (`realcheck.py wire`). One original is still to be looked at on Pro. Drive detection for a long account address is fixed (#210).
+- **Remembered matches (#211):** built and code reviewed; not tried on your files.
+- **12 Dec:** folders summary and upload level on the Overview (#204, #205); safety review, with two clone-protection faults fixed and a banner for a data folder from another computer (#212, #213); Setup step 5 has **Disconnect** and clearer wrong-account states (#214).
+- **The second computer is set up** as far as step 10, on the wrong Flickr account; **Start upload now** is not pressed on either.
 
 ## Next
 
-**Pick up here: push the branch and check GitHub, merge it, then a small first real upload** (one folder), then the other real-service checks.
+**Pick up here:** get the second computer onto the right Flickr account (step 5), then a small first real upload (one folder), then the other real-service checks.
 
-**Check these first in a new session:**
-- **GitHub test fixed:** `test_refuses_the_real_data_folder` failed on GitHub because the refusal compares folders that exist and GitHub has no real FlickrSync folder. The test now makes its own "real" folder (and checks another folder is not refused). Not yet seen passing on GitHub (two earlier runs failed). The `.cmd` change, #211 and this fix are committed but **not pushed**; after pushing, check `gh run list --limit 3`.
-- **#211 code review and slow tests: done** (12 Dec). The review's fixes are in (the fingerprint job keeps its place between runs, and writes its lines at the end of each run); all 1,878 slow tests pass on 3.14 after them.
-- **Mockup canvas:** the Overview board (#205, #206) may be stale; compare and publish.
-- **By eye** (light and dark): on the Overview, the folders line and **Now: N at a time**; on Skipped, that a refused upload scrolls into view; on Folders, Edit tags and Cancel the rest; on Review, the bulk questions and Show more; on Backups, the red warning and a listed automatic recovery (the demo can't show either); on Setup, the restore box, HEIC not installed, the change-location question, the final check and step 11; on Settings, the computer tables, other apps and a ready package. The busy demo needs `--reset`.
+**Check these first in a new session (not run or not seen):**
+- **GitHub** (`gh run list --limit 3`): check the run for the last push.
+- **Slow tests:** not run since the changes for #212 to #214. Run before a release.
+- **Code review:** not done on #212 to #214.
+- **By hand:** the new-computer banner's two buttons were not clicked in a browser, and step 5 was seen only with made-up account data.
+- **By eye** (light and dark): on the Overview, the folders line and **Now: N at a time**; on Skipped, that a refused upload scrolls into view; on Folders, Edit tags and Cancel the rest; on Review, the bulk questions and Show more; on Backups, the red warning and a listed automatic recovery; on Setup, the restore box, HEIC not installed, the change-location question, the final check and step 11; on Settings, the computer tables, other apps and a ready package.
 
 The order for version 1 (*Build order*):
 
 1. **The screen check:** done, apart from what waits (5+ computers and dark theme, #198).
-2. **Real-service checks.** People-data stripping is done on the test account. Left: one original looked at on Pro after the first small real upload (`realcheck.py` has no command to scan a downloaded file yet; a small addition), Drive space on the account FlickrSync will use, Drive's old versions, start at login after a real sign-out. Some wait (#199).
+2. **Real-service checks.** Left: one original looked at on Pro after the first small real upload (`realcheck.py` has no command to scan a downloaded file yet), Drive space on the account FlickrSync will use, Drive's old versions, start at login after a real sign-out. Some wait (#199).
 3. **Trial on your two computers:** a small folder first, then an external drive.
 4. **Release (step 10):** README, version 1.0.0, migrations, slow tests, tag.
 
@@ -37,13 +39,13 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **Merge, then restart both computers:** `git merge worktree-realcheck-flickr`, then close and restart FlickrSync on each (a running copy keeps the old code, including the name bug). Say if the step 3 box now ticks.
+- **Second computer (#214):** run `git pull` there, restart, then in step 5 press **Disconnect**, sign out on flickr.com and connect the right account.
+- **Restart this computer** too (a running copy keeps the old code). Say if the step 3 box now ticks.
 - **Clear up the test:** close the test copy; delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos` and `H:\My Drive\test_20261211_001`; delete the three sample photos from the test Flickr account by hand.
-- **The first real upload:** you said the check is enough (#209). Update both computers first, add one small folder, press **Start upload now** in your real copy, then tell me; I'll add the command to scan an original you download from your Pro account.
-- **Remembered matches (#211):** built, code reviewed, slow tests passed, not tried on your files. After the first scan, matched files get a fingerprint and a `match` ledger line (background, skips files over 200 MB). Restart to use it.
+- **The first real upload:** you said the check is enough (#209). Update both computers, add one small folder, press **Start upload now** in your real copy, then tell me; I'll add the command to scan an original you download from your Pro account.
+- **Remembered matches (#211):** after the first scan, matched files get a fingerprint and a `match` ledger line (background, skips files over 200 MB).
 - **Old-versions check:** look at the test account's Storage total again (0.28 GB), then `versions --cleanup`.
 - **Real Drive:** `G:` (the real account) is signed in on this computer; restart FlickrSync and check Setup offers it, then recheck the Drive space figure once it holds data.
-- **Check the second computer has Python 3.14** (`py -0`) before updating it.
 - **9e-2a (#180, #181):** say if a requested file that a local app later moves or deletes should be followed (today it just becomes a Problem).
 - **9e-1 (#178):** say if the three answers the spec doesn't cover should change (held-back = `unsupported_format`, Problem = `unreadable`, reading the library = `recovering`), and whether a pairing request should show outside Settings.
 - **9d-4b and 9d-4c:** try step 7 and the Known drives card on both computers after a restart.
@@ -51,7 +53,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All quick tests pass here** (Windows, Python 3.14); the GitHub failure is fixed here but not yet seen passing there (see Next). The slow ones passed on 12 Dec (1,878 tests, 28 minutes). **`python tools/run_tests.py`** takes about two minutes and `--slow` about 8 (decision #164); run the slow ones before a release and after engine, storage or sharing changes.
+- **All 1,885 quick tests pass here** (3 skipped; Windows, Python 3.14, 12 Dec). The slow ones last passed before #212 (1,878 tests, 28 minutes). `python tools/run_tests.py` takes about two minutes; run `--slow` before a release and after engine, storage or sharing changes.
 - GitHub runs the quick tests and the document check on every push, on Windows with Python 3.14 (#197).
 
 ## Working notes

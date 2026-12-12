@@ -607,3 +607,15 @@ In `docs/archive/DECISIONS-112-125.md`.
 - Built as `Uploader.hash_matches` and the engine job `match-hash` (every 2 minutes; held on battery, while paused, in a copied or newer-format state, and for external drives). Measured: a `match` line is 256 bytes, so 150,000 lines are 37 MB (`test_shared`). Not measured: the disk time of reading the matched files on the real library.
 - Known limit: a skipped file that already has a fingerprint for another reason gets no line (no column records "line written"; adding one would be a format change). The same holds for a second copy of the same bytes whose first copy got its fingerprint another way and wrote no line.
 - Code review fixes (12 Dec): the job remembers where it stopped (in memory, wrapping at the end), so rows it must skip every time (a drive that may not be read, a changed or unreadable file) can't hold up the files behind them; it writes the queued lines at the end of every run, so a crash loses at most the lines of the run in progress (a line dropped from a full queue is still lost, but the job stops at half full). The `size` rule is kept: it is the same certainty that already skips the file on this computer, and another computer's skip can only save an upload (rule 11); a match line is not edited later, so the user's way to undo a wrong match is Review.
+
+**212. Two clone-protection fixes from the safety review** (12 Dec 2026; the user said "yes").
+- The heartbeat job reads this computer's file before writing it, and a clone pause stays until FlickrSync restarts. **Why:** it read its own write back and lifted the pause at once. A restart clears it if the other copy has stopped.
+- A take-over removes the temporary ID's files in Google Drive only if that ID was made on this machine. **Why:** a copied data folder's ID may belong to a running computer.
+- A copied data folder that is not noticed at all is a third finding: a banner with two answers is proposed in the mockup (`PausedClone.dc.html`) and not built.
+
+**213. A data folder from another computer asks which this is** (12 Dec 2026; the user approved the mockup).
+- The banner has **This is a new computer** and **It's the same computer**; until answered nothing is uploaded and Google Drive is not used. **Why:** the difference was recorded but read nowhere, so two copies acted as one computer. Two answers, because reinstalling Windows changes the machine too.
+
+**214. Changing the Flickr account from Setup step 5** (12 Dec 2026; the user approved the mockup). The user hit a different account on the second computer and saw no way out.
+- Step 5 has **Disconnect** (asks first), says when another computer is on another account, and tells how to switch Flickr's own sign-in.
+- The two refused states look different: red with numbered steps when other computers settle the account, amber with two choices when only the library list is in the way. **Why:** they read alike.

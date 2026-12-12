@@ -129,6 +129,14 @@ class Connect(Setup):
         self.assertEqual(body["mismatch"]["nsid"], NSID)
         self.assertFalse(config.load_login(Path(self.svc.data)).connected)
 
+    def test_a_connected_computer_is_told_who_is_on_another_account(self):
+        self.connect()
+        self.assertIsNone(self.page()["other"])
+        peer = mock.Mock(id="other")
+        peer.hb.name, peer.hb.account_nsid, peer.hb.last_seen_t = "LAPTOP", "22222222@N00", NOW
+        with mock.patch.object(setuptab, "_peers", return_value=[peer]):
+            self.assertEqual(self.page()["other"], {"name": "LAPTOP", "nsid": "22222222@N00"})
+
     def test_another_account_than_the_library_list_is_refused(self):
         self.connect()
         self.post("key", {"key": "a" * 32, "secret": SECRET})
