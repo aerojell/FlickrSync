@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 from cedarwoodcommon import apps
 from flickrcommon import exchange
 from flickrsync import autostart as auto
-from flickrsync import config, log, pickfolder, setupcheck, shared
+from flickrsync import config, log, people, pickfolder, setupcheck, shared
 
 _LOG = log.get("settingstab")
 
@@ -84,6 +84,34 @@ def _account(services: Any) -> Dict[str, Any]:
     return {"connected": bool(login is not None and login.connected and services.client is not None),
             "nsid": login.user_nsid if login is not None else None,
             "has_key": login is not None}
+
+
+def _names(services: Any) -> Dict[str, Any]:
+    """The "Names to remove" list, readable only here and in memory. ``locked``: there is no API secret yet."""
+    login = services.login
+    blob = services.settings.get("remove_names")
+    out: Dict[str, Any] = {"list": [], "unreadable": False, "locked": login is None}
+    if blob:
+        try:
+            out["list"] = people.open_sealed(blob, login.api_secret) if login is not None else []
+            out["unreadable"] = login is None
+        except people.Unreadable:
+            out["unreadable"] = True
+    return out
+
+
+def _seal_names(services: Any, value: Any) -> Optional[str]:
+    """The value to store for the names typed on the page, or None if the list is the same as before."""
+    try:
+        names = people.clean_list(value)
+    except ValueError as exc:
+        raise SettingsError(str(exc)) from None
+    before = _names(services)
+    if not before["unreadable"] and names == before["list"]:
+        return None
+    if services.login is None:
+        raise SettingsError("Enter your API key in Setup first: it locks the list of names.")
+    return people.seal(names, services.login.api_secret)
 
 
 def _computers(services: Any) -> Dict[str, Any]:
@@ -215,7 +243,7 @@ def page(services: Any, now: int) -> Dict[str, Any]:
                 changed[k] = {"t": sv.t, "me": sv.by == services.me}
     heic = setupcheck.heic_status(Path(services.data))
     return {"values": values, "scopes": scopes, "ranges": {k: list(v) for k, v in RANGES.items()}, "changed": changed,
-            "account": _account(services), "drive": _drive(services, now), "computers": _computers(services), "package": _package(services, now),
+            "account": _account(services), "names": _names(services), "drive": _drive(services, now), "computers": _computers(services), "package": _package(services, now),
             "apps": _apps(services), "pairing": pairing(services), "startup": _startup(services), "heic": heic, "version": services.version,
             "parallel_now": parallel_now(services, now), "app_folders": _app_folders(services),
             "default_name": config.default_computer_name(), "problems": list(s.problems)}
@@ -252,6 +280,8 @@ def save(services: Any, values: Dict[str, Any], now: int, startup_kind: Optional
     happened (``changed`` keys, ``problems`` that need a look). Raises :class:`SettingsError`."""
     if not isinstance(values, dict) or not values:
         raise SettingsError("Nothing to save.")
+    values = dict(values)
+    new_names = _seal_names(services, values.pop("remove_names")) if "remove_names" in values else None
     unknown = [k for k in values if k not in EDITABLE]
     if unknown:
         raise SettingsError(f"Not a setting on this tab: {unknown[0]}")
@@ -267,6 +297,8 @@ def save(services: Any, values: Dict[str, Any], now: int, startup_kind: Optional
         if not spec.check(value):
             raise SettingsError(f"{spec.label}: that value isn't allowed.")
         clean[key] = value
+    if new_names is not None:
+        clean["remove_names"] = new_names
     old_location = s.get("drive_location")
     if clean.get("drive_location") not in (None, old_location):
         clean["drive_location"] = _check_location(clean["drive_location"], Path(services.data))
@@ -281,6 +313,8 @@ def save(services: Any, values: Dict[str, Any], now: int, startup_kind: Optional
     changed = [k for k, v in clean.items() if s.set(k, v, now)]
     if changed:
         s.save()
+        if "remove_names" in changed or "strip_people" in changed:
+            services._refresh_pauses()
         if any(config.SPEC_BY_KEY[k].scope == config.SHARED for k in changed):
             services.engine.make_due("shared-settings")
         if "drive_location" in changed:

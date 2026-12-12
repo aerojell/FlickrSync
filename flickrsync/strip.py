@@ -30,8 +30,11 @@ Rules:
   IPTC tag 33723 or Photoshop tag 34377) are blanked with spaces, in place and at the same size, if
   they are a ``People|...`` branch or match a person name found in the file's XMP. Other keywords stay.
   A damaged IPTC block raises ``StripError``.
-- Not covered: a person named only in IPTC with no XMP people data to say so (an IPTC keyword on its
-  own can't be told from an ordinary one), a PNG's ``Raw profile type iptc`` text, an XMP block that
+- The EXIF ``XPKeywords`` copy of the tags (Windows) loses the same tags, in place and at the same size, in a
+  JPEG, a TIFF and a PNG's ``eXIf`` chunk.
+- ``names`` are the user's **Names to remove** (decision #217): a tag, or a branch's last part, matching one of
+  them goes wherever a person's name from the XMP would. Capitals, spaces and punctuation are ignored.
+- Not covered: a person named only in a tag that isn't on that list and has no XMP people data to say so, a PNG's ``Raw profile type iptc`` text, an XMP block that
   had to be dropped (its names are unknown), and data stored after the end of the image.
 """
 
@@ -42,7 +45,9 @@ import os
 import struct
 import xml.etree.ElementTree as ET
 import zlib
-from typing import IO, List, Optional, Set, Tuple
+from typing import IO, Iterable, List, Optional, Set, Tuple
+
+from flickrsync.people import normalize
 
 XMP_ID = b"http://ns.adobe.com/xap/1.0/\x00"
 XMP_EXT_ID = b"http://ns.adobe.com/xmp/extension/\x00"
@@ -72,6 +77,8 @@ _KEYWORD_TAGS = frozenset({
     "{http://ns.adobe.com/lightroom/1.0/}hierarchicalSubject",
     "{http://www.digikam.org/ns/1.0/}TagsList",
     "{http://ns.microsoft.com/photo/1.2/}LastKeywordXMP",
+    "{http://ns.microsoft.com/photo/1.0/}LastKeywordXMP",  # what Windows really writes
+    "{http://ns.microsoft.com/photo/1.0/}LastKeywordIPTC",
     "{http://www.metadataworkinggroup.com/schemas/keywords/}Keywords",
 })
 _PEOPLE_BRANCH = ("people|", "people/", "people>")
@@ -89,6 +96,7 @@ _PREFIXES = {
     "aux": "http://ns.adobe.com/exif/1.0/aux/",
     "crs": "http://ns.adobe.com/camera-raw-settings/1.0/",
     "lr": "http://ns.adobe.com/lightroom/1.0/",
+    "MicrosoftPhoto": "http://ns.microsoft.com/photo/1.0/",
     "stEvt": "http://ns.adobe.com/xap/1.0/sType/ResourceEvent#",
     "stRef": "http://ns.adobe.com/xap/1.0/sType/ResourceRef#",
     "Iptc4xmpCore": "http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/",
@@ -123,24 +131,34 @@ def _is_branch(text: str) -> bool:
     return t == "people" or t.startswith(_PEOPLE_BRANCH)
 
 
+def _person_tag(text: str, names: Set[str]) -> bool:
+    """Is this tag a person: a ``People|...`` branch, or (the whole tag or its last part) one of ``names``?"""
+    if _is_branch(text):
+        return True
+    last = text.replace("/", "|").replace(">", "|").split("|")[-1]
+    return any(n and n in names for n in (normalize(text), normalize(last)))
+
+
 def _leaf_names(text: str) -> Set[str]:
     """The names under a ``People|A|B`` branch."""
     parts = [p.strip() for p in text.replace("/", "|").replace(">", "|").split("|")]
-    return {p.casefold() for p in parts[1:] if p}
+    return {normalize(p) for p in parts[1:] if normalize(p)}
 
 
 def _collect(elem, names: Set[str]) -> None:
     """Person names found in the tree, so a plain keyword copy of them can go too."""
     for e in elem.iter():
         if e.tag in (_REGION_NAME, _REGION_NAME_MP) and e.text and e.text.strip():
-            names.add(e.text.strip().casefold())
+            names.add(normalize(e.text))
+        if e.tag in _REMOVE_TAGS:
+            names.update(normalize(li.text) for li in e.iter("{%s}li" % _NS_RDF) if li.text)
         if e.tag in _KEYWORD_TAGS:
             for li in e.iter("{%s}li" % _NS_RDF):
                 if li.text and _is_branch(li.text):
                     names |= _leaf_names(li.text)
         for key in e.attrib:
             if key in (_REGION_NAME, _REGION_NAME_MP) and e.attrib[key].strip():
-                names.add(e.attrib[key].strip().casefold())
+                names.add(normalize(e.attrib[key]))
 
 
 def _scrub(elem, names: Set[str]) -> int:
@@ -156,8 +174,7 @@ def _scrub(elem, names: Set[str]) -> int:
         elif child.tag in _KEYWORD_TAGS:
             for holder in child.iter():
                 for li in list(holder):
-                    if li.tag == "{%s}li" % _NS_RDF and li.text and (
-                            _is_branch(li.text) or li.text.strip().casefold() in names):
+                    if li.tag == "{%s}li" % _NS_RDF and li.text and _person_tag(li.text, names):
                         holder.remove(li)
                         removed += 1
             removed += _scrub(child, names)
@@ -169,8 +186,8 @@ def _scrub(elem, names: Set[str]) -> int:
 def clean_xmp(packet: bytes, found: Optional[Set[str]] = None) -> bytes:
     """Return the XMP packet without people data (the same bytes if there was none).
 
-    ``found``, if given, gets the person names the packet holds (lower-cased), whether or not
-    anything was removed. Raises ``XmpUnsafe`` when it can't be parsed safely.
+    ``found``, if given, holds names to remove already known and gets the packet's person names (as
+    ``people.normalize`` writes them), whether or not anything was removed. Raises ``XmpUnsafe`` when it can't be parsed safely.
     """
     low = packet[:65536].lower()
     if b"<!doctype" in low or b"<!entity" in low or b"<!doctype" in packet.lower():
@@ -193,6 +210,71 @@ def clean_xmp(packet: bytes, found: Optional[Set[str]] = None) -> bytes:
     return out
 
 
+def xmp_names(packet: bytes) -> Set[str]:
+    """The person names in an XMP packet that isn't going to be sent itself (a HEIC's)."""
+    names: Set[str] = set()
+    if packet:
+        try:
+            clean_xmp(packet.rstrip(b"\x00"), names)
+        except XmpUnsafe:
+            pass
+    return names
+
+
+# ------------------------------------------------ EXIF XPKeywords (the Windows copy of the tags)
+
+_EXIF_ID = b"Exif\x00\x00"
+_XP_KEYWORDS = 0x9C9E
+
+
+def _xp_value(raw: bytes, names: Set[str]) -> Optional[bytes]:
+    """``XPKeywords`` (UTF-16, ``;`` between tags) without the people, at the same length; None if none."""
+    text = raw.decode("utf-16-le", "surrogatepass" if len(raw) % 2 == 0 else "replace").split("\x00")[0]
+    tags = text.split(";")
+    kept = [t for t in tags if not _person_tag(t, names)]
+    if len(kept) == len(tags):
+        return None
+    new = (";".join(kept) + "\x00").encode("utf-16-le", "surrogatepass") if kept else b""
+    return new[:len(raw)].ljust(len(raw), b"\x00")
+
+
+def _mentions(data: bytes, names: Set[str]) -> bool:
+    """Is a name written in these bytes as UTF-16 (at either alignment)?"""
+    return any(n in normalize(data[skip:].decode("utf-16-le", "replace")) for skip in (0, 1) for n in names if n)
+
+
+def _exif_spans(tiff: bytes, names: Set[str]) -> List[Tuple[int, bytes]]:
+    """(offset in ``tiff``, new bytes) for the people in IFD0's ``XPKeywords``. A block that can't be read is left
+    alone unless a name is written in it, and then the file isn't sent."""
+    try:
+        e = {b"II": "<", b"MM": ">"}[tiff[:2]]
+        if struct.unpack(e + "H", tiff[2:4])[0] != 42:
+            raise ValueError("not a TIFF block")
+        ifd = struct.unpack(e + "I", tiff[4:8])[0]
+        for i in range(struct.unpack(e + "H", tiff[ifd:ifd + 2])[0]):
+            at = ifd + 2 + i * 12
+            tag, typ, count = struct.unpack(e + "HHI", tiff[at:at + 8])
+            if tag != _XP_KEYWORDS or typ not in (1, 2, 7):
+                continue
+            where = at + 8 if count <= 4 else struct.unpack(e + "I", tiff[at + 8:at + 12])[0]
+            if where + count > len(tiff):
+                raise ValueError("cut short")
+            new = _xp_value(tiff[where:where + count], names)
+            return [] if new is None else [(where, new)]
+        return []
+    except (KeyError, ValueError, struct.error):
+        if _mentions(tiff, names):
+            raise StripError("the EXIF block is damaged and holds a name to remove") from None
+        return []
+
+
+def _patch(data: bytes, spans: List[Tuple[int, bytes]], base: int = 0) -> bytes:
+    out = bytearray(data)
+    for off, new in spans:
+        out[base + off:base + off + len(new)] = new
+    return bytes(out)
+
+
 # ------------------------------------------------ IPTC keywords (old-style IIM, in Photoshop resources)
 
 _PS_ID = b"Photoshop 3.0\x00"
@@ -207,7 +289,7 @@ def _person_keyword(raw: bytes, names: Set[str]) -> bool:
     except UnicodeDecodeError:
         text = raw.decode("cp1252", "replace")
     text = text.strip(" \x00")
-    return bool(text) and (_is_branch(text) or text.casefold() in names)
+    return bool(text) and _person_tag(text, names)
 
 
 def _iim_spans(iim: bytes, base: int, names: Set[str]) -> List[Span]:
@@ -281,7 +363,7 @@ def _segment(marker: int, data: bytes) -> bytes:
     return b"\xff" + bytes([marker]) + struct.pack(">H", len(data) + 2) + data
 
 
-def _plan(f: IO[bytes]) -> Optional[Tuple[bytes, int]]:
+def _plan(f: IO[bytes], extra: Set[str]) -> Optional[Tuple[bytes, int]]:
     """Read the header; return (new header, offset of the image data) or None if nothing changes."""
     f.seek(0)
     if f.read(2) != b"\xff\xd8":
@@ -290,8 +372,9 @@ def _plan(f: IO[bytes]) -> Optional[Tuple[bytes, int]]:
     held = 2
     changed = False
     pos = 2
-    names: Set[str] = set()
+    names: Set[str] = set(extra)
     photoshop: List[Tuple[int, int, bytes]] = []  # (place in out, marker, data): done once the names are known
+    exif: List[Tuple[int, int, bytes]] = []  # the same, for EXIF
     while True:
         f.seek(pos)
         b = f.read(2)
@@ -332,6 +415,8 @@ def _plan(f: IO[bytes]) -> Optional[Tuple[bytes, int]]:
                 changed = True
         if marker == 0xED and data.startswith(_PS_ID):
             photoshop.append((len(out), marker, data))
+        if marker == 0xE1 and data.startswith(_EXIF_ID):
+            exif.append((len(out), marker, data))
         seg = _segment(marker, data)
         held += len(seg)
         if held > MAX_HEADER:
@@ -341,6 +426,11 @@ def _plan(f: IO[bytes]) -> Optional[Tuple[bytes, int]]:
         spans = _resource_spans(io.BytesIO(data), len(_PS_ID), len(data) - len(_PS_ID), names)
         if spans:
             out[place] = _segment(marker, _blank(data, spans))
+            changed = True
+    for place, marker, data in exif:
+        patches = _exif_spans(data[len(_EXIF_ID):], names)
+        if patches:
+            out[place] = _segment(marker, _patch(data, patches, len(_EXIF_ID)))
             changed = True
     if not changed:
         return None
@@ -385,7 +475,7 @@ def _clean_fixed(packet: bytes, names: Optional[Set[str]] = None) -> Optional[by
     return _fit(cleaned, len(packet))
 
 
-def _png_chunk_patch(f: IO[bytes], pos: int, length: int, ctype: bytes) -> Optional[Patch]:
+def _png_chunk_patch(f: IO[bytes], pos: int, length: int, ctype: bytes, names: Set[str]) -> Optional[Patch]:
     if length > MAX_HEADER:
         raise StripError("the PNG's XMP is too large")
     f.seek(pos + 8)
@@ -395,7 +485,7 @@ def _png_chunk_patch(f: IO[bytes], pos: int, length: int, ctype: bytes) -> Optio
     k = data.find(b"\x00")
     new_type, new_data = ctype, None
     if ctype == b"tEXt" and k >= 0:
-        fixed = _clean_fixed(data[k + 1:])
+        fixed = _clean_fixed(data[k + 1:], names)
         new_data = None if fixed is None else data[:k + 1] + fixed
     elif ctype == b"iTXt" and k >= 0 and k + 2 < len(data):
         i1 = data.find(b"\x00", k + 3)  # end of the language tag
@@ -403,7 +493,7 @@ def _png_chunk_patch(f: IO[bytes], pos: int, length: int, ctype: bytes) -> Optio
         if i2 < 0:
             new_type, new_data = _PNG_NEUTRAL, b"\x00" * length
         elif data[k + 1] == 0:
-            fixed = _clean_fixed(data[i2 + 1:])
+            fixed = _clean_fixed(data[i2 + 1:], names)
             new_data = None if fixed is None else data[:i2 + 1] + fixed
         else:  # compressed: can't be cleaned in place, so it becomes an empty uncompressed packet
             new_data = data[:k + 1] + b"\x00" + data[k + 2:i2 + 1] + _fit(_BLANK_XMP, length - i2 - 1)
@@ -415,8 +505,10 @@ def _png_chunk_patch(f: IO[bytes], pos: int, length: int, ctype: bytes) -> Optio
     return pos + 4, body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
 
 
-def _plan_png(f: IO[bytes], total: int) -> List[Patch]:
+def _plan_png(f: IO[bytes], total: int, extra: Set[str]) -> List[Patch]:
     patches: List[Patch] = []
+    names: Set[str] = set(extra)
+    exif: List[Tuple[int, int]] = []  # (chunk position, length): done once the XMP's names are known
     pos = len(PNG_SIG)
     while pos < total:
         f.seek(pos)
@@ -430,16 +522,27 @@ def _plan_png(f: IO[bytes], total: int) -> List[Patch]:
         if ctype in (b"iTXt", b"tEXt", b"zTXt"):
             first = f.read(min(length, 64))
             if first.split(b"\x00", 1)[0] == _PNG_XMP_KEYWORD and b"\x00" in first:
-                patch = _png_chunk_patch(f, pos, length, ctype)
+                patch = _png_chunk_patch(f, pos, length, ctype, names)
                 if patch is not None:
                     patches.append(patch)
+        if ctype == b"eXIf":
+            if length > MAX_HEADER:
+                raise StripError("the PNG's EXIF is too large")
+            exif.append((pos, length))
         if ctype == b"IEND":
             break
         pos = end
+    for pos, length in exif:
+        f.seek(pos + 8)
+        data = f.read(length)
+        spans = _exif_spans(data, names)
+        if spans:
+            body = b"eXIf" + _patch(data, spans)
+            patches.append((pos + 4, body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)))
     return patches
 
 
-def _plan_tiff(f: IO[bytes], total: int) -> List[Patch]:
+def _plan_tiff(f: IO[bytes], total: int, extra: Set[str]) -> List[Patch]:
     f.seek(0)
     head = f.read(16)
     e = "<" if head[:2] == b"II" else ">"
@@ -453,7 +556,8 @@ def _plan_tiff(f: IO[bytes], total: int) -> List[Patch]:
     patches: List[Patch] = []
     seen: Set[int] = set()
     held = 0
-    names: Set[str] = set()
+    names: Set[str] = set(extra)
+    xp: List[Tuple[int, int]] = []  # (offset, bytes) of XPKeywords values
     iptc: List[Tuple[int, int, int]] = []  # (tag, offset, bytes): looked at once the names are known
     while off and off not in seen and len(seen) < MAX_IFDS:
         seen.add(off)
@@ -476,6 +580,14 @@ def _plan_tiff(f: IO[bytes], total: int) -> List[Patch]:
                     if voff + count > total:
                         raise StripError("the TIFF is cut short or damaged")
                     iptc.append((tag, voff, count))
+                continue
+            if tag == _XP_KEYWORDS and typ in (1, 2, 7):
+                count = struct.unpack(off_fmt, entry[4:4 + inline])[0]
+                voff = (off + count_size + i * entry_size + 4 + inline if count <= inline
+                        else struct.unpack(off_fmt, entry[4 + inline:4 + 2 * inline])[0])
+                if count > MAX_HEADER or voff + count > total:
+                    raise StripError("the TIFF is cut short or damaged")
+                xp.append((voff, count))
                 continue
             if tag != 700 or typ not in (1, 2, 6, 7):  # XMP is stored as bytes
                 continue
@@ -503,6 +615,11 @@ def _plan_tiff(f: IO[bytes], total: int) -> List[Patch]:
             spans = _iim_spans(f.read(count), voff, names)
         for at, ln in spans:
             patches.append((at, b" " * ln))
+    for voff, count in xp:
+        f.seek(voff)
+        new = _xp_value(f.read(count), names)
+        if new is not None:
+            patches.append((voff, new))
     return sorted(set(patches))
 
 
@@ -555,20 +672,28 @@ class UploadFile:
         self.close()
 
 
-def open_for_upload(path: "os.PathLike[str] | str", remove_people: bool = True) -> UploadFile:
+def strip_jpeg(data: bytes, names: Iterable[str] = ()) -> bytes:
+    """A JPEG held in memory (a converted HEIC) without people data."""
+    f = io.BytesIO(data)
+    plan = _plan(f, set(names))
+    return data if plan is None else plan[0] + data[plan[1]:]
+
+
+def open_for_upload(path: "os.PathLike[str] | str", remove_people: bool = True,
+                    names: Iterable[str] = ()) -> UploadFile:
     """Open a file for uploading, with people tags removed from a JPEG, PNG or TIFF when asked.
 
-    The file is only read. Raises ``StripError`` for a file of those types whose structure can't be read.
+    ``names`` are the user's names to remove, already normalized. The file is only read. Raises ``StripError`` for a file of those types whose structure can't be read.
     """
     f = open(os.fspath(path), "rb")
     try:
         total = os.fstat(f.fileno()).st_size
         magic = f.read(8) if remove_people else b""
         if magic[:4] in _TIFF_MAGIC or magic == PNG_SIG:
-            patches = _plan_png(f, total) if magic == PNG_SIG else _plan_tiff(f, total)
+            patches = (_plan_png if magic == PNG_SIG else _plan_tiff)(f, total, set(names))
             f.seek(0)
             return UploadFile(f, total, changed=bool(patches), patches=patches)
-        plan = _plan(f) if remove_people else None
+        plan = _plan(f, set(names)) if remove_people else None
         if plan is None:
             f.seek(0)
             return UploadFile(f, total)

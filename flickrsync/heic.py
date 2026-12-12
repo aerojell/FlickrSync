@@ -40,6 +40,7 @@ class Converted(NamedTuple):
     filename: str     # original stem + ".jpg"
     width: int
     height: int
+    xmp: bytes = b""  # the HEIC's own XMP, for the names in it (the JPEG doesn't carry it)
 
 
 def available() -> bool:
@@ -118,6 +119,7 @@ def convert_to_jpeg(path: "os.PathLike[str] | str", *, quality: int = QUALITY) -
     try:
         exif = _upright_exif(img)
         icc = img.info.get("icc_profile")
+        xmp = img.info.get("xmp")
         rgb = _to_rgb(img)
         try:
             out = io.BytesIO()
@@ -139,7 +141,7 @@ def convert_to_jpeg(path: "os.PathLike[str] | str", *, quality: int = QUALITY) -
     size = out.tell()
     out.seek(0)
     stem = os.path.splitext(os.path.basename(path))[0]
-    return Converted(out, size, stem + ".jpg", w, h)
+    return Converted(out, size, stem + ".jpg", w, h, xmp if isinstance(xmp, bytes) else b"")
 
 
 def thumbnail_jpeg(path: "os.PathLike[str] | str", max_side: int = 240) -> bytes:

@@ -16,7 +16,7 @@ function mountSettings(panel) {
     try {
       data = await getJSON("/api/settings"); loadedAt = Date.now();
       const st = data.startup;
-      base = Object.assign(clone(data.values), { start_at_login: st.state === "on" || st.state === "out_of_date", startup_kind: st.kind || st.default_kind || null });
+      base = Object.assign(clone(data.values), { remove_names: data.names.list, start_at_login: st.state === "on" || st.state === "out_of_date", startup_kind: st.kind || st.default_kind || null });
       draft = clone(base); draw();
     } catch (e) { body.replaceChildren(h("div", { class: "card err" }, "Couldn't read the settings.")); }
   };
@@ -34,8 +34,23 @@ function mountSettings(panel) {
   };
   const number = (k, text, hint, unit) => { const [lo, hi] = data.ranges[k] || []; return field(text, k,
     h("div", { class: "unitrow" }, h("input", { type: "number", class: "num", "aria-labelledby": "f_" + k, min: lo, max: hi, value: String(draft[k]), oninput: ev => set(k, ev.target.value === "" ? null : Number(ev.target.value)) }), unit ? h("span", {}, unit) : ""), hint); };
-  const check = (k, text, hint) => h("label", { class: "check wide" }, h("input", { type: "checkbox", checked: !!draft[k], onchange: ev => { set(k, ev.target.checked); if (k === "start_at_login") draw(); } }),
+  const check = (k, text, hint) => h("label", { class: "check wide" }, h("input", { type: "checkbox", checked: !!draft[k], onchange: ev => { set(k, ev.target.checked); if (k === "start_at_login" || k === "strip_people") draw(); } }),
     h("span", {}, h("span", { class: "strong" }, text), " ", k in data.scopes ? tag(k) : "", hint ? h("br") : "", hint ? h("span", { class: "mute small" }, hint) : ""));
+  // Names to remove (decision #217): edited here, saved with Save settings
+  const namesBlock = () => {
+    const nm = data.names, off = !draft.strip_people || nm.locked;
+    const box = h("input", { type: "text", "aria-labelledby": "f_names", placeholder: "e.g. Maria Santos", maxlength: 64, disabled: off });
+    const change = list => { set("remove_names", list); draw(); };
+    const add = () => { const v = box.value.trim(); if (v && !draft.remove_names.includes(v)) { change([...draft.remove_names, v]); const e = document.querySelector('[aria-labelledby="f_names"]'); if (e) e.focus(); } };
+    box.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); add(); } });
+    return h("div", { class: "fld", style: "margin-left:24px" }, h("div", { class: "lab" }, h("span", { id: "f_names" }, "Names to remove"), " ", pill("Shared", "info")),
+      nm.unreadable ? h("div", { class: "banner warn", role: "alert", style: "margin:0" }, h("p", { style: "margin:0 0 8px" }, h("strong", {}, "This computer can't read the list."), " Uploads are paused. Enter the same API key and secret as your other computer (Setup, step 4). Or start a new list, which replaces it on every computer."),
+        h("button", { class: "act", type: "button", disabled: nm.locked || busy, onclick: async () => { const r = await run("/api/settings/save", { values: { remove_names: [] } }); if (r && r.ok) await load(); } }, "Start a new list")) : "",
+      h("div", { class: "toolbar" }, box, h("button", { class: "act", type: "button", disabled: off, onclick: add }, "Add name")),
+      draft.remove_names.length ? h("div", { class: "opts" }, ...draft.remove_names.map(n => h("span", { class: "iline", style: "gap:4px" }, h("span", { class: "tag" }, n),
+        h("button", { class: "linkbtn", type: "button", "aria-label": "Remove " + n, disabled: off, onclick: () => change(draft.remove_names.filter(x => x !== n)) }, "Remove")))) : "",
+      h("div", { class: "tiny mute2" }, nm.locked ? "Enter your API key in Setup first: it locks this list." : "For names you typed as ordinary tags, which nothing in the photo marks as a person. A tag that matches a name is removed from the copy sent to Flickr. Not removed: file names (Flickr shows them as titles), captions and videos. Stored locked with your API secret."));
+  };
   const run = async (path, b, okText) => {
     if (busy) return null;
     busy = true; errText = ""; drawBar();
@@ -93,6 +108,7 @@ function mountSettings(panel) {
     h("div", { class: "opts small mute" }, h("span", {}, "HEIC: converted to JPEG on upload · ", data.heic === "ready" ? h("span", { class: "okc" }, "HEIC support installed ✓") : data.heic === "restart" ? "HEIC support installed; restart FlickrSync to use it" : "HEIC support not installed (Setup, step 2)"),
       h("span", {}, "Live Photo clips: uploaded as short videos")),
     check("strip_people", "Remove people tags from uploads", "Names and face areas stored inside a photo (by Lightroom, digiKam, Windows Photos, your photo app…) are removed from the copy sent to Flickr. Your files aren't changed."),
+    namesBlock(),
     field("Uploads at the same time", "parallel", h("div", {}, pulldown("parallel", [["auto", "Automatic (up to 4)"], [1, "1"], [2, "2"], [3, "3"], [4, "4"]])),
       "Automatic starts at 2 and adds a third or fourth only while it makes uploads faster and there's room in your connection and API allowance. It drops back for large videos, the speed limit, errors or Flickr asking to slow down, and stays at 2 or fewer for files on external hard drives.",
       data.parallel_now ? h("div", { class: "tiny okc" }, nowText(data.parallel_now)) : ""));

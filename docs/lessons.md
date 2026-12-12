@@ -6,7 +6,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** an agreed or suggested change can already exist, or be impossible or pointless as written. Search `docs/plan/` and check the code before proposing or building it.
 - **Watch for:** a new rule can leave old answers behind: a stored result, a line read only once, or code that treats a now temporary state as final. List them for each rule.
 - **Slowed us down:** claim changes that passed their own tests and failed review. Before changing claims, compare old and new rules over several days of both computers acting (`tools/claims_model.py`).
-- **Slowed us down:** a Python heredoc with backslashes in the text has failed repeatedly. Write the script with the Write tool, or use Edit, and check `git diff` after.
 - **Watch for:** in this computer's Git Bash, `python` is 3.10. Use `py -3.14` and check the version before recording a test result.
 - **Slowed us down:** repeating test runs. Send the output to a file, run only the affected tests while fixing, and start the slow run after the review.
 - **Watch for:** a test that passes because the code under test never ran. With the test engine stopped, `jobs.scan` ends at once, so my "nothing lists the drive" test proved nothing. Give such a test a control that must act (a watched folder that does get scanned).
@@ -22,7 +21,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** two Google accounts on one computer. A storage figure from one was compared with the other drive and a check closed on it. Ask which account a figure comes from before concluding.
 - **Watch for:** a screen check that compares looks misses order of use: the step 3 box was disabled until **Test access**, and the user found it. Follow the numbered steps in order on an empty data folder.
 - **Watch for:** the published canvas can lag the repo (seven old boards) or hold the user's own edits. Compare first, then publish every board a commit changes.
-- **Slowed us down:** `/wrapup` in a background job can't edit the main checkout. Run it where the work was done.
 - **Slowed us down:** a free Flickr account gives no originals back (no address; the built one got HTTP 429), so the read-back check couldn't finish. Ask what the test account can return before designing a check on it; prove the bytes on the wire instead.
 - **Slowed us down:** STATUS said the branch was not pushed, but it was and its GitHub run had failed. Run `gh run list` and `git branch -vv` before trusting STATUS on what is pushed.
 - **Slowed us down:** a test that needed the real data folder failed on GitHub. Don't depend on the computer.
@@ -34,3 +32,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** two states that read alike. The user nearly dismissed one as a repeat of the other. Give a dead end and a choice different headlines, colours and ways forward.
 - **Worked well:** a review before the first upload found two faults the tests missed.
 - **Slowed us down:** start slow tests after review findings are settled.
+- **Worked well:** the `wire` check on the user's own tagged photos found leaks the made-up samples missed (a plain name tag, EXIF `XPKeywords`, Windows' `MicrosoftPhoto` 1.0 keyword lists). Build privacy test data from what real tools write.
+- **Slowed us down:** an agreed upload checklist got lost in chat. Put it in STATUS.

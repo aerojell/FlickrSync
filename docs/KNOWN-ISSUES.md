@@ -13,6 +13,7 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **A folder doesn't follow its drive to a new letter or mount point:** it shows Offline at the old one. Remove it and add it again (the Known drives card offers it if another computer has it). Browse can also add it a second time under the new letter (code review, 8 Dec). Left for a later version (decision #196).
 - **A folder removed while the shared folder can't be reached** stays in this computer's list of drives, so the other computers may still offer it (**Dismiss** hides it). Folders removed before 9d-4c are still listed too.
 - **IPTC keywords (decision #89):** keywords that are a `People|` branch or match a person's name in the XMP are blanked. Not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
+- **Names to remove, limits** (decision #217): a name stays in the file name (Flickr shows it as the title), a title or caption, and a video; a computer that hasn't yet received the list from Google Drive uses its older one; and a computer still running an older FlickrSync ignores the list, so update both.
 - **Flickr code 9, *duplicate detected* (decision #88, #95):** it is a Problem for now. It carries the existing item's ID, so it may be better treated as "already on Flickr"; that needs one read-only check on the real service, which is part of the real-service check pass before step 9.
 
 

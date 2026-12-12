@@ -626,3 +626,9 @@ In `docs/archive/DECISIONS-112-125.md`.
 - **It's the same computer** led to a clone pause, because the computer's own heartbeat still named the old machine. `identity.json` now keeps the old fingerprint (`was`), accepted until the first heartbeat is written.
 - **This is a new computer** kept the old Drive test, offline tick and final check, so step 3 showed Done on an untested computer and two computers might not have seen each other's uploads. They are cleared, and Setup switches to **Adding another computer**.
 - It also takes this PC's default name, and the old ID's local backups are removed (the Drive copies stay). The backup made on closing is under the new ID.
+
+**217. A "Names to remove" list, shared only in locked form; the Windows copy of the tags is cleaned** (12 Dec 2026; the user said "yes", including the change to safety rule 13).
+- **Why:** the `wire` check on a real photo showed the user's name going out as an ordinary tag: Apple's face boxes carried no name, and EXIF `XPKeywords` was never cleaned. The keyword copies Windows really writes (`MicrosoftPhoto` 1.0 `LastKeywordXMP` and `LastKeywordIPTC`) were not recognised either; fixed.
+- The list is a shared setting whose stored value is locked with the Flickr API secret, so Google Drive holds no readable name. No extra password: both computers already have the secret. A computer that can't open it pauses uploads.
+- Built from HMAC-SHA256 because the standard library has no cipher. **Rejected:** an encryption package (only Pillow may be installed); keeping the list on each computer (the user wants it shared); hashed names (the list couldn't be shown or edited on the other computer).
+

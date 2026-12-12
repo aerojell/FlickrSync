@@ -257,7 +257,7 @@ class WireCheckTest(unittest.TestCase):
 
     def test_it_fails_when_the_stripper_is_bypassed(self):
         real = strip.open_for_upload
-        with mock.patch.object(strip, "open_for_upload", lambda path, remove_people=True: real(path, False)):
+        with mock.patch.object(strip, "open_for_upload", lambda path, remove_people=True, names=(): real(path, False)):
             code, report = self.run_wire()
         self.assertEqual(code, 1)
         self.assertIn(f"the bytes sent hold {rf.NAME}", report)

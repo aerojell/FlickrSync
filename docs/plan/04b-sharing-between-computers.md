@@ -18,7 +18,7 @@
     - privacy, upload order
     - file types and size limits
     - uncertain-match handling: **Hold in Review** (default) or **Skip as a possible match**. Either way an uncertain match is never uploaded automatically. Switching back to Review moves the skipped possible matches onto the Review tab; nothing is uploaded until you decide
-    - remove people tags from uploads
+    - remove people tags from uploads, and the **Names to remove** list (stored locked)
     - claim wait
     - full library re-read interval
     - backup schedule and retention

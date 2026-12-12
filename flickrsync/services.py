@@ -20,11 +20,11 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, List, Optional, Sequence
+from typing import Any, Callable, FrozenSet, List, Optional, Sequence
 
 from cedarwoodcommon import apps, memory, power, volumes
 from flickrcommon import exchange
-from flickrsync import budget, config, flickr, log, scanner, setupcheck, stats, transfer
+from flickrsync import budget, config, flickr, log, people, scanner, setupcheck, stats, transfer
 from flickrsync import backup as backup_mod
 from flickrsync import catalog as catalog_mod
 from flickrsync import drivebackup, drives, drivespace, engine as engine_mod, jobs as jobs_mod
@@ -160,6 +160,7 @@ class RealServices(Services):
         self.setup_echo = shared_mod.SetupEcho(self.me)
         self.setup_lock = threading.Lock()  # held only while a Drive test result is replaced
         self.peers_read_t = 0  # when peer_info was last read from the shared folder
+        self._names_cache: Optional[tuple] = None  # ((locked list, API secret), the names)
         self.estimate: Optional[stats.Estimate] = None  # the last time-to-finish estimate (the estimate job sets it)
         self.findings: Optional[shared_mod.Findings] = None  # what the last heartbeat read found
         self.engine = engine_mod.Engine(clock=clock, on_event=engine_mod.event_sink(self.db), memory=self.memory,
@@ -269,7 +270,8 @@ class RealServices(Services):
                 self.db, self.matcher, self.client, self.claims, self.ledger, me, self.computer_name,
                 self.settings.get, pause_reason=self.engine.pause_reason, budget_wait=self.budget_wait,
                 parallel=self.parallelism, limiter=self.limiter, cap_kbs=self._cap_kbs,
-                is_removable=self.is_removable, fingerprint=self.fingerprint_for)
+                is_removable=self.is_removable, fingerprint=self.fingerprint_for,
+                people_names=self.people_names)
         else:
             self._uploader.rewire(self.client, self.claims, self.ledger, self.computer_name)
         self.uploader = self._uploader
@@ -277,6 +279,29 @@ class RealServices(Services):
             self.uploader.move_claims(int(self.clock()))  # at once: an upload under way needs its claim there too
         except OSError as exc:  # tried again before anything is claimed or settled
             _LOG.info("claims could not be written to the shared folder yet: %s", exc)
+
+    def people_names(self) -> FrozenSet[str]:
+        """The names to remove from uploads, as they are compared. Raises ``people.Unreadable``."""
+        blob = self.settings.get("remove_names")
+        if not blob:
+            return frozenset()
+        login = self.login
+        if login is None:
+            raise people.Unreadable("no API secret")
+        got = self._names_cache
+        if got is None or got[0] != (blob, login.api_secret):
+            names = frozenset(people.normalize(n) for n in people.open_sealed(blob, login.api_secret))
+            got = self._names_cache = ((blob, login.api_secret), names)
+        return got[1]
+
+    def _names_reason(self) -> Optional[str]:
+        if not self.settings.get("strip_people"):
+            return None
+        try:
+            self.people_names()
+        except people.Unreadable:
+            return uploader_mod.NAMES_UNREADABLE
+        return None
 
     def _refresh_pauses(self) -> None:
         """Set or clear every basic pause reason. The engine is told only when one changes (a change wakes the
@@ -292,6 +317,7 @@ class RealServices(Services):
             "account": self._account_reason(now),
             "setup": self._setup_reason() if REQUIRE_SETUP else None,
             "login": None if self.client is not None else NO_LOGIN,
+            "names": self._names_reason(),
             "drive": None if self.drive_folder is not None else NO_DRIVE,
             "shared": None if self.shared is not None or self.drive_folder is None else NO_SHARED,
             "format": self.guard.reason(),

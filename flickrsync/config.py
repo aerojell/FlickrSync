@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from cedarwoodcommon import files
+from flickrsync import people
 
 SETTINGS_FILE = "settings.json"
 LAST_GOOD_FILE = "settings.last-good.json"
@@ -138,6 +139,11 @@ def valid_tags(v: Any) -> bool:
             and len(set(v)) == len(v))
 
 
+def _sealed_names(v: Any) -> bool:
+    """The locked "Names to remove" list (``people.py``): never readable text."""
+    return isinstance(v, str) and (v == "" or (v.startswith(people.PREFIX) and len(v) <= people.MAX_SEALED))
+
+
 def _name(v: Any) -> bool:
     return isinstance(v, str) and 0 < len(v) <= 64 and v.strip() == v and not any(ord(c) < 32 for c in v)
 
@@ -164,6 +170,7 @@ SPECS: Tuple[Spec, ...] = (
     Spec("uncertain", SHARED, "review", _one_of("review", "skip"),
          "Uncertain matches: hold in Review, or skip as a possible match"),
     Spec("strip_people", SHARED, True, _bool, "Remove people tags from uploads"),
+    Spec("remove_names", SHARED, "", _sealed_names, "Names to remove"),
     Spec("claim_wait_min", SHARED, 10, _int_in(2, 120), "Claim wait (minutes)"),
     Spec("reread_days", SHARED, 7, _int_in(1, 30), "Full library re-read (days)"),
     Spec("backup_hours", SHARED, 4, _one_of(1, 3, 4, 6, 12, 24), "Back up every (hours)"),

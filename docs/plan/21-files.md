@@ -55,6 +55,7 @@ flickrsync/
                   partial indexes, running totals, idle housekeeping
   scanner.py      quick (changed folders) and full folder walks, filesystem detection, add/remove folder (fingerprints are taken when a file is claimed)
   heic.py         HEIC→JPEG conversion in memory
+  people.py       the Names to remove list: how names are compared, and locking it with the API secret
   strip.py        removes people tags (XMP face regions and person fields) from a JPEG, PNG or TIFF stream in memory (PNG and TIFF: same-size in-place patch of the XMP)
   flickr.py       FlickrSync's allowlist (test.login, people.getPhotos, upload) on top of
                   flickrcommon.flickrclient; streaming upload, pooled HEAD size checks

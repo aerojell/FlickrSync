@@ -23,7 +23,7 @@ import zlib
 from pathlib import Path
 
 from cedarwoodcommon import files
-from flickrsync import catalog, config, flickr, scanner, strip
+from flickrsync import catalog, config, flickr, people, scanner, strip
 from flickrsync.shared import plain_name
 
 NAME = "Zzyzx Realcheck"  # the made-up person in the samples
@@ -402,9 +402,10 @@ class CaptureServer:
         self.httpd.server_close()
 
 
-def wire_check(r, paths, names, computer: str = "Test PC (A-1)") -> int:
+def wire_check(r, paths, names, computer: str = "Test PC (A-1)", remove=()) -> int:
     """Send each file through the app's upload code to a server on this computer and look at the bytes that arrive."""
     server = CaptureServer()
+    remove = {people.normalize(n) for n in remove}
     client = server.client()
     passed = failed = skipped = 0
     try:
@@ -426,7 +427,7 @@ def wire_check(r, paths, names, computer: str = "Test PC (A-1)") -> int:
 
             r.line(f"  local file holds people data: {', '.join(_holds(local, names)) or 'NONE (this file proves nothing)'}")
             seen = len(server.received)
-            with strip.open_for_upload(path, True) as stream:
+            with strip.open_for_upload(path, True, remove) as stream:
                 flickr.upload(client, stream, stream.size, path.name,
                               flickr.upload_params(privacy="private", tags=[], sha1_hex=before.hex(), computer_name=computer),
                               content_type=CONTENT_TYPES[path.suffix.lower()])
@@ -437,7 +438,7 @@ def wire_check(r, paths, names, computer: str = "Test PC (A-1)") -> int:
                     f"the bytes sent hold {', '.join(left)}")
             in_tags = [n for n in names if _letters(n) in _letters(tags)]
             verdict(not in_tags, "none in the tags sent" if not in_tags else f"the tags sent name {', '.join(in_tags)}")
-            with strip.open_for_upload(path, True) as stream:
+            with strip.open_for_upload(path, True, remove) as stream:
                 want = b"".join(iter(lambda: stream.read(1 << 16), b""))
             verdict(sent == want, "the bytes sent are exactly what the stripper produces" if sent == want else
                     f"the bytes sent differ from the stripper's output ({len(sent)} against {len(want)})")
@@ -464,7 +465,7 @@ def _hide(text: str, names) -> str:
     return text
 
 
-def original_check(r, downloaded: Path, source: Path, names) -> int:
+def original_check(r, downloaded: Path, source: Path, names, remove=()) -> int:
     """Is a downloaded original free of people data? ``source`` is the photo on this computer it was uploaded from."""
     ok = True
 
@@ -474,7 +475,7 @@ def original_check(r, downloaded: Path, source: Path, names) -> int:
         r.line(f"  {'ok  ' if good else 'FAIL'} {text}")
 
     got, local = downloaded.read_bytes(), source.read_bytes()
-    with strip.open_for_upload(source, True) as up:
+    with strip.open_for_upload(source, True, {people.normalize(n) for n in remove}) as up:
         sent = b"".join(iter(lambda: up.read(1 << 16), b""))
     converted = source.suffix.lower() not in CONTENT_TYPES  # HEIC: what was sent is a converted JPEG
     held = _holds(local, names)
@@ -513,7 +514,7 @@ def cmd_original(args: argparse.Namespace, report_class) -> int:
         sys.exit("--source must be a JPEG, PNG, TIFF or HEIC photo (a video is sent as it is)")
     r = report_class("original")
     try:
-        code = original_check(r, downloaded, source, [NAME] + list(args.name or []))
+        code = original_check(r, downloaded, source, [NAME] + list(args.name or []), args.remove or [])
     except (strip.StripError, OSError) as exc:
         sys.exit(f"could not be checked: {exc}")
     r.save()
@@ -542,13 +543,14 @@ def add_commands(sub, report_class) -> None:
         if not paths:
             sys.exit(f"{folder} holds no files")
         r = report_class("wire")
-        code = wire_check(r, paths, [NAME] + list(args.name or []))
+        code = wire_check(r, paths, [NAME] + list(args.name or []), remove=args.remove or [])
         r.save()
         return code
 
     w = sub.add_parser("wire", help="check the bytes FlickrSync sends, with no Flickr account (nothing leaves this computer)")
     w.add_argument("--folder", required=True)
     w.add_argument("--name", action="append", help="another made-up name to look for (can repeat)")
+    w.add_argument("--remove", action="append", help="a name on your Names to remove list (can repeat)")
     w.set_defaults(fn=wire)
 
     f = sub.add_parser("flickr", help="check what reached the test account")
@@ -563,5 +565,6 @@ def add_commands(sub, report_class) -> None:
     o = sub.add_parser("original", help="check an original you downloaded from Flickr (no Flickr, no login)")
     o.add_argument("--file", required=True, help="the file downloaded from Flickr")
     o.add_argument("--source", required=True, help="the photo on this computer it was uploaded from")
+    o.add_argument("--remove", action="append", help="a name on your Names to remove list (can repeat)")
     o.add_argument("--name", action="append", help="a person in the photo (repeat for more); hidden in the report")
     o.set_defaults(fn=lambda args: cmd_original(args, report_class))

@@ -15,6 +15,7 @@ Not backed up because they already live elsewhere:
 - Photos and videos: never touched.
 - The shared ledger, claims and snapshots: already on Google Drive.
 - HEIC→JPEG conversions: done in memory, never written to disk.
+- The **Names to remove** list is backed up with the settings, locked: it can be read again once you reconnect with the same API secret.
 
 **How a backup is made** (low priority, no pause in uploading)
 1. SQLite's online backup API copies `state.db` (plus `catalog.db` in the first backup of each day (UTC, or the *This computer* offset); it's dropped from a daily backup once two newer ones have it) page by page while the app keeps running, with short pauses so uploads aren't blocked. The copy is always consistent, never half-written.

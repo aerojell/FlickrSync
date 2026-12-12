@@ -617,6 +617,8 @@ class Jobs:
         if sync is None:
             return
         if sync.adopt(self.settings):
+            self.settings.save()  # so a restart doesn't go back to the older value until the next run
+            self.svc._refresh_pauses()
             self.engine.wake()
         sync.publish(self.settings)
 

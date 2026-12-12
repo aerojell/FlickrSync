@@ -26,17 +26,18 @@ Standard library only; Python 3.14+.
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple
 
 from cedarwoodcommon import files as cfiles
 from flickrcommon import exchange
 from flickrcommon import flickrclient as fc
 from flickrcommon.match import Local
-from flickrsync import flickr, heic, scanner, stats, strip
+from flickrsync import flickr, heic, people, scanner, stats, strip
 from flickrsync import log as _log
 from flickrsync.db import EVENT, FORMAT, HOW, KIND, LEVEL, MODE, REASON, STATUS, WORKING_MAX, Database
 from flickrsync.matcher import Matcher, cant_read_message
@@ -188,6 +189,9 @@ CLAIMS_MOVED_KEY = "claims_moved_t"  #: app state: when it last changed; nothing
 
 log = _log.get("uploader")
 
+NAMES_UNREADABLE = ("Your Names to remove list can't be read with this computer's API secret. Check the API key in "
+                    "Setup, or start a new list in Settings.")
+
 
 class Uploader:
     def __init__(self, database: Database, matcher: Matcher, client: Any, claims: Claims,
@@ -198,7 +202,9 @@ class Uploader:
                  parallel: Optional[Parallelism] = None, limiter: Optional[SpeedLimiter] = None,
                  cap_kbs: Callable[[], int] = lambda: 0, is_removable: Callable[[str], bool] = lambda root: False,
                  clock: Callable[[], float] = time.monotonic,
-                 fingerprint: Optional[Callable[["_Row"], Optional[bytes]]] = None):
+                 fingerprint: Optional[Callable[["_Row"], Optional[bytes]]] = None,
+                 people_names: Callable[[], FrozenSet[str]] = frozenset):
+        self._people_names = people_names  # the names to remove; raises people.Unreadable
         self.db = database
         self.matcher = matcher
         self.client = client
@@ -950,6 +956,12 @@ class Uploader:
             self._set(fid, now, STATUS.SKIPPED, reason=REASON.CLAIMED_BY_OTHER, peer=winner)
             return UploadResult("skipped", size=row.size, message="another computer claimed it first")
         is_heic = row.fmt == FORMAT.heic
+        remove_people = bool(self.setting("strip_people"))
+        try:
+            names = self._people_names() if remove_people else frozenset()
+        except people.Unreadable:  # never upload with names left in
+            self._put_back(fid)
+            return UploadResult("paused", message=NAMES_UNREADABLE)
         self._lost.pop(fid, None)
         self._set(fid, now, STATUS.UPLOADING)
         try:
@@ -966,9 +978,12 @@ class Uploader:
             if is_heic:
                 conv = heic.convert_to_jpeg(row.path)
                 fileobj, size, filename, ctype = conv.data, conv.size, conv.filename, "image/jpeg"
+                if remove_people:
+                    data = strip.strip_jpeg(fileobj.getvalue(), names | strip.xmp_names(conv.xmp))
+                    fileobj, size = io.BytesIO(data), len(data)
                 title = os.path.splitext(row.name)[0]
             else:
-                stream = strip.open_for_upload(row.path, bool(self.setting("strip_people")))
+                stream = strip.open_for_upload(row.path, remove_people, names)
                 fileobj, size, filename, title = stream, stream.size, row.name, None
                 ctype = _CONTENT_TYPE.get(_FORMAT_NAME.get(row.fmt, ""), "application/octet-stream")
             params = flickr.upload_params(privacy=self.setting("privacy"), tags=scanner.folder_tags(row.tags),
