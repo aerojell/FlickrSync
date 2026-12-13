@@ -40,13 +40,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **First real upload** (this computer):
-  1. Restart FlickrSync. In Setup, check the real Pro account and Drive `G:`.
-  2. Add your names in **Settings → New uploads → Names to remove**.
-  3. Run `wire` on the upload folder with `--name` and `--remove`.
-  4. Add a folder already on Flickr: it should all land in Skipped or Review.
-  5. Upload folder, 5 to 10 files: tagged JPEG, ordinary JPEGs, a HEIC, a short video, one already on Flickr. No names in file names.
-  6. **Start upload now**, then check one original (`REAL-SERVICE-CHECKS.md`, step 6).
+- **First real upload:** follow `docs/FIRST-UPLOAD.md` (this computer, then the second).
 - **Second computer:** `git pull` (an older copy ignores the names list), restart, then Setup step 5 **Disconnect** and connect the right account with the same API key and secret.
 - **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001` and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.

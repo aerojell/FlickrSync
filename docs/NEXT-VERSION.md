@@ -18,6 +18,8 @@ Each item: what, why, cost or catch, and where it came from.
 
 ## Dashboard
 
+- **Show that files are still being checked against Flickr.** The top of the dashboard says "Ready: press Start upload now" while no file has been checked yet, and nothing says checking is held on battery. Show the progress ("Checking 120 of 4,000") and why it is waiting.
+  - Catch: a UI change, so mockup first. From the user's first real upload test, 12 Dec 2026.
 - **The Computers table for five or more computers, as the mockup has it** (summary tiles above it, Uploaded today and Total columns). Today it is a plain table. Left out of version 1 on 11 Dec 2026 (decision #198).
 - **A dark theme pass,** screen by screen. The dark theme stays as built, unchecked on Skipped and Folders (decision #198).
 - **"Last asked" time on each paired app** (Settings › Your other photo apps). Shows when the app last called the local API, or "Waiting for changes now" while its change feed is open. Helps spot an app that has gone quiet, or a token still in use that you meant to revoke.
