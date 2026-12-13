@@ -102,6 +102,70 @@ class PhotoRulesTest(unittest.TestCase):
         self.assertEqual((r.how, r.id, r.deleted, r.need_sizes), (M.SIZE, 5, True, ()))
 
 
+class NameOnlyOtherDateTest(unittest.TestCase):
+    """Decision #220: same name and pixel size, but dated more than 48 hours away."""
+
+    FAR = T - 900 * 86400
+
+    def old(self, id=1, **kw):
+        kw.setdefault("taken", self.FAR)
+        kw.setdefault("uploaded", self.FAR + 90 * 86400)
+        return item(id, **kw)
+
+    def test_the_size_is_asked_for_first(self):
+        r = M.match(photo(), [self.old()])
+        self.assertEqual((r.how, r.need_sizes), (M.REVIEW, (1,)))
+
+    def test_equal_size_is_reviewed_never_skipped(self):
+        r = M.match(photo(), [self.old()], {1: 3_000_000})
+        self.assertEqual((r.how, r.similar, r.need_sizes), (M.REVIEW, (1,), ()))
+
+    def test_a_different_or_unreported_size_rules_it_out(self):
+        for size in (5, None):
+            self.assertEqual(M.match(photo(), [self.old()], {1: size}).how, M.NONE)
+
+    def test_near_or_unknown_dates_stay_in_review(self):
+        for kw in (dict(taken=T + 48 * 3600, uploaded=T + 90 * 86400), dict(taken=None), dict(taken_gran=4),
+                   dict(uploaded=self.FAR + 14 * 3600)):
+            self.assertEqual(M.match(photo(), [self.old(**kw)], {1: 5}).how, M.REVIEW, kw)
+        self.assertEqual(M.match(photo(taken=None), [self.old()], {1: 5}).how, M.REVIEW)
+
+    def test_just_past_the_limits_rules_it_out(self):
+        for kw in (dict(taken=T + 48 * 3600 + 1, uploaded=T + 90 * 86400), dict(uploaded=self.FAR + 14 * 3600 + 1)):
+            self.assertEqual(M.match(photo(), [self.old(**kw)], {1: 5}).how, M.NONE, kw)
+
+    def test_a_near_alias_keeps_it(self):
+        self.assertEqual(M.match(photo(), [self.old(alias_taken=(T + 3600,))], {1: 5}).how, M.REVIEW)
+
+    def test_tombstones_are_matched_as_before(self):
+        r = M.match(photo(), [self.old(deleted=True, uploaded=None, size=5)])
+        self.assertEqual((r.how, r.similar), (M.REVIEW, (1,)))
+        r = M.match(photo(), [self.old(deleted=True, uploaded=None, size=3_000_000)])
+        self.assertEqual((r.how, r.deleted), (M.SIZE, True))
+
+    def test_beyond_the_size_checks_the_date_alone_rules_out(self):
+        many = [self.old(i) for i in range(1, 10)]
+        r = M.match(photo(), many)
+        self.assertEqual(r.need_sizes, tuple(range(1, 7)))
+        self.assertEqual(r.similar, tuple(range(1, 7)))
+        self.assertEqual(M.match(photo(), many, {i: 5 for i in range(1, 7)}).how, M.NONE)
+
+    def test_an_unknown_size_keeps_it(self):
+        r = M.match(photo(), [self.old()], {1: M.UNKNOWN_SIZE})
+        self.assertEqual((r.how, r.similar), (M.REVIEW, (1,)))
+
+    def test_the_closest_dates_get_the_size_checks(self):
+        many = [self.old(i, taken=self.FAR - i * 86400) for i in range(1, 8)] + [self.old(8, taken=self.FAR + 86400)]
+        self.assertEqual(M.match(photo(), many).need_sizes, (8, 1, 2, 3, 4, 5))
+
+    def test_same_date_candidates_get_the_size_checks_first(self):
+        near = item(20, title="other")
+        r = M.match(photo(), [self.old(i) for i in range(1, 10)] + [near])
+        self.assertEqual(r.need_sizes[0], 20)
+        r = M.match(photo(), [self.old(), near], {1: 5, 20: 3_000_000})
+        self.assertEqual((r.how, r.id), (M.SIZE, 20))
+
+
 class TombstoneTest(unittest.TestCase):
     def test_deleted_on_flickr(self):
         r = M.match(photo(), [item(9, deleted=True)])

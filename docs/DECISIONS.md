@@ -597,3 +597,21 @@ In `docs/archive/DECISIONS-126-137.md`.
 
 **219. Two Names to remove improvements wait for a later version** (12 Dec 2026; the user's choice).
 - Merging edits made on two computers, and a confirmation for **Start a new list**, are in `docs/NEXT-VERSION.md`. **Why:** version 1 should be out as soon as possible, while staying safe. **Until then:** edit the list on one computer at a time.
+
+**220. A name-only match with a different date no longer holds a photo unless the size agrees** (12 Dec 2026; the user said "yes", accepting the duplicate risk; built 12 Dec).
+- **Why:** on the first real test, photos from 2016 to 2018 held 2026 files in Review only because iPhone names and pixel sizes repeat. A large upload would fill Review with these.
+- The rule is *Duplicate detection* 7: dates more than 48 h apart, then an equal size goes to Review (it was skipped) and a different or unreported size rules the candidate out. A Flickr date within 14 h of its upload time counts as unknown. Beyond 6 candidates the date alone rules out. Deleted items keep the old matching (the user's choice: the library list has no upload time for them, so a deleted photo with a made-up date could be uploaded again). Files already in Review are checked once more.
+- **Accepted risk:** a second upload of a photo whose date on Flickr is more than 48 h off and whose size is different or unreported (common for older originals, always so for a HEIC's JPEG copy). This narrows what counts as an uncertain match (safety rule 8); an uncertain match is still never uploaded automatically.
+- **Rejected:** 48 h for the upload-time test (photos auto-uploaded within two days would count as undated); keeping candidates beyond 6 in Review.
+- Code review fixes: only a real answer with no size rules out (not being connected, a missing original address and a 404 stay uncertain); a failed lookup just before the upload now makes the file wait; the six checks go to the closest dates first. Second review: a file that waits at upload time lets its claim go and is tried again after 30 minutes; 3 failed lookups end a claim pass for 5 minutes; an empty length counts as no answer.
+- Review gets a "why" line on each candidate, and the card's top sentence becomes a count. The local file's row is headed by its file name without the extension, like Flickr's titles (the user read **Your file** as a file's name).
+
+**221. Steps the user carries out live in `docs/steps/`, one file each** (12 Dec 2026; the user gave the rules).
+- The rules are in `CLAUDE.md` (*Steps I carry out myself*). **Why:** repeated instructions came out differently from the earlier version. `FIRST-UPLOAD.md` moved there, its steps unchanged.
+
+**222. The status says why it is waiting before an upload** (12 Dec 2026; the user asked; built 12 Dec).
+- **Running · waiting 8 min so computers don't upload twice**, while files are claimed and none is uploading. **Why:** on the first real upload, *Running · idle* during the 10-minute claim wait looked like nothing was happening.
+
+**223. A local photo in Review opens full size in a new tab** (12 Dec 2026; the user asked and chose the new tab with a button; built 12 Dec).
+- **Why:** a 96 px preview is hard to compare with the full-size picture on Flickr.
+- Its thumbnail and an **Open full size** button do it. HEIC and TIFF are converted in memory (up to 60 million pixels, from the review); the others are sent in pieces. Only files waiting in Review, read-only, by ID. **Rejected:** a pop-up over the page (harder to compare side by side, and a new component).

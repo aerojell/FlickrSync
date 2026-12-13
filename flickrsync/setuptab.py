@@ -413,7 +413,7 @@ def final_check(services: Any, now: int) -> Dict[str, Any]:
         # One of them may have been deleted on Flickr since it was listed: any answer with a size will do.
         for row in rows:
             url = matcher.original_url(row[1], row[2], row[0], row[3])
-            if url is not None and client.head_size(url) is not None:
+            if url is not None and (client.head_size(url) or -1) >= 0:
                 return True
         return False
 

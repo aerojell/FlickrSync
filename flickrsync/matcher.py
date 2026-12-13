@@ -41,9 +41,12 @@ PeerCheck = Callable[[Local, int, Optional[int]], Optional[Tuple[int, str, Optio
 #: A hook for the user's earlier Review decisions (any computer): given a fingerprint, return
 #: ``(DECISION code, Flickr ID or None, when)`` if the user already decided about a file with this content.
 DecisionCheck = Callable[[bytes], Optional[Tuple[int, Optional[int], int]]]
-#: Looks up an original's size on the image server; ``None`` if it's gone. May raise on network trouble.
+#: Looks up an original's size on the image server: ``None`` if the server gives no size, ``match.UNKNOWN_SIZE`` if it
+#: couldn't be asked or the original isn't there. May raise on network trouble.
 SizeLookup = Callable[[str], Optional[int]]
 HEAD_PRUNE_EVERY = 500  #: how many remembered sizes are written between checks of the table's cap
+WAIT = -1  #: from ``recheck``: a size lookup failed, so the file isn't to be sent yet
+REVIEW_RULE = 220  #: the matching change after which files already in Review are checked once more
 
 _FORMAT_CODE = {name: code for name, code in FORMAT}
 _FORMAT_NAME = {code: name for name, code in FORMAT}
@@ -168,6 +171,7 @@ class Matcher:
         result = CheckResult()
         if not self.ready():
             return result
+        self._recheck_held(now)
         sizes: Dict[int, Optional[int]] = {}
         seen: Set[int] = set()
         waiting = self.unread.waiting(now)
@@ -181,6 +185,17 @@ class Matcher:
             self._check_one(row, now, result, sizes)
             (waiting if result.unreadable > before else seen).add(row[0])
         return result
+
+    def _recheck_held(self, now: int) -> None:
+        """Once, after the matching rule changes: files waiting in Review go back to be checked (PLAN.md ->
+        Duplicate detection, 7). Skipped files stay skipped."""
+        if self.db.get_state("review_rule") == REVIEW_RULE:
+            return
+        with self.db.transaction() as con:
+            con.execute("DELETE FROM review WHERE file_id IN (SELECT id FROM files WHERE status = ?)", (STATUS.REVIEW,))
+            con.execute("UPDATE files SET status = ?, status_t = ?, reason = NULL, how = NULL, flickr_id = NULL "
+                        "WHERE status = ?", (STATUS.PENDING, now, STATUS.REVIEW))
+            self.db.set_state("review_rule", REVIEW_RULE)
 
     def _next_pending(self, skip_folders: Set[int], seen: Set[int], waiting: Set[int]) -> Optional[tuple]:
         sql = ("SELECT f.id, f.dir_id, f.name, f.size, f.sha1, d.folder_id, d.path, o.path "
@@ -271,8 +286,8 @@ class Matcher:
         Applies the user's earlier decisions, other computers' ledgers and the catalog (whose
         fingerprint tags may now match) with the same rules as the first check. A file that
         turns out to be on Flickr is skipped, and one that is now uncertain goes to Review (or is
-        skipped as a possible match). Returns the file's new status, or ``None`` if nothing changed
-        (including when a size lookup failed on the network). The local-twin rule isn't applied again.
+        skipped as a possible match). Returns the file's new status, ``None`` if nothing changed, or
+        :data:`WAIT` if a size lookup failed on the network. The local-twin rule isn't applied again.
         """
         row = self.db.con.execute(
             "SELECT name, size, kind, fmt, taken, width, height FROM files WHERE id = ?", (file_id,)).fetchone()
@@ -282,7 +297,9 @@ class Matcher:
         local = Local(kind="video" if kind == KIND.video else "photo", name=name, format=_FORMAT_NAME.get(fmt),
                       width=width, height=height, taken=taken, size=size, sha1=sha1)
         outcome = self._decide(local, file_id, now, CheckResult(), {}, twins=False)
-        if outcome is None or outcome[0] == STATUS.QUEUED:
+        if outcome is None:
+            return WAIT
+        if outcome[0] == STATUS.QUEUED:
             return None
         status, extra = outcome
         self._set(file_id, now, status, kind=kind, fmt=fmt, taken=taken, width=width, height=height, **extra)
@@ -490,12 +507,12 @@ class Matcher:
             row = con.execute("SELECT server, osecret, format FROM cat.photos WHERE id = ?", (item_id,)).fetchone()
             url = original_url(*row[:2], item_id, row[2]) if row else None
             if url is None or self._head_size is None:
-                sizes[item_id] = None  # a tombstone, or nothing to ask: not confirmable
+                sizes[item_id] = match.UNKNOWN_SIZE  # a tombstone, or nothing to ask: not the same as "no size"
                 continue
             try:
                 sizes[item_id] = self._head_size(url)
                 result.size_lookups += 1
-                if isinstance(sizes[item_id], int):
+                if isinstance(sizes[item_id], int) and sizes[item_id] >= 0:
                     self._remember_size(item_id, sizes[item_id], now)
             except Exception:  # network trouble: don't decide on missing information
                 return False

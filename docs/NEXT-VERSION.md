@@ -10,6 +10,11 @@ Each item: what, why, cost or catch, and where it came from.
   - Catch: needs its own plan; Browse can also add the same folder twice under the new letter.
   - Left out of version 1 on 11 Dec 2026 (decision #196).
 
+## History
+
+- **A permanent record of all files FlickrSync has seen:** every file, whatever happened to it, kept after it is deleted, moved or its folder is removed. Today the file list holds only files that exist in added folders; the Skipped log and the upload history are what stay.
+  - Catch: needs a size limit and a clean-up rule in the plan before it is built, probably a database migration, and a decision on whether it is shared between computers and how it is shown (mockup first). Asked for by the user, 12 Dec 2026.
+
 ## Real-service checks left out of version 1 (decision #199)
 
 - Parallel uploads (2 to 4): how much they help and whether Flickr pushes back. Compressed replies from Flickr.

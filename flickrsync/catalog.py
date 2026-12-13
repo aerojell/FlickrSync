@@ -609,7 +609,7 @@ class Catalog:
         marks = ",".join("?" * len(ids))
         return self.db.con.execute(
             f"SELECT id, media, taken, {'taken_gran' if table == 'photos' else '0'}, width, height, format, title, "
-            f"sha1, {'NULL' if table == 'photos' else 'size'} FROM cat.{table} WHERE id IN ({marks}) ORDER BY id",
+            f"sha1, {'NULL' if table == 'photos' else 'size'}, {'uploaded' if table == 'photos' else 'NULL'} FROM cat.{table} WHERE id IN ({marks}) ORDER BY id",
             list(ids)).fetchall()
 
     def find_candidates(self, local: Local, *, limit: int = CANDIDATE_LIMIT) -> List[Candidate]:
@@ -666,9 +666,9 @@ class Catalog:
                         alias_t.setdefault(aid, []).append(at)
                     if an is not None:
                         alias_n.setdefault(aid, []).append(an)
-            for fid, media, taken, gran, w, h, fmt, title, sha1, size in rows:
+            for fid, media, taken, gran, w, h, fmt, title, sha1, size, uploaded in rows:
                 out.append(Candidate(
                     id=fid, media="video" if media == VIDEO else "photo", taken=taken, taken_gran=gran,
-                    width=w, height=h, format=fmt, title=title, sha1=sha1, deleted=deleted, size=size,
+                    width=w, height=h, format=fmt, title=title, sha1=sha1, deleted=deleted, size=size, uploaded=uploaded,
                     alias_taken=tuple(alias_t.get(fid, ())), alias_titles=tuple(alias_n.get(fid, ()))))
         return out

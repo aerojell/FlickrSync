@@ -13,8 +13,9 @@ import os
 import threading
 import time
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
+from flickrcommon import match
 from flickrsync import heic, log, scanner
 from flickrsync.db import DECISION, FORMAT, KIND, REASON, STATUS, WHY, unpack_ids
 from flickrsync.matcher import Local
@@ -30,10 +31,13 @@ BULK_SECONDS = 20  #: ... or this long, whichever is first; the answer says how 
 READ_BATCH = 20_000  #: lines of the other computers' files read at a time, before a Skipped-tab choice
 LISTED_AFTER_S = 86400  #: a full library read this long after an upload would have listed it
 _RAW_TYPES = {FORMAT.jpg: "image/jpeg", FORMAT.png: "image/png", FORMAT.gif: "image/gif"}
+_CONVERTED = (FORMAT.heic, FORMAT.tiff)  #: shown full size as a JPEG made in memory
+FULL_CHUNK = 64 << 10  #: a JPEG, PNG or GIF is sent in pieces this size
 THUMB_URL = "https://live.staticflickr.com/{server}/{id}_{secret}_q.jpg"  #: 150 px square (spec v1.7)
 FLICKR_PAGE = "https://www.flickr.com/photos/{nsid}/{id}"
 
 _decoding = threading.BoundedSemaphore(2)  # at most two pictures are read or decoded at once, so memory stays flat
+_converting = threading.Lock()  # one full-size HEIC or TIFF conversion at a time
 _deciding = threading.Lock()  # one decision at a time on this computer: check, share, apply
 
 
@@ -81,30 +85,68 @@ def counts(services: Any) -> Dict[str, int]:
     return out
 
 
-def _why(why: int, live: int, total: int) -> str:
-    if why == WHY.TOMBSTONE:
-        return "This looks like something that was deleted from Flickr, so FlickrSync can't be sure it is a duplicate."
-    if why == WHY.SEVERAL:
-        return (f"{live} items on Flickr look like this file, so FlickrSync can't tell which one (if any) it is."
-                if live > 1 else "Several items on Flickr look like this file, so FlickrSync can't tell which one it is.")
-    return ("Something on Flickr looks like this file, but FlickrSync couldn't confirm it "
-            "(for example the file size or the time taken doesn't match exactly).")
+def _summary(cands: Sequence[Dict[str, Any]], video: bool) -> str:
+    """The count at the top of a card (decision #220)."""
+    gone = sum(1 for x in cands if x["deleted"])
+    live = len(cands) - gone
+    noun = "video" if video else "photo"
+    if not cands:
+        return "Nothing FlickrSync knows of looks like this file any more."
+    first = live or gone
+    text = f"{first} {noun}{'' if first == 1 else 's'} {'on' if live else 'deleted from'} Flickr"
+    if live and gone:
+        text += f" and {gone} deleted from it"
+    return text + " could be this one."
 
 
-def _candidates(services: Any, ids: Sequence[int]) -> List[Dict[str, Any]]:
+def _compare(local: Dict[str, Any], cand: Dict[str, Any], dates: Sequence[int], titles: Sequence[str]) -> None:
+    """Fill in ``same``, ``diff`` and ``note``: what this candidate shares with the local file (decision #220)."""
+    same: List[str] = []
+    diff: List[str] = []
+    notes: List[str] = []
+
+    def add(what: str, equal: bool) -> None:
+        (same if equal else diff).append(what)
+
+    mine = match.norm_name(local["name"])
+    add("file name", any(match.norm_name(t) == mine for t in titles if t))
+    if local["taken"] is None:
+        notes.append(f"{os.path.splitext(local['name'])[0]} has no date taken.")
+    elif dates:
+        add("date taken", local["taken"] in dates)
+    size = (local["width"], local["height"])
+    if all(size) and cand["width"] and cand["height"]:
+        add("pixel size", size in ((cand["width"], cand["height"]), (cand["height"], cand["width"])))
+    # a video's looked-up size may be its picture's, so only an equal one says anything
+    if cand["size"] is not None and (cand["media"] == "photo" or cand["size"] == local["size"]):
+        add("file size", cand["size"] == local["size"])
+    else:
+        notes.append("File size couldn't be compared.")
+    taken = cand["taken"]
+    if taken is not None and taken != local["taken"] and match.is_upload_time(taken, cand["uploaded"]):
+        notes.append("Flickr's date is just its upload time.")
+    cand.update(same=", ".join(same), diff=", ".join(diff), note=" ".join(notes))
+
+
+def _candidates(services: Any, ids: Sequence[int], local: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The library items (and deleted items) with these IDs, with a preview address when the secret is known."""
     con = services.db.con
     nsid = services.nsid
     out = []
     for fid in ids:
-        row = con.execute("SELECT media, taken, width, height, format, title, uploaded, server, secret "
+        earlier = con.execute("SELECT taken, title FROM cat.aliases WHERE id = ?", (fid,)).fetchall()
+        dates = [t for t, _title in earlier if t is not None]
+        titles = [title for _t, title in earlier]
+        row = con.execute("SELECT media, taken, width, height, format, title, uploaded, server, secret, taken_gran "
                           "FROM cat.photos WHERE id = ?", (fid,)).fetchone()
         if row is not None:
-            media, taken, w, h, fmt, title, uploaded, server, secret = row
+            media, taken, w, h, fmt, title, uploaded, server, secret, gran = row
+            known = con.execute("SELECT size FROM head_sizes WHERE id = ?", (fid,)).fetchone()
             thumb = THUMB_URL.format(server=server, id=fid, secret=secret) if server and secret else None
             out.append({"id": fid, "title": title or "", "media": "video" if media == 1 else "photo", "taken": taken,
-                        "width": w, "height": h, "format": fmt, "uploaded": uploaded, "size": None, "deleted": False,
-                        "thumb": thumb, "url": FLICKR_PAGE.format(nsid=nsid, id=fid) if nsid else None})
+                        "width": w, "height": h, "format": fmt, "uploaded": uploaded, "size": known[0] if known else None,
+                        "deleted": False, "thumb": thumb, "url": FLICKR_PAGE.format(nsid=nsid, id=fid) if nsid else None})
+            _compare(local, out[-1], dates + ([taken] if taken is not None and not gran else []), titles + [title])
             continue
         row = con.execute("SELECT media, taken, width, height, format, title, size, deleted_t "
                           "FROM cat.tombstones WHERE id = ?", (fid,)).fetchone()
@@ -113,6 +155,7 @@ def _candidates(services: Any, ids: Sequence[int]) -> List[Dict[str, Any]]:
             out.append({"id": fid, "title": title or "", "media": "video" if media == 1 else "photo", "taken": taken,
                         "width": w, "height": h, "format": fmt, "uploaded": None, "size": size, "deleted": True,
                         "deleted_t": deleted_t, "thumb": None, "url": None})
+            _compare(local, out[-1], dates + ([taken] if taken is not None else []), titles + [title])
     return out
 
 
@@ -125,18 +168,20 @@ def page(services: Any, *, kind: Optional[str] = None, page: int = 1) -> Dict[st
     if kind in ("photo", "video"):
         where, args = " AND f.kind = ?", [STATUS.REVIEW, getattr(KIND, kind)]
     rows = services.db.con.execute(
-        "SELECT f.id, f.name, f.size, f.taken, f.width, f.height, f.kind, f.fmt, d.path, o.path, r.why, r.cands, r.t "
+        "SELECT f.id, f.name, f.size, f.taken, f.width, f.height, f.kind, f.fmt, d.path, o.path, r.cands, r.t "
         "FROM review r JOIN files f ON f.id = r.file_id JOIN dirs d ON d.id = f.dir_id "
         "JOIN folders o ON o.id = d.folder_id WHERE f.status = ?" + where +
         " ORDER BY r.t, f.id LIMIT ? OFFSET ?", args + [PAGE_SIZE, (page - 1) * PAGE_SIZE]).fetchall()
     items = []
-    for fid, name, size, taken, w, h, k, fmt, sub, root, why, blob, t in rows:
-        cands = _candidates(services, unpack_ids(blob))
+    for fid, name, size, taken, w, h, k, fmt, sub, root, blob, t in rows:
+        cands = _candidates(services, unpack_ids(blob),
+                            dict(name=name, size=size, taken=taken, width=w, height=h))
         live = sum(1 for x in cands if not x["deleted"])
         items.append({"id": fid, "name": name, "folder": root, "sub": sub.replace("/", os.sep), "size": size, "taken": taken, "width": w,
                       "height": h, "media": "video" if k == KIND.video else "photo", "since": t,
-                      "reason": _why(why, live, len(cands)), "candidates": cands,
-                      "can_same": len(cands) == 1 and live == 1})
+                      "reason": _summary(cands, k == KIND.video), "candidates": cands,
+                      "can_same": len(cands) == 1 and live == 1,
+                      "can_open": _can_open(services, fid)})
     return {"counts": c, "total": total, "page": page, "page_size": PAGE_SIZE, "rows": items}
 
 
@@ -147,9 +192,8 @@ def _path(root: str, rel: str, name: str) -> str:
     return os.path.join(root, *rel.split("/"), name) if rel else os.path.join(root, name)
 
 
-def preview(services: Any, file_id: int) -> Optional[Tuple[bytes, str]]:
-    """``(bytes, content type)`` for a picture waiting in Review, or ``None`` (a video, a file that has changed or
-    can't be reached, or nothing that can be shown). Only files in Review are served, and only by their ID."""
+def _picture(services: Any, file_id: int) -> Optional[Tuple[str, int, int, int]]:
+    """``(path, size, mtime, format)`` of a photo waiting in Review that is still as it was indexed, else ``None``."""
     row = services.db.con.execute(
         "SELECT f.name, f.size, f.mtime, f.kind, f.fmt, d.path, o.path FROM files f JOIN dirs d ON d.id = f.dir_id "
         "JOIN folders o ON o.id = d.folder_id WHERE f.id = ? AND f.status = ?", (file_id, STATUS.REVIEW)).fetchone()
@@ -165,6 +209,54 @@ def preview(services: Any, file_id: int) -> Optional[Tuple[bytes, str]]:
         return None  # the drive is unplugged or the file is gone
     if st.st_size != size or int(st.st_mtime) != mtime:
         return None  # it changed since it was indexed: the preview would show something else
+    return path, size, mtime, fmt
+
+
+def _can_open(services: Any, file_id: int) -> bool:
+    found = _picture(services, file_id)
+    if found is None:
+        return False
+    fmt = found[3]
+    if fmt in _RAW_TYPES:
+        return True
+    return fmt in _CONVERTED and heic.available()
+
+
+def _pieces(f: Any) -> Iterator[bytes]:
+    with f:
+        while True:
+            chunk = f.read(FULL_CHUNK)
+            if not chunk:
+                return
+            yield chunk
+
+
+def full(services: Any, file_id: int) -> Optional[Tuple[Any, str]]:
+    """``(body, content type)`` for the picture at its full size, for its own browser tab (decision #223), or
+    ``None``. Read-only, never saved: a JPEG, PNG or GIF comes as an iterator of pieces of the file itself, a HEIC or
+    TIFF as the bytes of a JPEG made in memory."""
+    found = _picture(services, file_id)
+    if found is None:
+        return None
+    path, _size, _mtime, fmt = found
+    try:
+        if fmt in _RAW_TYPES:
+            return _pieces(open(path, "rb")), _RAW_TYPES[fmt]
+        if fmt in _CONVERTED:
+            with _converting:
+                return heic.full_jpeg(path), "image/jpeg"
+    except Exception as exc:  # no Pillow, a damaged or huge file, a drive just unplugged: nothing to show
+        _LOG.debug("no full-size picture for %s: %r", path, exc)
+    return None
+
+
+def preview(services: Any, file_id: int) -> Optional[Tuple[bytes, str]]:
+    """``(bytes, content type)`` for a picture waiting in Review, or ``None`` (a video, a file that has changed or
+    can't be reached, or nothing that can be shown). Only files in Review are served, and only by their ID."""
+    found = _picture(services, file_id)
+    if found is None:
+        return None
+    path, size, mtime, fmt = found
     key = (file_id, size, mtime)
     cache = thumbs(services)
     hit = cache.get(key)

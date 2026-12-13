@@ -70,11 +70,13 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <p style="margin: 0; font-size: 13px; color: #5B6472">{{it.reason}}</p>
       <div style="border: 1px solid #E3E6EB; border-radius: 10px; overflow: hidden">
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 16px">
-          <div style="width: 96px; height: 96px; flex: none; border-radius: 8px; background: #EEF0F3; display: flex; align-items: center; justify-content: center; text-align: center; color: #5B6472; font-size: 12px">Local preview</div>
+          <sc-if value="{{it.photo}}" hint-placeholder-val="{{true}}"><a href="#" title="Open full size" style="width: 96px; height: 96px; flex: none; border-radius: 8px; background: #EEF0F3; display: flex; align-items: center; justify-content: center; text-align: center; color: #5B6472; font-size: 12px; text-decoration: none; cursor: pointer">Local preview</a></sc-if>
+          <sc-if value="{{it.video}}" hint-placeholder-val="{{false}}"><div style="width: 96px; height: 96px; flex: none; border-radius: 8px; background: #EEF0F3; display: flex; align-items: center; justify-content: center; text-align: center; color: #5B6472; font-size: 12px">Video</div></sc-if>
           <div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
-            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><b>Your file</b><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: #E3E6EB; color: #4A5260">On this computer</span></div>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><b>{{it.stem}}</b><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: #E3E6EB; color: #4A5260">On this computer</span></div>
             <div style="font-size: 13px; color: #5B6472">{{it.meta}}</div>
           </div>
+          <sc-if value="{{it.photo}}" hint-placeholder-val="{{true}}"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><a href="#" style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Open full size</a></div></sc-if>
         </div>
         <sc-for list="{{it.candidates}}" as="c" hint-placeholder-count="2">
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 16px; border-top: 1px solid #EEF0F3">
@@ -82,6 +84,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
             <div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><b>{{c.title}}</b><span style="display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: #E8F0FE; color: #163F99">On Flickr</span></div>
               <div style="font-size: 13px; color: #5B6472; white-space: pre-line">{{c.meta}}</div>
+              <div style="font-size: 13px; color: #4A5260"><b>Same:</b> {{c.same}}. <b>Different:</b> {{c.diff}}. {{c.note}}</div>
             </div>
             <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
               <a href="https://www.flickr.com/" style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Open on Flickr</a>
@@ -96,43 +99,60 @@ a{color:#1F5BD8}a:hover{color:#163F99}
     </article>
   </sc-for>
 
-  <div style="text-align: center; color: #5B6472; font-size: 13px">Showing 3 of 12 · <a href="#">Show more</a></div>
+  <div style="text-align: center; color: #5B6472; font-size: 13px">Showing 4 of 12 · <a href="#">Show more</a></div>
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
 class Component extends DCLogic {
   renderVals() {
     return {
       items: [
         {
           name: 'IMG_5512.JPG',
+          stem: 'IMG_5512',
+          photo: true,
           path: 'C:\\Users\\you\\Pictures\\2022\\Iceland',
           meta: 'Taken 2022-06-14 21:03:17 · 4032×3024 · 6.8 MB',
-          reason: '3 items on Flickr look like this file, so FlickrSync can’t tell which one (if any) it is.',
+          reason: '3 photos on Flickr could be this one.',
           candidates: [
-            { title: 'IMG_5511', meta: 'Taken 2022-06-14 21:03:17\n4032×3024\nUploaded Jul 2022' },
-            { title: 'IMG_5512', meta: 'Taken 2022-06-14 21:03:17\n4032×3024\nUploaded Jul 2022' },
-            { title: 'IMG_5513', meta: 'Taken 2022-06-14 21:03:17\n4032×3024\nUploaded Jul 2022' }
+            { title: 'IMG_5511', meta: 'Taken 2022-06-14 21:03:17\n4032×3024\nUploaded Jul 2022', same: 'date taken, pixel size', diff: 'file name, file size', note: '' },
+            { title: 'IMG_5513', meta: 'Taken 2022-06-14 21:03:17\n4032×3024\nUploaded Jul 2022', same: 'date taken, pixel size', diff: 'file name, file size', note: '' },
+            { title: 'IMG_5514', meta: 'Taken 2022-06-14 21:03:17\n4032×3024\nUploaded Jul 2022', same: 'date taken, pixel size', diff: 'file name', note: 'File size couldn’t be compared.' }
           ]
         },
         {
           name: 'DSC_0042.JPG',
+          stem: 'DSC_0042',
+          photo: true,
           path: 'E:\\Photos Archive\\2019\\Wedding',
           meta: 'Taken 2019-09-07 16:42:08 · 6000×4000 · 11.4 MB',
-          reason: 'Something on Flickr looks like this file, but FlickrSync couldn’t confirm it (for example the file size or the time taken doesn’t match exactly).',
+          reason: '1 photo on Flickr could be this one.',
           candidates: [
-            { title: 'DSC_0042', meta: 'Taken 2019-09-07 16:42:08\n6000×4000\nUploaded Sep 2019' }
+            { title: 'DSC_0042', meta: 'Taken 2017-03-02 10:15:40\n6000×4000\nUploaded Mar 2017', same: 'file name, pixel size, file size', diff: 'date taken', note: '' }
           ]
         },
         {
           name: 'IMG_2210.MOV',
+          stem: 'IMG_2210',
+          video: true,
           path: 'C:\\Users\\you\\Pictures\\2021\\Beach',
           meta: 'Created 2021-07-03 18:20 · 1920×1080 · 84 MB',
-          reason: '2 items on Flickr look like this file, so FlickrSync can’t tell which one (if any) it is.',
+          reason: '2 videos on Flickr could be this one.',
           candidates: [
-            { title: 'IMG_2210', meta: 'Taken 2021-07-03 22:20\n1920×1080\nUploaded Jul 2021' },
-            { title: 'IMG_2210', meta: 'Taken 2021-07-04 09:02\n1920×1080\nUploaded Jul 2021' }
+            { title: 'IMG_2210', meta: 'Taken 2021-07-03 22:20\n1920×1080\nUploaded Jul 2021', same: 'file name, pixel size', diff: 'date taken', note: 'File size couldn’t be compared.' },
+            { title: 'IMG_2210', meta: 'Taken 2021-07-04 09:02\n1920×1080\nUploaded Jul 2021', same: 'file name, pixel size', diff: 'date taken', note: 'File size couldn’t be compared.' }
+          ]
+        },
+        {
+          name: 'Scan_007.jpg',
+          stem: 'Scan_007',
+          photo: true,
+          path: 'C:\\Users\\you\\Pictures\\Scans',
+          meta: 'Taken 1995-08-01 12:00:00 · 2400×3600 · 2.1 MB',
+          reason: '1 photo on Flickr could be this one.',
+          candidates: [
+            { title: 'Scan_007', meta: 'Taken 2024-09-20 14:05:11\n2400×3600\nUploaded Sep 2024', same: 'file name, pixel size', diff: 'file size', note: 'Flickr’s date is just its upload time.' }
           ]
         }
       ]

@@ -21,6 +21,7 @@ THUMB_QUALITY = 80
 ORIENTATION_TAG = 0x0112
 #: Refuse absurd pictures before decoding (a 200-megapixel image is ~800 MB decoded).
 MAX_PIXELS = 150_000_000
+FULL_MAX_PIXELS = 60_000_000  #: a larger HEIC or TIFF isn't decoded to be looked at full size
 
 _load_lock = threading.Lock()
 _loaded = False
@@ -142,6 +143,37 @@ def convert_to_jpeg(path: "os.PathLike[str] | str", *, quality: int = QUALITY) -
     out.seek(0)
     stem = os.path.splitext(os.path.basename(path))[0]
     return Converted(out, size, stem + ".jpg", w, h, xmp if isinstance(xmp, bytes) else b"")
+
+
+def full_jpeg(path: "os.PathLike[str] | str") -> bytes:
+    """The whole picture as an upright JPEG, for looking at a HEIC or TIFF full size in the browser."""
+    Image = _load()
+    Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+    try:
+        with Image.open(os.fspath(path)) as probe:  # reads the header only
+            pixels = probe.width * probe.height
+    except Exception as e:
+        raise HeicError(f"can't read the picture: {e}") from None
+    if pixels > FULL_MAX_PIXELS:
+        raise HeicError("too large to show full size")
+    img = _open(Image, os.fspath(path))
+    try:
+        icc = img.info.get("icc_profile")
+        rgb = _to_rgb(img)
+        try:
+            upright = _upright(rgb)
+            try:
+                out = io.BytesIO()
+                upright.save(out, format="JPEG", quality=QUALITY, **({"icc_profile": icc} if icc else {}))
+                return out.getvalue()
+            finally:
+                if upright is not rgb:
+                    upright.close()
+        finally:
+            if rgb is not img:
+                rgb.close()
+    finally:
+        img.close()
 
 
 def thumbnail_jpeg(path: "os.PathLike[str] | str", max_side: int = 240) -> bytes:

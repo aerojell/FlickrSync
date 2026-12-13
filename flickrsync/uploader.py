@@ -40,7 +40,7 @@ from flickrcommon.match import Local
 from flickrsync import flickr, heic, people, scanner, stats, strip
 from flickrsync import log as _log
 from flickrsync.db import EVENT, FORMAT, HOW, KIND, LEVEL, MODE, REASON, STATUS, WORKING_MAX, Database
-from flickrsync.matcher import Matcher, cant_read_message
+from flickrsync.matcher import WAIT, Matcher, cant_read_message
 from flickrsync.parallel import Job, Parallelism, SpeedLimiter, Throttled
 from flickrsync.shared import Claims, plain_name
 
@@ -50,6 +50,9 @@ RENEW_S = 2 * 3600  #: our claim is written again this often (it lapses after 6 
 REMAKE_S = 4 * 3600  #: one not written for this long (sleep, shutdown, a restore) starts over
 DEFERRED_LOOK_S = 600  #: files left to another computer are looked at again this often
 DEFERRED_BATCH = 200  #: ... this many at a time
+SIZE_FAILS_PER_PASS = 3  #: failed size lookups that end a claim pass (decision #220)
+SIZE_WAIT_S = 30 * 60  #: a file whose size lookup failed is left alone this long
+SIZE_WAIT_MAX = 500  #: files remembered as waiting for that; the oldest go first
 RETRY_MAX = 500
 RETRY_FIRST_S = 60
 RETRY_LAST_S = 3600
@@ -226,6 +229,8 @@ class Uploader:
         self._timing: Dict[int, Tuple[int, int]] = {}  # file id -> (hash ms, check ms), for files claimed ahead
         self._ready: List[int] = []
         self._retry: Dict[int, Tuple[int, int]] = {}  # file id -> (not before, tries)
+        self._size_wait: Dict[int, int] = {}  # file id -> not before, after a failed size lookup (``SIZE_WAIT_MAX``)
+        self._claim_hold = 0  # no claiming until then: the image server keeps failing
         self._backlog: List[exchange.LedgerLine] = []  # lines waiting to be written (batched, or the folder was busy)
         self._ledger_t = clock()  # when the ledger was last written
         self._ledger_down = False  # the last write failed (so one line is logged per outage)
@@ -250,6 +255,8 @@ class Uploader:
             self._rewires += 1
             self._ready.clear()
             self._retry.clear()
+            self._size_wait.clear()
+            self._claim_hold = 0
             self.block = None
 
     def set_name(self, computer_name: str) -> None:
@@ -672,6 +679,11 @@ class Uploader:
         with self._lock:  # files we are giving other computers a chance at, and ones we couldn't read
             waiting = {i for i, (not_before, n) in self._retry.items() if not_before > now and n >= GIVE_WAY_TRIES}
         waiting |= self.matcher.unread.waiting(now)
+        with self._lock:
+            waiting |= {i for i, not_before in self._size_wait.items() if not_before > now}
+        if now < self._claim_hold:
+            return result
+        size_fails = 0
         failures: Dict[int, int] = {}  # folder id -> files in it that couldn't be read in this look
 
         def cant_read(row: _Row, exc: Optional[OSError]) -> None:
@@ -737,6 +749,15 @@ class Uploader:
             t0 = self._clock()
             new_status = self.matcher.recheck(row.id, sha1, now)
             check_ms = int((self._clock() - t0) * 1000)
+            if new_status == WAIT:  # left waiting to upload, for a later look
+                waiting.add(row.id)
+                self._wait_for_size(row.id, now)
+                result.deferred += 1
+                size_fails += 1
+                if size_fails >= SIZE_FAILS_PER_PASS:  # the server or the line is down: don't ask for every file
+                    self._claim_hold = now + DEFERRED_S
+                    break
+                continue
             if new_status is not None:
                 reason = self.db.con.execute("SELECT reason FROM files WHERE id = ?", (row.id,)).fetchone()[0]
                 outcome = stats.outcome_for(new_status, reason)
@@ -813,6 +834,28 @@ class Uploader:
         if result.lost:
             self.keep_claims(now)  # release them at once
         return result
+
+    def settling_left(self, now: int) -> Optional[int]:
+        """Seconds until the first claimed file may be settled, or ``None`` if nothing is in the claim wait or
+        something is already ready or uploading. For the status bar (decision #222)."""
+        with self._lock:
+            if self._ready or self._active:
+                return None
+        since = self.db.con.execute(
+            f"SELECT min(c.since) FROM files f JOIN own_claims c ON c.sha1 = f.sha1 "
+            f"WHERE f.status <= {WORKING_MAX} AND f.status = {STATUS.CLAIMED}").fetchone()[0]
+        if since is None:
+            return None
+        moved = int(self.db.get_state(CLAIMS_MOVED_KEY) or 0)  # a new shared folder holds every claim back too
+        left = max(since, moved) + int(self.setting("claim_wait_min")) * 60 - now
+        return left if left > 0 else None
+
+    def _wait_for_size(self, file_id: int, now: int) -> None:
+        with self._lock:
+            self._size_wait.pop(file_id, None)
+            while len(self._size_wait) >= SIZE_WAIT_MAX:
+                self._size_wait.pop(next(iter(self._size_wait)))
+            self._size_wait[file_id] = now + SIZE_WAIT_S
 
     def ready_count(self) -> int:
         with self._lock:
@@ -931,6 +974,10 @@ class Uploader:
         t0 = self._clock()
         status = self.matcher.recheck(fid, row.sha1, now)
         check_ms = int((self._clock() - t0) * 1000) + (check_ms or 0)
+        if status == WAIT:  # let the claim go, so it holds up neither other files nor other computers
+            self._set(fid, now, STATUS.QUEUED)  # keep_claims releases the claim
+            self._wait_for_size(fid, now)
+            return UploadResult("deferred", size=row.size)
         if status is not None:
             return UploadResult("skipped", size=row.size, hash_ms=hash_ms, check_ms=check_ms,
                                 message="found to be on Flickr or decided elsewhere")

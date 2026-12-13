@@ -366,8 +366,12 @@ class HeadSizeTest(ClientTestBase):
         self.srv.reply(200, headers={"Content-Length": "6100422"})
         self.assertEqual(c.head_size(self.srv.base + "/4567/40112233445_0f0e0d0c0b_o.jpg"), 6100422)
         self.srv.reply(404)
-        self.assertIsNone(c.head_size(self.srv.base + "/gone_o.jpg"))
-        self.assertEqual([r["method"] for r in self.srv.requests], ["HEAD", "HEAD"])
+        self.assertEqual(c.head_size(self.srv.base + "/gone_o.jpg"), C.UNKNOWN_SIZE)  # not there: not "no size"
+        self.srv.reply(200, headers={"Content-Length": "unknown"})
+        self.assertIsNone(c.head_size(self.srv.base + "/no_length_o.jpg"))
+        self.srv.reply(200)  # an empty length: no original is empty
+        self.assertEqual(c.head_size(self.srv.base + "/empty_o.jpg"), C.UNKNOWN_SIZE)
+        self.assertEqual([r["method"] for r in self.srv.requests], ["HEAD"] * 4)
         self.assertEqual(self.counted, [])  # not API calls
         for url in ["https://127.0.0.1/x", "http://evil.example/x", "http://127.0.0.1.evil.example/x"]:
             with self.assertRaises(C.NotAllowed):

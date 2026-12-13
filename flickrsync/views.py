@@ -127,6 +127,10 @@ def status(services: Any) -> Dict[str, str]:
     n = services.engine.busy_workers()
     if n:
         return {"kind": "running", "text": f"Running · uploading {n} file{'s' if n != 1 else ''}"}
+    uploader = services.uploader  # one read: the engine can set it to None meanwhile
+    left = None if uploader is None else uploader.settling_left(int(services.clock()))
+    if left is not None:
+        return {"kind": "running", "text": f"Running · waiting {-(-left // 60)} min so computers don't upload twice"}
     return {"kind": "running", "text": "Running · idle"}
 
 

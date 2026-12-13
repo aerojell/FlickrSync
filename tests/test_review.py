@@ -84,9 +84,28 @@ class TestPage(Reviewing):
         self.assertEqual([x["thumb"] is not None for x in several["candidates"]], [True, False, False])
         self.assertTrue(several["candidates"][2]["deleted"])
         self.assertEqual(several["candidates"][2]["size"], 1234)
-        self.assertIn("look like", several["reason"])
+        self.assertEqual(several["reason"], "2 photos on Flickr and 1 deleted from it could be this one.")
         self.assertEqual(d["rows"][2]["media"], "video")
-        self.assertIn("deleted", d["rows"][2]["reason"])
+        self.assertEqual(d["rows"][2]["reason"], "1 video deleted from Flickr could be this one.")
+
+    def test_each_candidate_says_what_is_the_same_and_what_differs(self):
+        self.add_photo(101, title="a", taken=1_400_000_000)
+        self.add_photo(102, title="other", taken=1_600_000_000, w=3000, h=4000)
+        self.con.execute("INSERT INTO head_sizes (id, size, t) VALUES (?,?,?)", (101, 100, NOW))
+        self.review_file("a.jpg", [101, 102])
+        first, second = review.page(self.svc)["rows"][0]["candidates"]
+        self.assertEqual((first["same"], first["diff"], first["note"]),
+                         ("file name, pixel size, file size", "date taken", ""))
+        self.assertEqual((second["same"], second["diff"], second["note"]),
+                         ("pixel size", "file name, date taken",
+                          "File size couldn't be compared. Flickr's date is just its upload time."))
+
+    def test_a_file_with_no_date_says_so_by_name(self):
+        self.add_photo(101, title="a")
+        fid = self.review_file("a.jpg", [101])
+        self.con.execute("UPDATE files SET taken = NULL WHERE id = ?", (fid,))
+        c = review.page(self.svc)["rows"][0]["candidates"][0]
+        self.assertEqual(c["note"], "a has no date taken. File size couldn't be compared.")
 
     def test_filters_and_paging(self):
         self.add_photo(101)
@@ -400,6 +419,37 @@ class TestRoutes(Reviewing):
         self.assertEqual(self.call("GET", "/api/review/preview?id=999999")[0], 404)
         self.assertEqual(self.call("GET", "/api/review/preview")[0], 404)
         self.assertEqual(self.call("GET", "/api/review/preview?id=../../x")[0], 404)
+
+    def test_a_photo_opens_full_size_and_nothing_else_does(self):
+        data = b"\xff\xd8" + bytes(500)
+        fid = self.review_file("a.jpg", [], data=data)
+        video = self.review_file("v.mov", [], kind=KIND.video)
+        self.assertEqual([r["can_open"] for r in review.page(self.svc)["rows"]], [True, False])
+        status, headers, raw = self.call("GET", f"/api/review/full?id={fid}")
+        self.assertEqual((status, headers["Content-Type"], raw), (200, "image/jpeg", data))
+        for url in (f"/api/review/full?id={video}", "/api/review/full?id=999999", "/api/review/full"):
+            self.assertEqual(self.call("GET", url)[0], 404, url)
+        self.con.execute("UPDATE files SET status = ? WHERE id = ?", (STATUS.SKIPPED, fid))  # only files in Review
+        self.assertEqual(self.call("GET", f"/api/review/full?id={fid}")[0], 404)
+
+    def test_a_changed_file_cannot_be_opened(self):
+        fid = self.review_file("a.jpg", [])
+        (self.root / "a.jpg").write_bytes(b"something else")
+        self.assertFalse(review.page(self.svc)["rows"][0]["can_open"])
+        self.assertIsNone(review.full(self.svc, fid))
+
+    @unittest.skipUnless(heic.available(), "Pillow isn't installed here")
+    def test_a_tiff_opens_as_a_full_size_jpeg(self):
+        from PIL import Image
+        import io
+        out = io.BytesIO()
+        Image.new("RGB", (900, 600)).save(out, format="TIFF")
+        fid = self.review_file("a.tif", [], data=out.getvalue())
+        self.con.execute("UPDATE files SET fmt = ? WHERE id = ?", (FORMAT.tiff, fid))
+        body, ctype = review.full(self.svc, fid)
+        self.assertEqual((ctype, Image.open(io.BytesIO(body)).size), ("image/jpeg", (900, 600)))
+        with mock.patch.object(heic, "FULL_MAX_PIXELS", 1000):
+            self.assertIsNone(review.full(self.svc, fid))
 
     def test_the_page_may_load_previews_from_flickrs_image_server_and_nowhere_else(self):
         _s, headers, _b = self.call("GET", "/")

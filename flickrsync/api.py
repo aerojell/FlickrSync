@@ -126,6 +126,16 @@ def register(dash: server.Dashboard, services: Any) -> None:
         got = review.preview(services, fid) if fid else None
         return (200, server.Binary(*got)) if got else (404, {"error": "No preview"})
 
+    def review_full(query: Dict[str, str]) -> Reply:
+        fid = _query_int(query, "id")
+        got = review.full(services, fid) if fid else None
+        if got is None:
+            return 404, {"error": "This picture can't be opened."}
+        body, ctype = got
+        if isinstance(body, bytes):
+            return 200, server.Binary(body, ctype)
+        return 200, server.Download(body, "picture", ctype, inline=True)
+
     def review_one(same: bool) -> Any:
         def run(body: Any) -> Reply:
             fid = _int(body.get("id")) if isinstance(body, dict) else None
@@ -424,6 +434,7 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/settings/remove-package", settings_remove_package)
     dash.get("/api/review", review_page)
     dash.get("/api/review/preview", review_preview)
+    dash.get("/api/review/full", review_full)
     dash.post("/api/skipped/upload", skipped_upload)
     dash.post("/api/review/same", review_one(True))
     dash.post("/api/review/upload", review_one(False))

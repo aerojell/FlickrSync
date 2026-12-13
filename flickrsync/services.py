@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Callable, FrozenSet, List, Optional, Sequence
 
 from cedarwoodcommon import apps, memory, power, volumes
-from flickrcommon import exchange
+from flickrcommon import exchange, match
 from flickrsync import budget, config, flickr, log, people, scanner, setupcheck, stats, transfer
 from flickrsync import backup as backup_mod
 from flickrsync import catalog as catalog_mod
@@ -468,7 +468,7 @@ class RealServices(Services):
         return budget.calls_left(self.allowance(now), self.calls_hour(now)) > 60 * level
 
     def _head_size(self, url: str) -> Optional[int]:
-        return self.client.head_size(url) if self.client is not None else None
+        return self.client.head_size(url) if self.client is not None else match.UNKNOWN_SIZE  # not connected
 
     def _peer_check(self, local: Any, now: int, after: Any = None) -> Any:
         ledger = self.peer_ledger

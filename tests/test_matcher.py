@@ -223,6 +223,63 @@ class UncertainTest(Base):
         self.assertEqual(self.row("IMG_0003.jpg")[0], ST.REVIEW)
         self.assertEqual(self.con.execute("SELECT why FROM review").fetchone()[0], WHY.UNCONFIRMED)
 
+    def old_namesake(self):
+        self.flickr(1, taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
+        self.make("IMG_0001.jpg", photo())
+
+    def url(self):
+        return M.original_url("srv", "sec", 1, "jpg")
+
+    def test_an_old_namesake_of_another_size_is_uploaded(self):
+        self.old_namesake()
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.QUEUED)
+        self.assertEqual(self.head_calls, [self.url()])
+
+    def test_an_old_namesake_of_equal_size_goes_to_review(self):
+        self.old_namesake()
+        self.sizes[self.url()] = (self.root / "IMG_0001.jpg").stat().st_size
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+
+    def test_an_old_namesake_waits_when_the_size_check_fails(self):
+        self.old_namesake()
+        self.sizes[self.url()] = OSError("HTTP 429")
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.PENDING)
+
+    def test_with_no_way_to_ask_the_size_an_old_namesake_stays_in_review(self):
+        self.old_namesake()
+        self.m = M.Matcher(self.db, self.cat, uncertain=lambda: self.setting)
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+
+    def test_an_original_that_is_not_there_or_has_no_address_stays_in_review(self):
+        self.old_namesake()
+        self.sizes[self.url()] = M.match.UNKNOWN_SIZE
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+        self.con.execute("UPDATE cat.photos SET osecret = NULL")
+        self.con.execute("UPDATE files SET status = ?", (ST.PENDING,))
+        self.head_calls.clear()
+        self.m.check_pending(NOW)
+        self.assertEqual((self.row("IMG_0001.jpg")[0], self.head_calls), (ST.REVIEW, []))
+        self.assertEqual(self.con.execute("SELECT count(*) FROM head_sizes").fetchone()[0], 0)
+
+    def test_files_held_under_the_old_rule_are_checked_once_more(self):
+        self.old_namesake()
+        self.scan()
+        self.con.execute("UPDATE files SET status = ?", (ST.REVIEW,))
+        fid = self.row("IMG_0001.jpg")[10]
+        self.con.execute("INSERT INTO review (file_id, t, why, cands) VALUES (?,?,?,?)",
+                         (fid, NOW, WHY.UNCONFIRMED, D.pack_ids([1])))
+        self.m.check_pending(NOW)
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.QUEUED)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM review").fetchone()[0], 0)
+        self.con.execute("UPDATE files SET status = ?", (ST.REVIEW,))
+        self.m.check_pending(NOW)
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)  # only once
+
     def test_only_a_tombstone_is_similar(self):
         self.flickr(1, title="Holiday")
         self.cat.tombstone(1, NOW, "reread")

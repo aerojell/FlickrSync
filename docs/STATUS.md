@@ -4,30 +4,26 @@
 
 ## Done
 
-- **Steps 0 to 9 and 11:** built, committed and code reviewed (#215 to #217 reviewed, fixes in #218; #218 itself is not reviewed). No real app has called the local API yet. 9d-4 (a second computer) is not yet tried on your two computers.
+- **Steps 0 to 9 and 11:** built, committed and code reviewed (#215 to #218, #220, #222 and #223 reviewed; the last round of fixes not reviewed again). No real app has called the local API yet. 9d-4 (a second computer) is not yet tried on your two computers.
 - **People data:** the test-account check passed for made-up samples (#207 to #209). A check on your own tagged photos then found your name going out as a tag.
 - **12 Dec:** **Names to remove** (#217) and the review fixes (#218). Your Flickr library was read (332,337 items); `wire` passed on your 25 test files; duplicate detection held back all 6 already-on-Flickr files.
+- **Also built (12 Dec):** the status says why it is waiting before an upload (#222), and a photo in Review opens full size (#223).
 - **The second computer is set up** as far as step 10, on the wrong Flickr account; **Start upload now** is not pressed on either.
 
 ## In progress
 
-- **First real upload:** not made. Stopped before **Start upload now** until the new Review rule is in (`docs/FIRST-UPLOAD.md`).
-- **New Review rule: proposed, waiting for your yes** (not yet in the plan, mockup or code).
-  - Photos matched only by name and pixel size, with both dates known and more than 48 h apart: equal file size goes to **Review** (today skipped); a different or unreported size rules the photo out, so the file uploads. **Why:** iPhone names repeat over the years.
-  - A missing date, or a Flickr date equal to its upload time (give or take a time zone), stays in Review. Videos and date-taken matches don't change.
-  - Sizes are compared for at most 6 candidates. **Option A** (recommended): beyond 6, rule out by date alone. B: keep in Review.
-  - Review shows a "why" line on each candidate (**Same:** … **Different:** … **File size:** …); the card's top sentence becomes a count.
-  - Steps: plan section, decision (you accept the duplicate risk) and Review mockup, then stop; code (`flickrcommon/match.py`, `catalog.py`, `review.py`, `review.js`, no database change); tests, code review, busy demo.
+- **First real upload:** 24 files from the test folders uploaded 12 Dec, not yet checked on Flickr; **section D** of `docs/steps/FIRST-UPLOAD.md` is next.
+- **New Review rule (#220): built and code reviewed.** A name-only match with a date more than 48 h off stays only if the size is equal (*Duplicate detection* 7). Files already in Review are checked once more. Seen in the busy demo, light and dark; not on your real data.
 
 ## Next
 
-**Pick up here:** your answer on the new Review rule, then sections B onwards of `docs/FIRST-UPLOAD.md`.
+**Pick up here:** section D of `docs/steps/FIRST-UPLOAD.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push; the one for the first-upload steps was still running at wrap-up.
+- **GitHub** (`gh run list --limit 3`): check the run for the next push; #221 to #223 have not run there.
 - **`realcheck.py original`** (#215): not yet run on a file downloaded from Flickr. HEIC uploads are unchecked until then.
-- **Code review:** not done on the #218 fixes.
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
+- **In the running app:** restart it, then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
 - **By hand:** the new-computer banner's two buttons, Setup after **This is a new computer**, and step 5 with a real account.
 - **By eye:** Overview folders line and **Now: N at a time**; Skipped, a refused upload scrolls into view; Folders, Edit tags and Cancel the rest; Review, bulk questions and Show more; Backups, red warning and automatic recovery; Setup, restore box, HEIC not installed, change-location question, final check and step 11; Settings, computer tables, other apps and a ready package.
 
@@ -49,9 +45,8 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **New Review rule:** yes or no, and option A or B (see In progress).
-- **First real upload:** follow `docs/FIRST-UPLOAD.md` (this computer, then the second).
-- **Second computer:** `git pull` (an older copy ignores the names list), restart, then Setup step 5 **Disconnect** and connect the right account with the same API key and secret.
+- **First real upload:** follow `docs/steps/FIRST-UPLOAD.md` (this computer, then the second).
+- **Second computer:** section E of `docs/steps/FIRST-UPLOAD.md`.
 - **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001` and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.
 - **9e-2a (#180, #181):** should a requested file that a local app later moves or deletes be followed?
@@ -61,7 +56,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,921 quick tests pass**, and the slow ones (Windows, Python 3.14, 12 Dec, after #218).
+- **All 1,948 quick tests pass**, and the slow ones (Windows, Python 3.14, 12 Dec, after the review of #220, #222 and #223).
 - GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes

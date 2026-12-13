@@ -9,6 +9,13 @@ function joinPath(folder, sub) {
   const sep = folder.includes("\\") ? "\\" : "/";
   return sub ? folder.replace(/[\\/]$/, "") + sep + sub : folder;
 }
+// what a candidate shares with the local file, and what differs (decision #220)
+function why(x) {
+  return h("div", { class: "small mute2" },
+    x.same ? [h("b", {}, "Same:"), " " + x.same + ". "] : "",
+    x.diff ? [h("b", {}, "Different:"), " " + x.diff + ". "] : "",
+    x.note);
+}
 function mountReview(panel) {
   const q = { kind: "", loaded: 0 };   // loaded: how many pages are showing ("Show more" adds one)
   const msg = h("div", { class: "err small" });
@@ -65,16 +72,24 @@ function mountReview(panel) {
     thumb(x.thumb, 96, x.deleted ? "Deleted" : "No preview yet", { referrerpolicy: "no-referrer" }),
     h("div", { class: "ibody" },
       h("div", { class: "iline" }, h("b", {}, x.title || "(no title)"), x.deleted ? pill("Deleted from Flickr", "bad") : pill("On Flickr", "info")),
-      h("div", { class: "small mute2" }, fileMeta(x)), x.uploaded ? h("div", { class: "small mute2" }, "Uploaded " + new Date(x.uploaded * 1000).toLocaleDateString([], { dateStyle: "medium" })) : ""),
+      h("div", { class: "small mute2" }, fileMeta(x)), why(x), x.uploaded ? h("div", { class: "small mute2" }, "Uploaded " + new Date(x.uploaded * 1000).toLocaleDateString([], { dateStyle: "medium" })) : ""),
     h("div", { class: "btns" },
       x.url ? h("a", { class: "btn", href: x.url, target: "_blank", rel: "noopener noreferrer" }, "Open on Flickr") : "",
       x.deleted ? "" : sameBtn("Same file, skip", () => decide("/api/review/same", { id: f.id, flickr_id: x.id }))));
+  // the local photo, with its thumbnail and a button opening it full size in a new tab (decision #223)
+  const fullLink = (f, attrs, ...kids) => h("a", { href: "/api/review/full?id=" + f.id, target: "_blank", rel: "noopener", title: "Open full size", ...attrs }, ...kids);
+  const mine = f => {
+    if (f.media !== "photo") return h("div", { class: "noimg small mute" }, "Video");
+    const img = thumb("/api/review/preview?id=" + f.id, 96, "");
+    return f.can_open ? fullLink(f, { "aria-label": "Open " + f.name + " full size" }, img) : img;
+  };
   const fileCard = f => h("section", { class: "card rv" },
     h("div", { class: "head" }, h("h2", {}, f.name), h("span", { class: "sub path" }, joinPath(f.folder, f.sub))),
     h("p", { class: "small mute2" }, f.reason),
     h("div", { class: "list" },
-      h("div", { class: "item" }, f.media === "photo" ? thumb("/api/review/preview?id=" + f.id, 96, "") : h("div", { class: "noimg small mute" }, "Video"),
-        h("div", { class: "ibody" }, h("div", { class: "iline" }, h("b", {}, "Your file"), pill("On this computer")), h("div", { class: "small mute2" }, fileMeta(f)))),
+      h("div", { class: "item" }, mine(f),
+        h("div", { class: "ibody" }, h("div", { class: "iline" }, h("b", {}, f.name.replace(/\.[^.]+$/, "")), pill("On this computer")), h("div", { class: "small mute2" }, fileMeta(f))),
+        f.can_open ? h("div", { class: "btns" }, fullLink(f, { class: "btn" }, "Open full size")) : ""),
       f.candidates.map(x => cand(x, f))),
     h("div", { class: "rvfoot" }, h("button", { class: "act primary", type: "button", onclick: () => decide("/api/review/upload", { id: f.id }) }, "Not a duplicate, upload it")));
   const draw = (rows, total) => {

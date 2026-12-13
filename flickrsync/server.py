@@ -68,7 +68,8 @@ class Download:
     """A route's answer that is a file to save, sent in pieces so nothing large is held in memory."""
 
     def __init__(self, chunks: Iterable[bytes], filename: str, ctype: str = "text/csv; charset=utf-8",
-                 failure_tail: bytes = b""):
+                 failure_tail: bytes = b"", *, inline: bool = False):
+        self.inline = inline  #: shown in the browser (a full-size picture), not saved
         self.chunks = chunks
         self.failure_tail = failure_tail  #: written last if the pieces stop with an error, so a cut-short file says so
         self.filename = "".join(c for c in filename if c.isalnum() or c in "-_.") or "download"
@@ -259,7 +260,8 @@ class _Handler(BaseHTTPRequestHandler):
     def _send_download(self, d: Download) -> None:
         self.send_response(200)
         self.send_header("Content-Type", d.ctype)
-        self.send_header("Content-Disposition", f'attachment; filename="{d.filename}"')
+        if not d.inline:
+            self.send_header("Content-Disposition", f'attachment; filename="{d.filename}"')
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Connection", "close")  # no length is known: the end of the connection ends the file

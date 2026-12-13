@@ -20,6 +20,13 @@ Rules, in order:
 * otherwise **review** if anything is similar (bursts, edited copies, several
   candidates), or **none**.
 
+A photo that only shares its name and pixel size, while its date is more than 48
+hours from the local file's, is weak (camera names repeat over the years): equal
+size sends it to review, never to a skip; a different or unreported size rules it
+out; beyond the size-check limit the date alone rules it out. A date within 14
+hours of the item's upload time is one Flickr filled in, so it counts as unknown.
+Tombstones keep no upload time, so this never applies to them.
+
 Library items are tried before tombstones. A file that matches a deleted item
 is reported with ``deleted=True``: "Deleted on Flickr", never re-uploaded
 unless the user says so. Aliases (earlier dates and titles) count like the
@@ -42,6 +49,13 @@ CERTAIN = (EXACT, STRONG, SIZE, HEIC, VIDEO)
 VIDEO_WINDOW = 26 * 3600
 #: Most candidates whose sizes are checked for one file (HEAD requests are polite).
 MAX_SIZE_CHECKS = 6
+#: A name-only photo match dated further than this from the local file is weak.
+NAME_ONLY_WINDOW = 48 * 3600
+#: A date this close to the upload time was filled in by Flickr (any time zone).
+UPLOAD_TIME_SLACK = 14 * 3600
+#: In ``sizes``: asked, but there was no answer to go by (nothing to ask, or the original wasn't there). Unlike
+#: ``None`` (the server answered and gave no size), it never rules a candidate out.
+UNKNOWN_SIZE = -1
 #: Videos: dimensions "compatible" if aspect ratios differ by at most this.
 _ASPECT_TOLERANCE = 0.02
 
@@ -108,6 +122,7 @@ class Candidate:
     size: Optional[int] = None  #: original size, when already known (tombstones may have it)
     alias_taken: Tuple[int, ...] = ()
     alias_titles: Tuple[str, ...] = ()
+    uploaded: Optional[int] = None  #: upload time (UTC seconds); tombstones have none
 
 
 @dataclass(frozen=True)
@@ -166,6 +181,20 @@ def _same_name(a: Local, c: Candidate) -> bool:
     return any(norm_name(t) == mine for t in (c.title,) + c.alias_titles if t is not None)
 
 
+def is_upload_time(taken: int, uploaded: Optional[int]) -> bool:
+    """Is this "date taken" just the moment of upload?"""
+    return bool(uploaded) and abs(taken - uploaded) <= UPLOAD_TIME_SLACK
+
+
+def _far_name_only(a: Local, c: Candidate) -> bool:
+    """A live photo sharing only name and pixel size, known to be from another time."""
+    if a.kind != "photo" or c.deleted or a.taken is None or a.size is None or _same_date(a, c):
+        return False
+    if c.taken is None or (c.taken_gran or 0) != 0 or is_upload_time(c.taken, c.uploaded):
+        return False  # its date is unknown
+    return all(abs(a.taken - d) > NAME_ONLY_WINDOW for d in _dates(c) if not is_upload_time(d, c.uploaded))
+
+
 def _format_key(fmt: Optional[str]) -> Optional[str]:
     fmt = norm_format(fmt)
     return "jpg" if fmt == "heic" else fmt
@@ -217,8 +246,8 @@ def _similar(a: Local, group: Sequence[Candidate]) -> List[Candidate]:
 def match(local: Local, candidates: Iterable[Candidate], sizes: Optional[Mapping[int, Optional[int]]] = None) -> Result:
     """Apply the rules to one local file.
 
-    ``sizes`` maps candidate IDs to their original file sizes (``None`` if the
-    lookup failed). If the result's ``need_sizes`` is not empty, look those up
+    ``sizes`` maps candidate IDs to their original file sizes: ``None`` if the
+    server answered with no size, :data:`UNKNOWN_SIZE` if there was no answer to go by. If the result's ``need_sizes`` is not empty, look those up
     and call again with ``sizes``; until then the file isn't certain.
     """
     sizes = dict(sizes or {})
@@ -239,6 +268,17 @@ def match(local: Local, candidates: Iterable[Candidate], sizes: Optional[Mapping
             return Result(found[0], found[1].id, found[1].deleted)
 
     similar = _similar(local, live) + _similar(local, gone)
+    weak = {c.id for c in similar if _far_name_only(local, c)}
+    if weak:
+        # the others get the size checks first, then the name-only ones closest in date
+        similar.sort(key=lambda c: (True, min(abs(local.taken - d) for d in _dates(c))) if c.id in weak else (False, 0))
+
+        def differs(c: Candidate) -> bool:
+            if c.size is not None:
+                return c.size != local.size
+            return c.id in sizes and sizes[c.id] not in (local.size, UNKNOWN_SIZE)  # ``None``: Flickr reports no size
+
+        similar = [c for i, c in enumerate(similar) if c.id not in weak or (i < MAX_SIZE_CHECKS and not differs(c))]
     if not similar:
         return Result(NONE)
 
@@ -257,10 +297,10 @@ def match(local: Local, candidates: Iterable[Candidate], sizes: Optional[Mapping
         for group in (live, gone):
             ids = {c.id for c in group}
             equal = [c for c in checked if c.id in ids and known.get(c.id) == local.size]
-            if len(equal) == 1 and not need:
+            if len(equal) == 1 and not need and equal[0].id not in weak:
                 return Result(SIZE, equal[0].id, equal[0].deleted)
-            if len(equal) > 1:
-                break  # identical sizes in several items: the user decides
+            if len(equal) > 1 or (equal and equal[0].id in weak):
+                break  # identical sizes in several items, or only the size agrees: the user decides
         if need:
             return Result(REVIEW, similar=tuple(c.id for c in similar), need_sizes=tuple(need))
     return Result(REVIEW, similar=tuple(c.id for c in similar))

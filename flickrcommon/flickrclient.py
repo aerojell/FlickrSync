@@ -38,6 +38,8 @@ import zlib
 from dataclasses import dataclass
 from typing import IO, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple
 
+from flickrcommon.match import UNKNOWN_SIZE
+
 #: Allowlist entry for the upload endpoint (not an API method).
 UPLOAD = "upload"
 #: Permission levels an app may ask for at login. The app chooses one.
@@ -494,8 +496,8 @@ class FlickrClient:
         return any(host == h or (h.startswith(".") and host.endswith(h)) for h in self.endpoints.image_hosts)
 
     def head_size(self, url: str) -> Optional[int]:
-        """The size of an original on the image server, or None if it's gone
-        or the server gives no size. Read-only; not an API call."""
+        """The size of an original on the image server; None if the server answers but
+        gives no size; ``UNKNOWN_SIZE`` if the original isn't there. Read-only; not an API call."""
         if not self._image_url_ok(url):
             raise NotAllowed("size checks only go to Flickr's image servers")
         with self._head_lock:
@@ -509,7 +511,7 @@ class FlickrClient:
         except (OSError, http.client.HTTPException) as exc:
             raise TransientError(str(exc)) from exc
         if reply.status in (404, 410):
-            return None
+            return UNKNOWN_SIZE
         if reply.status == 429 or reply.status >= 500:
             raise TransientError(f"HTTP {reply.status}")
         if reply.status != 200:
@@ -518,7 +520,9 @@ class FlickrClient:
             n = int(reply.headers.get("content-length", ""))
         except ValueError:
             return None
-        return n if n >= 0 else None
+        if n == 0:
+            return UNKNOWN_SIZE  # no original is empty: not an answer to rule anything out with
+        return n if n > 0 else None
 
     # ----------------------------------------------------------------- login (OAuth 1.0a)
 

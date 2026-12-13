@@ -17,6 +17,7 @@ from flickrsync import db as D
 from flickrsync import parallel, shared, stats
 from flickrsync import matcher as M
 from flickrsync import uploader as U
+from flickrsync import views
 from flickrsync.services import RealServices
 from test_heic import HAVE as HAVE_HEIC, make_heic
 from test_matcher import NOW, OLD, Base as MatcherBase, photo
@@ -105,6 +106,71 @@ class UploaderBase(MatcherBase):
         r = self.up.claim_next(start)
         s = self.up.settle(start + WAIT)
         return r, s
+
+
+class SizeCheckFailsBeforeSending(UploaderBase):
+    """A file isn't sent while the size of a namesake that has just appeared can't be looked up (decision #220)."""
+
+    def namesake(self):
+        self.flickr(1, title="a", taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
+        self.sizes[M.original_url("srv", "sec", 1, "jpg")] = OSError("HTTP 429")
+
+    def test_at_the_claim_it_stays_waiting(self):
+        self.add("a.jpg")
+        self.namesake()
+        r = self.up.claim_next(NOW)
+        self.assertEqual((r.claimed, r.deferred, self.status("a.jpg")), (0, 1, ST.QUEUED))
+
+    def test_at_the_upload_it_is_put_off(self):
+        self.add("a.jpg")
+        self.run_to_ready()
+        self.namesake()
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "deferred")
+        self.assertEqual((self.client.calls, self.status("a.jpg"), self.up.ready_count()), ([], ST.QUEUED, 0))
+        self.sizes.clear()  # answered: no size, so the namesake is another photo
+        later = NOW + WAIT + U.SIZE_WAIT_S
+        self.up.claim_next(later)
+        self.up.settle(later + WAIT)
+        self.assertEqual(self.up.upload_next(later + WAIT).kind, "uploaded")
+
+    def test_a_server_that_keeps_failing_is_not_asked_for_every_file(self):
+        names = [f"{n}.jpg" for n in "abcdefgh"]
+        for name in names:
+            self.add(name)
+        for i, name in enumerate(names, 1):
+            self.flickr(i, title=name[0], taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
+            self.sizes[M.original_url("srv", "sec", i, "jpg")] = OSError("HTTP 429")
+        self.head_calls.clear()
+        self.up.claim_next(NOW)
+        self.up.claim_next(NOW + 10)  # held: nothing is asked
+        self.assertEqual(len(self.head_calls), U.SIZE_FAILS_PER_PASS)
+        self.up.claim_next(NOW + U.DEFERRED_S)  # the next ones, not the same three
+        self.assertEqual(len(set(self.head_calls)), 2 * U.SIZE_FAILS_PER_PASS)
+
+
+class WaitingStatus(UploaderBase):
+    """The status bar says why nothing is uploading during the claim wait (decision #222)."""
+
+    def pill(self, now):
+        services = SimpleNamespace(client=self.client, drive_folder=self.shared, catalog=self.cat, uploader=self.up,
+                                   clock=lambda: now,
+                                   engine=SimpleNamespace(pause_reason=lambda: None, busy_workers=lambda: 0))
+        return views.status(services)["text"]
+
+    def test_it_counts_down_and_ends_when_a_file_is_ready(self):
+        self.add("a.jpg")
+        self.assertEqual(self.pill(NOW), "Running · idle")
+        self.up.claim_next(NOW)
+        self.assertEqual(self.pill(NOW), f"Running · waiting {WAIT // 60} min so computers don't upload twice")
+        self.assertEqual(self.pill(NOW + WAIT - 61), "Running · waiting 2 min so computers don't upload twice")
+        self.assertEqual(self.pill(NOW + WAIT), "Running · idle")
+        self.up.settle(NOW + WAIT)
+        self.assertEqual(self.pill(NOW), "Running · idle")
+
+
+class NotConnected(unittest.TestCase):
+    def test_a_size_cannot_be_asked_so_it_is_unknown(self):
+        self.assertEqual(RealServices._head_size(SimpleNamespace(client=None), "u"), M.match.UNKNOWN_SIZE)
 
 
 class FullRun(UploaderBase):

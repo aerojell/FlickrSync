@@ -30,3 +30,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** a first run on the real library showed what no test had: name and pixel size alone flood Review with other years' photos. Try matching on real data before a big upload.
 - **Slowed us down:** steps repeated from memory drifted, and upload steps got lost in chat. Write them to a file and repeat from it.
 - **Watch for:** a status that reads as more than it is ("Ready", "Waiting" before any check). Read the data before saying what a screen means.
+- **Watch for:** a new "try again later" result inside a loop. Both reviewers found it had no limit: a failing server would be asked for every waiting file, and stuck files blocked the queue. Bound the pass and test with many failing items.
+- **Watch for:** a generic label read as data: **Your file** was taken for a file's name. Head a row with the thing's own name.
