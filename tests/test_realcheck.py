@@ -344,6 +344,14 @@ class OriginalCheckTest(unittest.TestCase):
         self.assertIn("the downloaded file holds name 2", text)
         self.assertNotIn("Pe\u00f1a", text)
 
+    def test_a_tiff_is_not_compared_byte_for_byte(self):  # Flickr hands back a JPEG
+        source = self.tmp / "photos" / "people-tiff.tif"
+        code, text = self.run_check(b"\xff\xd8 a jpeg without people", source=source)
+        self.assertEqual(code, 0, text)
+        self.assertIn("TIFF: Flickr keeps it as a JPEG", text)
+        code, text = self.run_check(b"\xff\xd8 " + rf.NAME.encode(), source=source)
+        self.assertEqual(code, 1, text)
+
     def test_the_command_needs_both_files(self):
         args = argparse.Namespace(file=str(self.tmp / "none.jpg"), source=str(self.source), name=None)
         with self.assertRaises(SystemExit):

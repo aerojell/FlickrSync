@@ -4,7 +4,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Folders used:** `C:\FlickrSyncTest-first` (25 files, including the three `people-` samples) and `C:\FlickrSyncTest-first-duplicates` (6 files already on Flickr).
 
-**Where you are (12 Dec 2026):** Setup steps 1 to 7 are done, your names are saved, and `wire` passed on all 25 files. Nothing has been uploaded. **Start upload now** is not pressed. The new Review rule is built; next is section B.
+**Where you are (13 Dec 2026):** A to D are done: 24 test files uploaded to your real account and checked. Next is section E.
 
 ## A. Before the new Review rule (done)
 

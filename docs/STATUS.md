@@ -1,27 +1,27 @@
 # Status
 
-**As of 12 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
+**As of 13 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
 
 ## Done
 
 - **Steps 0 to 9 and 11:** built, committed and code reviewed (#215 to #218, #220, #222 and #223 reviewed; the last round of fixes not reviewed again). No real app has called the local API yet. 9d-4 (a second computer) is not yet tried on your two computers.
 - **People data:** the test-account check passed for made-up samples (#207 to #209). A check on your own tagged photos then found your name going out as a tag.
 - **12 Dec:** **Names to remove** (#217) and the review fixes (#218). Your Flickr library was read (332,337 items); `wire` passed on your 25 test files; duplicate detection held back all 6 already-on-Flickr files.
-- **Also built (12 Dec):** the status says why it is waiting before an upload (#222), and a photo in Review opens full size (#223).
-- **The second computer is set up** as far as step 10, on the wrong Flickr account; **Start upload now** is not pressed on either.
+- **Also built (12 Dec):** the new Review rule (#220: a name-only match dated more than 48 h off stays only if the size is equal), the status saying why it waits before an upload (#222), and **Open full size** in Review (#223).
+- **First real upload, checked (13 Dec):** 24 test files uploaded; private, no names in tags or titles; `realcheck.py original` passed on downloaded JPEG, PNG, TIFF and HEIC files (Flickr keeps a TIFF as a JPEG); the samples are deleted from Flickr.
+- **The second computer is set up** as far as step 10, on the wrong Flickr account; **Start upload now** is not pressed there.
 
 ## In progress
 
-- **First real upload:** 24 files from the test folders uploaded 12 Dec, not yet checked on Flickr; **section D** of `docs/steps/FIRST-UPLOAD.md` is next.
-- **New Review rule (#220): built and code reviewed.** A name-only match with a date more than 48 h off stays only if the size is equal (*Duplicate detection* 7). Files already in Review are checked once more. Seen in the busy demo, light and dark; not on your real data.
+- **Second computer:** **section E** of `docs/steps/FIRST-UPLOAD.md` is next.
 
 ## Next
 
-**Pick up here:** section D of `docs/steps/FIRST-UPLOAD.md`.
+**Pick up here:** section E of `docs/steps/FIRST-UPLOAD.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the next push; #221 to #223 have not run there.
-- **`realcheck.py original`** (#215): not yet run on a file downloaded from Flickr. HEIC uploads are unchecked until then.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push.
+- **Slow tests:** not run since the TIFF fix in the check tool (`tools/realcheck_flickr.py`); the app's code hasn't changed since they passed.
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** restart it, then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
 - **By hand:** the new-computer banner's two buttons, Setup after **This is a new computer**, and step 5 with a real account.
@@ -30,7 +30,7 @@
 The order for version 1 (*Build order*):
 
 1. **The screen check:** done, apart from what waits (5+ computers and dark theme, #198).
-2. **Real-service checks:** one original looked at on Pro, Drive space on the real account, Drive's old versions, start at login after a sign-out. Some wait (#199).
+2. **Real-service checks:** Drive space on the real account, Drive's old versions, start at login after a sign-out. Some wait (#199).
 3. **Trial on your two computers:** a small folder first, then an external drive.
 4. **Release (step 10):** README, version 1.0.0, migrations, slow tests, tag.
 
@@ -45,9 +45,8 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **First real upload:** follow `docs/steps/FIRST-UPLOAD.md` (this computer, then the second).
 - **Second computer:** section E of `docs/steps/FIRST-UPLOAD.md`.
-- **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001` and the sample photos on the test Flickr account.
+- **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001` `C:\FlickrSyncTest-first-flickr` (your downloads) and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.
 - **9e-2a (#180, #181):** should a requested file that a local app later moves or deletes be followed?
 - **9e-1 (#178):** should the three answers the spec doesn't cover change, and should a pairing request show outside Settings?
@@ -56,7 +55,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,948 quick tests pass**, and the slow ones (Windows, Python 3.14, 12 Dec, after the review of #220, #222 and #223).
+- **All 1,949 quick tests pass** (Windows, Python 3.14, 13 Dec). The slow ones passed 12 Dec, before the check-tool fix.
 - GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes

@@ -484,7 +484,9 @@ def original_check(r, downloaded: Path, source: Path, names, remove=()) -> int:
     got, local = downloaded.read_bytes(), source.read_bytes()
     with strip.open_for_upload(source, True, {people.normalize(n) for n in remove}) as up:
         sent = b"".join(iter(lambda: up.read(1 << 16), b""))
-    converted = source.suffix.lower() not in CONTENT_TYPES  # HEIC: what was sent is a converted JPEG
+    suffix = source.suffix.lower()
+    tiff = suffix in (".tif", ".tiff")  # Flickr itself turns a TIFF into a JPEG
+    converted = tiff or suffix not in CONTENT_TYPES  # HEIC: what was sent is a converted JPEG
     held = _holds(local, names)
     proves = bool(held) if converted else sent != local or bool(held)
 
@@ -495,7 +497,8 @@ def original_check(r, downloaded: Path, source: Path, names, remove=()) -> int:
     verdict(not left, "no people data found in the downloaded file" if not left else
             f"the downloaded file holds {_hide(', '.join(left), names)}")
     if converted:
-        r.line("       HEIC: sent as a converted JPEG, so the bytes aren't compared (only the names you gave are looked for)")
+        why = "TIFF: Flickr keeps it as a JPEG" if tiff else "HEIC: sent as a converted JPEG"
+        r.line(f"       {why}, so the bytes aren't compared (only the names you gave are looked for)")
     else:
         verdict(got == sent, f"byte for byte what FlickrSync sends for this photo ({len(sent)} bytes)" if got == sent else
                 f"differs from what FlickrSync sends: {len(sent)} bytes against {len(got)} (check it is the same photo, "

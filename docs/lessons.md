@@ -8,7 +8,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** claim changes that passed their own tests and failed review. Before changing claims, compare old and new rules over several days of both computers acting (`tools/claims_model.py`).
 - **Watch for:** in this computer's Git Bash, `python` is 3.10. Use `py -3.14` and check the version before recording a test result.
 - **Slowed us down:** repeating test runs. Send the output to a file, run only the affected tests while fixing, and start the slow run after the review.
-- **Watch for:** a test that passes because the code under test never ran. With the test engine stopped, `jobs.scan` ends at once, so my "nothing lists the drive" test proved nothing. Give such a test a control that must act (a watched folder that does get scanned).
 - **Slowed us down:** changing a format's tables after building demo data on it (`place` added to format 8): the demo failed with "isn't answering". Run `Start busy demo.cmd --reset` after any schema change; the log (`flickrsync.log` in the demo's data folder) names the cause.
 - **Worked well:** breaking the code on purpose (one edit at a time, restoring after each) showed that three new tests could not fail. Do it for every new guard or limit.
 - **Watch for:** a plan that says "one hook" may be wrong: about twenty places wrote `files`. Search for every writer before promising a single place; a database-level trigger on each connection solved it without a migration.
@@ -28,7 +27,8 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** two states that read alike. The user nearly dismissed one as a repeat of the other. Give a dead end and a choice different headlines, colours and ways forward.
 - **Worked well:** the `wire` check on the user's own tagged photos found leaks the made-up samples missed (a plain name tag, EXIF `XPKeywords`, Windows' `MicrosoftPhoto` 1.0 keyword lists). Build privacy test data from what real tools write.
 - **Worked well:** a first run on the real library showed what no test had: name and pixel size alone flood Review with other years' photos. Try matching on real data before a big upload.
-- **Slowed us down:** steps repeated from memory drifted, and upload steps got lost in chat. Write them to a file and repeat from it.
 - **Watch for:** a status that reads as more than it is ("Ready", "Waiting" before any check). Read the data before saying what a screen means.
 - **Watch for:** a new "try again later" result inside a loop. Both reviewers found it had no limit: a failing server would be asked for every waiting file, and stuck files blocked the queue. Bound the pass and test with many failing items.
 - **Watch for:** a generic label read as data: **Your file** was taken for a file's name. Head a row with the thing's own name.
+- **Slowed us down:** a command given with the placeholder `First Last` was run as written, so the real name wasn't checked. Write placeholders that can't pass as a value (`YOUR NAME`) and say to replace them in the line above the command.
+- **Watch for:** Flickr converts what it stores: a TIFF's "original" is a JPEG, and the byte-for-byte check failed on a good upload. Try every file type against the real service before trusting a comparison.
