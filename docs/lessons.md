@@ -15,22 +15,18 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** a reviewer's suggested fix can miss the cause (the drive rule was passed the wrong kind of path; asking about the file's folder would not have fixed it). Reproduce the case before applying it.
 - **Worked well:** the screen check one tab at a time: a numbered table of differences (mockup, app, suggestion), then one "yes" from the user.
 - **Watch for:** a mockup that shows what the app can't know (a file size for a Flickr match; the library copy holds none). Check where the data comes from before drawing it, and before calling it a gap.
-- **Slowed us down:** a new feature the busy demo had no data for (time left needs upload history). Add the demo data in the same change, and use `stats.UPLOADED`, not `STATUS.UPLOADED`, in statistics rows.
 - **Watch for:** a mock that accepts anything. The local API's *upload again* passed no Flickr ID, which the real writer refuses; its `Mock(record=...)` test passed for weeks. Run each write path once against the real class.
 - **Worked well:** the reviewer on a duplicate-protection fix whose own tests passed: it found a "Same, skip" that was ignored and a button that could vanish for good. Review these even when the tests are green.
 - **Watch for:** two Google accounts on one computer. A storage figure from one was compared with the other drive and a check closed on it. Ask which account a figure comes from before concluding.
 - **Watch for:** a screen check that compares looks misses order of use: the step 3 box was disabled until **Test access**, and the user found it. Follow the numbered steps in order on an empty data folder.
 - **Watch for:** the published canvas can lag the repo (seven old boards) or hold the user's own edits. Compare first, then publish every board a commit changes.
 - **Slowed us down:** a free Flickr account gives no originals back (no address; the built one got HTTP 429), so the read-back check couldn't finish. Ask what the test account can return before designing a check on it; prove the bytes on the wire instead.
-- **Slowed us down:** STATUS said the branch was not pushed, but it was and its GitHub run had failed. Run `gh run list` and `git branch -vv` before trusting STATUS on what is pushed.
-- **Slowed us down:** a test that needed the real data folder failed on GitHub. Don't depend on the computer.
 - **Watch for:** the user's shell here is Command Prompt: give `set "X=y"`; a step that waits (the 10-minute claim wait) needs its length said.
-- **Worked well:** breaking the new code one edit at a time shows which tests can fail. Break by a rename or a removed call, not a text splice.
 - **Watch for:** a spec feature can have readers and tests but no writer (`match` ledger lines). Search for who writes a line before assuming it exists.
 - **Worked well:** a review of a background job that "does a batch each run" found a starvation bug no test had: rows skipped every time stay first in line. For any job that restarts from the top, ask what happens when the first N rows are always skipped, and write that test.
 
 - **Watch for:** two states that read alike. The user nearly dismissed one as a repeat of the other. Give a dead end and a choice different headlines, colours and ways forward.
-- **Worked well:** a review before the first upload found two faults the tests missed.
-- **Slowed us down:** start slow tests after review findings are settled.
 - **Worked well:** the `wire` check on the user's own tagged photos found leaks the made-up samples missed (a plain name tag, EXIF `XPKeywords`, Windows' `MicrosoftPhoto` 1.0 keyword lists). Build privacy test data from what real tools write.
-- **Slowed us down:** an agreed upload checklist got lost in chat. Put it in STATUS.
+- **Worked well:** a first run on the real library showed what no test had: name and pixel size alone flood Review with other years' photos. Try matching on real data before a big upload.
+- **Slowed us down:** steps repeated from memory drifted, and upload steps got lost in chat. Write them to a file and repeat from it.
+- **Watch for:** a status that reads as more than it is ("Ready", "Waiting" before any check). Read the data before saying what a screen means.
