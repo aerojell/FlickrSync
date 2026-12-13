@@ -11,7 +11,7 @@ Follow these as written. If a step has to change, this file is changed first and
 1. **Settings → Quit FlickrSync**, or run `Stop FlickrSync.cmd`.
 2. If you start it before then, don't press **Start upload now** and don't decide anything on the Review tab. Decisions are remembered by the file's contents and would hide what the new rule does.
 
-## B. Check the new rule (when the code is ready)
+## B. Check the new rule
 
 1. Plug in the computer. On battery, files aren't checked.
 2. Start `Start FlickrSync.cmd`. Don't press **Start upload now**.
