@@ -4,9 +4,9 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Folders used:** `C:\FlickrSyncTest-first` (25 files, including the three `people-` samples) and `C:\FlickrSyncTest-first-duplicates` (6 files already on Flickr).
 
-**Where you are (12 Dec 2026):** Setup steps 1 to 7 are done, your names are saved, and `wire` passed on all 25 files. Nothing has been uploaded. **Start upload now** is not pressed. The new Review rule is proposed and waiting for your yes.
+**Where you are (12 Dec 2026):** Setup steps 1 to 7 are done, your names are saved, and `wire` passed on all 25 files. Nothing has been uploaded. **Start upload now** is not pressed. The new Review rule is built; next is section B.
 
-## A. Stop, until the new Review rule is ready
+## A. Before the new Review rule (done)
 
 1. **Settings → Quit FlickrSync**, or run `Stop FlickrSync.cmd`.
 2. If you start it before then, don't press **Start upload now** and don't decide anything on the Review tab. Decisions are remembered by the file's contents and would hide what the new rule does.

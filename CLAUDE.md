@@ -28,6 +28,15 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
   - Before committing, re-read `STATUS.md`'s top section and fix anything the commit makes untrue.
 - The user is a software developer and prefers Ubuntu for their own work. The app's main target is **native Windows** (not WSL).
 
+## Steps I carry out myself
+
+- Steps I'll follow more than once, across sessions, or that can't be undone (a first real run, a second computer, a release, a recovery) live in one file each in docs/steps/. STATUS.md points to the file and never copies the steps.
+- When I ask for such steps: read STATUS.md and the file, tell me which step I'm on, then copy the steps word for word. Don't reword, reorder, merge, skip or add steps, and don't fill gaps from memory.
+- Check them against the code and other docs. List any difference (command, flag, button name, shell) with its file; don't fix it in your answer.
+- No file yet: write one first (numbered steps, exact commands, which shell, what I should see after each, "stop and send me X" where a result can differ), show it, and save it after my yes.
+- A step changes only in its file, after my yes. Commit it and tell me what changed.
+- A one-off answer (one command, a quick how-to) needs no file.
+
 ## Non-negotiable safety rules
 
 These are enforced in code and covered by tests. Never weaken them, even if asked casually; if the user really wants to change one, confirm explicitly and record it in `DECISIONS.md`.
