@@ -615,3 +615,6 @@ In `docs/archive/DECISIONS-126-137.md`.
 **223. A local photo in Review opens full size in a new tab** (12 Dec 2026; the user asked and chose the new tab with a button; built 12 Dec).
 - **Why:** a 96 px preview is hard to compare with the full-size picture on Flickr.
 - Its thumbnail and an **Open full size** button do it. HEIC and TIFF are converted in memory (up to 60 million pixels, from the review); the others are sent in pieces. Only files waiting in Review, read-only, by ID. **Rejected:** a pop-up over the page (harder to compare side by side, and a new component).
+
+**224. The second-computer steps say to check the Folders list before uploading** (13 Dec 2026; the user agreed).
+- Section E, step 4 of `steps/FIRST-UPLOAD.md`. **Why:** **Start upload now** uploads everything waiting in every folder, and that computer was already set up as far as step 10.

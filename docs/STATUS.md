@@ -20,8 +20,7 @@
 **Pick up here:** section E of `docs/steps/FIRST-UPLOAD.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push.
-- **Slow tests:** not run since the TIFF fix in the check tool (`tools/realcheck_flickr.py`); the app's code hasn't changed since they passed.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push, including the one the next push starts (the last one seen, 13 Dec, passed).
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** restart it, then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
 - **By hand:** the new-computer banner's two buttons, Setup after **This is a new computer**, and step 5 with a real account.
@@ -55,7 +54,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,949 quick tests pass** (Windows, Python 3.14, 13 Dec). The slow ones passed 12 Dec, before the check-tool fix.
+- **All 1,949 tests pass, slow ones included** (2 skipped; Windows, Python 3.14, 13 Dec).
 - GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes

@@ -50,7 +50,7 @@ If anything differs, stop and send the counts and file names.
 1. In the FlickrSync folder, run `git pull` (the changes must be committed and pushed first), then start or restart FlickrSync.
 2. **Setup** step 5: **Disconnect**, then connect your real account with the same API key and secret. Follow any on-screen steps about the old library list.
 3. **Settings → Names to remove** shows your list.
-4. Only then add a small test folder and press **Start upload now**.
+4. Only then: on the **Folders** tab, remove any folder you don't want uploaded yet (your files aren't touched), add a small test folder, and press **Start upload now**. It uploads everything waiting in every folder. If anything looks wrong, choose **Pause uploads** and send me the folder list and counts.
 
 ## The `wire` check (before an upload, nothing leaves the computer)
 
