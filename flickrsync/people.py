@@ -19,6 +19,7 @@ import json
 import re
 import secrets
 import struct
+import unicodedata
 from typing import List, Tuple
 
 PREFIX = "n1:"
@@ -36,8 +37,10 @@ class Unreadable(Exception):
 
 
 def normalize(name: str) -> str:
-    """How names and tags are compared: no case, spaces or punctuation."""
-    return re.sub(r"[\W_]+", "", name.casefold())
+    """How names and tags are compared: no case, spaces or punctuation. An accented letter is the same whether it is
+    stored as one character or as a letter followed by the accent."""
+    folded = unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", name).casefold())
+    return re.sub(r"[\W_]+", "", folded)
 
 
 def clean_list(value: object) -> List[str]:

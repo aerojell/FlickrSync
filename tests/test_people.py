@@ -148,6 +148,54 @@ class Stripping(unittest.TestCase):
         self.assertEqual(self.sent(path, {"somebodyelse"}), path.read_bytes())
 
 
+class MoreForms(unittest.TestCase):
+    """Shapes the first version of the list missed."""
+    setUp, sent = Stripping.setUp, Stripping.sent
+
+    def test_an_accent_stored_either_way_is_the_same_name(self):
+        listed, stored = "Pe\u00f1a", "Pen\u0303a"
+        self.assertEqual(people.normalize(listed), people.normalize(stored))
+        path = make_jpeg(self.tmp / "n.jpg", [xp_segment(stored + ";zoo")])
+        out = self.sent(path, {people.normalize(listed)})
+        self.assertNotIn(utf16("Pen"), out)
+        self.assertIn(utf16("zoo"), out)
+
+    def test_mwg_keyword_structures_lose_listed_names_and_the_people_branch(self):
+        entry = '<rdf:li rdf:parseType="Resource"><mwg-kw:Keyword>%s</mwg-kw:Keyword>%s</rdf:li>'
+        under = "<mwg-kw:Children><rdf:Bag>%s</rdf:Bag></mwg-kw:Children>" % (entry % ("Juan Cruz", ""))
+        inner = ('<mwg-kw:Keywords xmlns:mwg-kw="http://www.metadataworkinggroup.com/schemas/keywords/" '
+                 'rdf:parseType="Resource"><mwg-kw:Hierarchy><rdf:Bag>' + entry % ("People", under)
+                 + entry % (NAME, "") + '<rdf:li mwg-kw:Keyword="maria santos"/>' + entry % ("zoo", "")
+                 + "</rdf:Bag></mwg-kw:Hierarchy></mwg-kw:Keywords>" + subjects("Juan Cruz", "zoo"))
+        path = make_jpeg(self.tmp / "k.jpg", [seg(0xE1, strip.XMP_ID + xmp(inner))])
+        out = self.sent(path, self.names)
+        for gone in (b"Maria", b"maria", b"Juan", b"People"):
+            self.assertNotIn(gone, out)
+        self.assertEqual(out.count(b">zoo<"), 2)
+
+    def test_a_listed_name_goes_from_iptc_keywords(self):
+        words = b"".join(b"\x1c\x02\x19" + struct.pack(">H", len(w)) + w for w in (b"Maria Santos", b"zoo"))
+        block = b"8BIM" + struct.pack(">H", 0x0404) + b"\x00\x00" + struct.pack(">I", len(words)) + words
+        path = make_jpeg(self.tmp / "i.jpg", [seg(0xED, b"Photoshop 3.0\x00" + block + b"\x00" * (len(words) % 2))])
+        out = self.sent(path, self.names)
+        self.assertNotIn(b"Maria", out)
+        self.assertIn(b"zoo", out)
+
+    def test_a_damaged_exif_block_holding_a_people_branch_is_not_sent(self):
+        path = make_jpeg(self.tmp / "p.jpg", [seg(0xE1, b"Exif\x00\x00XXXX" + utf16("People|Bob"))])
+        with self.assertRaises(strip.StripError):
+            strip.open_for_upload(path, True)
+
+    def test_a_png_exif_chunk_with_the_jpeg_prefix_is_cleaned(self):
+        block = b"Exif\x00\x00" + xp_tiff("People|Bob;zoo")
+        chunk = struct.pack(">I", len(block)) + b"eXIf" + block + struct.pack(">I", zlib.crc32(b"eXIf" + block))
+        png = self.tmp / "q.png"
+        png.write_bytes(strip.PNG_SIG + chunk + struct.pack(">I", 0) + b"IEND" + struct.pack(">I", zlib.crc32(b"IEND")))
+        out = self.sent(png)
+        self.assertNotIn(utf16("Bob"), out)
+        self.assertIn(utf16("zoo"), out)
+
+
 class Uploading(UploaderBase):
     def ready(self, data):
         self.add("a.jpg", data=data)
@@ -218,6 +266,23 @@ class Saving(SettingsData):
         self.assertEqual(self.save([])["changed"], ["remove_names"])  # "Start a new list"
         self.assertIsNone(self.svc._names_reason())
         self.assertFalse(settingstab.page(self.svc, NOW)["names"]["unreadable"])
+
+    def test_adding_a_name_cannot_replace_a_list_this_computer_cannot_read(self):
+        other = people.seal([NAME], "another secret")
+        self.svc.settings.set("remove_names", other, NOW)
+        with self.assertRaises(settingstab.SettingsError):
+            self.save(["Juan Cruz"])
+        self.assertEqual(self.svc.settings.get("remove_names"), other)
+
+    def test_a_list_adopted_from_another_computer_is_saved_and_pauses_uploads(self):
+        def adopt(settings):
+            settings.set("remove_names", people.seal([NAME], "another secret"), NOW)
+            return ["remove_names"]
+        with mock.patch.object(self.svc.settings_sync, "adopt", side_effect=adopt):
+            self.svc.jobs.shared_settings(NOW)
+        self.assertEqual(self.svc.engine.pause_reason() is not None, True)
+        self.assertEqual(self.svc._pause_state["names"], U.NAMES_UNREADABLE)
+        self.assertIn("remove_names", (self.data / config.SETTINGS_FILE).read_text(encoding="utf-8"))
 
     def test_a_bad_name_saves_nothing(self):
         with self.assertRaises(settingstab.SettingsError):

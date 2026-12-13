@@ -111,6 +111,8 @@ def _seal_names(services: Any, value: Any) -> Optional[str]:
         return None
     if services.login is None:
         raise SettingsError("Enter your API key in Setup first: it locks the list of names.")
+    if before["unreadable"] and names:  # only "Start a new list" (an empty one) may replace a list that can't be read
+        raise SettingsError("This computer can't read the list of names. Start a new list before adding to it.")
     return people.seal(names, services.login.api_secret)
 
 

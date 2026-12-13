@@ -69,6 +69,15 @@ class Convert(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["IMG_0001.HEIC"],
                          "no temporary file may be written")
 
+    def test_the_heic_xmp_is_handed_on_for_the_names_in_it(self):
+        from PIL import Image
+        import pillow_heif
+        pillow_heif.register_heif_opener()
+        packet = b'<x:xmpmeta xmlns:x="adobe:ns:meta/"/>'
+        src = self.dir / "x.heic"
+        Image.new("RGB", (32, 32), (1, 2, 3)).save(src, format="HEIF", xmp=packet)
+        self.assertIn(packet, heic.convert_to_jpeg(src).xmp)
+
     def test_no_exif_is_fine(self):
         from PIL import Image
         import pillow_heif

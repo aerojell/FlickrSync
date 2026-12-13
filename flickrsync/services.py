@@ -15,6 +15,7 @@ hooks in 8d-3, so for now the engine runs with no jobs and no upload workers.
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import os
 import threading
@@ -329,6 +330,17 @@ class RealServices(Services):
             if self._pause_state.get(key, "unset") != reason:
                 self._pause_state[key] = reason
                 self.engine.set_pause(key, reason)
+
+    def forget_former_machine(self) -> None:
+        """After "It's the same computer", our first heartbeat is written: the old fingerprint isn't accepted again,
+        not even after a restart (decision #216)."""
+        ident = dataclasses.replace(self.ctx.identity, was=None)
+        try:
+            config.save_identity(self.data, ident)
+        except OSError as exc:
+            _LOG.warning("could not update the computer's identity: %s", exc)
+            return  # tried again at the next heartbeat
+        self.ctx.identity = ident
 
     def answer_moved(self, choice: str, now: int) -> bool:
         """The answer to "is this a new computer?": ``"new"`` gets a fresh ID and waits for **Start upload now**;

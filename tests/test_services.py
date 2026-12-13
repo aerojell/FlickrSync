@@ -144,7 +144,11 @@ class TestMovedFolder(Base):
         s.jobs.heartbeat(NOW)
         self.assertNotEqual(s.engine.pause_reason(), jobs_mod.CLONE)
         self.assertFalse(s.findings.clone)
+        self.assertIsNone(config.load_identity(self.data, NOW).was)  # accepted once, not after every restart
         self.old_heartbeat(me)  # the old machine writes again: it really is running
+        self.cleanup_services()
+        self.ctx.identity = config.load_identity(self.data, NOW)
+        s = self.build()
         s.jobs.heartbeat(NOW + 30)
         self.assertTrue(s.findings.clone)
 

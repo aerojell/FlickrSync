@@ -25,6 +25,13 @@ Each item: what, why, cost or catch, and where it came from.
   - Suggested timing: a small step once a real app is paired. Raised in the 9e-2b proposal, 9 Dec 2026.
 - **Deferred design work** from decision #116: the *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows.
 
+## Names to remove
+
+Left out of version 1 on 12 Dec 2026 (decision #219); from the review of #217. Until then, edit the list on one computer at a time.
+
+- **Merge edits from two computers.** If the other computer adds a name while this Settings page has unsaved name changes, **Save** drops it. The page would send what was added and removed, and they would be merged.
+- **Confirm Start a new list,** which replaces the list on every computer at once. Say "Uploads are paused" only while people tags are removed. A UI change, so mockup first.
+
 ## Local API
 
 - **Keep the change feed in `state.db`** instead of memory (9e-2b starts with memory only). A small pruned table of `(cursor, file_id)` would survive restarts, so apps would not get a `reset` after each update or reboot, and the spec's "7 days" wording would hold again.

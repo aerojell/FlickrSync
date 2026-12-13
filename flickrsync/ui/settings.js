@@ -10,14 +10,15 @@ function mountSettings(panel) {
   const pending = pill("Unsaved changes", "warn"); pending.hidden = true;   // beside the page title while there are edits
   panel.append(body);   // the save card is the last card in the left column (draw), as wide as the others
   let data = null, base = null, draft = null, loadedAt = 0, busy = false, saved = "", errText = "", confirming = null, notes = [];
+  let typed = "";   // a name typed in Names to remove and not added yet: it counts as unsaved, and Save adds it
   const clone = o => JSON.parse(JSON.stringify(o));
-  const dirty = () => !!draft && JSON.stringify(draft) !== JSON.stringify(base);
+  const dirty = () => !!draft && (JSON.stringify(draft) !== JSON.stringify(base) || !!typed.trim());
   const load = async () => {
     try {
       data = await getJSON("/api/settings"); loadedAt = Date.now();
       const st = data.startup;
       base = Object.assign(clone(data.values), { remove_names: data.names.list, start_at_login: st.state === "on" || st.state === "out_of_date", startup_kind: st.kind || st.default_kind || null });
-      draft = clone(base); draw();
+      draft = clone(base); typed = ""; draw();
     } catch (e) { body.replaceChildren(h("div", { class: "card err" }, "Couldn't read the settings.")); }
   };
   const set = (k, v) => { draft[k] = v; errText = ""; saved = ""; drawBar(); };
@@ -38,10 +39,10 @@ function mountSettings(panel) {
     h("span", {}, h("span", { class: "strong" }, text), " ", k in data.scopes ? tag(k) : "", hint ? h("br") : "", hint ? h("span", { class: "mute small" }, hint) : ""));
   // Names to remove (decision #217): edited here, saved with Save settings
   const namesBlock = () => {
-    const nm = data.names, off = !draft.strip_people || nm.locked;
-    const box = h("input", { type: "text", "aria-labelledby": "f_names", placeholder: "e.g. Maria Santos", maxlength: 64, disabled: off });
+    const nm = data.names, off = !draft.strip_people || nm.locked || nm.unreadable;
+    const box = h("input", { type: "text", "aria-labelledby": "f_names", placeholder: "e.g. Maria Santos", maxlength: 64, disabled: off, value: typed, oninput: ev => { typed = ev.target.value; drawBar(); } });
     const change = list => { set("remove_names", list); draw(); };
-    const add = () => { const v = box.value.trim(); if (v && !draft.remove_names.includes(v)) { change([...draft.remove_names, v]); const e = document.querySelector('[aria-labelledby="f_names"]'); if (e) e.focus(); } };
+    const add = () => { const v = box.value.trim(); if (v && !draft.remove_names.includes(v)) { typed = ""; change([...draft.remove_names, v]); const e = document.querySelector('[aria-labelledby="f_names"]'); if (e) e.focus(); } };
     box.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); add(); } });
     return h("div", { class: "fld", style: "margin-left:24px" }, h("div", { class: "lab" }, h("span", { id: "f_names" }, "Names to remove"), " ", pill("Shared", "info")),
       nm.unreadable ? h("div", { class: "banner warn", role: "alert", style: "margin:0" }, h("p", { style: "margin:0 0 8px" }, h("strong", {}, "This computer can't read the list."), " Uploads are paused. Enter the same API key and secret as your other computer (Setup, step 4). Or start a new list, which replaces it on every computer."),
@@ -61,6 +62,9 @@ function mountSettings(panel) {
     return r;
   };
   const save = async () => {
+    const name = typed.trim();
+    if (name && !draft.remove_names.includes(name)) draft.remove_names = [...draft.remove_names, name];
+    typed = "";
     const values = {}; for (const k of Object.keys(draft)) if (k !== "startup_kind" && JSON.stringify(draft[k]) !== JSON.stringify(base[k])) values[k] = draft[k];
     if (draft.start_at_login && draft.startup_kind !== base.startup_kind) values.start_at_login = true;
     const r = await run("/api/settings/save", { values, startup_kind: draft.start_at_login ? draft.startup_kind : null });
@@ -85,7 +89,7 @@ function mountSettings(panel) {
       h("h2", { style: "flex-basis:100%; margin:0" }, "Save settings"),
       h("div", { class: "grow small" }, errText ? h("span", { class: "err" }, errText) : saved ? h("span", { class: "okc" }, saved) : d ? h("strong", {}, "You have unsaved changes") : h("span", { class: "mute" }, "No unsaved changes"),
         notes.length ? h("div", { class: "err" }, notes.join(" ")) : ""),
-      h("button", { class: "act", type: "button", disabled: !d || busy, onclick: () => { draft = clone(base); errText = ""; confirming = null; draw(); } }, "Discard changes"),
+      h("button", { class: "act", type: "button", disabled: !d || busy, onclick: () => { draft = clone(base); typed = ""; errText = ""; confirming = null; draw(); } }, "Discard changes"),
       h("button", { class: "act primary", type: "button", disabled: !d || busy, onclick: doSave }, "Save settings"));
   }
   const accountCard = () => {

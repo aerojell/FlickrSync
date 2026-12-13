@@ -18,6 +18,7 @@ import re
 import struct
 import sys
 import threading
+import unicodedata
 import time
 import zlib
 from pathlib import Path
@@ -169,7 +170,8 @@ def _letters(text: str) -> str:
 def _holds(data: bytes, names) -> list:
     """What of the people data is in these bytes."""
     low = data.lower()
-    found = [n for n in names if any(n.encode(enc).lower() in low for enc in ("utf-8", "utf-16-le", "utf-16-be"))]
+    found = [n for n in names if any(unicodedata.normalize(form, n).encode(enc).lower() in low
+                                     for form in ("NFC", "NFD") for enc in ("utf-8", "utf-16-le", "utf-16-be"))]
     return found + [m.decode() for m in MARKERS if m.lower() in low]
 
 
@@ -403,14 +405,17 @@ class CaptureServer:
 
 
 def wire_check(r, paths, names, computer: str = "Test PC (A-1)", remove=()) -> int:
-    """Send each file through the app's upload code to a server on this computer and look at the bytes that arrive."""
+    """Send each file through the app's upload code to a server on this computer and look at the bytes that arrive.
+    The ``remove`` names are looked for too, and shown only by number."""
     server = CaptureServer()
-    remove = {people.normalize(n) for n in remove}
+    mine = list(remove)  # real names: searched for, never written in the report
+    names = list(dict.fromkeys(list(names) + mine))
+    remove = {people.normalize(n) for n in mine}
     client = server.client()
     passed = failed = skipped = 0
     try:
         for path in paths:
-            r.head(path.name)
+            r.head(_hide(path.name, mine))
             if path.suffix.lower() not in CONTENT_TYPES:
                 skipped += 1
                 r.line("  not checked: only JPEG, PNG and TIFF files are stripped (a video is sent as it is; a HEIC is "
@@ -425,7 +430,7 @@ def wire_check(r, paths, names, computer: str = "Test PC (A-1)", remove=()) -> i
                 ok = ok and good
                 r.line(f"  {'ok  ' if good else 'FAIL'} {text}")
 
-            r.line(f"  local file holds people data: {', '.join(_holds(local, names)) or 'NONE (this file proves nothing)'}")
+            r.line(f"  local file holds people data: {_hide(', '.join(_holds(local, names)), mine) or 'NONE (this file proves nothing)'}")
             seen = len(server.received)
             with strip.open_for_upload(path, True, remove) as stream:
                 flickr.upload(client, stream, stream.size, path.name,
@@ -435,9 +440,10 @@ def wire_check(r, paths, names, computer: str = "Test PC (A-1)", remove=()) -> i
             sent, tags = got["photo"], got["tags"].decode("utf-8")
             left = _holds(sent, names)
             verdict(not left, f"no people data in the {len(sent)} bytes sent" if not left else
-                    f"the bytes sent hold {', '.join(left)}")
+                    f"the bytes sent hold {_hide(', '.join(left), mine)}")
             in_tags = [n for n in names if _letters(n) in _letters(tags)]
-            verdict(not in_tags, "none in the tags sent" if not in_tags else f"the tags sent name {', '.join(in_tags)}")
+            verdict(not in_tags, "none in the tags sent" if not in_tags else
+                    f"the tags sent name {_hide(', '.join(in_tags), mine)}")
             with strip.open_for_upload(path, True, remove) as stream:
                 want = b"".join(iter(lambda: stream.read(1 << 16), b""))
             verdict(sent == want, "the bytes sent are exactly what the stripper produces" if sent == want else
@@ -468,6 +474,7 @@ def _hide(text: str, names) -> str:
 def original_check(r, downloaded: Path, source: Path, names, remove=()) -> int:
     """Is a downloaded original free of people data? ``source`` is the photo on this computer it was uploaded from."""
     ok = True
+    names = list(dict.fromkeys(list(names) + list(remove)))  # a listed name is looked for, and hidden, like any other
 
     def verdict(good: bool, text: str) -> None:
         nonlocal ok

@@ -4,7 +4,7 @@
 
 ## Done
 
-- **Steps 0 to 9 and 11:** built, committed and code reviewed (#217 is not reviewed). No real app has called the local API yet. 9d-4 (a second computer) is not yet tried on your two computers.
+- **Steps 0 to 9 and 11:** built, committed and code reviewed (#215 to #217 reviewed, fixes in #218; #218 itself is not reviewed). No real app has called the local API yet. 9d-4 (a second computer) is not yet tried on your two computers.
 - **People data:** the test-account check passed for made-up samples (#207 to #209). A check on your own tagged photos then found your name going out as a tag.
 - **#217 (12 Dec):** **Names to remove** in Settings (shared, stored only locked with the API secret), and the Windows copies of the tags are cleaned. Your 22 tagged photos: the 17 JPEGs pass with your name listed; 5 HEIC and video files are not checked by `wire`.
 - **The second computer is set up** as far as step 10, on the wrong Flickr account; **Start upload now** is not pressed on either.
@@ -19,9 +19,8 @@
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push.
-- **Code review:** not done on #217 (privacy and locking code) or on the fixes in #216.
 - **`realcheck.py original`** (#215): not yet run on a file downloaded from Flickr.
-- **Names to remove:** seen in the busy demo (light and dark); the "can't read the list" warning and **Start a new list** were not seen.
+- **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **By hand:** the new-computer banner's two buttons, Setup after **This is a new computer**, and step 5 with a real account.
 - **By eye:** Overview folders line and **Now: N at a time**; Skipped, a refused upload scrolls into view; Folders, Edit tags and Cancel the rest; Review, bulk questions and Show more; Backups, red warning and automatic recovery; Setup, restore box, HEIC not installed, change-location question, final check and step 11; Settings, computer tables, other apps and a ready package.
 
@@ -58,7 +57,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,911 quick tests pass**, and the slow ones (Windows, Python 3.14, 12 Dec, after #217).
+- **All 1,921 quick tests pass**, and the slow ones (Windows, Python 3.14, 12 Dec, after #218).
 - GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes

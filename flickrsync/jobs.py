@@ -580,6 +580,8 @@ class Jobs:
             self._pause("unreachable", UNREACHABLE)
             return
         space.write_ok(now)
+        if svc.ctx.identity.was:
+            svc.forget_former_machine()
         self._pause("unreachable", None)
         peers, found = beats.read(now, key_fp, svc.computer_name, shared_mod.forgotten_computers(self.db))
         svc.peers = [p.budget_peer() for p in peers if p.id != svc.me]

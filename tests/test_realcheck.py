@@ -262,6 +262,17 @@ class WireCheckTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn(f"the bytes sent hold {rf.NAME}", report)
 
+    def test_a_listed_name_still_in_the_bytes_sent_fails_and_is_hidden(self):
+        report = realcheck.Report("wire")
+        real = strip.open_for_upload
+        with mock.patch.object(strip, "open_for_upload", lambda path, remove_people=True, names=(): real(path, False)):
+            with redirect_stdout(io.StringIO()):
+                code = rf.wire_check(report, self.paths, [], remove=[rf.NAME])
+        text = report.buf.getvalue()
+        self.assertEqual(code, 1, text)
+        self.assertIn("the bytes sent hold name 1", text)
+        self.assertNotIn(rf.NAME, text)
+
     def test_a_video_is_not_counted_as_checked(self):
         video = self.photos / "clip.mp4"
         video.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"x" * 40)
@@ -321,6 +332,17 @@ class OriginalCheckTest(unittest.TestCase):
         code, text = self.run_check(plain.read_bytes(), source=plain)
         self.assertEqual(code, 1)
         self.assertIn("PROVES NOTHING", text)
+
+    def test_a_listed_name_left_in_the_download_fails_and_is_hidden(self):
+        got = stripped(self.source) + "Pen\u0303a".encode("utf-8")
+        downloaded = self.tmp / "12345_abc_o.jpg"
+        downloaded.write_bytes(got)
+        r = realcheck.Report("original")
+        with redirect_stdout(io.StringIO()):
+            rf.original_check(r, downloaded, self.source, [rf.NAME], remove=["Pe\u00f1a"])
+        text = r.buf.getvalue()
+        self.assertIn("the downloaded file holds name 2", text)
+        self.assertNotIn("Pe\u00f1a", text)
 
     def test_the_command_needs_both_files(self):
         args = argparse.Namespace(file=str(self.tmp / "none.jpg"), source=str(self.source), name=None)

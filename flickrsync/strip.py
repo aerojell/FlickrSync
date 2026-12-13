@@ -145,6 +145,18 @@ def _leaf_names(text: str) -> Set[str]:
     return {normalize(p) for p in parts[1:] if normalize(p)}
 
 
+_KW_VALUE = "{http://www.metadataworkinggroup.com/schemas/keywords/}Keyword"
+
+
+def _kw_value(li) -> str:
+    """The word of an MWG keyword entry, which is a structure and not plain text ("" if ``li`` is not one)."""
+    for e in [li] + [c for c in li if c.tag == "{%s}Description" % _NS_RDF]:
+        value = e.get(_KW_VALUE) or e.findtext(_KW_VALUE)
+        if value and value.strip():
+            return value
+    return ""
+
+
 def _collect(elem, names: Set[str]) -> None:
     """Person names found in the tree, so a plain keyword copy of them can go too."""
     for e in elem.iter():
@@ -156,6 +168,9 @@ def _collect(elem, names: Set[str]) -> None:
             for li in e.iter("{%s}li" % _NS_RDF):
                 if li.text and _is_branch(li.text):
                     names |= _leaf_names(li.text)
+                if _is_branch(_kw_value(li)):  # everyone under an MWG "People" entry
+                    below = (normalize(_kw_value(c)) for c in li.iter("{%s}li" % _NS_RDF) if c is not li)
+                    names.update(n for n in below if n)
         for key in e.attrib:
             if key in (_REGION_NAME, _REGION_NAME_MP) and e.attrib[key].strip():
                 names.add(normalize(e.attrib[key]))
@@ -174,7 +189,7 @@ def _scrub(elem, names: Set[str]) -> int:
         elif child.tag in _KEYWORD_TAGS:
             for holder in child.iter():
                 for li in list(holder):
-                    if li.tag == "{%s}li" % _NS_RDF and li.text and _person_tag(li.text, names):
+                    if li.tag == "{%s}li" % _NS_RDF and _person_tag((li.text or "").strip() or _kw_value(li), names):
                         holder.remove(li)
                         removed += 1
             removed += _scrub(child, names)
@@ -239,8 +254,13 @@ def _xp_value(raw: bytes, names: Set[str]) -> Optional[bytes]:
 
 
 def _mentions(data: bytes, names: Set[str]) -> bool:
-    """Is a name written in these bytes as UTF-16 (at either alignment)?"""
-    return any(n in normalize(data[skip:].decode("utf-16-le", "replace")) for skip in (0, 1) for n in names if n)
+    """Is a name, or a ``People|...`` branch, written in these bytes as UTF-16 (at either alignment)?"""
+    for skip in (0, 1):
+        text = data[skip:].decode("utf-16-le", "replace")
+        folded = text.casefold()
+        if any(b in folded for b in _PEOPLE_BRANCH) or any(n in normalize(text) for n in names if n):
+            return True
+    return False
 
 
 def _exif_spans(tiff: bytes, names: Set[str]) -> List[Tuple[int, bytes]]:
@@ -535,9 +555,10 @@ def _plan_png(f: IO[bytes], total: int, extra: Set[str]) -> List[Patch]:
     for pos, length in exif:
         f.seek(pos + 8)
         data = f.read(length)
-        spans = _exif_spans(data, names)
+        skip = len(_EXIF_ID) if data.startswith(_EXIF_ID) else 0  # some programs keep JPEG's prefix in a PNG
+        spans = _exif_spans(data[skip:], names)
         if spans:
-            body = b"eXIf" + _patch(data, spans)
+            body = b"eXIf" + _patch(data, spans, skip)
             patches.append((pos + 4, body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)))
     return patches
 
