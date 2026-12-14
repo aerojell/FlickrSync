@@ -18,13 +18,13 @@
 
 ## Next
 
-**Pick up here:** `git pull` and restart FlickrSync on the second computer before it uploads again (#225).
+**Pick up here:** section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push, including the one the next push starts (the last one seen, 13 Dec, passed).
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** restart it, then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
-- **Second computer:** **Names to remove** shows your list (section E, step 3); the tags and privacy of its 6 uploads on Flickr.
+- **Second computer:** the tags and privacy of its 6 uploads on Flickr (**Names to remove** shows your list: confirmed).
 - **The new hint** under the computer's name on Settings (#225): not seen in a browser.
 - **By hand:** the new-computer banner's two buttons, Setup after **This is a new computer**, and step 5 with a real account.
 - **By eye:** Overview folders line and **Now: N at a time**; Skipped, a refused upload scrolls into view; Folders, Edit tags and Cancel the rest; Review, bulk questions and Show more; Backups, red warning and automatic recovery; Setup, restore box, HEIC not installed, change-location question, final check and step 11; Settings, computer tables, other apps and a ready package.
@@ -57,7 +57,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,950 quick tests pass** (3 skipped; Windows, Python 3.14, 14 Dec). The slow ones passed 13 Dec, before #225.
+- **All 1,950 tests pass, slow ones included** (2 skipped; Windows, Python 3.14, 14 Dec, with #225).
 - GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes

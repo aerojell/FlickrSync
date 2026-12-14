@@ -623,3 +623,6 @@ In `docs/archive/DECISIONS-126-137.md`.
 - The six-character ID each computer already has. **Why:** a computer's name can hold a person's name, and the tag can be seen on Flickr. Replaces #208: renaming changes no tag.
 - The Drive-sync check (#161) and interrupted-upload recovery also accept a name, for items uploaded before. Spec v1.11 is a clarification: it never said `by` was a name.
 - Rejected: dropping the tag (both checks need it); only renaming the computers in Settings (the next computer would send its name again); a major format version.
+
+**226. The external drive trial starts with a small folder and unplugs it on purpose** (14 Dec 2026; the user agreed the steps).
+- `steps/EXTERNAL-DRIVE.md`: 33 files, then the same drive on the second computer, then the real folder. Uploads start paused so the counts can be checked. **Why:** FlickrSync can't undo an upload.
