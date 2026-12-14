@@ -29,7 +29,7 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** a first run on the real library showed what no test had: name and pixel size alone flood Review with other years' photos. Try matching on real data before a big upload.
 - **Watch for:** a status that reads as more than it is ("Ready", "Waiting" before any check). Read the data before saying what a screen means.
 - **Watch for:** a new "try again later" result inside a loop. Both reviewers found it had no limit: a failing server would be asked for every waiting file, and stuck files blocked the queue. Bound the pass and test with many failing items.
-- **Watch for:** a generic label read as data: **Your file** was taken for a file's name. Head a row with the thing's own name.
 - **Slowed us down:** a command given with the placeholder `First Last` was run as written, so the real name wasn't checked. Write placeholders that can't pass as a value (`YOUR NAME`) and say to replace them in the line above the command.
 - **Watch for:** Flickr converts what it stores: a TIFF's "original" is a JPEG, and the byte-for-byte check failed on a good upload. Try every file type against the real service before trusting a comparison.
 - **Worked well:** checking recorded steps against the code first: **Start upload now** could have sent every folder.
+- **Watch for:** "hidden" outside the app: our upload tags showed on Flickr with a computer's name, a person's.

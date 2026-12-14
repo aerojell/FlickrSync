@@ -4,7 +4,7 @@
 
 ## Done
 
-- **Steps 0 to 9 and 11:** built, committed and code reviewed (#215 to #218, #220, #222 and #223 reviewed; the last round of fixes not reviewed again). No real app has called the local API yet. 9d-4 (a second computer) is not yet tried on your two computers.
+- **Steps 0 to 9 and 11:** built, committed and code reviewed (#215 to #218, #220, #222 and #223 reviewed; the last round of fixes not reviewed again). No real app has called the local API yet. 9d-4 (a second computer): yours is set up and has uploaded; the Known drives card is not yet tried.
 - **People data:** the test-account check passed for made-up samples (#207 to #209). A check on your own tagged photos then found your name going out as a tag.
 - **12 Dec:** **Names to remove** (#217) and the review fixes (#218). Your Flickr library was read (332,337 items); `wire` passed on your 25 test files; duplicate detection held back all 6 already-on-Flickr files.
 - **Also built (12 Dec):** the new Review rule (#220: a name-only match dated more than 48 h off stays only if the size is equal), the status saying why it waits before an upload (#222), and **Open full size** in Review (#223).
@@ -14,14 +14,14 @@
 
 ## In progress
 
-- **Trial on your two computers:** the small folders are done; an external drive is next.
+- **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
 
 ## Next
 
 **Pick up here:** section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push, including the one the next push starts (the last one seen, 13 Dec, passed).
+- **GitHub** (`gh run list --limit 3`): check the run for the last push, including the one the next push starts (the last one seen, 14 Dec, passed).
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** restart it, then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
 - **Second computer:** the tags and privacy of its 6 uploads on Flickr (**Names to remove** shows your list: confirmed).
@@ -52,7 +52,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.
 - **9e-2a (#180, #181):** should a requested file that a local app later moves or deletes be followed?
 - **9e-1 (#178):** should the three answers the spec doesn't cover change, and should a pairing request show outside Settings?
-- **9d-4b and 9d-4c:** try step 7 and the Known drives card on both computers.
+- **9d-4c:** the Known drives card, tried in section D of `docs/steps/EXTERNAL-DRIVE.md`.
 - **Build-process task, Stage 4** waits for "apply". Branches `backup/before-*-20261202` can be deleted.
 
 ## Tests
