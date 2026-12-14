@@ -72,20 +72,20 @@ class ReadTest(Mixin, ClientTestBase):
 class UploadFieldsTest(Mixin, ClientTestBase):
     def test_fields(self):
         p = flickr.upload_params(privacy="friends_family", tags=["trip", "new year"], sha1_hex="ab12",
-                                 computer_name="Desk PC")
+                                 computer_id="a1b2c3")
         self.assertEqual((p["is_public"], p["is_friend"], p["is_family"]), (0, 1, 1))
-        self.assertEqual(p["tags"], 'trip "new year" flickrsync:sha1=ab12 "flickrsync:by=Desk PC"')
-        pub = flickr.upload_params(privacy="public", tags=[], sha1_hex="a", computer_name="x")
+        self.assertEqual(p["tags"], 'trip "new year" flickrsync:sha1=ab12 flickrsync:by=a1b2c3')
+        pub = flickr.upload_params(privacy="public", tags=[], sha1_hex="a", computer_id="x")
         self.assertEqual(pub["is_public"], 1)
         with self.assertRaises(ValueError):
-            flickr.upload_params(privacy="everyone", tags=[], sha1_hex="a", computer_name="x")
+            flickr.upload_params(privacy="everyone", tags=[], sha1_hex="a", computer_id="x")
 
     def test_upload_goes_through(self):
         c = self.fclient()
         self.srv.reply(200, b'<?xml version="1.0"?><rsp stat="ok"><photoid>777</photoid></rsp>')
         data = b"x" * 1000
         got = flickr.upload(c, io.BytesIO(data), len(data), "a.jpg",
-                            flickr.upload_params(privacy="private", tags=[], sha1_hex="a", computer_name="x"))
+                            flickr.upload_params(privacy="private", tags=[], sha1_hex="a", computer_id="x"))
         self.assertEqual(got, 777)
         self.assertEqual(self.counted, [C.UPLOAD])
 

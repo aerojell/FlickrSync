@@ -127,15 +127,16 @@ def machine_tag(predicate: str, value: str) -> str:
     return _quoted(f"flickrsync:{predicate}={value}")
 
 
-def upload_params(*, privacy: str, tags: Iterable[str], sha1_hex: str, computer_name: str,
+def upload_params(*, privacy: str, tags: Iterable[str], sha1_hex: str, computer_id: str,
                   title: Optional[str] = None) -> Dict[str, object]:
     """Upload fields for a new item: the user's privacy and tags plus FlickrSync's two
-    machine tags (``flickrsync:sha1`` and ``flickrsync:by``). Applied only to new items."""
+    machine tags (``flickrsync:sha1`` and ``flickrsync:by``, this computer's ID and never its name: decision
+    #225). Applied only to new items."""
     if privacy not in _PRIVACY:
         raise ValueError(f"unknown privacy {privacy!r}")
     public, friends, family = _PRIVACY[privacy]
     own = [_quoted(t) for t in tags]
-    own += [machine_tag("sha1", sha1_hex), machine_tag("by", computer_name)]
+    own += [machine_tag("sha1", sha1_hex), machine_tag("by", computer_id)]
     params: Dict[str, object] = {"tags": " ".join(own), "is_public": public, "is_friend": friends,
                                  "is_family": family}
     if title:

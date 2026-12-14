@@ -679,8 +679,8 @@ def plain_name(name: str) -> str:
 
 
 def unheard_uploads(database: Database, now: int) -> Dict[str, int]:
-    """``plain name -> time of its newest recent upload that no computer's upload history here mentions``
-    (decision #161), from the library list."""
+    """``computer ID (or plain name) -> time of its newest recent upload that no computer's upload history here
+    mentions`` (decision #161), from the library list. The tag holds the ID (#225); older uploads hold the name."""
     out: Dict[str, int] = {}
     for sha1, by, uploaded in database.con.execute(
             "SELECT sha1, by, uploaded FROM (SELECT sha1, by, uploaded FROM cat.photos ORDER BY id DESC LIMIT ?) "
@@ -697,9 +697,9 @@ def stale_computer(peers, me: str, my_name: str, forgotten, unheard: Mapping[str
     seen: Dict[str, Tuple[int, str]] = {}
     for p in peers:
         if p.id != me and p.id not in forgotten:
-            key = plain_name(p.hb.name)
-            if key not in seen or p.hb.last_seen_t > seen[key][0]:
-                seen[key] = (p.hb.last_seen_t, p.hb.name)
+            for key in (p.id, plain_name(p.hb.name)):
+                if key not in seen or p.hb.last_seen_t > seen[key][0]:
+                    seen[key] = (p.hb.last_seen_t, p.hb.name)
     seen.pop(plain_name(my_name), None)
     for key, uploaded in sorted(unheard.items()):
         if key in seen and uploaded > seen[key][0] + STALE_MARGIN_S:

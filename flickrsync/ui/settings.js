@@ -170,7 +170,7 @@ function mountSettings(panel) {
     } }, "Browse…");
     return h("div", { class: "card" }, h("h2", {}, "Multiple computers"),
       fields(field("This computer's name", "name", h("input", { type: "text", "aria-labelledby": "f_name", value: draft.name, maxlength: 64, oninput: ev => set("name", ev.target.value) }),
-          "Shown on the dashboard and tagged on new uploads.", dr.duplicate_name ? h("div", { class: "small err" }, "Another computer has the same name. Pick a different one.") : ""),
+          "Shown on the dashboard. Uploads are tagged with a random code, not this name.", dr.duplicate_name ? h("div", { class: "small err" }, "Another computer has the same name. Pick a different one.") : ""),
         number("claim_wait_min", "Claim wait before upload (minutes)", "Gives Google Drive time to tell the other computer.", "minutes")),
       field("Google Drive location", "drive_location", h("div", { class: "toolbar" }, browse, shown),
         "FlickrSync keeps everything in its own FlickrSync folder here. The drive letter or path can differ per computer.", noScreen ? noScreenDrive(!!draft.drive_location, false, false) : ""),

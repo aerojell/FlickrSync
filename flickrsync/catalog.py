@@ -80,7 +80,7 @@ def parse_taken(text: object) -> Optional[int]:
 
 
 def parse_machine_tags(text: object) -> Tuple[Optional[bytes], Optional[str]]:
-    """(fingerprint, computer name) from an item's machine tags; ``None`` for what's missing or invalid."""
+    """(fingerprint, computer ID; a name before decision #225) from an item's machine tags; ``None`` for what's missing or invalid."""
     sha1: Optional[bytes] = None
     by: Optional[str] = None
     for kind, value in _TAG_RE.findall(str(text or "")):

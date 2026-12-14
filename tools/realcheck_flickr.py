@@ -25,7 +25,6 @@ from pathlib import Path
 
 from cedarwoodcommon import files
 from flickrsync import catalog, config, flickr, people, scanner, strip
-from flickrsync.shared import plain_name
 
 NAME = "Zzyzx Realcheck"  # the made-up person in the samples
 KEEP = "keepme-realcheck"  # an ordinary keyword that must survive
@@ -156,10 +155,12 @@ def _test_data_folder(given) -> Path:
     return folder
 
 
-def _computer_name(data: Path) -> str:
-    obj, _ = files.read_json(data / config.SETTINGS_FILE)
-    local = (obj or {}).get(config.LOCAL)
-    return (local or {}).get("name") or config.default_computer_name()
+def _computer_id(data: Path) -> str:
+    obj, _ = files.read_json(data / config.IDENTITY_FILE)
+    cid = (obj or {}).get("computer_id")
+    if not config.valid_id(cid):
+        sys.exit(f"{data} has no computer ID; start FlickrSync with that data folder once")
+    return cid
 
 
 def _letters(text: str) -> str:
@@ -250,10 +251,8 @@ def _check_file(r, client, path: Path, item: dict, names, computer: str, origina
     in_tags = [n for n in names if _letters(n) in _letters(item["tags"])]
     verdict(not in_tags, "no person in its Flickr tags" if not in_tags else f"Flickr tags name {', '.join(in_tags)}")
     r.line(f"       machine tags as returned: {item['machine_tags']!r}")
-    state = ("kept" if item["by"] == computer else
-             "simplified by Flickr (lower case, no punctuation); the app compares it the same way, so fine"
-             if plain_name(item["by"] or "") == plain_name(computer) else "CHANGED (a finding)")
-    r.line(f"       computer name {state}: sent {computer!r}, read back {item['by']!r}")
+    state = "kept" if item["by"] == computer else "CHANGED (a finding)"
+    r.line(f"       computer ID {state}: sent {computer!r}, read back {item['by']!r}")
     if item["media"] == "video":
         r.line("       a video: it is sent unchanged and its original isn't checked here")
         return ok
@@ -305,7 +304,7 @@ def check(args: argparse.Namespace, r, client=None, sleep=time.sleep, clock=time
         sys.exit(f"{folder} holds no photos or videos")
     hashes = {p: hashlib.sha1(p.read_bytes()).digest() for p in paths}
     names = [NAME] + list(args.name or [])
-    computer = _computer_name(data)
+    computer = _computer_id(data)
 
     started = clock()
     seen_at = {}
@@ -320,7 +319,7 @@ def check(args: argparse.Namespace, r, client=None, sleep=time.sleep, clock=time
         print(f"{len(seen_at)} of {len(paths)} are listed; looking again in 15 s")
         sleep(15)
 
-    r.line(f"account {uid}, computer name {computer!r}, {len(items)} items on the account")
+    r.line(f"account {uid}, computer ID {computer!r}, {len(items)} items on the account")
     passed = failed = missing = 0
     for p, h in hashes.items():
         r.head(p.name)
@@ -404,7 +403,7 @@ class CaptureServer:
         self.httpd.server_close()
 
 
-def wire_check(r, paths, names, computer: str = "Test PC (A-1)", remove=()) -> int:
+def wire_check(r, paths, names, computer: str = "a1b2c3", remove=()) -> int:
     """Send each file through the app's upload code to a server on this computer and look at the bytes that arrive.
     The ``remove`` names are looked for too, and shown only by number."""
     server = CaptureServer()
@@ -434,7 +433,7 @@ def wire_check(r, paths, names, computer: str = "Test PC (A-1)", remove=()) -> i
             seen = len(server.received)
             with strip.open_for_upload(path, True, remove) as stream:
                 flickr.upload(client, stream, stream.size, path.name,
-                              flickr.upload_params(privacy="private", tags=[], sha1_hex=before.hex(), computer_name=computer),
+                              flickr.upload_params(privacy="private", tags=[], sha1_hex=before.hex(), computer_id=computer),
                               content_type=CONTENT_TYPES[path.suffix.lower()])
             got = server.received[seen]
             sent, tags = got["photo"], got["tags"].decode("utf-8")

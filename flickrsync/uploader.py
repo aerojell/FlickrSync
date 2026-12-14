@@ -259,12 +259,6 @@ class Uploader:
             self._claim_hold = 0
             self.block = None
 
-    def set_name(self, computer_name: str) -> None:
-        """This computer was renamed: new uploads carry the new name in their ``flickrsync:by`` tag from now on.
-        Nothing else changes (claims stay settled), unlike ``rewire``."""
-        with self._lock:
-            self.name = computer_name
-
     # ------------------------------------------------------------- helpers
 
     def _order(self) -> str:
@@ -1034,7 +1028,7 @@ class Uploader:
                 fileobj, size, filename, title = stream, stream.size, row.name, None
                 ctype = _CONTENT_TYPE.get(_FORMAT_NAME.get(row.fmt, ""), "application/octet-stream")
             params = flickr.upload_params(privacy=self.setting("privacy"), tags=scanner.folder_tags(row.tags),
-                                          sha1_hex=sha1_hex, computer_name=self.name, title=title)
+                                          sha1_hex=sha1_hex, computer_id=self.me, title=title)
             if self._limiter is not None:
                 fileobj = Throttled(fileobj, self._limiter)
 
@@ -1253,7 +1247,8 @@ class Uploader:
                                                                 (item,)).fetchone()
             age = now - self._status_t(r.id)
             if hit is not None:
-                if plain_name(hit[1] or "") == plain_name(self.name):
+                # the ID; uploads made before decision #225 carry the computer's name instead
+                if hit[1] == self.me or plain_name(hit[1] or "") == plain_name(self.name):
                     self._finish_recovered(r, now, hit[0], write_line=True)
                 else:
                     self._set(r.id, now, STATUS.SKIPPED, reason=REASON.ON_FLICKR, flickr_id=hit[0])

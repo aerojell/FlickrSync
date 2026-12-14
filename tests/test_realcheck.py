@@ -22,7 +22,7 @@ from test_matcher import NOW  # noqa: E402
 from test_uploader import WAIT, UploaderBase  # noqa: E402
 
 URL = "https://live.staticflickr.com/1/{}_o"
-COMPUTER = "Test PC (A-1)"
+COMPUTER = "a1b2c3"
 
 
 def stripped(path: Path) -> bytes:
@@ -80,7 +80,8 @@ class RealcheckFlickrTest(unittest.TestCase):
         self.data.mkdir()
         config.save_login(self.data, config.Login("k", "s", "t", "ts", "1@N00", "tester"))
         files.atomic_write_json(self.data / config.SETTINGS_FILE,
-                                {"v": 1, config.LOCAL: {"name": COMPUTER}})
+                                {"v": 1, config.LOCAL: {"name": "Test PC"}})
+        config.save_identity(self.data, config.Identity(COMPUTER, "machine", 0))
         with redirect_stdout(io.StringIO()):
             rf.cmd_samples(argparse.Namespace(folder=str(self.photos)))
         self.paths = sorted(self.photos.iterdir())
@@ -113,7 +114,7 @@ class RealcheckFlickrTest(unittest.TestCase):
         code, report = self.run_check(client)
         self.assertEqual(code, 0, report)
         self.assertIn("3 passed, 0 FAILED, 0 not on Flickr", report)
-        self.assertIn("computer name kept", report)
+        self.assertIn("computer ID kept", report)
         self.assertNotIn("staticflickr", report)  # an original's address is as good as the photo
 
     def test_fails_when_an_unstripped_original_arrived(self):
@@ -133,12 +134,12 @@ class RealcheckFlickrTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("FAIL Flickr tags name", report)
 
-    def test_a_cut_computer_name_and_a_converted_tiff_are_findings(self):
+    def test_a_changed_computer_id_and_a_converted_tiff_are_findings(self):
         client = FakeClient()
         tiff = self.paths[2]
         client.add(tiff, b"\xff\xd8 a jpeg Flickr made", by="flickrsync:by=Test")
         code, report = self.run_check(client)
-        self.assertIn("computer name CHANGED", report)
+        self.assertIn("computer ID CHANGED", report)
         self.assertIn("another format", report)
         self.assertIn("1 passed, 0 FAILED, 2 not on Flickr", report)
         self.assertEqual(code, 1)  # files not on Flickr: incomplete, never a pass
@@ -147,11 +148,10 @@ class RealcheckFlickrTest(unittest.TestCase):
     def test_free_account_original_is_fetched_by_its_secret(self):
         client = FakeClient()
         for p in self.paths:
-            client.add(p, stripped(p), free=True, by="flickrsync:by=testpca1")
+            client.add(p, stripped(p), free=True, by=f"flickrsync:by={COMPUTER}")
         code, report = self.run_check(client)
         self.assertEqual(code, 0, report)
         self.assertIn("an address built from the original's secret", report)
-        self.assertIn("simplified by Flickr", report)
         self.assertNotIn("CHANGED", report)
 
     def test_free_account_unstripped_original_still_fails(self):

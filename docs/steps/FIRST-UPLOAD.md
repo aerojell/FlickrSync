@@ -4,7 +4,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Folders used:** `C:\FlickrSyncTest-first` (25 files, including the three `people-` samples) and `C:\FlickrSyncTest-first-duplicates` (6 files already on Flickr).
 
-**Where you are (13 Dec 2026):** A to D are done: 24 test files uploaded to your real account and checked. Next is section E.
+**Where you are (14 Dec 2026):** A to E are done: 24 test files uploaded from the first computer and checked, 6 from the second.
 
 ## A. Before the new Review rule (done)
 

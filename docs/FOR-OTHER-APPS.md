@@ -1,6 +1,6 @@
-# FlickrSync data exchange: specification v1.10
+# FlickrSync data exchange: specification v1.11
 
-**Status:** v1.10, 9 Dec 2026 (see *Versions* for what changed since v1.0). FlickrSync reads and writes these files as specified, and contract tests check its files against the schemas and samples here. The local API in section 12 is specified and being built in parts: pairing, status, lookup of known files, upload requests and cancel exist; the change feed and checking unknown files are specified here (v1.10) and are being built. FlickrOrganizer and the local photo app are not built yet, so no other app has been checked against this spec. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
+**Status:** v1.11, 14 Dec 2026 (see *Versions* for what changed since v1.0). FlickrSync reads and writes these files as specified, and contract tests check its files against the schemas and samples here. The local API in section 12 is specified and being built in parts: pairing, status, lookup of known files, upload requests and cancel exist; the change feed and checking unknown files are specified here (v1.10) and are being built. FlickrOrganizer and the local photo app are not built yet, so no other app has been checked against this spec. Both FlickrSync and any app that reads or publishes these files must follow it exactly. Change it only by the rules in *Versions*.
 
 **Who it's for:** your other photo apps:
 - **FlickrOrganizer**, which organises (and may delete) items on Flickr
@@ -169,7 +169,7 @@ CREATE TABLE photos (
   server    TEXT,                  -- for building the original's URL
   osecret   TEXT,                  -- original secret, for building the original's URL
   sha1      BLOB,                  -- 20 bytes, from the flickrsync:sha1= tag; NULL if none
-  by        TEXT,                  -- from the flickrsync:by= tag; NULL if none
+  by        TEXT,                  -- the flickrsync:by= tag: a computer ID (a name before v1.11); NULL if none
   secret    TEXT                   -- the photo's ordinary secret, for building preview URLs (v1.7); NULL until read
 );
 
@@ -316,3 +316,4 @@ Not part of the file format; things the Organizer's design should include.
 - **v1.8 (7 Dec 2026):** `restore_computer` decision lines undo `forget_computer` (4.3; decisions #152, #153). Additive: `meta.format_minor` becomes 7, `v` and `user_version` stay 1. A reader that doesn't know the value ignores it and keeps that computer hidden. FlickrSync reads the decisions files once more from the start after updating, so it sees lines an older copy passed over.
 - **v1.9 (9 Dec 2026):** upload requests (12.5, 12.6; decision #180). Additive, so `v` stays 1: new rejected reasons `in_review` and `skipped` (with `why`), the state reason `cancelled`, the answers to `DELETE`, `size` and `mtime` optional in a request, the 409 `too_many_waiting`, and the limit of 50 confirmed-deleted files per call.
 - **v1.10 (9 Dec 2026):** the change feed and the check of unknown files (12.4, 12.7; decision #182). Additive, so `v` stays 1: `unknown` with reason `possible_match`, a check never makes a network request, at most 1,000 changes per call with `more`, and a cursor also ends when FlickrSync restarts (the feed is kept in memory) or after a very large batch of changes. A lookup never hashes a file, so an unfingerprinted renamed copy can be `not_on_flickr`.
+- **v1.11 (14 Dec 2026, clarification):** `flickrsync:by=` and `photos.by` hold the uploading computer's ID, not its name, so no name goes to Flickr (decision #225). Look the name up in `shared/computers/<computer-id>.json`. Items uploaded earlier still carry the name, unless the user edited the tag. `v`, `user_version` and `meta.format_minor` are unchanged.

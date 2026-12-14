@@ -579,6 +579,11 @@ class StaleSync(unittest.TestCase):
     def listed(self, t, by="mylaptop", sha1="11" * 20, item=7):
         self.a.c.put_photo(item, NOW, uploaded=t, machine_tags=f"flickrsync:sha1={sha1} flickrsync:by={by}")
 
+    def test_an_upload_tagged_with_the_computers_id(self):
+        self.listed(NOW - HOUR, by="bbbbbb")
+        self.assertEqual(self.stale([self.peer(NOW - 2 * HOUR)]), "My Laptop")
+        self.assertIsNone(self.stale([self.peer(NOW - 2 * HOUR, cid="cccccc")]))
+
     def stale(self, peers, forgotten=frozenset()):
         return SH.stale_computer(peers, "aaaaaa", "DESKTOP", forgotten, SH.unheard_uploads(self.a.c.db, NOW))
 

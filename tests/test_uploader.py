@@ -200,7 +200,8 @@ class FullRun(UploaderBase):
         tags = call["params"]["tags"]
         self.assertIn('holiday "family trip"', tags)  # the folder's tags, before the hidden ones
         self.assertIn(f"flickrsync:sha1={sha}", tags)
-        self.assertIn("flickrsync:by=Desk", tags)
+        self.assertIn(f"flickrsync:by={ME}", tags)
+        self.assertNotIn("Desk", tags)  # the computer's name never goes to Flickr (#225)
         self.assertEqual(call["params"]["is_public"], 0)
         lines = self.ledger_lines()
         self.assertEqual([x["e"] for x in lines], ["start", "done"])
@@ -914,6 +915,12 @@ class Recovery(UploaderBase):
         self.assertEqual([x["e"] for x in lines], ["start", "done"])
         self.assertEqual(lines[1]["id"], "77")
         self.assertEqual(self.client.calls, [])
+
+    def test_it_arrived_tagged_with_this_computers_id(self):
+        self.crash()
+        self.flickr(77, taken="2001-01-01 00:00:00", machine_tags=f"flickrsync:sha1={self.sha} flickrsync:by={ME}")
+        self.recover(NOW + WAIT + 60)
+        self.assertEqual((self.row("a.jpg")[0], self.row("a.jpg")[3]), (ST.UPLOADED, 77))
 
     def test_the_item_is_another_computers_upload(self):
         self.crash()

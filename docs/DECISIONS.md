@@ -618,3 +618,8 @@ In `docs/archive/DECISIONS-126-137.md`.
 
 **224. The second-computer steps say to check the Folders list before uploading** (13 Dec 2026; the user agreed).
 - Section E, step 4 of `steps/FIRST-UPLOAD.md`. **Why:** **Start upload now** uploads everything waiting in every folder, and that computer was already set up as far as step 10.
+
+**225. The `flickrsync:by=` tag holds the computer ID, not the computer's name** (14 Dec 2026; the user saw the name on uploaded photos and asked for a random code).
+- The six-character ID each computer already has. **Why:** a computer's name can hold a person's name, and the tag can be seen on Flickr. Replaces #208: renaming changes no tag.
+- The Drive-sync check (#161) and interrupted-upload recovery also accept a name, for items uploaded before. Spec v1.11 is a clarification: it never said `by` was a name.
+- Rejected: dropping the tag (both checks need it); only renaming the computers in Settings (the next computer would send its name again); a major format version.

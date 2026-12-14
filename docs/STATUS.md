@@ -1,6 +1,6 @@
 # Status
 
-**As of 13 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
+**As of 14 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -9,20 +9,23 @@
 - **12 Dec:** **Names to remove** (#217) and the review fixes (#218). Your Flickr library was read (332,337 items); `wire` passed on your 25 test files; duplicate detection held back all 6 already-on-Flickr files.
 - **Also built (12 Dec):** the new Review rule (#220: a name-only match dated more than 48 h off stays only if the size is equal), the status saying why it waits before an upload (#222), and **Open full size** in Review (#223).
 - **First real upload, checked (13 Dec):** 24 test files uploaded; private, no names in tags or titles; `realcheck.py original` passed on downloaded JPEG, PNG, TIFF and HEIC files (Flickr keeps a TIFF as a JPEG); the samples are deleted from Flickr.
-- **The second computer is set up** as far as step 10, on the wrong Flickr account; **Start upload now** is not pressed there.
+- **Second computer (13 Dec):** on the right account; it uploaded 6 test files and matched 3 already on Flickr (seen in the shared folder). One JPG failed twice (connection aborted), then went up.
+- **14 Dec:** new uploads are tagged with the computer ID, not its name (#225; spec v1.11). The 30 files uploaded before still carry the names.
 
 ## In progress
 
-- **Second computer:** **section E** of `docs/steps/FIRST-UPLOAD.md` is next.
+- **Trial on your two computers:** the small folders are done; an external drive is next.
 
 ## Next
 
-**Pick up here:** section E of `docs/steps/FIRST-UPLOAD.md`.
+**Pick up here:** `git pull` and restart FlickrSync on the second computer before it uploads again (#225).
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push, including the one the next push starts (the last one seen, 13 Dec, passed).
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** restart it, then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
+- **Second computer:** **Names to remove** shows your list (section E, step 3); the tags and privacy of its 6 uploads on Flickr.
+- **The new hint** under the computer's name on Settings (#225): not seen in a browser.
 - **By hand:** the new-computer banner's two buttons, Setup after **This is a new computer**, and step 5 with a real account.
 - **By eye:** Overview folders line and **Now: N at a time**; Skipped, a refused upload scrolls into view; Folders, Edit tags and Cancel the rest; Review, bulk questions and Show more; Backups, red warning and automatic recovery; Setup, restore box, HEIC not installed, change-location question, final check and step 11; Settings, computer tables, other apps and a ready package.
 
@@ -44,7 +47,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **Second computer:** section E of `docs/steps/FIRST-UPLOAD.md`.
+- **Old name tags (optional):** on Flickr, change `flickrsync:by=<name>` to `b9bba3` (this PC's 24) or `0dd4a7` (second PC's 6). Leave the `sha1` tag.
 - **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001` `C:\FlickrSyncTest-first-flickr` (your downloads) and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.
 - **9e-2a (#180, #181):** should a requested file that a local app later moves or deletes be followed?
@@ -54,7 +57,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,949 tests pass, slow ones included** (2 skipped; Windows, Python 3.14, 13 Dec).
+- **All 1,950 quick tests pass** (3 skipped; Windows, Python 3.14, 14 Dec). The slow ones passed 13 Dec, before #225.
 - GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes
