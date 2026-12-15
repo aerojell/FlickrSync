@@ -297,6 +297,9 @@ class FlickrClient:
         self._backoff = BACKOFF_START
         self._head_lock = threading.Lock()
         self._head_next = 0.0
+        #: Called after each size lookup with ``(item ID text, HTTP status, size or None, content type)``. The
+        #: address (which holds the original's secret) is never passed on. The app decides what to do with it.
+        self.head_observer: Optional[Callable[[str, int, Optional[int], str], None]] = None
 
     # ----------------------------------------------------------------- state
 
@@ -510,19 +513,32 @@ class FlickrClient:
             reply = self.pool.request("HEAD", url, {"User-Agent": self._ua})
         except (OSError, http.client.HTTPException) as exc:
             raise TransientError(str(exc)) from exc
+        try:
+            n: Optional[int] = int(reply.headers.get("content-length", ""))
+        except ValueError:
+            n = None
+        self._observe_head(url, reply.status, n, reply.headers.get("content-type", ""))
         if reply.status in (404, 410):
             return UNKNOWN_SIZE
         if reply.status == 429 or reply.status >= 500:
             raise TransientError(f"HTTP {reply.status}")
         if reply.status != 200:
             raise HttpError(reply.status)
-        try:
-            n = int(reply.headers.get("content-length", ""))
-        except ValueError:
+        if n is None:
             return None
         if n == 0:
             return UNKNOWN_SIZE  # no original is empty: not an answer to rule anything out with
         return n if n > 0 else None
+
+    def _observe_head(self, url: str, status: int, size: Optional[int], content_type: str) -> None:
+        if self.head_observer is None:
+            return
+        name = urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1]
+        item = name.split("_", 1)[0]
+        try:
+            self.head_observer(item if item.isdigit() else "?", status, size, str(content_type)[:60])
+        except Exception:  # a logging fault must not change a decision
+            pass
 
     # ----------------------------------------------------------------- login (OAuth 1.0a)
 

@@ -132,6 +132,7 @@ class Result:
     deleted: bool = False  #: the match is a tombstone
     similar: Tuple[int, ...] = ()  #: for ``review``: the candidates to show
     need_sizes: Tuple[int, ...] = ()  #: look these sizes up, then call :func:`match` again
+    ruled: Tuple[int, ...] = ()  #: similar items the size ruled out (a name-only match whose size differs)
 
     @property
     def certain(self) -> bool:
@@ -269,6 +270,7 @@ def match(local: Local, candidates: Iterable[Candidate], sizes: Optional[Mapping
 
     similar = _similar(local, live) + _similar(local, gone)
     weak = {c.id for c in similar if _far_name_only(local, c)}
+    ruled: Tuple[int, ...] = ()
     if weak:
         # the others get the size checks first, then the name-only ones closest in date
         similar.sort(key=lambda c: (True, min(abs(local.taken - d) for d in _dates(c))) if c.id in weak else (False, 0))
@@ -278,9 +280,11 @@ def match(local: Local, candidates: Iterable[Candidate], sizes: Optional[Mapping
                 return c.size != local.size
             return c.id in sizes and sizes[c.id] not in (local.size, UNKNOWN_SIZE)  # ``None``: Flickr reports no size
 
-        similar = [c for i, c in enumerate(similar) if c.id not in weak or (i < MAX_SIZE_CHECKS and not differs(c))]
+        kept = [c for i, c in enumerate(similar) if c.id not in weak or (i < MAX_SIZE_CHECKS and not differs(c))]
+        ruled = tuple(c.id for c in similar if c not in kept)
+        similar = kept
     if not similar:
-        return Result(NONE)
+        return Result(NONE, ruled=ruled)
 
     # Size check: exactly one similar candidate with the local file's size.
     if local.size is not None:
@@ -298,12 +302,12 @@ def match(local: Local, candidates: Iterable[Candidate], sizes: Optional[Mapping
             ids = {c.id for c in group}
             equal = [c for c in checked if c.id in ids and known.get(c.id) == local.size]
             if len(equal) == 1 and not need and equal[0].id not in weak:
-                return Result(SIZE, equal[0].id, equal[0].deleted)
+                return Result(SIZE, equal[0].id, equal[0].deleted, ruled=ruled)
             if len(equal) > 1 or (equal and equal[0].id in weak):
                 break  # identical sizes in several items, or only the size agrees: the user decides
         if need:
-            return Result(REVIEW, similar=tuple(c.id for c in similar), need_sizes=tuple(need))
-    return Result(REVIEW, similar=tuple(c.id for c in similar))
+            return Result(REVIEW, similar=tuple(c.id for c in similar), need_sizes=tuple(need), ruled=ruled)
+    return Result(REVIEW, similar=tuple(c.id for c in similar), ruled=ruled)
 
 
 def local_twins(a: Local, b: Local) -> bool:

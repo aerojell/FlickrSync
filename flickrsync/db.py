@@ -34,7 +34,7 @@ STATE_FILE = "state.db"
 CATALOG_FILE = "catalog.db"
 CATALOG = "cat"  #: schema name of the attached catalog
 APPLICATION_ID = 0x464C5359  #: "FLSY"
-STATE_VERSION = 8  #: 8: api_requests and api_request_files (decision #180); 7: own_claims, and peer_claims one row per file and computer (#160)
+STATE_VERSION = 9  #: 9: match_notes (decision #227); 8: api_requests and api_request_files (decision #180); 7: own_claims, and peer_claims one row per file and computer (#160)
 CATALOG_VERSION = 2  #: 2: photos.secret (decision #108)
 JOURNAL_LIMIT = 64 << 20
 
@@ -177,6 +177,32 @@ CREATE INDEX api_request_files_file ON api_request_files (file_id);
 REQUESTS_TRIGGER = """
 CREATE TRIGGER files_requests_delete AFTER DELETE ON files BEGIN
   UPDATE api_request_files SET file_id = NULL WHERE file_id = OLD.id;
+END;
+"""
+
+#: The evidence behind a risky matching decision (decision #227), local only. Added in format 9.
+MATCH_NOTES_MAX = 50_000  #: rows kept; the oldest go first
+#: ``match_notes.ssrc``: where the nearest candidate's size came from.
+SIZE_SOURCE = Codes(NONE=(0, "none asked"), REMEMBERED=(1, "remembered"), LOOKED_UP=(2, "looked up"),
+                    NO_SIZE=(3, "Flickr gave none"), UNKNOWN=(4, "unknown"))
+MATCH_NOTES_SCHEMA = """
+CREATE TABLE match_notes (
+  file_id INTEGER PRIMARY KEY,            -- the files row, which the note goes with
+  t       INTEGER NOT NULL,               -- when it was written, for dropping the oldest
+  rule    INTEGER NOT NULL,               -- a HOW code, or 0 for none
+  cand    INTEGER,                        -- the nearest Flickr item
+  width   INTEGER,                        -- the item's dimensions, date taken and size as the catalog knew them
+  height  INTEGER,
+  taken   INTEGER,
+  size    INTEGER,
+  ssrc    INTEGER NOT NULL,               -- SIZE_SOURCE
+  ruled   INTEGER NOT NULL,               -- candidates the size ruled out
+  ncands  INTEGER NOT NULL                -- candidates looked at
+);
+"""
+MATCH_NOTES_TRIGGER = """
+CREATE TRIGGER files_match_notes_delete AFTER DELETE ON files BEGIN
+  DELETE FROM match_notes WHERE file_id = OLD.id;
 END;
 """
 
@@ -324,7 +350,7 @@ CREATE TABLE totals (                    -- running totals, kept by the triggers
   bytes     INTEGER NOT NULL,
   PRIMARY KEY (folder_id, status, reason)
 ) WITHOUT ROWID;
-""" + PEER_LEDGER_SCHEMA + DECISIONS_SCHEMA + HEAD_SIZES_SCHEMA + PEER_CLAIMS_SCHEMA + REQUESTS_SCHEMA + REQUESTS_TRIGGER + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
+""" + PEER_LEDGER_SCHEMA + DECISIONS_SCHEMA + HEAD_SIZES_SCHEMA + PEER_CLAIMS_SCHEMA + REQUESTS_SCHEMA + REQUESTS_TRIGGER + MATCH_NOTES_SCHEMA + MATCH_NOTES_TRIGGER + TOTALS_TRIGGERS + localapi.SCHEMA.replace("IF NOT EXISTS ", "")
 
 #: The snapshot's tables (spec 4.4) plus the indexes matching needs.
 CATALOG_SCHEMA = exchange.SNAPSHOT_SCHEMA + """
@@ -400,8 +426,16 @@ def _state_8(con: sqlite3.Connection, schema: str) -> None:
     con.execute(REQUESTS_TRIGGER)
 
 
+def _state_9(con: sqlite3.Connection, schema: str) -> None:
+    """Format 9: the evidence behind risky matching decisions (decision #227)."""
+    for statement in MATCH_NOTES_SCHEMA.split(";"):
+        if statement.strip():
+            con.execute(statement)
+    con.execute(MATCH_NOTES_TRIGGER)
+
+
 MIGRATIONS: Dict[str, Dict[int, Migration]] = {"state": {2: _state_2, 3: _state_3, 4: _state_4, 5: _state_5,
-                                                         6: _state_6, 7: _state_7, 8: _state_8},
+                                                         6: _state_6, 7: _state_7, 8: _state_8, 9: _state_9},
                                                "catalog": {2: _catalog_2}}
 
 

@@ -25,6 +25,7 @@ SCALE = {
     "review": 500,
     "peer_ledger": 150_000,
     "head_sizes": 20_000,
+    "match_notes": 50_000,
     "peer_claims": 100_000,
 }
 
@@ -133,6 +134,11 @@ def fill(database: "D.Database", scale: dict = SCALE) -> None:
         con.executemany(
             "INSERT INTO head_sizes VALUES (?,?,?)",
             ((40_000_000_000 + i * 37, r.randint(1 << 18, 1 << 24), NOW - i) for i in range(scale["head_sizes"])))
+        con.executemany(
+            "INSERT INTO match_notes VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            ((i + 1, NOW - i, r.choice((0, 3)), 40_000_000_000 + i * 37, 4032, 3024, NOW - r.randint(0, 10 ** 8),
+              r.randint(1 << 18, 1 << 24), r.randint(0, 4), r.randint(0, 3), r.randint(1, 4))
+             for i in range(scale["match_notes"])))
         con.executemany(
             "INSERT INTO upload_days VALUES (?,?,?,?,?,?,?,?,?)",
             ((20_000 + d, k, r.randint(0, 3000), r.randint(0, 10 ** 10), r.randint(0, 1000), r.randint(0, 2000),

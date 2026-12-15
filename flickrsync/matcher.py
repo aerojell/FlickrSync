@@ -21,6 +21,7 @@ Standard library only; Python 3.14+.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import threading
 import time
@@ -30,10 +31,10 @@ from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 from cedarwoodcommon import metadata
 from flickrcommon import match
 from flickrcommon.match import Local
-from flickrsync import scanner, stats
+from flickrsync import log, scanner, stats
 from flickrsync.catalog import Catalog
-from flickrsync.db import (DECISION, EVENT, FORMAT, HEAD_SIZES_MAX, HOW, KIND, LEVEL, REASON, STATUS, WHY, WORKING_MAX,
-                           Database, pack_ids, unpack_ids)
+from flickrsync.db import (DECISION, EVENT, FORMAT, HEAD_SIZES_MAX, HOW, KIND, LEVEL, MATCH_NOTES_MAX, REASON,
+                           SIZE_SOURCE, STATUS, WHY, WORKING_MAX, Database, pack_ids, unpack_ids)
 
 #: A hook for other computers' ledgers: given the local file, the time, and (for "Upload anyway") when the user
 #: chose, return ``(reason, computer ID, Flickr ID or None)``. See ``shared.PeerLedger.check``.
@@ -53,6 +54,7 @@ _FORMAT_NAME = {code: name for name, code in FORMAT}
 _HOW_CODE = {name: code for name, code in HOW}
 _STATUS_TWINS = (STATUS.QUEUED, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED)
 
+_LOG = log.get("matcher")
 IMAGE_URL = "https://live.staticflickr.com/{server}/{id}_{secret}_o.{fmt}"
 
 
@@ -157,6 +159,7 @@ class Matcher:
         self._uncertain = uncertain
         self._head_size = head_size
         self._head_writes = 0
+        self._notes_written = 0
         self._peer_check = peer_check
         self._decision_check = decision_check
         self.unread = Unread()
@@ -262,6 +265,7 @@ class Matcher:
             result.deferred += 1
             return
         status, extra = outcome
+        self._record_note(fid, name, now, status, extra.pop("note", None))
         self._set(fid, now, status, **meta, **extra)
         result.checked += 1
         final = stats.outcome_for(status, extra.get("reason"))
@@ -299,9 +303,10 @@ class Matcher:
         outcome = self._decide(local, file_id, now, CheckResult(), {}, twins=False)
         if outcome is None:
             return WAIT
-        if outcome[0] == STATUS.QUEUED:
-            return None
         status, extra = outcome
+        self._record_note(file_id, name, now, status, extra.pop("note", None))
+        if status == STATUS.QUEUED:
+            return None
         self._set(file_id, now, status, kind=kind, fmt=fmt, taken=taken, width=width, height=height, **extra)
         return status
 
@@ -373,7 +378,7 @@ class Matcher:
             if outcome is None:
                 out.append(DryRunItem(path, "Couldn't be checked now (no answer from Flickr's image server)"))
                 continue
-            status, extra = outcome
+            status, extra = outcome  # its note is not kept: nothing is written
             if status == STATUS.QUEUED:
                 out.append(DryRunItem(path, "Would be claimed, then uploaded", True))
             elif status == STATUS.REVIEW:
@@ -390,7 +395,10 @@ class Matcher:
         no network request is made, so a size that is not already remembered stays unknown and the file comes back as
         an uncertain match. Safe on any thread (each has its own connection)."""
         out = self._decide(local, 0, now, CheckResult(), {}, twins=False, network=False)
-        return out if out is not None else (STATUS.QUEUED, {})
+        if out is None:
+            return STATUS.QUEUED, {}
+        out[1].pop("note", None)  # the evidence is kept only for a file FlickrSync has a record of
+        return out
 
     def _decide(self, local: Local, fid: int, now: int, result: CheckResult,
                 sizes: Dict[int, Optional[int]], twins: bool = True,
@@ -421,9 +429,10 @@ class Matcher:
 
         cands = self.catalog.find_candidates(local)
         res = match.match(local, cands, sizes)
+        fresh: Set[int] = set()  # sizes looked up for this file, as against remembered ones
         if res.need_sizes:
             if network:
-                if not self._fetch_sizes(res.need_sizes, sizes, result, now):
+                if not self._fetch_sizes(res.need_sizes, sizes, result, now, fresh):
                     return None
             else:  # only the sizes already remembered; what's missing leaves the match uncertain
                 for item_id in res.need_sizes:
@@ -439,10 +448,16 @@ class Matcher:
             else:
                 result.on_flickr += 1
                 reason = REASON.ON_FLICKR
-            return STATUS.SKIPPED, dict(reason=reason, how=_HOW_CODE[res.how], flickr_id=res.id)
+            extra = dict(reason=reason, how=_HOW_CODE[res.how], flickr_id=res.id)
+            if res.how == match.SIZE and fid:  # decided by size alone: keep what it rested on
+                extra["note"] = self._note(local, cands, res, sizes, fresh)
+            return STATUS.SKIPPED, extra
 
         if res.how == match.REVIEW:
-            return self._uncertain_outcome(res, cands, result)
+            status, extra = self._uncertain_outcome(res, cands, result)
+            if fid:
+                extra["note"] = self._note(local, cands, res, sizes, fresh)
+            return status, extra
 
         twin = self._local_twin(local, fid) if twins else None
         if twin is not None:
@@ -459,7 +474,64 @@ class Matcher:
                 return STATUS.QUEUED, {}
             return STATUS.SKIPPED, dict(reason=REASON.LOCAL_COPY, dup_id=other)
         result.queued += 1
+        if res.ruled and fid:  # sent although a similar item was ruled out by size: keep why
+            return STATUS.QUEUED, dict(note=self._note(local, cands, res, sizes, fresh))
         return STATUS.QUEUED, {}
+
+    # ------------------------------------------------------------- the evidence (decision #227)
+
+    def _note(self, local: Local, cands: Sequence, res: match.Result, sizes: Dict[int, Optional[int]],
+              fresh: Set[int]) -> dict:
+        """What a risky decision rested on: the rule, the nearest candidate as the catalog knew it, where its
+        size came from, and how many candidates the size ruled out."""
+        ids = [res.id] if res.id is not None else list(res.similar or res.ruled)
+        cand = next((c for c in cands if ids and c.id == ids[0]), None)
+        if cand is None or (cand.size is None and cand.id not in sizes):
+            src = SIZE_SOURCE.NONE
+        elif cand.size is None and sizes[cand.id] is None:
+            src = SIZE_SOURCE.NO_SIZE
+        elif cand.size is None and sizes[cand.id] == match.UNKNOWN_SIZE:
+            src = SIZE_SOURCE.UNKNOWN
+        elif cand.id in fresh:
+            src = SIZE_SOURCE.LOOKED_UP
+        else:
+            src = SIZE_SOURCE.REMEMBERED
+        size = cand.size if cand is not None and cand.size is not None else (
+            sizes.get(cand.id) if cand is not None and isinstance(sizes.get(cand.id), int)
+            and sizes.get(cand.id) != match.UNKNOWN_SIZE else None)
+        return dict(rule=_HOW_CODE.get(res.how, 0) if res.certain else 0, cand=ids[0] if ids else None,
+                    width=cand.width if cand else None, height=cand.height if cand else None,
+                    taken=cand.taken if cand else None, size=size, ssrc=src,
+                    ruled=len(res.ruled), ncands=len(set(res.similar) | set(res.ruled) | set(ids)),
+                    how=res.how, local_size=local.size, local_width=local.width, local_height=local.height,
+                    local_taken=local.taken)
+
+    def _record_note(self, fid: int, name: str, now: int, status: int, note: Optional[dict]) -> None:
+        """Log the evidence and keep it in ``match_notes``; a file checked again has its old note replaced or removed."""
+        if note is None:
+            _LOG.debug("match name=%s outcome=%s", json.dumps(name), STATUS.label(status))  # a clear decision
+            if self.db.con.execute("SELECT 1 FROM match_notes WHERE file_id = ?", (fid,)).fetchone():
+                with self.db.transaction() as c:
+                    c.execute("DELETE FROM match_notes WHERE file_id = ?", (fid,))
+            return
+        fields = " ".join(f"{k}={'none' if v is None else (json.dumps(v) if k == 'name' else v)}" for k, v in (
+            ("name", name), ("outcome", STATUS.label(status)),
+            ("rule", note["how"]), ("cand", note["cand"]), ("cand_dims", f"{note['width']}x{note['height']}"),
+            ("cand_taken", note["taken"]), ("cand_size", note["size"]), ("size_src", SIZE_SOURCE.label(note["ssrc"])),
+            ("local_size", note["local_size"]), ("local_dims", f"{note['local_width']}x{note['local_height']}"),
+            ("local_taken", note["local_taken"]), ("ruled", note["ruled"]), ("ncands", note["ncands"])))
+        _LOG.info("match %s", fields)
+        with self.db.transaction() as c:
+            c.execute("INSERT OR REPLACE INTO match_notes (file_id, t, rule, cand, width, height, taken, size, ssrc, "
+                      "ruled, ncands) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                      (fid, now, note["rule"], note["cand"], note["width"], note["height"], note["taken"],
+                       note["size"], note["ssrc"], note["ruled"], note["ncands"]))
+            self._notes_written += 1
+            if (self._notes_written - 1) % HEAD_PRUNE_EVERY == 0:  # the first write after a start, then every so often
+                extra = c.execute("SELECT count(*) FROM match_notes").fetchone()[0] - MATCH_NOTES_MAX
+                if extra > 0:
+                    c.execute("DELETE FROM match_notes WHERE file_id IN "
+                              "(SELECT file_id FROM match_notes ORDER BY t, file_id LIMIT ?)", (extra,))
 
     def _uncertain_outcome(self, res: match.Result, cands: Sequence, result: CheckResult) -> Tuple[int, dict]:
         live = {c.id for c in cands if not c.deleted}
@@ -493,7 +565,7 @@ class Matcher:
                             (extra,))
 
     def _fetch_sizes(self, ids: Sequence[int], sizes: Dict[int, Optional[int]], result: CheckResult,
-                     now: int = 0) -> bool:
+                     now: int = 0, fresh: Optional[Set[int]] = None) -> bool:
         """Look up original sizes: remembered ones first, then HEAD requests. False if the network failed and
         the file should wait."""
         con = self.db.con
@@ -511,6 +583,8 @@ class Matcher:
                 continue
             try:
                 sizes[item_id] = self._head_size(url)
+                if fresh is not None:
+                    fresh.add(item_id)
                 result.size_lookups += 1
                 if isinstance(sizes[item_id], int) and sizes[item_id] >= 0:
                     self._remember_size(item_id, sizes[item_id], now)

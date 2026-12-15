@@ -79,7 +79,7 @@ class BudgetTest(unittest.TestCase):
     def test_row_counts(self):
         con = self.db.con
         for table, key in [("cat.photos", "catalog"), ("files", "files"), ("dirs", "dirs"),
-                           ("skip_archive", "skip_archive"), ("peer_ledger", "peer_ledger"), ("head_sizes", "head_sizes"),
+                           ("skip_archive", "skip_archive"), ("peer_ledger", "peer_ledger"), ("head_sizes", "head_sizes"), ("match_notes", "match_notes"),
                            ("peer_claims", "peer_claims")]:
             self.assertEqual(con.execute(f"SELECT count(*) FROM {table}").fetchone()[0], dbfill.SCALE[key], table)
         skipped = con.execute(f"SELECT count(*) FROM files WHERE status = {SK}").fetchone()[0] + dbfill.SCALE["skip_archive"]

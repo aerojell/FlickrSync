@@ -650,6 +650,117 @@ class ClassifyTest(Base):
         self.m._decide(self.local(name="x.jpg"), 0, NOW, M.CheckResult(), {}, twins=False)
         self.assertEqual(len(self.head_calls), 1)  # so the test above does prove classify stays off the network
 
+class NotesTest(Base):
+    """Decision #227: the evidence behind a risky decision is logged and kept in ``match_notes``."""
+    URL = "https://live.staticflickr.com/srv/77_sec_o.jpg"
+
+    def notes(self):
+        return self.con.execute("SELECT file_id, rule, cand, width, height, ssrc, ruled, ncands, size "
+                                "FROM match_notes").fetchall()
+
+    def similar(self):
+        self.flickr(77, title="Holiday")
+        self.make("IMG_0001.jpg", photo())
+        self.size = (self.root / "IMG_0001.jpg").stat().st_size
+
+    def test_a_file_in_review_has_a_note_and_a_log_line(self):
+        self.similar()
+        self.sizes[self.URL] = 5_000
+        with self.assertLogs("flickrsync.matcher", "INFO") as logged:
+            self.check()
+        fid = self.row("IMG_0001.jpg")[10]
+        self.assertEqual(self.notes(), [(fid, 0, 77, 4032, 3024, D.SIZE_SOURCE.LOOKED_UP, 0, 1, 5_000)])
+        line = logged.output[0]
+        self.assertIn('name="IMG_0001.jpg"', line)
+        self.assertIn("cand=77", line)
+        self.assertIn("size_src=looked up", line)
+        self.assertIn(f"local_size={self.size}", line)
+        self.assertNotIn("sec", line.replace("size_src", ""))  # no address or secret
+
+    def test_the_second_look_uses_the_remembered_size(self):
+        self.similar()
+        self.sizes[self.URL] = 5_000
+        self.check()
+        self.con.execute("UPDATE files SET status = ?", (ST.PENDING,))
+        self.m.check_pending(NOW + 1)
+        self.assertEqual(self.notes()[0][5], D.SIZE_SOURCE.REMEMBERED)
+
+    def test_a_flickr_with_no_size_is_noted_as_such(self):
+        self.similar()  # the fake server answers without a size
+        self.check()
+        self.assertEqual(self.notes()[0][5], D.SIZE_SOURCE.NO_SIZE)
+
+    def test_a_file_skipped_by_size_has_a_note_with_its_rule(self):
+        self.similar()
+        self.sizes[self.URL] = self.size
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[2], D.HOW.size)
+        note = self.notes()[0]
+        self.assertEqual((note[1], note[2], note[5]), (D.HOW.size, 77, D.SIZE_SOURCE.LOOKED_UP))
+
+    def test_a_skip_as_possible_match_has_a_note(self):
+        self.setting = "skip"
+        self.similar()
+        self.sizes[self.URL] = 5_000
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[:2], (ST.SKIPPED, RE.POSSIBLE_MATCH))
+        self.assertEqual(len(self.notes()), 1)
+
+    def test_an_upload_after_a_size_ruled_one_out_has_a_note(self):
+        self.flickr(1, taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
+        self.make("IMG_0001.jpg", photo())
+        with self.assertLogs("flickrsync.matcher", "INFO"):
+            self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.QUEUED)
+        fid = self.row("IMG_0001.jpg")[10]
+        note = self.notes()
+        self.assertEqual((note[0][0], note[0][1], note[0][2], note[0][6]), (fid, 0, 1, 1))
+
+    def test_a_clear_match_and_a_new_file_have_no_note(self):
+        self.flickr(1, title="IMG_0001")
+        self.make("IMG_0001.jpg", photo())
+        self.make("IMG_0002.jpg", photo(taken="2020:01:01 10:00:00"))
+        self.check()
+        self.assertEqual((self.row("IMG_0001.jpg")[0], self.row("IMG_0002.jpg")[0]), (ST.SKIPPED, ST.QUEUED))
+        self.assertEqual(self.notes(), [])
+
+    def test_a_note_goes_when_the_file_is_checked_again_and_is_clear(self):
+        self.similar()
+        self.check()
+        self.assertEqual(len(self.notes()), 1)
+        self.flickr(77, title="IMG_0001")  # now a strong match
+        self.con.execute("UPDATE files SET status = ?", (ST.PENDING,))
+        self.m.check_pending(NOW + 1)
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.SKIPPED)
+        self.assertEqual(self.notes(), [])
+
+    def test_a_note_goes_with_its_file(self):
+        self.similar()
+        self.check()
+        self.con.execute("DELETE FROM files")
+        self.assertEqual(self.notes(), [])
+
+    def test_the_oldest_notes_go_above_the_limit(self):
+        self.similar()
+        self.check()
+        self.m._notes_written = 0  # the first write after a start checks the limit
+        with mock.patch.object(M, "MATCH_NOTES_MAX", 0):
+            self.m._record_note(1, "x.jpg", NOW + 5, ST.REVIEW, dict(
+                rule=0, cand=1, width=1, height=1, taken=1, size=1, ssrc=0, ruled=0, ncands=1, how="review",
+                local_size=1, local_width=1, local_height=1, local_taken=1))
+        self.assertEqual(self.notes(), [])
+
+    def test_a_dry_run_and_a_lookup_of_an_unknown_file_write_no_note(self):
+        self.similar()
+        self.scan()
+        self.m.dry_run(NOW)
+        self.assertEqual(self.notes(), [])
+        local = M.Local(kind="photo", name="IMG_0001.jpg", format="jpg", width=4032, height=3024,
+                        taken=M.metadata.read_media(str(self.root / "IMG_0001.jpg")).taken, size=self.size)
+        status, extra = self.m.classify(local, NOW)
+        self.assertEqual((status, "note" in extra), (ST.REVIEW, False))
+        self.assertEqual(self.notes(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

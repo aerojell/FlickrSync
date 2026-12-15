@@ -15,9 +15,11 @@ hooks in 8d-3, so for now the engine runs with no jobs and no upload workers.
 """
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import datetime
 import os
+import platform
 import threading
 import time
 from pathlib import Path
@@ -32,11 +34,18 @@ from flickrsync import drivebackup, drives, drivespace, engine as engine_mod, jo
 from flickrsync import matcher as matcher_mod
 from flickrsync import api, localapi, otherapps, parallel, pickfolder, server as server_mod, shared as shared_mod, snapshots, suggestions, views
 from flickrsync import uploader as uploader_mod
-from flickrsync.db import MODE, REASON, STATUS
-from flickrsync.__main__ import Context, Services, StartupError
+from flickrsync.db import MODE, REASON, STATE_VERSION, STATUS
+from flickrsync.__main__ import VERSION_FILE, Context, Services, StartupError
 from flickrsync.memwatch import MemoryWatch
 
 _LOG = log.get("services")
+_SIZE_LOG = log.get("sizes")
+
+
+def _log_size_lookup(item: str, status: int, size: Optional[int], content_type: str) -> None:
+    """One line for each size lookup to the image server (decision #227). No address: it holds a secret."""
+    _SIZE_LOG.info("size lookup item=%s status=%s size=%s type=%s", item, status, "none" if size is None else size,
+                   content_type or "none")
 
 WORK_DIR = "work"  #: temporary files of ours in the data folder (cleaned at start-up)
 MEMORY_FILE = "memory-restarts.json"
@@ -223,6 +232,8 @@ class RealServices(Services):
         self.login = login
         if login is not None and login.token and login.token_secret:
             self.client = self._client_factory(login, on_call=self._on_call)
+            with contextlib.suppress(AttributeError):
+                self.client.head_observer = _log_size_lookup
         else:
             self.client = None
         seen = (login.api_key, login.token) if self.client is not None else None
@@ -635,6 +646,17 @@ class RealServices(Services):
 
     # ------------------------------------------------------------------------------------ the Services contract
 
+    def _log_header(self) -> None:
+        """One line at each start with what a reader of the log needs (decision #227). Never a token, a secret,
+        a name list or a folder path."""
+        try:
+            version = (config.CODE_DIR / VERSION_FILE).read_text(encoding="utf-8").strip()
+        except OSError:
+            version = "unknown"
+        _LOG.info("start version=%s python=%s system=%s computer=%s match_rule=%s state_format=%s uncertain=%s",
+                  version, platform.python_version(), platform.system(), self.me, matcher_mod.REVIEW_RULE,
+                  STATE_VERSION, self.settings.get("uncertain"))
+
     def start(self) -> None:
         """Clean up our own leftovers, finish the first recovery pass, then start the engine."""
         if self._started:
@@ -642,6 +664,7 @@ class RealServices(Services):
         self._started = True
         now = int(self.clock())
         self.started_t = now  # the Backups tab's "last start-up check"
+        self._log_header()
         try:
             self.backups.clean_temp()
         except OSError as exc:

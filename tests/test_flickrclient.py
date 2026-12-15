@@ -377,6 +377,21 @@ class HeadSizeTest(ClientTestBase):
             with self.assertRaises(C.NotAllowed):
                 c.head_size(url)
 
+    def test_each_size_lookup_is_reported_without_its_address(self):
+        c = self.client()
+        seen = []
+        c.head_observer = lambda *a: seen.append(a)
+        self.srv.reply(200, headers={"Content-Length": "212345", "Content-Type": "image/jpeg"})
+        c.head_size(self.srv.base + "/4567/40112233445_0f0e0d0c0b_o.jpg")
+        self.srv.reply(404)
+        c.head_size(self.srv.base + "/4567/99_aabbccddee_o.jpg")
+        self.assertEqual(seen[0], ("40112233445", 200, 212345, "image/jpeg"))
+        self.assertEqual(seen[1][:2], ("99", 404))
+        self.assertNotIn("0f0e0d0c0b", repr(seen))  # the original's secret never leaves the client
+        c.head_observer = lambda *a: 1 / 0  # a fault in the observer changes nothing
+        self.srv.reply(200, headers={"Content-Length": "7"})
+        self.assertEqual(c.head_size(self.srv.base + "/4567/1_ab_o.jpg"), 7)
+
     def test_default_hosts(self):
         c = C.FlickrClient(KEY, SECRET, allowed=READS)
         self.assertTrue(c._image_url_ok("https://live.staticflickr.com/65535/1_a_o.jpg"))

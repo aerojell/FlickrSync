@@ -1,6 +1,6 @@
 # Status
 
-**As of 15 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
+**As of 16 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -15,12 +15,12 @@
 
 ## In progress
 
-- **Decision logging (#227):** planned, no code yet: log lines for size lookups and risky decisions, a header at each start, and a `match_notes` table (format 9). To be built and reviewed before the big upload.
+- **Decision logging (#227):** built, tested and code reviewed (16 Dec), not yet seen in a real run: a log line per size lookup, a log line and a `match_notes` row for Review, possible-match, size-ruled and uploaded-after-ruling-out files, and a header at each start (`state.db` format 9: the first start after the update migrates it, with a backup).
 - **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
 
 ## Next
 
-**Pick up here:** your go for the decision logging (#227); then run the app and read the new size-lookup lines to confirm the cause (*Open bugs*); then fix the size check; then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
+**Pick up here:** restart the app, let it check some files, and read the new `size lookup` lines in `flickrsync.log` to confirm the cause (*Open bugs*); then fix the size check; then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): the run for the last push passed. Three documents-only commits since are not pushed; pushing starts a run, so check it.
@@ -49,7 +49,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **Go for the decision logging (#227), then the size-check fix,** both recommended before the external drive. The plan is in `docs/plan/` (*Resource use*, *Database design and footprint*, *Duplicate detection* 9).
+- **Go for the size-check fix** once the new log lines confirm the cause; recommended before the external drive.
 - **Old name tags (optional):** on Flickr, change `flickrsync:by=<name>` to `b9bba3` (this PC's 24) or `0dd4a7` (second PC's 6). Leave the `sha1` tag.
 - **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001`, `C:\FlickrSyncTest-first-flickr` (your downloads), `Documents\personal\Cedarwood\Debug\20261215` (PC 2's data copy) and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.
@@ -60,7 +60,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,950 tests pass, slow ones included** (2 skipped; Windows, Python 3.14, 14 Dec, with #225). The quick tests were run again on 15 Dec (1,950 pass, 3 skipped); no code has changed since.
+- **All 1,964 tests pass, slow ones included** (2 skipped; Windows, Python 3.14, 16 Dec, with the decision logging #227). The code review of it found no important defects; its four minor points are dealt with.
 - GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes
