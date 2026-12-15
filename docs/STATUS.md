@@ -10,7 +10,7 @@
 - **Also built (12 Dec):** the new Review rule (#220: a name-only match dated more than 48 h off stays only if the size is equal), the status saying why it waits before an upload (#222), and **Open full size** in Review (#223).
 - **First real upload, checked (13 Dec):** 24 test files uploaded; private, no names in tags or titles; `realcheck.py original` passed on downloaded JPEG, PNG, TIFF and HEIC files (Flickr keeps a TIFF as a JPEG); the samples are deleted from Flickr.
 - **Second computer (13 Dec):** on the right account; it uploaded 6 test files and matched 3 already on Flickr (seen in the shared folder). One JPG failed twice (connection aborted), then went up.
-- **14 Dec:** new uploads are tagged with the computer ID, not its name (#225; spec v1.11). The 30 files uploaded before still carry the names.
+- **14 Dec:** new uploads are tagged with the computer ID, not its name (#225; spec v1.11). The 30 files uploaded before still carry the names. A Review match with a smaller Flickr copy was checked: that copy was uploaded in 2019, not by FlickrSync, and its signed-in **Original** equals the local file. It showed the size-check fault (*Open bugs*).
 
 ## In progress
 
@@ -18,10 +18,10 @@
 
 ## Next
 
-**Pick up here:** section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
+**Pick up here:** the size check (below, *Waiting on you*), then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push, including the one the next push starts (the last one seen, 14 Dec, passed).
+- **GitHub** (`gh run list --limit 3`): check the run for the last push, including the one the next push starts (the run for the 14 Dec wrap-up passed; the next one has not run).
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** restart it, then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
 - **Second computer:** the tags and privacy of its 6 uploads on Flickr (**Names to remove** shows your list: confirmed).
@@ -39,7 +39,7 @@ The order for version 1 (*Build order*):
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
-- **Flickr often gives no file size** for older originals, so the size check can't confirm them (seen 12 Dec; a one-byte request got HTTP 429).
+- **The size check reads a small copy of the original** (14 Dec), so it confirms nothing and can lead to a duplicate upload (`KNOWN-ISSUES.md`). Not fixed.
 - **The top banner says Ready** while files are still unchecked, and nothing says checking waits for power (`NEXT-VERSION.md`).
 - A name in a **file name** (Flickr shows it as the title), a caption or a video still reaches Flickr.
 - A folder doesn't follow its drive to a new letter (#196).
@@ -47,6 +47,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
+- **The size check, before the external drive** (recommended: fix it first). When the second computer is free: find the flagged file whose copy there was larger than Flickr's, download its **Original** signed in, and compare (it may be this same fault). Then decide the fix, and whether a "better copy here" pill is still wanted.
 - **Old name tags (optional):** on Flickr, change `flickrsync:by=<name>` to `b9bba3` (this PC's 24) or `0dd4a7` (second PC's 6). Leave the `sha1` tag.
 - **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001` `C:\FlickrSyncTest-first-flickr` (your downloads) and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.

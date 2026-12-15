@@ -3,6 +3,7 @@
 Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed or a new one is found.
 
 ## Known gaps in finished work
+- **The size check reads a small copy, not the original (found 14 Dec, not fixed).** FlickrSync asks for an original's size without signing in, and Flickr serves a 1024-pixel copy (about 0.1 to 0.2 MB for a 3 to 4 MB photo; six files tried), or gives no size. A signed-in **Original** download of one of them was byte-for-byte the local file. So the *file size* match can't confirm anything, Review can show Flickr's copy as much smaller than it is, and a name-and-pixel-size match dated more than 48 h off (#220) is ruled out by the wrong size and **could be uploaded again**. Also not known: whether this depends on the account (Flickr limits large downloads for free accounts).
 - **A flaky test:** `test_backuptab` `test_check_now_measures_and_returns_the_card` failed once in a full quick run (the background space check had not finished within its 10 s join) and passed alone and on a rerun (9 Dec).
 - **Local API lookups (9e-1):** a path that differs only in capitals from the stored one is answered `unknown` (not matched), and a folder whose own name starts with `..` is always `unknown`. Both are on the safe side (nothing is uploaded because of them). Fix with 9e-2 if a real app runs into it.
 - **The Drive space check forgets the next copy's size:** the 6-hourly check (`jobs.py`) records it as 0, so *Almost full* because the next weekly copy would not fit can be missed, and the copy is tried anyway. The 1 GB level still works (code review, 11 Dec).
@@ -41,9 +42,4 @@ Rebuilt in decisions #160 and #161. What is left:
 
 
 ## Known limits (by design, for awareness)
-- **Remembered matches (#211):** if the app is killed before a run's lines are written, or the queue is full and a line is dropped, that file has a fingerprint but no `match` line and never gets one. A second copy of the same bytes gets no line when its first copy got its fingerprint another way.
-- A damaged or unreadable JPEG, PNG or TIFF becomes a Problem instead of uploading, because the app can't tell whether it holds people data.
-- A drive file that is unplugged when recovery finishes is scanned in full when it returns; the matcher covers files the ledger replay couldn't see.
-- Google Drive's `G:` reports FAT32, so a watched folder inside it would always get full rescans.
-- The Windows Drive-root search asks each drive letter D to Z for its label, which can wake a sleeping external drive. It runs only while the Setup tab asks for it.
-
+In `KNOWN-LIMITS.md`.
