@@ -1,6 +1,6 @@
 # Status
 
-**As of 14 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
+**As of 15 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -10,7 +10,8 @@
 - **Also built (12 Dec):** the new Review rule (#220: a name-only match dated more than 48 h off stays only if the size is equal), the status saying why it waits before an upload (#222), and **Open full size** in Review (#223).
 - **First real upload, checked (13 Dec):** 24 test files uploaded; private, no names in tags or titles; `realcheck.py original` passed on downloaded JPEG, PNG, TIFF and HEIC files (Flickr keeps a TIFF as a JPEG); the samples are deleted from Flickr.
 - **Second computer (13 Dec):** on the right account; it uploaded 6 test files and matched 3 already on Flickr (seen in the shared folder). One JPG failed twice (connection aborted), then went up.
-- **14 Dec:** new uploads are tagged with the computer ID, not its name (#225; spec v1.11). The 30 files uploaded before still carry the names. A Review match with a smaller Flickr copy was checked: that copy was uploaded in 2019, not by FlickrSync, and its signed-in **Original** equals the local file. It showed the size-check fault (*Open bugs*).
+- **14 Dec:** new uploads are tagged with the computer ID, not its name (#225; spec v1.11). The 30 files uploaded before still carry the names.
+- **15 Dec:** a Review card showed a 10.7 MB photo as 0.2 MB on Flickr. Proved: the size check reads Flickr's 1024 px copy, not the original, so PC 2's **Upload anyway** made a duplicate (you deleted it by hand). The other four Review decisions are right (checked against signed-in Originals). Logging planned (#227).
 
 ## In progress
 
@@ -19,10 +20,10 @@
 
 ## Next
 
-**Pick up here:** your go for the decision logging (#227); then run the app and read the new size-lookup lines to confirm the size-check fault (*Open bugs*); then fix it; then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
+**Pick up here:** your go for the decision logging (#227); then run the app and read the new size-lookup lines to confirm the cause (*Open bugs*); then fix the size check; then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push, including the one the next push starts (the run for the 14 Dec wrap-up passed; the next one has not run).
+- **GitHub** (`gh run list --limit 3`): the run for the last push passed. Three documents-only commits since are not pushed; pushing starts a run, so check it.
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** restart it, then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
 - **Second computer:** the tags and privacy of its 6 uploads on Flickr (**Names to remove** shows your list: confirmed).
@@ -40,7 +41,7 @@ The order for version 1 (*Build order*):
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
-- **The size check reads a small copy of the original** (14 Dec), so it confirms nothing and can lead to a duplicate upload (`KNOWN-ISSUES.md`). Not fixed.
+- **The size check reads a small copy of the original** (proved 15 Dec on two computers), so it confirms nothing and can lead to a duplicate upload (`KNOWN-ISSUES.md`). Not fixed.
 - **The top banner says Ready** while files are still unchecked, and nothing says checking waits for power (`NEXT-VERSION.md`).
 - A name in a **file name** (Flickr shows it as the title), a caption or a video still reaches Flickr.
 - A folder doesn't follow its drive to a new letter (#196).
@@ -48,10 +49,9 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **Go for the decision logging (#227)**, the plan is in `docs/plan/` (*Resource use*, *Database design and footprint*, *Duplicate detection* 9).
-- **The size check, before the external drive** (recommended: fix it first). **Proved 15 Dec** from PC 2's data: the Review card's "smaller on Flickr" was the 1024 px copy (213,046 bytes for item 55666471134); your signed-in **Original** of it is the same file as PC 2's local one (10,662,756 bytes, same SHA-1). PC 2's **Upload anyway** therefore made a **duplicate**, item 55707068275 (uploaded 13 Dec). You deleted it on Flickr by hand (15 Dec); FlickrSync never deletes. The other four Review decisions were checked against signed-in Originals and are right (two "same" match byte for byte; the two "upload" files are different shots). Next: the logging (#227), then the fix; a "better copy here" pill is not needed for this case.
+- **Go for the decision logging (#227), then the size-check fix,** both recommended before the external drive. The plan is in `docs/plan/` (*Resource use*, *Database design and footprint*, *Duplicate detection* 9).
 - **Old name tags (optional):** on Flickr, change `flickrsync:by=<name>` to `b9bba3` (this PC's 24) or `0dd4a7` (second PC's 6). Leave the `sha1` tag.
-- **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001` `C:\FlickrSyncTest-first-flickr` (your downloads) and the sample photos on the test Flickr account.
+- **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001`, `C:\FlickrSyncTest-first-flickr` (your downloads), `Documents\personal\Cedarwood\Debug\20261215` (PC 2's data copy) and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.
 - **9e-2a (#180, #181):** should a requested file that a local app later moves or deletes be followed?
 - **9e-1 (#178):** should the three answers the spec doesn't cover change, and should a pairing request show outside Settings?
@@ -60,7 +60,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,950 tests pass, slow ones included** (2 skipped; Windows, Python 3.14, 14 Dec, with #225).
+- **All 1,950 tests pass, slow ones included** (2 skipped; Windows, Python 3.14, 14 Dec, with #225). The quick tests were run again on 15 Dec (1,950 pass, 3 skipped); no code has changed since.
 - GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes

@@ -4,7 +4,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Why:** on 14 Dec 2026 a Review match showed a Flickr copy much smaller than the local photo. The one we checked here was a 2019 upload and a fault in the size check (`KNOWN-ISSUES.md`, first entry). The file you saw on the other computer was a different one; these steps collect what is needed to see whether it is the same fault.
 
-**Where you are (15 Dec 2026):** agreed; nothing run yet. Next is section A.
+**Where you are (15 Dec 2026):** done. Sections A to C were run on 15 Dec; the result is in `STATUS.md` and `KNOWN-ISSUES.md`.
 
 **Words used:** *PC 1* is this computer (ID `b9bba3`), *PC 2* the other one (ID `0dd4a7`). Nothing here changes any photo or anything on Flickr.
 
