@@ -68,7 +68,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **After a code change,** restart FlickrSync (**Settings → Restart**).
 - **A test copy:** `set "FLICKRSYNC_DATA=C:\FlickrSyncTest"` then `py -3.14 run.py` in Command Prompt; keep Start at login off. Steps: `REAL-SERVICE-CHECKS.md`.
 - **Lots of data:** `Start busy demo.cmd` (port 8766 while your real FlickrSync runs).
-- **Commands:** `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review`, `/busy-demo`, `/wrapup`; the `code-reviewer` agent takes a pack from `python tools/review_pack.py`.
+- **Commands:** `/pickup` (start of a session: where we left off), `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review`, `/busy-demo`, `/wrapup`; the `code-reviewer` agent takes a pack from `python tools/review_pack.py`.
 - **Deferred ideas:** `docs/NEXT-VERSION.md`.
 
 ## Where things are

@@ -4,6 +4,7 @@ The prompts are now Claude Code slash commands, kept in `.claude/skills/<name>/S
 
 | Command | Use it to |
 |---|---|
+| `/pickup [topic]` | Start of a session: read STATUS, the last log line, git and CI, and report where we left off (changes nothing) |
 | `/start-step [step]` | Start or continue the next build step |
 | `/fix-bug <what happened, expected, OS, computer, log>` | Fix a bug, with a test that would have caught it |
 | `/add-feature <description>` | Plan a new feature before any code |
