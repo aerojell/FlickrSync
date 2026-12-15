@@ -1,0 +1,22 @@
+# Size check: confirm the cause in the real app
+
+Follow these as written. If a step has to change, this file is changed first and you are told what changed.
+
+**Why:** on 15 Dec the size check was shown to read Flickr's 1024 px copy, not the original. Decision logging (#227) now writes one `size lookup` line per check. These steps run it on real files and read the lines. Nothing here changes any photo or anything on Flickr.
+
+**Where you are:** step 1. Run on PC 1 (ID `b9bba3`) only.
+
+**Stop for any of these:** the app won't open after step 2, a step shows something different from what it says, or you are unsure. Send me what the screen says.
+
+1. **Check the code is current.** In PowerShell, in the FlickrSync folder, run `git status -sb` and `git log --oneline -1`. You should see `## main...origin/main` and a last commit starting `8038a1d`. If not, stop and send me the output.
+2. **Restart the app.** In the dashboard open **Settings → Restart**. The first start moves `state.db` to format 9 and makes a backup first. Wait for the dashboard to come back. You should see the Overview screen with no error banner. If it doesn't open, stop and send me the error. The backup is your way back.
+3. **Make it check files.** On **Folders**, make sure at least one folder with photos already on Flickr is on. Leave the app for 5 to 10 minutes. You should see files checked on Overview.
+4. **Read the log.** In PowerShell run:
+   ```
+   Select-String -Path "$env:APPDATA\FlickrSync\flickrsync.log" -Pattern "size lookup" | Select-Object -Last 20
+   ```
+   You should see lines like `size lookup item=… status=… size=… type=…`. If there are none, run `Select-String -Path "$env:APPDATA\FlickrSync\flickrsync.log" -Pattern "start" | Select-Object -Last 5` and send me both outputs.
+5. **Send me the lines.** Paste the output of step 4. I compare each `size=` with the local file's real size. If `size=` is far below the local size, the cause is confirmed.
+6. **Look at the screens that need a restart.** Check the waiting status (#222) and **Open full size** (#223) on one real file each. Tell me what you see.
+
+**After step 5:** I propose the size-check fix (plan first, no code until you say go). Then comes section A of `docs/steps/EXTERNAL-DRIVE.md`.
