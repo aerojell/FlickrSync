@@ -47,7 +47,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **The size check, before the external drive** (recommended: fix it first). When the second computer is free: find the flagged file whose copy there was larger than Flickr's, download its **Original** signed in, and compare (it may be this same fault). Then decide the fix, and whether a "better copy here" pill is still wanted.
+- **The size check, before the external drive** (recommended: fix it first). When the second computer is free, follow `docs/steps/SIZE-CHECK-EVIDENCE.md` (section A, then B) to bring its data here; the flagged file there may show this same fault. Then decide the fix, and whether a "better copy here" pill is still wanted.
 - **Old name tags (optional):** on Flickr, change `flickrsync:by=<name>` to `b9bba3` (this PC's 24) or `0dd4a7` (second PC's 6). Leave the `sha1` tag.
 - **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001` `C:\FlickrSyncTest-first-flickr` (your downloads) and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.
