@@ -14,11 +14,12 @@
 
 ## In progress
 
+- **Decision logging (#227):** planned, no code yet: log lines for size lookups and risky decisions, a header at each start, and a `match_notes` table (format 9). To be built and reviewed before the big upload.
 - **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
 
 ## Next
 
-**Pick up here:** the size check (below, *Waiting on you*), then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
+**Pick up here:** your go for the decision logging (#227); then run the app and read the new size-lookup lines to confirm the size-check fault (*Open bugs*); then fix it; then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push, including the one the next push starts (the run for the 14 Dec wrap-up passed; the next one has not run).
@@ -47,7 +48,8 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **The size check, before the external drive** (recommended: fix it first). When the second computer is free, follow `docs/steps/SIZE-CHECK-EVIDENCE.md` (section A, then B) to bring its data here; the flagged file there may show this same fault. Then decide the fix, and whether a "better copy here" pill is still wanted.
+- **Go for the decision logging (#227)**, the plan is in `docs/plan/` (*Resource use*, *Database design and footprint*, *Duplicate detection* 9).
+- **The size check, before the external drive** (recommended: fix it first). **Proved 15 Dec** from PC 2's data: the Review card's "smaller on Flickr" was the 1024 px copy (213,046 bytes for item 55666471134); your signed-in **Original** of it is the same file as PC 2's local one (10,662,756 bytes, same SHA-1). PC 2's **Upload anyway** therefore made a **duplicate**, item 55707068275 (uploaded 13 Dec). FlickrSync never deletes, so delete that one on Flickr by hand. Next: the logging (#227), then the fix; a "better copy here" pill is not needed for this case.
 - **Old name tags (optional):** on Flickr, change `flickrsync:by=<name>` to `b9bba3` (this PC's 24) or `0dd4a7` (second PC's 6). Leave the `sha1` tag.
 - **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001` `C:\FlickrSyncTest-first-flickr` (your downloads) and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.

@@ -32,6 +32,12 @@ Each item: what, why, cost or catch, and where it came from.
   - Suggested timing: a small step once a real app is paired. Raised in the 9e-2b proposal, 9 Dec 2026.
 - **Deferred design work** from decision #116: the *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows.
 
+## Diagnostics
+
+- **A Copy diagnostics button** (Settings). Bundles counts, recent events, the log tail, the version header and the `match_notes` rows into one file for sending. Leaves out tokens and secrets, and offers to leave out file names, which can hold people's names (decision #217). Replaces copying `state.db` and the log by hand (`docs/steps/SIZE-CHECK-EVIDENCE.md`).
+  - Catch: a UI change, so mockup first. Raised 15 Dec 2026 (decision #227).
+- **Show why on a Review card** from its `match_notes` row (the sizes and dates compared, and where each size came from).
+
 ## Names to remove
 
 Left out of version 1 on 12 Dec 2026 (decision #219); from the review of #217. Until then, edit the list on one computer at a time.

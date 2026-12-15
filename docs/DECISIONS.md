@@ -626,3 +626,8 @@ In `docs/archive/DECISIONS-126-137.md`.
 
 **226. The external drive trial starts with a small folder and unplugs it on purpose** (14 Dec 2026; the user agreed the steps).
 - `steps/EXTERNAL-DRIVE.md`: 33 files, then the same drive on the second computer, then the real folder. Uploads start paused so the counts can be checked. **Why:** FlickrSync can't undo an upload.
+
+**227. Log the evidence behind a decision, and keep it for risky cases in a table** (15 Dec 2026; the user asked for logging after a Review match showed a much smaller Flickr copy, then chose a table over a log so the reasons survive the big upload).
+- **Why:** the app kept the outcome and rule but not what was compared. The cause of the smaller copy (the size check reads a 1024 px copy, `KNOWN-ISSUES.md`) took downloading files by hand. A log rotates and isn't backed up; `state.db` is backed up every 4 hours.
+- **Built:** a log line per size lookup, a log line and a `match_notes` row for Review, possible-match, size-ruled and uploaded-after-ruling-out files, and a header at each start (`state.db` format 9; PLAN.md -> *Database design and footprint*, *Resource use*, *Duplicate detection* 9). No new Flickr call.
+- **Rejected:** log only with a separate `matches.log` (not kept or backed up); never rotating the log (no limit, against the footprint rules); a field on the shared upload history (changes the shared spec); a row for every file (about 300,000 rows for no gain, since the rule and Flickr ID are already kept). A **Copy diagnostics** button is for the next version (`NEXT-VERSION.md`).
