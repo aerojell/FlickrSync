@@ -8,7 +8,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Stop for any of these:** the app won't open after step 2, a step shows something different from what it says, or you are unsure. Send me what the screen says.
 
-1. **Check the code is current.** In PowerShell, in the FlickrSync folder, run `git status -sb` and `git log --oneline -1`. You should see `## main...origin/main` and a last commit starting `8038a1d`. If not, stop and send me the output.
+1. **Check the code is current.** In PowerShell, in the FlickrSync folder, run `git status -sb` and `git log --oneline -1`. You should see `## main...origin/main` and a last commit named *Add steps to confirm the size-check cause in the real app; update STATUS* (or a later one). If not, stop and send me the output.
 2. **Restart the app.** In the dashboard open **Settings → Restart**. The first start moves `state.db` to format 9 and makes a backup first. Wait for the dashboard to come back. You should see the Overview screen with no error banner. If it doesn't open, stop and send me the error. The backup is your way back.
 3. **Make it check files.** On **Folders**, make sure at least one folder with photos already on Flickr is on. Leave the app for 5 to 10 minutes. You should see files checked on Overview.
 4. **Read the log.** In PowerShell run:
