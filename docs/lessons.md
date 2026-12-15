@@ -6,7 +6,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** an agreed or suggested change can already exist, or be impossible or pointless as written. Search `docs/plan/` and check the code before proposing or building it.
 - **Watch for:** a new rule can leave old answers behind: a stored result, a line read only once, or code that treats a now temporary state as final. List them for each rule.
 - **Slowed us down:** claim changes that passed their own tests and failed review. Before changing claims, compare old and new rules over several days of both computers acting (`tools/claims_model.py`).
-- **Watch for:** in this computer's Git Bash, `python` is 3.10. Use `py -3.14` and check the version before recording a test result.
 - **Slowed us down:** repeating test runs. Send the output to a file, run only the affected tests while fixing, and start the slow run after the review.
 - **Worked well:** breaking the code on purpose (one edit at a time, restoring after each) showed that three new tests could not fail. Do it for every new guard or limit.
 - **Watch for:** a plan that says "one hook" may be wrong: about twenty places wrote `files`. Search for every writer before promising a single place; a database-level trigger on each connection solved it without a migration.
@@ -23,13 +22,12 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 
 - **Worked well:** the `wire` check on the user's own tagged photos found leaks the made-up samples missed (a plain name tag, EXIF `XPKeywords`, Windows' `MicrosoftPhoto` 1.0 keyword lists). Build privacy test data from real tools' output.
 - **Worked well:** a first run on the real library showed what no test had: name and pixel size alone flood Review with other years' photos. Try matching on real data before a big upload.
-- **Watch for:** a status that reads as more than it is ("Ready", "Waiting" before any check). Read the data before saying what a screen means.
 - **Watch for:** a new "try again later" result inside a loop. Both reviewers found it had no limit: a failing server would be asked for every waiting file, and stuck files blocked the queue. Bound the pass and test with many failing items.
 - **Slowed us down:** a command with the placeholder `First Last` was run as written. Use placeholders that can't pass as a value (`YOUR NAME`) and say to replace them.
 - **Watch for:** Flickr converts what it stores: a TIFF's "original" is a JPEG, and the byte-for-byte check failed on a good upload. Try every file type against the real service before trusting a comparison.
-- **Worked well:** checking recorded steps against the code first: **Start upload now** could have sent every folder.
-- **Watch for:** "hidden" outside the app: our upload tags showed on Flickr with a computer's name, a person's.
 - **Watch for:** an address asked without signing in can answer with something else: Flickr's "original" was a 1024 px copy. Compare with a signed-in download before trusting what the app reads there.
 - **Worked well:** proving "same file" by a signed-in Original's SHA-1 against the fingerprint the app recorded, and finding the second computer's file from the shared folder's decisions and ledger plus the one remembered size. No file needed copying first.
 - **Slowed us down:** I went on analysing instead of following the recorded steps file. Open the steps file first and give its next step; analyse only what a step hands back.
 - **Watch for:** a clean-up run "every N writes" by a counter reset at each start never runs if restarts come first. Run it on the first write too.
+- **Watch for:** a notice that a file changed on disk can show only some of its lines. I took the excerpt for the whole file and wrongly said step 6 was missing; read the file before saying a part is gone.
+- **Watch for:** a commit hash written in a steps file fails the document check. Name the commit by its message, and run `python tools/run_tests.py docs` before committing.

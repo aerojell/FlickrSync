@@ -20,10 +20,10 @@
 
 ## Next
 
-**Pick up here:** follow `docs/steps/SIZE-CHECK-CONFIRM.md` (restart the app, let it check files, read the new `size lookup` lines in `flickrsync.log` to confirm the cause, *Open bugs*); then fix the size check; then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
+**Pick up here:** follow `docs/steps/SIZE-CHECK-CONFIRM.md` (written 15 Dec, six steps, none run yet) (restart the app, let it check files, read the new `size lookup` lines in `flickrsync.log` to confirm the cause, *Open bugs*); then fix the size check; then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): the run for the last push (the `/pickup` command) passed. The decision-logging commit and the wrap-up are pushed; their runs passed.
+- **GitHub** (`gh run list --limit 3`): the run for the last push (the `/pickup` command) passed. The decision-logging commit and its wrap-up passed. The run for the steps-file push was still running at wrap-up, and the run for the final wrap-up push starts after it: check both.
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** restart it (the first start migrates `state.db` to format 9, with a backup; check that it opens and that `flickrsync.log` shows the start line and `size lookup` lines), then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
 - **Second computer:** the tags and privacy of its 6 uploads on Flickr (**Names to remove** shows your list: confirmed).
