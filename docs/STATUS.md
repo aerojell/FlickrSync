@@ -23,9 +23,9 @@
 **Pick up here:** restart the app, let it check some files, and read the new `size lookup` lines in `flickrsync.log` to confirm the cause (*Open bugs*); then fix the size check; then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): the run for the last push passed. Three documents-only commits since are not pushed; pushing starts a run, so check it.
+- **GitHub** (`gh run list --limit 3`): the run for the last push (the `/pickup` command) passed. The decision-logging commit is not pushed yet; pushing starts a run, so check it. The run for the wrap-up push is also to check.
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
-- **In the running app:** restart it, then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
+- **In the running app:** restart it (the first start migrates `state.db` to format 9, with a backup; check that it opens and that `flickrsync.log` shows the start line and `size lookup` lines), then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
 - **Second computer:** the tags and privacy of its 6 uploads on Flickr (**Names to remove** shows your list: confirmed).
 - **The new hint** under the computer's name on Settings (#225): not seen in a browser.
 - **By hand:** the new-computer banner's two buttons, Setup after **This is a new computer**, and step 5 with a real account.

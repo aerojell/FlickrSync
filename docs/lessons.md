@@ -21,14 +21,15 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** a spec feature can have readers and tests but no writer (`match` ledger lines). Search for who writes a line before assuming it exists.
 - **Worked well:** a review of a background job that "does a batch each run" found a starvation bug no test had: rows skipped every time stay first in line. For any job that restarts from the top, ask what happens when the first N rows are always skipped, and write that test.
 
-- **Worked well:** the `wire` check on the user's own tagged photos found leaks the made-up samples missed (a plain name tag, EXIF `XPKeywords`, Windows' `MicrosoftPhoto` 1.0 keyword lists). Build privacy test data from what real tools write.
+- **Worked well:** the `wire` check on the user's own tagged photos found leaks the made-up samples missed (a plain name tag, EXIF `XPKeywords`, Windows' `MicrosoftPhoto` 1.0 keyword lists). Build privacy test data from real tools' output.
 - **Worked well:** a first run on the real library showed what no test had: name and pixel size alone flood Review with other years' photos. Try matching on real data before a big upload.
 - **Watch for:** a status that reads as more than it is ("Ready", "Waiting" before any check). Read the data before saying what a screen means.
 - **Watch for:** a new "try again later" result inside a loop. Both reviewers found it had no limit: a failing server would be asked for every waiting file, and stuck files blocked the queue. Bound the pass and test with many failing items.
-- **Slowed us down:** a command given with the placeholder `First Last` was run as written, so the real name wasn't checked. Write placeholders that can't pass as a value (`YOUR NAME`) and say to replace them in the line above the command.
+- **Slowed us down:** a command with the placeholder `First Last` was run as written. Use placeholders that can't pass as a value (`YOUR NAME`) and say to replace them.
 - **Watch for:** Flickr converts what it stores: a TIFF's "original" is a JPEG, and the byte-for-byte check failed on a good upload. Try every file type against the real service before trusting a comparison.
 - **Worked well:** checking recorded steps against the code first: **Start upload now** could have sent every folder.
 - **Watch for:** "hidden" outside the app: our upload tags showed on Flickr with a computer's name, a person's.
 - **Watch for:** an address asked without signing in can answer with something else: Flickr's "original" was a 1024 px copy. Compare with a signed-in download before trusting what the app reads there.
 - **Worked well:** proving "same file" by a signed-in Original's SHA-1 against the fingerprint the app recorded, and finding the second computer's file from the shared folder's decisions and ledger plus the one remembered size. No file needed copying first.
 - **Slowed us down:** I went on analysing instead of following the recorded steps file. Open the steps file first and give its next step; analyse only what a step hands back.
+- **Watch for:** a clean-up run "every N writes" by a counter reset at each start never runs if restarts come first. Run it on the first write too.
