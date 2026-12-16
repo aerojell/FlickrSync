@@ -4,7 +4,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Why:** on 15 Dec the size check was shown to read Flickr's 1024 px copy, not the original. Decision logging (#227) now writes one `size lookup` line per check. These steps run it on real files and read the lines. Nothing here changes any photo or anything on Flickr.
 
-**Where you are:** step 6. Before any conclusion or next step, check that every command asked for was run and its output received.
+**Where you are:** all six steps done on 16 Dec (the waiting status, #222, is left for the external drive uploads). Before any conclusion or next step, check that every command asked for was run and its output received.
 
 **Stop for any of these:** the app won't open after step 2, a step shows something different from what it says, or you are unsure. Send me what the screen says.
 
