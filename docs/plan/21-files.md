@@ -58,7 +58,7 @@ flickrsync/
   people.py       the Names to remove list: how names are compared, and locking it with the API secret
   strip.py        removes people tags (XMP face regions and person fields) from a JPEG, PNG or TIFF stream in memory (PNG and TIFF: same-size in-place patch of the XMP)
   flickr.py       FlickrSync's allowlist (test.login, people.getPhotos, upload) on top of
-                  flickrcommon.flickrclient; streaming upload, pooled HEAD size checks
+                  flickrcommon.flickrclient; streaming upload, pooled image downloads for picture comparisons
   budget.py       rolling-hour call counter and dynamic allowance for n computers
   parallel.py     uploads at the same time (automatic 2 to 4, limits for large files, removable drives and HEIC) and the shared speed cap
   uploader.py     one file through every check: fingerprint, claim, settle, upload, crash recovery; safe to call from several threads

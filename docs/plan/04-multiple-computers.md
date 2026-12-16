@@ -98,7 +98,7 @@ FlickrSync/drive-index/
 - **Stale heartbeat.** After 15 minutes (sleep, shutdown), a computer is no longer counted in *n*. Its recent usage still counts, and the rest of its share goes to the pool.
 - **Shared folder unreachable.** Uploads pause, and that computer's API use drops to min(300, F) calls/hour, enough for catalog refreshes only. It can't use calls the others don't know about.
 - **Safety margin.** The 2,500 target leaves 1,100 calls of headroom under Flickr's 3,600, which covers Drive sync delays. Any HTTP 429 from Flickr triggers an immediate back-off on that computer.
-- **Calls only.** The image-server size checks (HEAD requests) and the upload's file bytes aren't API calls. Each upload request counts as one call.
+- **Calls only.** The image-server downloads for picture comparisons and the upload's file bytes aren't API calls. Each upload request counts as one call.
 - **Practical scale.** With the 5-minute catalog refresh, each upload costs about one API call, so even with ten computers each one can upload over 200 files an hour. Above 10 computers the dashboard warns that shares are getting small. Nothing breaks, it just slows down.
 
 **Shared folder unreachable.** Uploads pause and the dashboard shows a banner saying why. Scanning, Review and catalog refreshes (within the reduced allowance) keep working.

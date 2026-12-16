@@ -9,7 +9,7 @@ Summary of the savings built into the design. Each item is described in full in 
 | Disk reads | Quick rescans of changed folders, full rescans every 6 h; external drives left to sleep; upload-once folders never rescanned in the background; a fingerprint from the local photo app is reused (*Folders and drives*, *Uploading*) | ~95% of rescan reads. (Each upload reads its file twice, once to fingerprint and once to send; the earlier "half the reads" claim was wrong, decision #77) |
 | Disk writes | HEIC converted in memory (*Uploading*) | One temporary file per HEIC |
 | API calls | Catalog refresh every 5 minutes instead of per upload; one computer does the weekly full re-read (*Multiple computers*) | About half of all API calls, so roughly twice the uploads within the budget |
-| Network | Reused connections (HTTP keep-alive) for API calls and size checks; gzip-compressed API responses; up to 4 size checks at once during matching | ~100–300 ms per request; catalog reads ~100 MB → ~16 MB; a first run several times faster |
+| Network | Reused connections (HTTP keep-alive) for API calls and picture comparisons; gzip-compressed API responses; picture comparisons one at a time | ~100–300 ms per request; catalog reads ~100 MB → ~16 MB; a first run several times faster |
 | Throughput | Up to 4 photo uploads at once, adjusted automatically (*Uploading*) | Up to ~2× photo throughput on fast connections |
 | Dashboard | Running totals instead of recounting; tiered polling (*Dashboard*) | Nearly all dashboard CPU |
 | Google Drive sync | Drive file indexes written only when changed (at most weekly) and one copy per drive; snapshot and package compressed, snapshot skipped when the library is unchanged; drive lists compacted (*Regular sharing between computers*) | ~200 MB a day of Drive sync with a few external drives; Drive use ~600 → ~400 MB for 2 computers |
@@ -25,7 +25,5 @@ Summary of the savings built into the design. Each item is described in full in 
 **Network details**
 - One persistent HTTPS connection (`http.client`) is kept per host (`api.flickr.com`, `up.flickr.com`, the image servers). It reconnects automatically after errors or idle timeouts.
 - API requests send `Accept-Encoding: gzip`, and the replies are decompressed with the standard library.
-- **Size checks during matching:**
-  - Up to 4 HEAD requests run at once, on a small fixed pool of connections.
-  - They're polite to Flickr's image servers: at most 10 a second in total, and they back off on errors.
+- **Picture comparisons during matching:** one at a time, at most 6 per file, at most 10 downloads a second in total, backing off on errors. A copy is about 170 KB and is held only in memory.
 

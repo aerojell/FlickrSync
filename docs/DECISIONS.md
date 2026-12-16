@@ -631,3 +631,8 @@ In `docs/archive/DECISIONS-126-137.md`.
 - **Why:** the app kept the outcome and rule but not what was compared. The cause of the smaller copy (the size check reads a 1024 px copy, `KNOWN-ISSUES.md`) took downloading files by hand. A log rotates and isn't backed up; `state.db` is backed up every 4 hours.
 - **Built:** a log line per size lookup, a log line and a `match_notes` row for Review, possible-match, size-ruled and uploaded-after-ruling-out files, and a header at each start (`state.db` format 9; PLAN.md -> *Database design and footprint*, *Resource use*, *Duplicate detection* 9). No new Flickr call.
 - **Rejected:** log only with a separate `matches.log` (not kept or backed up); never rotating the log (no limit, against the footprint rules); a field on the shared upload history (changes the shared spec); a row for every file (about 300,000 rows for no gain, since the rule and Flickr ID are already kept). A **Copy diagnostics** button is for the next version (`NEXT-VERSION.md`).
+
+**228. Compare pictures, not file sizes** (16 Dec 2026; the user approved). *Duplicate detection* 7; not built.
+- **Why:** Flickr's image server gives no true original size, even to a signed request, so name-only matches were ruled out wrongly and one uploaded twice. Its small copy still scores the same picture 0.2 to 1.0 and different shots 16 or more (JPG only).
+- **Chosen:** 12 or more rules out; anything else, or no comparison, goes to Review (the user's choice over skipping look-alikes). Needs Pillow.
+- **Rejected:** all such matches to Review (too many); signing the size request (tested, no help).

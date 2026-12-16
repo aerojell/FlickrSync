@@ -20,7 +20,7 @@
 
 ## Next
 
-**Pick up here:** follow `docs/steps/SIZE-CHECK-CONFIRM.md` (written 15 Dec, all six steps done 16 Dec: both size lookups got no size; **Open full size** opened a JPG; the waiting status #222 is to be checked at the next real upload) (restart the app, let it check files, read the new `size lookup` lines in `flickrsync.log` to confirm the cause, *Open bugs*); then fix the size check; then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
+**Pick up here:** build #228 once you say go (*Duplicate detection* 7 in `docs/plan/`), then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). The size-check steps are done (16 Dec); the waiting status #222 is to be checked at the next real upload.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): the run for the last push (the `/pickup` command) passed. The decision-logging commit and its wrap-up passed. The run for the steps-file push was still running at wrap-up, and the run for the final wrap-up push starts after it: check both.
@@ -41,7 +41,7 @@ The order for version 1 (*Build order*):
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
-- **The size check reads a small copy of the original** (proved 15 Dec on two computers), so it confirms nothing and can lead to a duplicate upload (`KNOWN-ISSUES.md`). Not fixed.
+- **The size check can't get an original's size**, so it confirms nothing and can lead to a duplicate upload (`KNOWN-ISSUES.md`). Fix planned (#228), not built.
 - **The top banner says Ready** while files are still unchecked, and nothing says checking waits for power (`NEXT-VERSION.md`).
 - A name in a **file name** (Flickr shows it as the title), a caption or a video still reaches Flickr.
 - A folder doesn't follow its drive to a new letter (#196).
@@ -49,7 +49,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **Go for the size-check fix** once the new log lines confirm the cause; recommended before the external drive.
+- **Go to build the size-check fix** (picture comparison, #228; plan written); recommended before the external drive.
 - **Old name tags (optional):** on Flickr, change `flickrsync:by=<name>` to `b9bba3` (this PC's 24) or `0dd4a7` (second PC's 6). Leave the `sha1` tag.
 - **Clear up the test:** delete `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr` (your downloads), `Documents\personal\Cedarwood\Debug\20261215` (PC 2's data copy) and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.
