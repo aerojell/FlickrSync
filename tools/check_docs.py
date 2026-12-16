@@ -104,7 +104,8 @@ def check_references(problems):
 def check_decisions(problems):
     seen = {}
     for rel in ("docs/DECISIONS.md", "docs/archive/DECISIONS-1-99.md", "docs/archive/DECISIONS-100-111.md",
-                "docs/archive/DECISIONS-112-125.md", "docs/archive/DECISIONS-126-137.md"):
+                "docs/archive/DECISIONS-112-125.md", "docs/archive/DECISIONS-126-137.md",
+                "docs/archive/DECISIONS-138-177.md"):
         if not os.path.exists(os.path.join(ROOT, rel)):
             continue
         for lineno, line in enumerate(read(rel).splitlines(), 1):

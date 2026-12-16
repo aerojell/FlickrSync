@@ -176,213 +176,50 @@ In `docs/archive/DECISIONS-126-137.md`.
 - #136 Create folders sits left of Test access
 - #137 Code review of 9d-2: all five findings fixed
 
-**138. The key's last four characters are shown** (4 Dec 2026; R220), in Setup step 4, to check which key is saved. The whole key and the secret are still never shown, and nothing new is written to Google Drive. Replaces "never shown again" for the key's last four only.
+## Index of archived decisions (138 to 177)
 
-**139. Step 5 shows the account ID, not the key** (4 Dec 2026; R221). The ID identifies the account (the key only identifies the app, and is the same on every computer). It links to `https://www.flickr.com/photos/<ID>/`, so one click confirms it even with a custom web address (not yet tried on a real account). A different account from the other computers shows both IDs.
+In `docs/archive/DECISIONS-138-177.md`.
 
-**140. Choices made while building 9d-3** (4 Dec 2026; R222).
-- A key is saved only after Flickr accepts it; saving a different key drops the login, the same key keeps it. A half-done login is held in memory only.
-- A login is also refused when this computer's library list belongs to another account (`catalog.db` meta `account_nsid`), not only when the other computers differ. Otherwise one account's list would decide what to skip for another.
-- `login.json` gains the account's display name. `catalog.db` gains one meta value; no format change.
-- The page refreshes itself every 3 s while the library is read.
-
-**141. Paid-account note and "Forget library list"** (4 Dec 2026; R223, R224; built).
-- Step 4 and *What you need* say creating a key needs a paid (Pro) account (as the user found; not checked against Flickr's terms).
-- **Forget library list** appears only when the approved account differs from this computer's library list and no other computer uses that account. It clears the library list in `catalog.db` (including its tombstones and aliases) after a confirmation. File history in `state.db` stays, so handled files are not uploaded to the new account.
-
-**142. Uploads really wait for the required Setup steps** (4 Dec 2026; R225). `PLAN.md` said so, but only the account, library and Drive location were enforced. Now steps 1 and 3 to 8 must pass (pause key `setup`); the header names what is missing; if the check itself fails, uploads stay paused. A required step that stops passing pauses a computer that was uploading. Step 10 stays optional.
-
-**143. Uploads wait for "Start upload now"** (4 Dec 2026; R226, R228; built). A new Setup step 11 on both paths; nothing is uploaded until it is pressed, once per computer. Why: the user wants to choose when the first upload begins. This replaces the part of #127 that said there is no Start uploading button, and adds to #142.
-- Scanning and matching run before the press; only uploading waits.
-- The final check stays optional.
-- A computer that has already uploaded counts as started, so an update doesn't stop it.
-
-**144. Tests on three systems, and Claude Code project setup** (6 Dec 2026; the user said "apply" to the Stage 2 proposal). A GitHub Actions workflow (`.github/workflows/tests.yml`) runs the quick tests and `tools/check_docs.py` on Windows, macOS and Linux with Python 3.10 and 3.14. It uses no secrets and read-only permissions; the tests use the fake Flickr client. Why: only Windows with Python 3.14 has ever run the tests. The repository is public, so the runs should cost nothing. Also in `.claude/`: six slash commands as skills (the old `RESUME_PROMPTS.md` prompts, now one copy), a read-only `code-reviewer` agent (Read, Grep and Glob only, so it reports and never edits), and a hook that runs the document check after a `.md` edit. `.claude/settings.json` is tracked; `settings.local.json` is not.
-- Not done on purpose: installing Python 3.10 here, and pushing a branch to get Linux and macOS results; they wait for the user's go.
-
-**145. Fixes found by the first runs on Python 3.10, macOS and Linux** (6 Dec 2026; the user said "start on the fixes" and then "go"). One app bug and several tests that only worked on Windows.
-- **App bug:** creating a new-computer package failed on Python 3.10 and 3.11, because `tarfile.open(mode="w|gz")` only takes `compresslevel` from 3.12. `transfer.py` now gzips the stream itself (`gzip.GzipFile`, level 6) and writes a plain tar stream into it. The package format is unchanged.
-- **Three small code changes with the same result on Windows:** the Windows `My Drive` path in `setupcheck.drive_roots` is built with `ntpath.join`; the Windows start-up script names `run.py` with a Windows path on any system; `volumes._linux_volume` takes an optional device prefix (default `/dev/`), so its test can use a temporary folder.
-- **Tests:** the log-rotation test compares resolved paths (Windows short names, macOS `/var`); the Windows `APPDATA` checks run only on Windows or set `APPDATA` themselves; the cloud-state test expects "unknown" where the system doesn't say.
-
-**146. Higher document limits; newer GitHub actions** (6 Dec 2026; the user asked for both). The size limits in `tools/check_docs.py` rise: `CLAUDE.md` from 10 KB to 11 KB (the working habits of Stage 4 need room) and `DECISIONS.md` from 75 KB to 90 KB (it was at 72 KB). When `DECISIONS.md` reaches the limit, move finished decisions to `docs/archive/` as was done for #1 to #99. The workflow now uses `actions/checkout@v7` and `actions/setup-python@v7`, which clear GitHub's warning that the old versions run on Node 20.
-
-**147. Splitting the big files, and an order for the next steps** (6 Dec 2026; the user said "let's go with your recommendations in stage 3"). Agreed as the plan, none applied yet:
-- Split `setupcheck.py` (the Drive checks and the HEIC installer into their own modules) and `flickrsync/dashboard.html` (a small shell, `dashboard.css`, ten script files, served from an allowlist; CSP unchanged). Moves only, no behaviour change, old names re-exported. Why: 9d-4 and later steps keep editing these files, and a 32 KB piece is cheaper to read and review than 133 KB. `recovery.py` stays as it is for now and `uploader.py` stays (one cohesive class).
-- Order: the user tries 9d-3 and step 11, with the read-only "your apps" page, `secret` and private-preview checks; then the two splits, each its own step in a fresh session; then a code review; then 9d-4.
-- The people-tag stripping check on a test account comes before any real upload of photos with faces (safety rule 13); the other read-only real-service checks stay before step 10 (decision #100).
-
-**148. A `/wrapup` skill, a session log and a lessons file** (6 Dec 2026; the user asked for a personal `/wrapup` skill for every project, and agreed to the changes for this one). The skill is at `~/.claude/skills/wrapup/SKILL.md` (outside the repository, user-only, pre-approves only read-only git commands, never commits without the user's OK). It writes one line per session to `docs/session-log.md` (the user pastes `/usage`, which Claude can't read), rewrites `STATUS.md`, adds up to 3 bullets to `docs/lessons.md`, runs `tools/check_docs.py`, and proposes a commit. Why: one place for what each session cost and learned, instead of a step line inside `STATUS.md`. So Stage 4's "one line in `STATUS.md` per step" is replaced by the session log (one log, not two). `CLAUDE.md`'s "no other log" line now names these two files. `tools/check_docs.py` limits them to 20 KB and 6 KB, which means the oldest session lines move to `docs/archive/` when the log nears its limit.
-
-**149. Where `setupcheck.py` was cut** (7 Dec 2026; the first split of #147; the user said "go"). The Google Drive checks are in `drivecheck.py` and the HEIC checks and "Install for me" in `heicinstall.py`. `setupcheck.py` imports from both and re-exports their public names, so no caller changed. `Check`, the check states, the folder names and first/another live in `drivecheck.py`, so that imports go one way. The tests stay in `test_setupcheck.py`. One test patch of `process_running` that never took effect was removed.
-
-**150. The dashboard's files are split but served as one page, and only its own script may run** (7 Dec 2026; the second split of #147; the user said "go").
-- `flickrsync/dashboard.html` is a shell; the stylesheet and ten scripts are in `flickrsync/ui/`. `server.py` puts them into the shell on each request, from a fixed ordered list, with LF line endings.
-- This replaces #147's "served from an allowlist; CSP unchanged", which could not both hold: the policy allowed only inline script and style. Separate files were rejected: they need new routes, a different policy and about a dozen requests per page load against a limit of 8 at once.
-- The policy's `script-src 'unsafe-inline'` is now the SHA-256 of the script being sent, so markup that slips into the page can't run script. Styles stay `'unsafe-inline'`: removing every inline `style` is much work for little benefit.
-- So `h()` now sets every `on...` handler as a property. Before, `onerror` and `ontoggle` were written as attributes that did nothing: a Review picture that failed to load never became "No preview", and Setup's "Don't have Python yet?" did not stay open across a redraw. Both work now.
-
-**151. Fixes from the review of 9d-3, step 11 and the two splits** (7 Dec 2026; the user said "go with all three" on the old-computer question).
-- **A running library read stops** when the login changes or the list is forgotten, and writes nothing more. Before, it could mark part of the wrong account's list as complete.
-- **The list is stamped with its account** whenever it is read or imported, not only on connect.
-- **Which computers' accounts count:** not forgotten, and seen in the last 30 days. A 30-day rule alone was rejected: a computer retired yesterday would block for a month, so **Settings → Forget computer** (already planned) is to be built, mockup first.
-- **After Forget library list,** Start upload now has to be pressed again, and an upload cut off under the old account becomes a Problem instead of being queued for the new one.
-- **The dashboard page is put together when the server starts,** not on each request (changes #150), so a `git pull` can't serve new pieces to old code. A byte-order mark is dropped, and a file that can't be read is named in the log.
-- **New wording waits for approval** (mockup first): the pause for a different account, the refusal naming the other computer, a connection lost after the code was accepted, and why the library read failed.
-
-**152. Forgetting a computer can be undone** (7 Dec 2026; the user asked for a list of forgotten computers with an undo button). This replaces the "can't be undone" proposed with #151.
-- Settings shows **Forgotten computers** with **Undo**. Undo is a new `restore_computer` line in the writer's `decisions` file; the newest line about a computer wins.
-- It is an additive format change, so `docs/FOR-OTHER-APPS.md` becomes v1.8 when it is built (`v` stays 1). A computer still on an older FlickrSync ignores the line and keeps that computer hidden until updated.
-- The refusal for a different account, and the upload pause, also give the account ID of the computer they name.
-
-**153. Forget computer and the different-account pause, as built** (7 Dec 2026; the user said "go" on the proposed defaults).
-- **When uploads pause** is settled by #154. The Google Drive test's account check is made afresh each time Setup is shown, so a stored failure can't hold uploads after the cause has gone.
-- **A forgotten computer** isn't compared by name or API key either, so a retired one can't hold Setup back. Its claims, uploads and API calls still count.
-- **After an update the decisions files are read once more from the start.** This corrects #152: an older version moves past a line it doesn't know, so without this the computer would have stayed hidden even after updating.
-- **Undo always wins over the Forget it undoes,** even if the other computer's clock is ahead: its time is at least one second later.
-- Forget and Undo are off while the shared folder can't be reached; what was forgotten stays hidden meanwhile.
-- **From the code review:** a computer now reads its own decisions file too, so a restored or rebuilt database gets its own later choices back (Review decisions as well as Forget and Undo). **Forget library list** asks for a new **Start upload now** before it drops anything. A bad API key (Flickr code 100) is not worded as a lost login.
-
-**154. One Flickr account, strictly** (7 Dec 2026; the user: "we should restrict FlickrSync to one Flickr account").
-- **Any computer in use on another account is a mismatch:** uploads pause on every computer that sees it, connecting is refused, and the Google Drive test fails. Forgotten computers and ones not seen for 30 days still aren't compared.
-- **Rejected:** pausing only the computer that no other agrees with (the first form of #153). With two computers on each of two accounts, all four would have kept uploading.
-- **Forget library list stays,** so a wrong account signed in the first time can be put right.
-- With two or more computers on the wrong account, press **Disconnect** on each before connecting any of them again; one still on the wrong account refuses the others.
-
-**155. A change of Drive location, key or login never loses track of an upload** (7 Dec 2026; the user said "go" on the proposed fix). It could upload a long file twice.
-- **One uploader while FlickrSync runs.** A rewire gives it the new login and shared folder instead of building another, so it still knows what it is sending and what history is waiting to be written. **Rejected:** keeping the old uploader alongside a new one until it finished (two objects writing one history file).
-- **As at a start,** claims are settled again, retry waits are forgotten and a "Flickr rejected the login" or "upload limit" block is cleared. A refusal of the old login that arrives afterwards doesn't block the new one.
-- **Forget library list is refused while a file is being sent,** so a lost answer can't queue it for the new account. **Rejected:** allowing it and making the file a Problem.
-- **From the code review:** history is never written into a shared folder that has gone (that made it again, empty); it waits until the folder is back.
-
-**156. Two more ways to upload a file twice, closed** (7 Dec 2026; the user said "go"; both found while fixing #155).
-- **A new shared folder gets our claims, with their original times,** so its computers reach the same winner as before. A file being sent is recorded there as started. Nothing settles until a claim wait has passed. Two `state.db` entries remember the folder and when it changed. The first run of this version only records the folder. **Rejected:** sending claimed files back to waiting to upload (it would miss a file being sent), and claiming again with a new time (found in review: after moving back, or when two computers both move, each could give way to the other and nobody upload the file).
-- **The 30 minutes for a file to show on Flickr count from the first recovery check,** not from when the upload began: a long upload used up the whole wait. The same rule covers a lost answer, a crash and a computer that slept. The 6 hours before it becomes a Problem still count from the start.
-- **A claim is never written into a shared folder that has gone** (from the review).
-
-**157. Withdrawn: "Claimed by another computer" as a temporary skip** (7 Dec 2026; built, reviewed and removed the same day before any commit; the user said "go" to removing it). The aim stands: no file should be left for no computer to upload.
-- **What was tried:** after 6 hours the skipped file went back to waiting to upload.
-- **Why not:** with an **Upload anyway** or **Upload again** choice, which comes before the "already uploaded" checks, the second computer would have sent a second copy; two running computers could still give way to each other for ever (simulated: 4 days, no upload); and a computer waking from sleep, or a restore, could send a file twice.
-- **Next:** redesign claims as one step, with a written plan and a simulation of two computers over several days first (`docs/KNOWN-ISSUES.md` lists what it must cover).
-
-**158. Setup step 10 says its dry run is a sample** (7 Dec 2026; the user, trying it on the second computer, expected the list to grow with the folder, and said "go" on the mockup).
-- A line above the five results gives the number of files waiting and points to the Folders, Review and Skipped tabs.
-- **Rejected:** totals per outcome in step 10 (the other tabs already show them).
-
-**159. Restart uses FlickrSync's own environment once HEIC support is in it** (7 Dec 2026; the user hit it on the second computer and said "fix it").
-- **Restart** started the new copy with the Python already running, so after **Install for me** Setup went on asking for a restart. Only quitting and using the start-up file worked.
-- The environment is tried first (it must load both packages); if it can't, the restart uses the Python running now, so FlickrSync always comes back.
-
-**160. Claims redesigned: losing a claim only defers** (7 Dec 2026; the user said "go" on the proposal and its three defaults). Built 8 Dec. The rules are in `docs/plan/04-multiple-computers.md`, *Claims*.
-- **Why:** one time both ordered claims and showed they were live, a lost claim was final, and **Upload anyway** came before every "already uploaded" check.
-- **Chosen defaults:** a deferred file stays on the Skipped tab as "Claimed by", with no screen changes; a started and unfinished upload may be taken after 24 hours; claims renew every 2 hours and lapse after 6.
-- **Added while simulating:** release when the drive is gone or the file is a Problem; a 4-hour missed renewal starts over; the winner is checked again just before sending; a started upload stays held while its claim is live.
-- **Simulation** (`tools/claims_model.py`, a model and not the app; 3,000 random runs of 6 files): the old rules sent a file twice in 183 runs and never in 1,106; the new ones, none. With Google Drive not syncing: old 263 and 1,101, new 143 and none.
-- **After review** (8 Dec, agreed): sending that fails 6 times (not Flickr's error codes or a 429) releases the claim and waits an hour, so another computer can take the file. A file that can't be read then is a Problem instead (a lost connection never is, or an outage would fill the card).
-- **Rejected:** counting a deferred file as waiting to upload (needs screen changes); asking the user about every unfinished upload.
-
-**161. A stopped Google Drive sync is noticed from the library list** (7 Dec 2026; the user asked to investigate and said "go"). Built 8 Dec. The rule is in `docs/plan/04-multiple-computers.md`, *Shared folder out of date*.
-- **Why:** simulated with 100 files on both computers and one not syncing for a day, the claim rules alone sent all 100 twice; with this test, 4.
-- **Rejected:** waiting for our own write to come back (the local folder always has it; the plan said this); computers confirming each other's heartbeats (a full stop looks like the other being off); reading Drive's logs or databases (undocumented, and they hold file names).
-- **Wording** (8 Dec, approved): the banner says the other computer "has uploaded" (the upload may be hours old) and how to end the pause if it is gone for good; the status pill is short.
-- **Limits:** noticed only after the other computer finishes an upload; a computer that dies before its history syncs can hold the other for 24 hours, unless it is forgotten.
-
-**162. A file that can't be read holds up only itself** (8 Dec 2026; the user said "go"). The rule is in `docs/plan/13-uploading.md`, *A file that can't be read before its claim*.
-- **Why:** any read error while fingerprinting left out the whole folder, so one bad file stopped every file after it, on every run, with nothing shown.
-- **Also covers** a failed size and time check, which stalled a folder the same way.
-- **Trade-off:** a file locked by another program, or an online-only file while offline, reaches Problems after about 30 minutes and needs **Retry**.
-- **Rejected:** a Problem on the first failure (a passing lock would fill the card); keeping the count in the database (a new column for a rare case).
-
-**163. The first check counts unreadable files too** (8 Dec 2026; the user said to do both fixes). The rule is in `docs/plan/13-uploading.md`, *A file that can't be read*.
-- **Why:** after **Retry**, a file that still couldn't be opened waited unchecked with no message, and 200 such files filled every pass of the first check.
-- **Changed from #162:** when 500 files are already being counted, a new one leaves its folder for that run instead of pushing another out, so counts aren't lost to churn.
-- **Not copied to the first check:** the limit of 5 failures per folder, which would delay the files behind them.
-
-**164. The tests can run several files at once** (8 Dec 2026; the user asked). `python tools/run_tests.py`, with `--slow` for the full suite.
-- **Measured on this computer** (12 logical processors, 8 at once): quick tests 279 s to 45 to 65 s; the full suite about 15 minutes to under 8. Same tests, same results, over six quick runs and one full run.
-- **One real wait trimmed:** stopping a dashboard took up to half a second. The tests shorten it (`server.POLL_S`); the app is unchanged.
-- **Limit:** the full run can't be shorter than the footprint test, which took 465 s with the others running.
-- **`CLAUDE.md`'s Testing section now names the runner** (the user agreed). The plain `unittest` command still works.
-- **Not changed:** GitHub still runs the tests one at a time, since the runner has only been tried on this Windows computer.
-- **Rejected:** a third-party runner (standard library only); shortening the soak or footprint tests (their length is the point); skipping work in the simulated Drive sync.
-
-**165. GitHub uses the parallel runner, with one macOS job** (8 Dec 2026; the user agreed). This replaces the last point of #164 about GitHub.
-- **Why:** a run took about 15 minutes, with macOS jobs waiting for a machine.
-- **First result:** Linux halved to about 35 s, but Windows stayed at 5 to 6 minutes, so each job now lists the time per test file.
-- **Windows uses the runner's own temporary folder (`D:`).** Every file had been slow there. In one run the test step fell from about 5 minutes to 47 s (Python 3.10) and 125 s (3.14).
-- **macOS runs Python 3.14 only.** Windows and Linux still test 3.10, so a fault special to macOS with 3.10 would be missed.
-- **Rejected:** skipping runs when only documents change, since some tests read the documents and the mockup.
-
-**166. Step 9d-4 in four parts, and its choices** (8 Dec 2026; the user took recommendations 1, 2, 4 and 5 and asked for a file picker instead of 3).
-- **Parts, with a review stop after each:** a) *seen by another computer*; b) the step 7 import; c) the Known drives card; d) restore from a backup.
-- **1. Seen by another computer** waits up to 10 minutes, then fails only if another computer is running and has not seen this one; with none running it warns. Why: a rebuilt computer whose partner is off or gone could never finish step 3.
-- **2. No Bring over list and no Use these settings?** (changed the same day: the user asked why computers would differ). Shared settings and Review decisions are meant to be the same everywhere, and the running app already takes them from the shared folder, so a choice would have no effect. Step 7 says so instead. The unused preview and part choices in `transfer.py` go in part b.
-- **3. Choose another…** stays and opens the computer's own file window (part b). A file chosen outside `FlickrSync/export` is never deleted, as with `--import <file>`. **Rejected:** removing the button.
-- **4. Restore from a backup** is in step 7, only before **Start upload now**, after 24 hours of silence from the old computer and a confirmation. It keeps this computer's Google Drive location, key and login, and removes the heartbeat this install wrote.
-- **5. Dismiss** on a known drive is remembered on this computer only, at most 200, oldest dropped.
-
-**167. Step 7 reads the library by itself, with no package import** (8 Dec 2026; the user's "go", then "drop it").
-- **Why:** the app already takes the newest list in the shared folder, or reads Flickr, as soon as the account is connected, so #166's choices between them would have had no effect.
-- **No package box and no file window** (replaces #166's part 3). Any computer that has read the library saves the list to the shared folder, so the box would rarely have appeared. The wording that pointed at step 7 (the Settings tab and step 10's note) changes to match.
-- **Kept:** creating a package on Settings and `run.py --import`. Whether to remove them is a separate question.
-- **Built:** `catalog.db` remembers where its list first came from, so step 7 can say it; the unused settings preview and part choices are out of `transfer.py`.
-- **Rejected:** holding the automatic read until the user chooses; offering a package while the read runs.
-
-**168. Faster code reviews** (8 Dec 2026; the user: "please do all four").
-- **Why:** the reviewer can't run git, so it read every changed file whole to find the change.
-- **A review pack** (`tools/review_pack.py`): the diff, each changed Python function in full, the changed plan text and decisions, and where changed names are used elsewhere. For 9d-4a and b it is about 100 KB, against about 300 KB of changed files.
-- **Skipped:** what tests already enforce (the Flickr method names, the design rules, the document checks, the size budgets).
-- **Depth follows risk:** full for uploading, matching, claims, sharing, storage and the server; light for screens, wording and tools.
-- **Two reviewers at once** from 500 changed lines of code and tests, split by what they check. It finishes sooner and costs more.
-
-**169. "Seen by another computer" only settles on fresh readings, and a failure stays** (8 Dec 2026; code review of 9d-4, the user said "fix").
-- **Judged as of the last heartbeat read,** so a sleep or a stopped Drive can't turn the wait into a warning.
-- **After a failure,** only the answer or a new **Test access** changes it. Before, shutting the other computer turned it into a warning and uploads were no longer held, with sync never proven.
-- **A button pressed while the result is being worked out wins** (a short lock around replacing the result).
-
-**170. The four nearly full documents are split** (8 Dec 2026; the user asked, all being at 90% of their limit or more). Text is moved, not rewritten.
-- **Plan:** regular sharing, the new-computer package and the shared snapshot are in `plan/04b-sharing-between-computers.md`.
-- **Mockup notes:** states not drawn are in `mockup/STATES.md`.
-- **`CLAUDE.md`:** install, versions, technical constraints and testing are in `docs/ENGINEERING.md`, imported with `@`, so they still load in every session. The safety rules stay where they were.
-- **Spec for other apps:** sections 11 to 13 are in `FOR-OTHER-APPS-LOCAL.md` (also under `spec/v1/`). The code that copies it to the shared folder joins the two back into the same document, so the spec version stays (nothing calls that code yet; see `KNOWN-ISSUES.md`).
-
-**171. The Known drives card lists unplugged drives too** (8 Dec 2026; the user's choice).
-- Plugged-in drives come first, with **Add**. The others say "Offered when the drive is connected". A folder gone from a connected drive says "Folder not found on this drive". Every row has **Dismiss**, and a pill after the folder and drive name: **Connected** (green) or **Disconnected** (amber), the existing pill.
-- **Why:** the user can see what the other computers know without plugging each drive in. **Rejected:** listing only plugged-in drives, as the plan said.
-- **Built (9d-4c):** `suggestions.py`. The card is an ordinary card with a bordered list, and the mockup changed to match (its tinted rows and blue edge weren't in `DESIGN.md`). A folder's first scan uses another computer's file list of the drive. Removing a folder now takes it out of this computer's shared list, which never happened before.
-
-**172. Fixes from the code review of 9d-4c** (8 Dec 2026; the user said "fix").
-- A folder's place on its drive is noted, so a new drive letter doesn't offer it again, and removing one doesn't remove another with a similar path.
-- Files taken from another computer's list wait for the first scan before matching, only files this computer would upload are taken, and a folder holding no photos, videos or subfolders takes none.
-- A locked shared file is read again, writes to our drive list are locked, macOS lists local volumes only, and the **Row note** is in the design system.
-- **Not done:** making folders follow their drive (its own step; `KNOWN-ISSUES.md`).
-
-**173. Restore from a backup in Setup step 7: the gaps filled** (8 Dec 2026; the user's "go").
-- **Folders added before restoring are replaced,** and the confirmation says how many.
-- **A forgotten computer comes back** when it is restored, since it is in use again.
-- **The temporary install is tidied away:** its heartbeat, drive list and indexes, claims, Drive copies and local backups (which hold the login, and nothing would ever remove them). Its upload history and Review choices stay.
-- **Start upload now is still needed.** Without this the restored database's uploads would have counted as a press.
-- **Downloaded and checked before the restart,** and a heartbeat that can't be read counts as just seen.
-- **Also:** the banner after a restore you asked for no longer calls the replaced files "damaged".
-- **From the code review:** a slow download made the next start ignore the request; an install that had switched accounts was offered the box, which would have removed its real backups; and the page never reloaded. All fixed, and a failure at the restart now shows in step 7.
-
-**174. `--add-folder` and `--drive-location` built** (8 Dec 2026; the user's "go").
-- **No `FlickrSync` folder at the location: refused unless `--create`,** so a second computer can't make a second one before it has synced.
-- **`--tags` added,** with `--once` only: uploads could otherwise start before tags are added, and FlickrSync never edits what is on Flickr.
-- **The commands work on every system.** They run only while FlickrSync is closed and use the dashboard's own code.
-- **A location that holds FlickrSync's data folder** (a home folder, say) is now refused, in the dashboard too: it was accepted, and FlickrSync would not have started again.
-- **Dashboard wording naming the commands** (drawn on the *Linux with no screen* board, approved and built): on the Folders tab, Setup steps 1 and 3 and Settings, with **Browse…** off. Once a location is saved, step 3 shows the Settings wording (*To change it…*) without `--create`.
-- **Folders inside FlickrSync's code or data folder are refused,** as the plan already said (it wasn't enforced).
-
-**175. Fixes from the code review of #174** (8 Dec 2026; the user said "fix").
-- **`--create` is refused on a computer set to *Adding another computer*,** and moving the location warns that other computers must use the same folder. A computer where neither was ever chosen can still create.
-- **`--drive-location` can repair a bad saved location:** the databases are checked against the new one.
-- **With no screen, step 3's second instruction names the command,** and Settings takes the no-screen answer with its own page, so **Browse…** is never briefly offered.
-- **A folder name that isn't valid UTF-8 is refused in words,** and the own-folder rules compare folders, not text (capitals on macOS and Windows).
-
-**176. Lessons condensed; two became testing rules** (8 Dec 2026; the user said "go"). `docs/lessons.md` was nearly at its 6 KB limit, so similar bullets are merged and three that need no reminder are dropped. The lessons about tests that can't fail and about checking GitHub after a push are now rules in `docs/ENGINEERING.md` (*Testing*), which loads every session; nothing told a session to read the lessons file.
-
-**177. The GitHub run is checked at the start of the next session** (9 Dec 2026; the user, after noticing that "commit and push" waited about 5 minutes for the run). A push is reported as soon as it succeeds. The run of the last push is checked first thing in the next session, as `docs/STATUS.md` already says. The cost is that a failure on another system is noticed a session later. This changes the second rule added in #176.
+- #138 The key's last four characters are shown.
+- #139 Step 5 shows the account ID, not the key.
+- #140 Choices made while building 9d-3.
+- #141 Paid-account note and "Forget library list".
+- #142 Uploads really wait for the required Setup steps.
+- #143 Uploads wait for "Start upload now".
+- #144 Tests on three systems, and Claude Code project setup.
+- #145 Fixes found by the first runs on Python 3.10, macOS and Linux.
+- #146 Higher document limits; newer GitHub actions.
+- #147 Splitting the big files, and an order for the next steps.
+- #148 A `/wrapup` skill, a session log and a lessons file.
+- #149 Where `setupcheck.py` was cut.
+- #150 The dashboard's files are split but served as one page, and only its own script may run.
+- #151 Fixes from the review of 9d-3, step 11 and the two splits.
+- #152 Forgetting a computer can be undone.
+- #153 Forget computer and the different-account pause, as built.
+- #154 One Flickr account, strictly.
+- #155 A change of Drive location, key or login never loses track of an upload.
+- #156 Two more ways to upload a file twice, closed.
+- #157 Withdrawn: "Claimed by another computer" as a temporary skip.
+- #158 Setup step 10 says its dry run is a sample.
+- #159 Restart uses FlickrSync's own environment once HEIC support is in it.
+- #160 Claims redesigned: losing a claim only defers.
+- #161 A stopped Google Drive sync is noticed from the library list.
+- #162 A file that can't be read holds up only itself.
+- #163 The first check counts unreadable files too.
+- #164 The tests can run several files at once.
+- #165 GitHub uses the parallel runner, with one macOS job.
+- #166 Step 9d-4 in four parts, and its choices.
+- #167 Step 7 reads the library by itself, with no package import.
+- #168 Faster code reviews.
+- #169 "Seen by another computer" only settles on fresh readings, and a failure stays.
+- #170 The four nearly full documents are split.
+- #171 The Known drives card lists unplugged drives too.
+- #172 Fixes from the code review of 9d-4c.
+- #173 Restore from a backup in Setup step 7: the gaps filled.
+- #174 `--add-folder` and `--drive-location` built.
+- #175 Fixes from the code review of #174.
+- #176 Lessons condensed; two became testing rules.
+- #177 The GitHub run is checked at the start of the next session.
 
 **178. 9e is built in two parts; 9e-1 is the pairing, `status` and file lookup** (9 Dec 2026; the user said "go" to the proposal). 9e-1: `flickrsync/localapi.py` on top of `cedarwoodcommon.localapi`, `/api/v1/pair`, `/api/v1/pair/<id>`, `/api/v1/status`, `/api/v1/files/lookup`, and the pairing card in Settings (**Allow**, **Check only**, **Deny**, the paired apps and **Revoke**), as drawn in the mockup. 9e-2 is upload requests, cancel, the change feed, *Requested by other apps*, **checking files FlickrSync has never seen** (with the `LookupCache` and its cost in the rate limit), and copying the spec into `shared/`.
 - **Own checks on `/api/v1/`:** the app's client header and a bearer token, never the dashboard's header; the dashboard's own routes still need the dashboard header, so a token opens nothing else (tested). Headers are checked before the body is read. The body limit is 4 MB (5,000 requested files with long paths); the dashboard's stays 1 MB.
