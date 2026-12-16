@@ -31,6 +31,8 @@ Each item: what, why, cost or catch, and where it came from.
   - Catch: a UI change, so mockup first. Memory only (resets on restart) needs no storage. Saving it in `state.db` needs a write limit in the plan, for example at most one write a minute per app.
   - Suggested timing: a small step once a real app is paired. Raised in the 9e-2b proposal, 9 Dec 2026.
 - **Deferred design work** from decision #116: the *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows.
+- **Check boxes on Review cards,** to pick which files are already on Flickr and mark just those, instead of **Mark all as already on Flickr** (which takes every file with exactly one possible match).
+  - Catch: a UI change, so mockup first; a file with several possible matches also needs the match chosen. Asked for by the user, 16 Dec 2026.
 
 ## Diagnostics
 
