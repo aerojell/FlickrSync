@@ -31,3 +31,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** a limit carried over from old code (6 size checks) was proposed without counting the real data; 663 groups were larger. Count first, with a buffer (now in `CLAUDE.md`).
 - **Watch for:** making one step much slower (6 small requests to 100 downloads) breaks what assumed it was quick: claim timestamps, back-off, stop and pause.
 - **Worked well:** a read-only count on the local library copy settled the limit in one query.
+- **Watch for:** before suggesting a public project is safe to share, turn on GitHub's own secret scanning; it flagged a made-up test key that our search had passed over without mention.
+- **Worked well:** reading the GitHub settings back with `gh api` showed push protection was still off.

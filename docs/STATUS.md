@@ -12,19 +12,20 @@
 - **Second computer (13 Dec):** on the right account; it uploaded 6 test files and matched 3 already on Flickr (seen in the shared folder). One JPG failed twice (connection aborted), then went up.
 - **14 Dec:** new uploads are tagged with the computer ID, not its name (#225; spec v1.11). The 30 files uploaded before still carry the names.
 - **15 and 16 Dec:** a size check caused a duplicate upload (deleted by hand): Flickr gives no true size. Name-only matches are now compared by picture (#228, #229; built and code reviewed). Decisions 138 to 177 archived; old test folders moved to `Cedarwood\Testing`.
+- **Public repository (16 Dec, #230):** noreply commit email, a pre-commit secrets check, GitHub secret scanning and push protection on (its one alert was a made-up test value, closed). The README is rewritten for sharing.
 
 ## In progress
 
-- **Trying #228 (yours to review):** not yet tried in the real app. Plan: copies of photos already on Flickr, **uploads paused** (a restart ends the pause), test folder removed before resuming: (1) unchanged → skipped; (2) **Date taken** moved a month → Review, low score in the log; (3) another photo of the same pixel size under that name, other date → waiting to upload, score 12 or more. Steps: `docs/steps/PICTURE-CHECK.md` (scores on the test account, then this trial); none run yet.
+- **Trying #228 (yours to review):** not yet tried in the real app. Steps: `docs/steps/PICTURE-CHECK.md` (scores on the test account, then copies in the real app with **uploads paused**); none run yet.
 - **External drive:** don't upload from it until HEIC has been scored with `realcheck.py pictures`.
 - **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
 
 ## Next
 
-**Pick up here:** `docs/steps/PICTURE-CHECK.md`, step 1. After the checks, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
+**Pick up here:** with your photos, `docs/steps/PICTURE-CHECK.md`, step 1; after the checks, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push. It is the first with #228 and the new Pillow install step; the run before it passed.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push; those before this wrap-up passed.
 - **#228, not run or seen:** `realcheck.py pictures` (HEIC, TIFF, PNG); any comparison on real photos in the app; the Review card without the size note in a browser; the code-review fixes were not reviewed again. Setup's final check may be slow for a file with many namesakes.
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** the waiting status (#222) at the next real upload; **Open full size** with HEIC and TIFF (a JPG opened, #223); the `match_notes` rows behind the log lines (#227).
@@ -38,7 +39,7 @@ The order for version 1 (*Build order*):
 1. **The screen check:** done, apart from what waits (5+ computers and dark theme, #198).
 2. **Real-service checks:** Drive space on the real account, Drive's old versions, start at login after a sign-out. Some wait (#199).
 3. **Trial on your two computers:** a small folder first, then an external drive.
-4. **Release (step 10):** README, version 1.0.0, migrations, slow tests, tag.
+4. **Release (step 10):** README (done), the Flickr notice in the dashboard, version 1.0.0, migrations, slow tests, tag.
 
 ## Open bugs
 
@@ -60,7 +61,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,969 tests passed, slow ones included** (2 skipped; Windows, Python 3.14, 16 Dec, with #228 and #229).
+- **All 1,969 tests passed, slow ones included** (16 Dec, with #228). Quick tests with #230: 1,974 run, 3 skipped. No app code changed since.
 - GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes
@@ -70,7 +71,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **Lots of data:** `Start busy demo.cmd` (port 8766 while your real FlickrSync runs).
 - **Commands:** `/pickup` (start of a session: where we left off), `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review`, `/busy-demo`, `/wrapup`; the `code-reviewer` agent takes a pack from `python tools/review_pack.py`.
 - **Deferred ideas:** `docs/NEXT-VERSION.md`.
-- **Public repository (#230):** a pre-commit hook checks for secrets; in a new clone run `git config core.hooksPath .githooks`.
+- **Public repository (#230):** a pre-commit hook checks for secrets; in a new clone run `git config core.hooksPath .githooks`. See `docs/PUBLIC-REPOSITORY.md`.
 - **Away from your photos:** the task list and its status are in `docs/TASKS-NO-PHOTOS.md`.
 
 ## Where things are
