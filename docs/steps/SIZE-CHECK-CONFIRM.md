@@ -4,13 +4,13 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Why:** on 15 Dec the size check was shown to read Flickr's 1024 px copy, not the original. Decision logging (#227) now writes one `size lookup` line per check. These steps run it on real files and read the lines. Nothing here changes any photo or anything on Flickr.
 
-**Where you are:** step 1. Run on PC 1 (ID `b9bba3`) only.
+**Where you are:** step 3. Run on PC 1 (ID `b9bba3`) only.
 
 **Stop for any of these:** the app won't open after step 2, a step shows something different from what it says, or you are unsure. Send me what the screen says.
 
 1. **Check the code is current.** In PowerShell, in the FlickrSync folder, run `git status -sb` and `git log --oneline -1`. You should see `## main...origin/main` and a last commit named *Add steps to confirm the size-check cause in the real app; update STATUS* (or a later one). If not, stop and send me the output.
 2. **Restart the app.** In the dashboard open **Settings → Restart**. The first start moves `state.db` to format 9 and makes a backup first. Wait for the dashboard to come back. You should see the Overview screen with no error banner. If it doesn't open, stop and send me the error. The backup is your way back.
-3. **Make it check files.** On **Folders**, make sure at least one folder with photos already on Flickr is on. Leave the app for 5 to 10 minutes. You should see files checked on Overview.
+3. **Make it check files.** First click **Pause uploads** at the top of the dashboard. Make a new folder `C:\FlickrSyncTest-sizecheck` and copy into it 3 to 5 photos that are already on Flickr but that FlickrSync didn't upload. On **Folders**, add that folder as **Upload once**. Wait until the files are checked. Keep uploads paused and don't restart the app. After step 5, **Remove** the folder before you click **Resume uploads**.
 4. **Read the log.** In PowerShell run:
    ```
    Select-String -Path "$env:APPDATA\FlickrSync\flickrsync.log" -Pattern "size lookup" | Select-Object -Last 20
