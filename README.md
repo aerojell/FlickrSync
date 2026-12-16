@@ -1,56 +1,83 @@
 # FlickrSync
 
-FlickrSync is a quiet background app that uploads the photos and videos from your local folders and external drives to one Flickr account. It skips anything already on Flickr, can run on several computers at once without duplicating uploads, and shows what it is doing in a dashboard in your browser.
+FlickrSync is a background app for Windows that uploads the photos and videos in your folders and external drives to one Flickr account. It skips what is already on Flickr, can run on several computers at once without uploading anything twice, and shows what it is doing in a dashboard in your browser.
 
-> **Status: work in progress.** The app is partly built and not ready for general use. The screenshots below are the dashboard **design mockup** with sample data, not the finished app. This README will be updated when the app is complete.
+> **Status: work in progress (version 0.1.0).** The app is built and being tried on real photos. It isn't released yet, so expect rough edges.
 
 ## Safety first
 
-FlickrSync is built so it cannot harm your library:
+FlickrSync is built so it can't harm your library:
 
-- **Nothing already on Flickr is ever changed.** No edits, tags, titles, moves, deletes, replacements or album changes. The code may call only three Flickr endpoints (check login, list photos, upload), and a test fails the build if any other appears.
+- **Nothing already on Flickr is changed.** No edits, tags, titles, moves, deletes, replacements or album changes. It makes only three kinds of Flickr API call (check the login, list your photos, upload), and a test fails if the code names any other.
 - **Upload permission only.** It asks Flickr for `write` access, never `delete`.
-- **Your local files are read-only.** FlickrSync writes only to its own data folder.
-- **Unsure matches are never uploaded on their own.** Possible duplicates wait in a Review tab for your decision.
-- **Your people data stays home.** Face regions and person names are stripped from uploaded copies, in memory only.
+- **Your photo and video files are only read.** FlickrSync writes to its own data folder, its own folder in Google Drive and, if you choose, a start-at-login entry.
+- **Unsure matches are never uploaded on their own.** They wait in the Review tab for you, or are skipped if you choose that setting.
+- **People data is stripped by default.** Face areas and person names stored inside a photo are removed from the copy sent to Flickr. See the limits [below](#what-it-wont-do).
+
+## Requirements
+
+- Windows. macOS and Linux are planned for a later version and aren't supported yet.
+- Python 3.14 or newer. Nothing else is needed, except `pillow` and `pillow-heif` for HEIC photos and for comparing pictures, which Setup can install for you.
+- Google Drive for desktop, signed in.
+- A Flickr account, and a Flickr API key. Creating a key needs a paid Flickr Pro account; the account you upload to can be a different one.
+
+## Install
+
+1. Get the code, for example into `Documents`: `git clone https://github.com/aerojell/FlickrSync.git`. Without git, download the zip from GitHub and unpack it.
+2. Double-click `Start FlickrSync.cmd`. It checks for Python and opens the dashboard.
+3. Follow the **Setup** tab and choose **First computer**. It checks each step itself: Python, HEIC support, the Google Drive folders, your Flickr API key and account, a name for the computer, reading your Flickr library (about 15 minutes for a large one) and the folders to upload from.
+4. Press **Start upload now**. Nothing is uploaded before you do.
+
+Your settings and databases are kept in `%APPDATA%\FlickrSync`, apart from the code.
+
+Use the Settings tab to restart or quit. `Stop FlickrSync.cmd` ends a running FlickrSync from outside.
+
+## Adding a second computer
+
+1. Update the computers you already have, so they run the same version.
+2. Sign in to Google Drive with the **same Google account**.
+3. Install as above, and in Setup choose **Adding another computer**.
+4. Choose the same Google Drive location and copy your Flickr API key and secret.
+
+The computers share what they have uploaded through Google Drive, so the same file isn't uploaded twice.
+
+## Update and go back
+
+**Update:**
+
+1. Press **Pause uploads**, or quit FlickrSync.
+2. Run `git pull` in the code folder (or unpack a newer zip over it).
+3. Run `Start FlickrSync.cmd` again.
+
+If a new version changes the database, FlickrSync backs it up first.
+
+**Go back:** check out the earlier version with `git checkout` and start it. If the newer version had changed the database, the older one won't open it and offers the backup made before the change.
+
+## What it won't do
+
+- **Names can still reach Flickr** in a file name (Flickr shows it as the title), a title or caption, or a video.
+- **It isn't a sync in both directions.** It doesn't download your library, and deleting a file on your computer changes nothing on Flickr.
+- **It makes no albums.**
+- **A folder doesn't follow its drive to a new drive letter.** Remove the folder and add it again.
+- **Telling look-alike photos apart is still being tested.** A photo already on Flickr that you have since cropped or heavily edited, and whose date differs by more than two days, can be uploaded again.
+
+More in [known issues](docs/KNOWN-ISSUES.md) and [known limits](docs/KNOWN-LIMITS.md).
 
 ## Features
 
-**Uploading**
-- Watches folders and external drives and uploads new photos and videos automatically.
-- "Upload once" folders for archives and old backups: uploaded one time, then left alone, with optional tags for those uploads.
-- Skips what is already on Flickr using a local index of your library, so duplicate checks need no per-file API calls.
-- Converts HEIC photos to JPEG on upload (optional `pillow` + `pillow-heif`, installed only into FlickrSync's own folder).
-- Up to 4 parallel uploads that back off automatically on errors, speed limits and Flickr's API allowance.
-- Handles external drives that come and go: files wait while the drive is unplugged and upload when it returns.
-
-**Duplicate protection**
-- Possible duplicates go to a **Review** tab where you choose to upload or skip, with previews.
-- A **Skipped** list explains every file that was not uploaded and why.
-
-**Several computers**
-- Computers coordinate through a shared Google Drive folder, share one API budget (under 2,500 calls an hour) and never upload the same file twice.
-- Known drives and upload-once folder tags are shared between your computers.
-- A guided **Setup** flow for the first computer and for adding another.
-
-**Dashboard (local browser page)**
-- Overview with live progress, speed, estimated finish time, recent uploads and problems.
-- Folders, Review, Skipped, Backups, Settings and Setup tabs.
-- Light and dark themes. Served on your own computer only (127.0.0.1).
-
-**Backups and recovery**
-- Automatic backups of FlickrSync's own data, with restore at next start.
-- Databases migrate forward only, with a backup before every migration.
-
-**Light on your computer**
-- Below-normal priority, flat memory use (about 150 MB), compact databases, header-only metadata reads and streaming uploads. Photos are never copied.
-
-**Works with your other photo apps**
-- A documented data-exchange format and a local API let companion apps (such as a Flickr organizer) tell FlickrSync what to skip. Other apps can only reduce uploads; they can never trigger one.
+- **Watch** folders that keep getting new photos, or **Upload once** for archives, with optional tags.
+- Skips what is already on Flickr, and lists every skipped file with the reason.
+- Possible duplicates wait in **Review**, where you compare and decide.
+- Converts HEIC photos to JPEG as it uploads them.
+- External drives can come and go; their files wait until the drive is back.
+- Several computers share one limit on Flickr calls, under 2,500 an hour.
+- Automatic backups of its own data, with restore.
+- Light and dark themes. The dashboard is served only to your own computer.
+- A local API that lets companion photo apps ask for uploads or tell FlickrSync what to skip.
 
 ## Screenshots
 
-Design mockup with sample data.
+These are the design mockup with sample data, so the app may differ in places.
 
 ### Overview
 ![Overview](docs/screenshots/overview.png)
@@ -73,36 +100,23 @@ Design mockup with sample data.
 ### Setup (first computer)
 ![Setup](docs/screenshots/setup.png)
 
-## Requirements
+## How this was built
 
-- Python 3.14 or newer (standard library only)
-- Windows. macOS and Linux are planned for a later version and are not supported yet
-- A Flickr account and an API key (creating a key needs a paid Flickr Pro account; the account you upload to can be a different one)
-- Google Drive for desktop
+This is my first AI project. I built FlickrSync with [Claude](https://claude.com/claude-code): I said what I wanted, made the decisions, reviewed the screens and tried it on the real services, and Claude wrote the plan, the code and the tests with me. The [decision log](docs/DECISIONS.md) records why things are the way they are.
 
-## Installing
-
-Not ready yet. When released, you will install with `git clone` (or a zip) and update with `git pull` and a restart. The start-up file is `Start FlickrSync.cmd`. To restart or quit, use the buttons on the Settings tab; `Stop FlickrSync.cmd` (Windows) ends a running FlickrSync from outside.
-
-## Project documents
+## For developers
 
 | File | Purpose |
 |---|---|
-| `CLAUDE.md` | Instructions for Claude: how to work on this project, the safety rules, the technical constraints |
 | `docs/STATUS.md` | Where things stand and the next step |
-| `docs/PLAN.md` | Index of the full specification (source of truth); the sections are in `docs/plan/` |
-| `docs/DECISIONS.md` | Recent decisions, with their reason and rejected alternatives (older ones are in `docs/archive/`) |
-| `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md` | Open gaps and limits; what is still to verify on the real services |
-| `docs/archive/` | History: old decisions, old status text, every revision request |
-| `docs/FOR-OTHER-APPS.md` | Data-exchange spec and local API for the companion apps |
-| `docs/mockup/` | Dashboard design: nine screens plus `MOCKUP.md` |
-| `docs/DESIGN.md` | The design system the dashboard follows (colours, type, spacing, components) |
-| `docs/screenshots/` | Images used in this README |
+| `docs/PLAN.md` | Index of the specification; the sections are in `docs/plan/` |
+| `docs/DECISIONS.md` | Decisions, with reasons and rejected alternatives (older ones in `docs/archive/`) |
+| `docs/DESIGN.md`, `docs/mockup/` | The design system and the dashboard mockup |
+| `docs/FOR-OTHER-APPS.md` | Data-exchange format and local API for companion apps |
+| `CLAUDE.md` | How Claude works on this project, and the safety rules |
 
-## Tests
+Run the tests with `python tools/run_tests.py`. They never call the real Flickr API. In a new clone, turn on the check that keeps private data out of commits: `git config core.hooksPath .githooks`.
 
-```
-python -m unittest discover -s tests
-```
+## Flickr
 
-Tests never call the real Flickr API.
+This product uses the Flickr API but is not endorsed or certified by SmugMug, Inc.

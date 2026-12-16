@@ -4,7 +4,7 @@ Listed 16 Dec 2026, for working away from the external drive. Statuses are updat
 
 | # | Task | What you do | Status |
 |---|---|---|---|
-| 1 | Prepare the version 1.0 release, starting with the README | Approve an outline, then review the text | In progress: README outline to be agreed |
+| 1 | Prepare the version 1.0 release, starting with the README | Approve an outline, then review the text | In progress: README done |
 | 2 | Fix the top banner saying **Ready** while files are still unchecked, with nothing saying checking waits for power (`NEXT-VERSION.md`) | Approve the wording and mockup | Not started |
 | 3 | Check screens by eye with the demo's fake data (the *By eye* list in `STATUS.md`) | Open `Start busy demo.cmd` and say what looks wrong | Not started |
 | 4 | Settle the open API questions (#178, #180) | Say "keep", or ask about them | Not started |
@@ -15,7 +15,8 @@ From *Build order* in `docs/plan/22-build-order.md`. The release itself still wa
 
 | Part | Status |
 |---|---|
-| README | In progress |
+| README | Done |
+| Flickr notice in the dashboard (the API terms ask for it prominently in the app; mockup first) | Not started |
 | Version 1.0.0 (`VERSION` says 0.1.0) | Not started |
 | Migrations | Not started |
 | Slow tests (`python tools/run_tests.py --slow`) | Not started |
@@ -23,7 +24,7 @@ From *Build order* in `docs/plan/22-build-order.md`. The release itself still wa
 
 ## Task 1: README outline
 
-Written for someone installing it for the first time. The version stays 0.1.0, with the "work in progress" note, until the trial passes. Outline not yet approved.
+Written for someone installing it for the first time. The version stays 0.1.0, with the "work in progress" note, until the trial passes. Outline approved and written.
 
 1. What it is
 2. Safety, corrected for the shared Names to remove list
