@@ -51,7 +51,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 - **Go for the size-check fix** once the new log lines confirm the cause; recommended before the external drive.
 - **Old name tags (optional):** on Flickr, change `flickrsync:by=<name>` to `b9bba3` (this PC's 24) or `0dd4a7` (second PC's 6). Leave the `sha1` tag.
-- **Clear up the test:** delete `C:\FlickrSyncTest`, `C:\FlickrSyncTest-photos`, `H:\My Drive\test_20261211_001`, `C:\FlickrSyncTest-first-flickr` (your downloads), `Documents\personal\Cedarwood\Debug\20261215` (PC 2's data copy) and the sample photos on the test Flickr account.
+- **Clear up the test:** delete `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr` (your downloads), `Documents\personal\Cedarwood\Debug\20261215` (PC 2's data copy) and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.
 - **9e-2a (#180, #181):** should a requested file that a local app later moves or deletes be followed?
 - **9e-1 (#178):** should the three answers the spec doesn't cover change, and should a pairing request show outside Settings?
@@ -66,7 +66,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 ## Working notes
 
 - **After a code change,** restart FlickrSync (**Settings → Restart**).
-- **A test copy:** `set "FLICKRSYNC_DATA=C:\FlickrSyncTest"` then `py -3.14 run.py` in Command Prompt; keep Start at login off. Steps: `REAL-SERVICE-CHECKS.md`.
+- **A test copy:** `set "FLICKRSYNC_DATA=C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261214\test-data"` then `py -3.14 run.py` in Command Prompt; keep Start at login off. Steps: `REAL-SERVICE-CHECKS.md`.
 - **Lots of data:** `Start busy demo.cmd` (port 8766 while your real FlickrSync runs).
 - **Commands:** `/pickup` (start of a session: where we left off), `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review`, `/busy-demo`, `/wrapup`; the `code-reviewer` agent takes a pack from `python tools/review_pack.py`.
 - **Deferred ideas:** `docs/NEXT-VERSION.md`.
