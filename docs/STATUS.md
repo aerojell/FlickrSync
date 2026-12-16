@@ -15,13 +15,13 @@
 
 ## In progress
 
-- **Trying #228 (yours to review):** not yet tried in the real app. Plan: copies of photos already on Flickr, **uploads paused** (a restart ends the pause), test folder removed before resuming: (1) unchanged → skipped; (2) **Date taken** moved a month → Review, low score in the log; (3) another photo of the same pixel size under that name, other date → waiting to upload, score 12 or more. Steps file not written yet (offered, with the score check on the test account).
+- **Trying #228 (yours to review):** not yet tried in the real app. Plan: copies of photos already on Flickr, **uploads paused** (a restart ends the pause), test folder removed before resuming: (1) unchanged → skipped; (2) **Date taken** moved a month → Review, low score in the log; (3) another photo of the same pixel size under that name, other date → waiting to upload, score 12 or more. Steps: `docs/steps/PICTURE-CHECK.md` (scores on the test account, then this trial); none run yet.
 - **External drive:** don't upload from it until HEIC has been scored with `realcheck.py pictures`.
 - **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
 
 ## Next
 
-**Pick up here:** answer the offer to write the steps file for both picture checks (show it before saving), and whether to mark `docs/steps/SIZE-CHECK-CONFIRM.md` as replaced (its `size lookup` log lines no longer exist). After the checks, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
+**Pick up here:** `docs/steps/PICTURE-CHECK.md`, step 1. After the checks, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. It is the first with #228 and the new Pillow install step; the run before it passed.

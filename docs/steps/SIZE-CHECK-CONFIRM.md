@@ -1,5 +1,7 @@
 # Size check: confirm the cause in the real app
 
+> **Replaced (16 Dec 2026):** all steps were run, and #228 removed the size check, so don't follow these again. For the picture comparison, see `PICTURE-CHECK.md`.
+
 Follow these as written. If a step has to change, this file is changed first and you are told what changed.
 
 **Why:** on 15 Dec the size check was shown to read Flickr's 1024 px copy, not the original. Decision logging (#227) now writes one `size lookup` line per check. These steps run it on real files and read the lines. Nothing here changes any photo or anything on Flickr.
