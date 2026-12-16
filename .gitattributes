@@ -8,4 +8,5 @@ spec/v1/samples/** -text
 # Start-up files must keep the endings their system expects.
 *.cmd text eol=crlf
 *.sh text eol=lf
+.githooks/* text eol=lf
 *.command text eol=lf

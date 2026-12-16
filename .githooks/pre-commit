@@ -1,0 +1,5 @@
+#!/bin/sh
+# Stops secrets, data files and private email addresses (decision #230).
+# Turn on once per clone: git config core.hooksPath .githooks
+if command -v py >/dev/null 2>&1; then exec py -3.14 tools/check_secrets.py; fi
+exec python3 tools/check_secrets.py

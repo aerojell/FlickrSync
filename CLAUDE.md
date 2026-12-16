@@ -38,6 +38,10 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
 - A step changes only in its file, after my yes. Commit it and tell me what changed.
 - A one-off answer (one command, a quick how-to) needs no file.
 
+## Before any commit: nothing private goes to GitHub
+
+The repository is public (decision #230). Before every commit, check the changed and new files for keys and tokens, data files (logs, databases, login files, reports, photos) and personal details (email addresses, account IDs, real names, photo names or places, screenshots of real data). Never print a secret. Say what you found, or that you found nothing; ask about personal details. `.githooks/pre-commit` (`tools/check_secrets.py`) blocks known shapes; never skip it with `--no-verify`. Once per clone: `git config core.hooksPath .githooks`.
+
 ## Non-negotiable safety rules
 
 These are enforced in code and covered by tests. Never weaken them, even if asked casually; if the user really wants to change one, confirm explicitly and record it in `DECISIONS.md`.

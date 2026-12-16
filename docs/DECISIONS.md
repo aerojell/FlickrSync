@@ -479,3 +479,8 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Chosen:** 100 comparisons a file; 2,000 scores in memory; transparent, over-8-bit or over-60-million-pixel pictures go to Review; the Review note *File size couldn't be compared* is gone; `realcheck.py pictures` measures other formats; GitHub installs Pillow for the tests. `CLAUDE.md` now says to size a limit from real data with a buffer, and to say when that costs too much.
 - **Added after the code review:** downloads back off after failures, a picture that keeps failing goes to Review, long checking and claim passes end early, and claims are stamped when written (*Duplicate detection* 7).
 - **Rejected:** 6, 12, 30, 60 and 90 (too little or no buffer).
+
+**230. The repository stays public, with checks on what goes into it** (16 Dec 2026; the user wants to share the project).
+- **Chosen:** commits use GitHub's noreply address; a rule in `CLAUDE.md` to check before every commit; a pre-commit hook (`.githooks/pre-commit`, `tools/check_secrets.py`) that blocks known key shapes, data and photo files, and email addresses; the same check in the user's `/wrapup`.
+- **Limits:** it finds known shapes only, and runs only in a clone where `core.hooksPath` is set.
+- **Rejected:** making the repository private; rewriting old commits to remove the email address (copies would keep it).

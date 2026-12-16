@@ -70,6 +70,8 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **Lots of data:** `Start busy demo.cmd` (port 8766 while your real FlickrSync runs).
 - **Commands:** `/pickup` (start of a session: where we left off), `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review`, `/busy-demo`, `/wrapup`; the `code-reviewer` agent takes a pack from `python tools/review_pack.py`.
 - **Deferred ideas:** `docs/NEXT-VERSION.md`.
+- **Public repository (#230):** a pre-commit hook checks for secrets; in a new clone run `git config core.hooksPath .githooks`.
+- **Away from your photos:** the task list and its status are in `docs/TASKS-NO-PHOTOS.md`.
 
 ## Where things are
 

@@ -124,6 +124,7 @@ flickrsync/
                   `font-src 'self'`, so the dashboard looks the same on every computer, online or off, and never asks a font host for anything (decision #123)
   autostart.py    start at login: Windows Startup folder, macOS LaunchAgent, Linux XDG autostart or systemd user service
 tools/run_tests.py  the same tests, one process per test file, several at once (`--slow`; decision #164)
+tools/check_secrets.py  stops a commit holding secrets, data files or a private email (`.githooks/pre-commit`; decision #230)
 tools/review_pack.py  one change in one file for the code reviewer, with its depth and how many reviewers (decision #168)
 tests/            quick tests run by default (`python -m unittest discover -s tests`; `test_design.py` checks the dashboard against `docs/DESIGN.md`); the slow soak and
                   footprint tests run with `FLICKRSYNC_SLOW_TESTS=1`, before each release and in Claude Code
