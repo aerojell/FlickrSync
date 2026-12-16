@@ -27,7 +27,7 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** Flickr converts what it stores: a TIFF's "original" is a JPEG, and the byte-for-byte check failed on a good upload. Try every file type against the real service before trusting a comparison.
 - **Watch for:** an address asked without signing in can answer with something else: Flickr's "original" was a 1024 px copy. Compare with a signed-in download before trusting what the app reads there.
 - **Worked well:** proving "same file" by a signed-in Original's SHA-1 against the fingerprint the app recorded, and finding the second computer's file from the shared folder's decisions and ledger plus the one remembered size. No file needed copying first.
-- **Slowed us down:** I went on analysing instead of following the recorded steps file. Open the steps file first and give its next step; analyse only what a step hands back.
 - **Watch for:** a clean-up run "every N writes" by a counter reset at each start never runs if restarts come first. Run it on the first write too.
 - **Watch for:** a notice that a file changed on disk can show only some of its lines. I took the excerpt for the whole file and wrongly said step 6 was missing; read the file before saying a part is gone.
 - **Watch for:** a commit hash written in a steps file fails the document check. Name the commit by its message, and run `python tools/run_tests.py docs` before committing.
+- **Slowed us down:** steps. Follow the file, give one action with its button name, and check every expected result before the next.

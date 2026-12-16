@@ -11,21 +11,22 @@
 - **First real upload, checked (13 Dec):** 24 test files uploaded; private, no names in tags or titles; `realcheck.py original` passed on downloaded JPEG, PNG, TIFF and HEIC files (Flickr keeps a TIFF as a JPEG); the samples are deleted from Flickr.
 - **Second computer (13 Dec):** on the right account; it uploaded 6 test files and matched 3 already on Flickr (seen in the shared folder). One JPG failed twice (connection aborted), then went up.
 - **14 Dec:** new uploads are tagged with the computer ID, not its name (#225; spec v1.11). The 30 files uploaded before still carry the names.
-- **15 Dec:** a Review card showed a 10.7 MB photo as 0.2 MB on Flickr. Proved: the size check reads Flickr's 1024 px copy, not the original, so PC 2's **Upload anyway** made a duplicate (you deleted it by hand). The other four Review decisions are right (checked against signed-in Originals). Logging planned (#227).
+- **15 Dec:** a Review card showed a 10.7 MB photo as 0.2 MB on Flickr; PC 2's **Upload anyway** made a duplicate (you deleted it by hand). The other four Review decisions were right.
+- **16 Dec:** size-check steps run in the real app (format 9 migration, start line and `size lookup` lines seen; no size came back). Signing the request doesn't help. Comparing pictures does (25 same pairs 0.2 to 1.0, 82 different 16 or more; JPG only): agreed as #228, plan written. Decisions 138 to 177 archived; old test folders moved to `Cedarwood\Testing`.
 
 ## In progress
 
-- **Decision logging (#227):** built, tested and code reviewed (16 Dec), not yet seen in a real run: a log line per size lookup, a log line and a `match_notes` row for Review, possible-match, size-ruled and uploaded-after-ruling-out files, and a header at each start (`state.db` format 9: the first start after the update migrates it, with a backup).
+- **Picture comparison (#228):** agreed and in the plan (*Duplicate detection* 7); you said build. No code written yet. **Don't upload from the external drive until it is built.**
 - **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
 
 ## Next
 
-**Pick up here:** build #228 once you say go (*Duplicate detection* 7 in `docs/plan/`), then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). The size-check steps are done (16 Dec); the waiting status #222 is to be checked at the next real upload.
+**Pick up here:** `/start-step build #228, the picture comparison`, then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): the run for the last push (the `/pickup` command) passed. The decision-logging commit and its wrap-up passed. The run for the steps-file push was still running at wrap-up, and the run for the final wrap-up push starts after it: check both.
+- **GitHub** (`gh run list --limit 3`): the run for the last push passed (16 Dec). Later commits are not pushed, so they have no run; after the next push, check it.
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
-- **In the running app:** restart it (the first start migrates `state.db` to format 9, with a backup; check that it opens and that `flickrsync.log` shows the start line and `size lookup` lines), then the waiting status (#222) and **Open full size** (#223; HEIC and TIFF on real files).
+- **In the running app:** the waiting status (#222) at the next real upload; **Open full size** with HEIC and TIFF (a JPG opened, #223); the `match_notes` rows behind the log lines (#227).
 - **Second computer:** the tags and privacy of its 6 uploads on Flickr (**Names to remove** shows your list: confirmed).
 - **The new hint** under the computer's name on Settings (#225): not seen in a browser.
 - **By hand:** the new-computer banner's two buttons, Setup after **This is a new computer**, and step 5 with a real account.
@@ -41,7 +42,7 @@ The order for version 1 (*Build order*):
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
-- **The size check can't get an original's size**, so it confirms nothing and can lead to a duplicate upload (`KNOWN-ISSUES.md`). Fix planned (#228), not built.
+- **The size check can't get an original's size**, so it can lead to a duplicate upload (`KNOWN-ISSUES.md`). Fix agreed (#228), not built.
 - **The top banner says Ready** while files are still unchecked, and nothing says checking waits for power (`NEXT-VERSION.md`).
 - A name in a **file name** (Flickr shows it as the title), a caption or a video still reaches Flickr.
 - A folder doesn't follow its drive to a new letter (#196).
@@ -49,7 +50,6 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Waiting on you
 
-- **Go to build the size-check fix** (picture comparison, #228; plan written); recommended before the external drive.
 - **Old name tags (optional):** on Flickr, change `flickrsync:by=<name>` to `b9bba3` (this PC's 24) or `0dd4a7` (second PC's 6). Leave the `sha1` tag.
 - **Clear up the test:** delete `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr` (your downloads), `Documents\personal\Cedarwood\Debug\20261215` (PC 2's data copy) and the sample photos on the test Flickr account.
 - **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.
@@ -60,13 +60,13 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,964 tests pass, slow ones included** (2 skipped; Windows, Python 3.14, 16 Dec, with the decision logging #227). The code review of it found no important defects; its four minor points are dealt with.
+- **All 1,964 tests passed, slow ones included** (2 skipped; Windows, Python 3.14, 16 Dec, with #227). Since then no app code has changed (documents, and an archive name in `tools/check_docs.py`); the quick tests pass.
 - GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes
 
 - **After a code change,** restart FlickrSync (**Settings → Restart**).
-- **A test copy:** `set "FLICKRSYNC_DATA=C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261214\test-data"` then `py -3.14 run.py` in Command Prompt; keep Start at login off. Steps: `REAL-SERVICE-CHECKS.md`.
+- **A test copy:** `set "FLICKRSYNC_DATA=C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261214\test-data"` then `py -3.14 run.py` in Command Prompt; keep Start at login off. Steps: `REAL-SERVICE-CHECKS.md`. `REAL-SERVICE-CHECKS.md` and older steps files still show `C:\` paths.
 - **Lots of data:** `Start busy demo.cmd` (port 8766 while your real FlickrSync runs).
 - **Commands:** `/pickup` (start of a session: where we left off), `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review`, `/busy-demo`, `/wrapup`; the `code-reviewer` agent takes a pack from `python tools/review_pack.py`.
 - **Deferred ideas:** `docs/NEXT-VERSION.md`.
