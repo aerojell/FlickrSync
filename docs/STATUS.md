@@ -20,7 +20,7 @@
 
 ## Next
 
-**Pick up here:** follow `docs/steps/SIZE-CHECK-CONFIRM.md` (written 15 Dec, six steps; 1 and 2 are done, step 3 changed on 16 Dec) (restart the app, let it check files, read the new `size lookup` lines in `flickrsync.log` to confirm the cause, *Open bugs*); then fix the size check; then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
+**Pick up here:** follow `docs/steps/SIZE-CHECK-CONFIRM.md` (written 15 Dec, six steps; 1 to 5 are done: both size lookups got no size) (restart the app, let it check files, read the new `size lookup` lines in `flickrsync.log` to confirm the cause, *Open bugs*); then fix the size check; then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225).
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): the run for the last push (the `/pickup` command) passed. The decision-logging commit and its wrap-up passed. The run for the steps-file push was still running at wrap-up, and the run for the final wrap-up push starts after it: check both.

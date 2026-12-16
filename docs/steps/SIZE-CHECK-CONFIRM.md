@@ -4,7 +4,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Why:** on 15 Dec the size check was shown to read Flickr's 1024 px copy, not the original. Decision logging (#227) now writes one `size lookup` line per check. These steps run it on real files and read the lines. Nothing here changes any photo or anything on Flickr.
 
-**Where you are:** step 5, not finished. Before any conclusion or next step, check that every command asked for was run and its output received.
+**Where you are:** step 6. Before any conclusion or next step, check that every command asked for was run and its output received.
 
 **Stop for any of these:** the app won't open after step 2, a step shows something different from what it says, or you are unsure. Send me what the screen says.
 
@@ -15,8 +15,8 @@ Follow these as written. If a step has to change, this file is changed first and
    ```
    Select-String -Path "$env:APPDATA\FlickrSync\flickrsync.log" -Pattern "size lookup" | Select-Object -Last 20
    ```
-   You should see lines like `size lookup item=… status=… size=… type=…`. If there are none, run `Select-String -Path "$env:APPDATA\FlickrSync\flickrsync.log" -Pattern "start" | Select-Object -Last 5` and send me both outputs.
-5. **Send me the lines.** Paste the output of step 4. I compare each `size=` with the local file's real size. If `size=` is far below the local size, the cause is confirmed.
+   You should see lines like `size lookup item=… status=… size=… type=…`. **Only if the first command shows no lines**, also run `Select-String -Path "$env:APPDATA\FlickrSync\flickrsync.log" -Pattern "start" | Select-Object -Last 5` and send me both outputs.
+5. **Send me the lines.** Paste the output of step 4. I compare each `size=` with the local file's real size. If `size=` is far below the local size, the cause is confirmed. `size=none` also counts: the check got no size to compare.
 6. **Look at the screens that need a restart.** Check the waiting status (#222) and **Open full size** (#223) on one real file each. Tell me what you see.
 
 **After step 5:** I propose the size-check fix (plan first, no code until you say go). Then comes section A of `docs/steps/EXTERNAL-DRIVE.md`.
