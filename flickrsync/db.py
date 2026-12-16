@@ -183,7 +183,7 @@ END;
 #: The evidence behind a risky matching decision (decision #227), local only. Added in format 9.
 MATCH_NOTES_MAX = 50_000  #: rows kept; the oldest go first
 #: ``match_notes.ssrc``: where the nearest candidate's size came from.
-SIZE_SOURCE = Codes(NONE=(0, "none asked"), REMEMBERED=(1, "remembered"), LOOKED_UP=(2, "looked up"),
+SIZE_SOURCE = Codes(NONE=(0, "none asked"), REMEMBERED=(1, "recorded"), LOOKED_UP=(2, "looked up"),
                     NO_SIZE=(3, "Flickr gave none"), UNKNOWN=(4, "unknown"))
 MATCH_NOTES_SCHEMA = """
 CREATE TABLE match_notes (
@@ -216,7 +216,6 @@ CREATE TABLE decisions (
   computer  TEXT NOT NULL                  -- who decided
 ) WITHOUT ROWID;
 """
-#: Sizes of Flickr originals found with HEAD requests, by Flickr ID. Added in format 5 (decision #77).
 PEER_CLAIMS_SCHEMA = """
 CREATE TABLE peer_claims (       -- other computers' newest claim or release of a file, from their claim files
   key      BLOB NOT NULL,        -- the file's SHA-1 (20 bytes), or a token such as catalog-reread as text
@@ -232,7 +231,7 @@ CREATE TABLE own_claims (        -- this computer's claims that are still open
   t     INTEGER NOT NULL         -- when the claim was last written
 ) WITHOUT ROWID;
 """
-HEAD_SIZES_MAX = 20_000  #: rows kept; the oldest go first
+#: Sizes from HEAD requests (format 5). No longer written (decision #228); kept so the format doesn't change.
 HEAD_SIZES_SCHEMA = """
 CREATE TABLE head_sizes (
   id   INTEGER PRIMARY KEY,               -- Flickr item ID

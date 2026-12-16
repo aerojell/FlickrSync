@@ -30,6 +30,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+      - name: Pillow, for the picture tests
+        run: python -m pip install pillow pillow-heif
       - name: Document check
         run: python tools/check_docs.py
       - name: Quick tests

@@ -54,28 +54,25 @@ class PhotoRulesTest(unittest.TestCase):
         r = M.match(photo(), [item(1), item(2)])
         self.assertEqual(r.how, M.REVIEW)
         self.assertEqual(set(r.similar), {1, 2})
-        self.assertEqual(set(r.need_sizes), {1, 2})
+        self.assertEqual(r.need_looks, ())  # the same date: no picture is needed
 
-    def test_size_check_confirms_one(self):
-        local = photo()
-        cands = [item(1), item(2)]
-        r = M.match(local, cands, sizes={1: 3_000_000, 2: 2_999_999})
+    def test_a_recorded_size_confirms_one(self):
+        r = M.match(photo(), [item(1, size=3_000_000), item(2, size=2_999_999)])
         self.assertEqual((r.how, r.id), (M.SIZE, 1))
-        r = M.match(local, cands, sizes={1: 3_000_000, 2: 3_000_000})  # identical sizes: the user decides
-        self.assertEqual((r.how, r.need_sizes), (M.REVIEW, ()))
-        r = M.match(local, cands, sizes={1: None, 2: 5})  # lookup failed or different
-        self.assertEqual(r.how, M.REVIEW)
+        r = M.match(photo(), [item(1, size=3_000_000), item(2, size=3_000_000)])  # identical sizes: the user decides
+        self.assertEqual((r.how, r.need_looks), (M.REVIEW, ()))
+        self.assertEqual(M.match(photo(), [item(1), item(2, size=5)]).how, M.REVIEW)
 
     def test_burst_and_edited_copies(self):
         burst = [item(1, title="IMG_3309"), item(2, title="IMG_3310"), item(3, title="IMG_3311")]
         self.assertEqual(M.match(photo(), burst).id, 2)  # the burst frame with this name
         edited = photo(name="IMG_3310-edit.jpg", width=2000, height=1500, size=900_000)
-        r = M.match(edited, [item(1)], sizes={1: 3_000_000})
+        r = M.match(edited, [item(1, size=3_000_000)])
         self.assertEqual(r.how, M.REVIEW)  # same date, other size: never a silent skip
 
     def test_date_granularity_and_missing_data(self):
         self.assertNotEqual(M.match(photo(), [item(1, taken_gran=4)]).how, M.STRONG)
-        r = M.match(photo(taken=None), [item(1)], sizes={1: 3_000_000})
+        r = M.match(photo(taken=None), [item(1, size=3_000_000)])
         self.assertEqual((r.how, r.id), (M.SIZE, 1))  # name + dims made it similar; size confirmed
         self.assertEqual(M.match(photo(width=None), [item(1)]).how, M.REVIEW)
         self.assertEqual(M.match(photo(format="png"), [item(1)]).how, M.REVIEW)
@@ -94,12 +91,9 @@ class PhotoRulesTest(unittest.TestCase):
         self.assertEqual(M.match(heic, [item(1, title="IMG_8812")]).how, M.STRONG)
         self.assertEqual(M.match(heic, [item(1, title="a"), item(2, title="b")]).how, M.REVIEW)
 
-    def test_sizes_already_known_are_used_and_lookups_capped(self):
-        many = [item(i, title=f"x{i}") for i in range(1, 20)]
-        r = M.match(photo(), many)
-        self.assertEqual(len(r.need_sizes), M.MAX_SIZE_CHECKS)
+    def test_a_tombstones_recorded_size_is_used(self):
         r = M.match(photo(), [Candidate(5, "photo", taken=T, deleted=True, size=3_000_000)])
-        self.assertEqual((r.how, r.id, r.deleted, r.need_sizes), (M.SIZE, 5, True, ()))
+        self.assertEqual((r.how, r.id, r.deleted, r.need_looks), (M.SIZE, 5, True, ()))
 
 
 class NameOnlyOtherDateTest(unittest.TestCase):
@@ -112,30 +106,36 @@ class NameOnlyOtherDateTest(unittest.TestCase):
         kw.setdefault("uploaded", self.FAR + 90 * 86400)
         return item(id, **kw)
 
-    def test_the_size_is_asked_for_first(self):
+    def test_the_picture_is_asked_for_first(self):
         r = M.match(photo(), [self.old()])
-        self.assertEqual((r.how, r.need_sizes), (M.REVIEW, (1,)))
+        self.assertEqual((r.how, r.need_looks), (M.REVIEW, (1,)))
 
-    def test_equal_size_is_reviewed_never_skipped(self):
-        r = M.match(photo(), [self.old()], {1: 3_000_000})
-        self.assertEqual((r.how, r.similar, r.need_sizes), (M.REVIEW, (1,), ()))
+    def test_a_picture_that_looks_the_same_is_reviewed_never_skipped(self):
+        r = M.match(photo(), [self.old()], {1: False})
+        self.assertEqual((r.how, r.similar, r.need_looks), (M.REVIEW, (1,), ()))
 
-    def test_a_different_or_unreported_size_rules_it_out(self):
-        for size in (5, None):
-            self.assertEqual(M.match(photo(), [self.old()], {1: size}).how, M.NONE)
+    def test_a_different_picture_rules_it_out(self):
+        r = M.match(photo(), [self.old()], {1: True})
+        self.assertEqual((r.how, r.ruled), (M.NONE, (1,)))
+
+    def test_a_recorded_size_is_used_first(self):
+        r = M.match(photo(), [self.old(size=5)])
+        self.assertEqual((r.how, r.need_looks, r.ruled), (M.NONE, (), (1,)))
+        r = M.match(photo(), [self.old(size=3_000_000)])
+        self.assertEqual((r.how, r.similar, r.need_looks), (M.REVIEW, (1,), ()))
 
     def test_near_or_unknown_dates_stay_in_review(self):
         for kw in (dict(taken=T + 48 * 3600, uploaded=T + 90 * 86400), dict(taken=None), dict(taken_gran=4),
                    dict(uploaded=self.FAR + 14 * 3600)):
-            self.assertEqual(M.match(photo(), [self.old(**kw)], {1: 5}).how, M.REVIEW, kw)
-        self.assertEqual(M.match(photo(taken=None), [self.old()], {1: 5}).how, M.REVIEW)
+            self.assertEqual(M.match(photo(), [self.old(**kw)], {1: True}).how, M.REVIEW, kw)
+        self.assertEqual(M.match(photo(taken=None), [self.old()], {1: True}).how, M.REVIEW)
 
     def test_just_past_the_limits_rules_it_out(self):
         for kw in (dict(taken=T + 48 * 3600 + 1, uploaded=T + 90 * 86400), dict(uploaded=self.FAR + 14 * 3600 + 1)):
-            self.assertEqual(M.match(photo(), [self.old(**kw)], {1: 5}).how, M.NONE, kw)
+            self.assertEqual(M.match(photo(), [self.old(**kw)], {1: True}).how, M.NONE, kw)
 
     def test_a_near_alias_keeps_it(self):
-        self.assertEqual(M.match(photo(), [self.old(alias_taken=(T + 3600,))], {1: 5}).how, M.REVIEW)
+        self.assertEqual(M.match(photo(), [self.old(alias_taken=(T + 3600,))], {1: True}).how, M.REVIEW)
 
     def test_tombstones_are_matched_as_before(self):
         r = M.match(photo(), [self.old(deleted=True, uploaded=None, size=5)])
@@ -143,26 +143,21 @@ class NameOnlyOtherDateTest(unittest.TestCase):
         r = M.match(photo(), [self.old(deleted=True, uploaded=None, size=3_000_000)])
         self.assertEqual((r.how, r.deleted), (M.SIZE, True))
 
-    def test_beyond_the_size_checks_the_date_alone_rules_out(self):
-        many = [self.old(i) for i in range(1, 10)]
+    def test_beyond_the_limit_stays_in_review(self):
+        self.assertEqual(M.MAX_COMPARES, 100)
+        many = [self.old(i) for i in range(1, 104)]
         r = M.match(photo(), many)
-        self.assertEqual(r.need_sizes, tuple(range(1, 7)))
-        self.assertEqual(r.similar, tuple(range(1, 7)))
-        self.assertEqual(M.match(photo(), many, {i: 5 for i in range(1, 7)}).how, M.NONE)
+        self.assertEqual(r.need_looks, tuple(range(1, 101)))
+        r = M.match(photo(), many, {i: True for i in r.need_looks})
+        self.assertEqual((r.how, r.similar, r.need_looks, len(r.ruled)), (M.REVIEW, (101, 102, 103), (), 100))
 
-    def test_an_unknown_size_keeps_it(self):
-        r = M.match(photo(), [self.old()], {1: M.UNKNOWN_SIZE})
-        self.assertEqual((r.how, r.similar), (M.REVIEW, (1,)))
-
-    def test_the_closest_dates_get_the_size_checks(self):
+    def test_the_closest_dates_are_compared_first(self):
         many = [self.old(i, taken=self.FAR - i * 86400) for i in range(1, 8)] + [self.old(8, taken=self.FAR + 86400)]
-        self.assertEqual(M.match(photo(), many).need_sizes, (8, 1, 2, 3, 4, 5))
+        self.assertEqual(M.match(photo(), many).need_looks, (8, 1, 2, 3, 4, 5, 6, 7))
 
-    def test_same_date_candidates_get_the_size_checks_first(self):
-        near = item(20, title="other")
-        r = M.match(photo(), [self.old(i) for i in range(1, 10)] + [near])
-        self.assertEqual(r.need_sizes[0], 20)
-        r = M.match(photo(), [self.old(), near], {1: 5, 20: 3_000_000})
+    def test_a_same_date_candidate_of_equal_recorded_size_still_wins(self):
+        near = item(20, title="other", size=3_000_000)
+        r = M.match(photo(), [self.old(), near], {1: True})
         self.assertEqual((r.how, r.id), (M.SIZE, 20))
 
 

@@ -7,24 +7,25 @@
 - **Steps 0 to 9 and 11:** built, committed and code reviewed (#215 to #218, #220, #222 and #223 reviewed; the last round of fixes not reviewed again). No real app has called the local API yet. 9d-4 (a second computer): yours is set up and has uploaded; the Known drives card is not yet tried.
 - **People data:** the test-account check passed for made-up samples (#207 to #209). A check on your own tagged photos then found your name going out as a tag.
 - **12 Dec:** **Names to remove** (#217) and the review fixes (#218). Your Flickr library was read (332,337 items); `wire` passed on your 25 test files; duplicate detection held back all 6 already-on-Flickr files.
-- **Also built (12 Dec):** the new Review rule (#220: a name-only match dated more than 48 h off stays only if the size is equal), the status saying why it waits before an upload (#222), and **Open full size** in Review (#223).
+- **Also built (12 Dec):** the new Review rule (#220, changed by #228), the status saying why it waits before an upload (#222), and **Open full size** in Review (#223).
 - **First real upload, checked (13 Dec):** 24 test files uploaded; private, no names in tags or titles; `realcheck.py original` passed on downloaded JPEG, PNG, TIFF and HEIC files (Flickr keeps a TIFF as a JPEG); the samples are deleted from Flickr.
 - **Second computer (13 Dec):** on the right account; it uploaded 6 test files and matched 3 already on Flickr (seen in the shared folder). One JPG failed twice (connection aborted), then went up.
 - **14 Dec:** new uploads are tagged with the computer ID, not its name (#225; spec v1.11). The 30 files uploaded before still carry the names.
-- **15 Dec:** a Review card showed a 10.7 MB photo as 0.2 MB on Flickr; PC 2's **Upload anyway** made a duplicate (you deleted it by hand). The other four Review decisions were right.
-- **16 Dec:** size-check steps run in the real app (format 9 migration, start line and `size lookup` lines seen; no size came back). Signing the request doesn't help. Comparing pictures does (25 same pairs 0.2 to 1.0, 82 different 16 or more; JPG only): agreed as #228, plan written. Decisions 138 to 177 archived; old test folders moved to `Cedarwood\Testing`.
+- **15 and 16 Dec:** a size check caused a duplicate upload (deleted by hand): Flickr gives no true size. Name-only matches are now compared by picture (#228, #229; built and code reviewed). Decisions 138 to 177 archived; old test folders moved to `Cedarwood\Testing`.
 
 ## In progress
 
-- **Picture comparison (#228):** agreed and in the plan (*Duplicate detection* 7); you said build. No code written yet. **Don't upload from the external drive until it is built.**
+- **Trying #228 (yours to review):** not yet tried in the real app. Plan: copies of photos already on Flickr, **uploads paused** (a restart ends the pause), test folder removed before resuming: (1) unchanged → skipped; (2) **Date taken** moved a month → Review, low score in the log; (3) another photo of the same pixel size under that name, other date → waiting to upload, score 12 or more. Steps file not written yet (offered, with the score check on the test account).
+- **External drive:** don't upload from it until HEIC has been scored with `realcheck.py pictures`.
 - **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
 
 ## Next
 
-**Pick up here:** `/start-step build #228, the picture comparison`, then section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
+**Pick up here:** answer the offer to write the steps file for both picture checks (show it before saving), and whether to mark `docs/steps/SIZE-CHECK-CONFIRM.md` as replaced (its `size lookup` log lines no longer exist). After the checks, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): the run for the last push passed (16 Dec). Later commits are not pushed, so they have no run; after the next push, check it.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. It is the first with #228 and the new Pillow install step; the run before it passed.
+- **#228, not run or seen:** `realcheck.py pictures` (HEIC, TIFF, PNG); any comparison on real photos in the app; the Review card without the size note in a browser; the code-review fixes were not reviewed again. Setup's final check may be slow for a file with many namesakes.
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** the waiting status (#222) at the next real upload; **Open full size** with HEIC and TIFF (a JPG opened, #223); the `match_notes` rows behind the log lines (#227).
 - **Second computer:** the tags and privacy of its 6 uploads on Flickr (**Names to remove** shows your list: confirmed).
@@ -42,7 +43,6 @@ The order for version 1 (*Build order*):
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
-- **The size check can't get an original's size**, so it can lead to a duplicate upload (`KNOWN-ISSUES.md`). Fix agreed (#228), not built.
 - **The top banner says Ready** while files are still unchecked, and nothing says checking waits for power (`NEXT-VERSION.md`).
 - A name in a **file name** (Flickr shows it as the title), a caption or a video still reaches Flickr.
 - A folder doesn't follow its drive to a new letter (#196).
@@ -60,7 +60,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 ## Tests
 
-- **All 1,964 tests passed, slow ones included** (2 skipped; Windows, Python 3.14, 16 Dec, with #227). Since then no app code has changed (documents, and an archive name in `tools/check_docs.py`); the quick tests pass.
+- **All 1,969 tests passed, slow ones included** (2 skipped; Windows, Python 3.14, 16 Dec, with #228 and #229).
 - GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes

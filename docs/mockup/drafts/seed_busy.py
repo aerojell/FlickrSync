@@ -108,7 +108,7 @@ maybe_id = add_file(fam, d_2019, "2019", "birthday_cake_with_a_very_long_name_th
 con.execute("INSERT INTO review (file_id, t, why, cands) VALUES (?,?,?,?)", (maybe_id, now, WHY.SEVERAL, pack_ids([101, 102])))
 add_file(fam, d_root, "", "holiday.mov", STATUS.SKIPPED, reason=REASON.TYPE_OFF, kind="video")
 # Review
-database.set_state("review_rule", 220)  # these rows are staged: don't check them again
+database.set_state("review_rule", 228)  # these rows are staged: don't check them again
 REVIEW = [("beach_001.jpg", "photo", [101], WHY.UNCONFIRMED), ("beach_002.jpg", "photo", [101, 102, 103], WHY.SEVERAL),
           ("old_photo.jpg", "photo", [104], WHY.TOMBSTONE), ("birthday.jpg", "photo", [103], WHY.UNCONFIRMED),
           ("holiday.mov", "video", [106], WHY.UNCONFIRMED)]

@@ -91,21 +91,20 @@ class TestPage(Reviewing):
     def test_each_candidate_says_what_is_the_same_and_what_differs(self):
         self.add_photo(101, title="a", taken=1_400_000_000)
         self.add_photo(102, title="other", taken=1_600_000_000, w=3000, h=4000)
-        self.con.execute("INSERT INTO head_sizes (id, size, t) VALUES (?,?,?)", (101, 100, NOW))
         self.review_file("a.jpg", [101, 102])
         first, second = review.page(self.svc)["rows"][0]["candidates"]
         self.assertEqual((first["same"], first["diff"], first["note"]),
-                         ("file name, pixel size, file size", "date taken", ""))
+                         ("file name, pixel size", "date taken", ""))
         self.assertEqual((second["same"], second["diff"], second["note"]),
                          ("pixel size", "file name, date taken",
-                          "File size couldn't be compared. Flickr's date is just its upload time."))
+                          "Flickr's date is just its upload time."))
 
     def test_a_file_with_no_date_says_so_by_name(self):
         self.add_photo(101, title="a")
         fid = self.review_file("a.jpg", [101])
         self.con.execute("UPDATE files SET taken = NULL WHERE id = ?", (fid,))
         c = review.page(self.svc)["rows"][0]["candidates"][0]
-        self.assertEqual(c["note"], "a has no date taken. File size couldn't be compared.")
+        self.assertEqual(c["note"], "a has no date taken.")
 
     def test_filters_and_paging(self):
         self.add_photo(101)

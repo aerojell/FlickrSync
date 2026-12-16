@@ -225,35 +225,6 @@ class LocalGates(LocalBase):
         self.assertEqual(writes, [])
 
 
-class RememberedSizes(MatcherBase):
-    URL = "https://live.staticflickr.com/srv/77_sec_o.jpg"
-
-    def test_a_looked_up_size_is_remembered_across_passes(self):
-        self.flickr(77, title="Holiday")
-        self.make("IMG_0001.jpg", photo())
-        self.sizes[self.URL] = (self.root / "IMG_0001.jpg").stat().st_size
-        self.check()
-        self.assertEqual(self.head_calls, [self.URL])
-        self.assertEqual(self.con.execute("SELECT id, size FROM head_sizes").fetchall()[0][0], 77)
-        self.con.execute("UPDATE files SET status = ?, reason = NULL, flickr_id = NULL", (ST.PENDING,))
-        self.m.check_pending(MNOW)
-        self.assertEqual(self.head_calls, [self.URL])  # no second HEAD
-        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.SKIPPED)
-
-    def test_a_missing_original_is_not_remembered(self):
-        self.flickr(77, title="Holiday")
-        self.make("IMG_0001.jpg", photo())
-        self.check()  # the lookup answers "not there"
-        self.assertEqual(self.con.execute("SELECT count(*) FROM head_sizes").fetchone()[0], 0)
-
-    def test_the_table_keeps_only_the_newest_rows(self):
-        with mock.patch.object(M, "HEAD_SIZES_MAX", 5), mock.patch.object(M, "HEAD_PRUNE_EVERY", 1):
-            for i in range(9):
-                self.m._remember_size(100 + i, 10, 1000 + i)
-        ids = [r[0] for r in self.con.execute("SELECT id FROM head_sizes ORDER BY id")]
-        self.assertEqual(ids, [104, 105, 106, 107, 108])
-
-
 class Clock:
     def __init__(self, t=1000):
         self.t = t

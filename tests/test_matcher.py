@@ -1,4 +1,5 @@
 """flickrsync.matcher: checking waiting files against the catalog."""
+import io
 import os
 import shutil
 import tempfile
@@ -39,19 +40,23 @@ class Base(unittest.TestCase):
         self.cat.set_meta("full_read_t", NOW)
         self.folder = S.add_folder(self.db, str(self.root), D.MODE.WATCHED, NOW)
         self.setting = "review"
-        self.sizes = {}
-        self.head_calls = []
+        self.pics = {}  # picture address -> the score its comparison gives, or an exception
+        self.fetched = []
         self.peer = None
-        self.m = M.Matcher(self.db, self.cat, uncertain=lambda: self.setting, head_size=self.head,
+        self.m = M.Matcher(self.db, self.cat, uncertain=lambda: self.setting, fetch=self.fetch, comparer=self.comparer,
                            peer_check=lambda local, now, after=None: self.peer)
         self.n = 0
 
-    def head(self, url):
-        self.head_calls.append(url)
-        got = self.sizes.get(url, "missing")
+    def fetch(self, url):
+        self.fetched.append(url)
+        got = self.pics.get(url)
         if isinstance(got, Exception):
             raise got
-        return None if got == "missing" else got
+        return (404, None) if got is None else (200, str(got).encode())
+
+    @staticmethod
+    def comparer(path):
+        return lambda data: float(data)
 
     def make(self, rel, data):
         p = self.root.joinpath(*rel.split("/"))
@@ -83,7 +88,7 @@ class DecisionCheckTest(Base):
     def setUp(self):
         super().setUp()
         self.decision = None
-        self.m = M.Matcher(self.db, self.cat, uncertain=lambda: self.setting, head_size=self.head,
+        self.m = M.Matcher(self.db, self.cat, uncertain=lambda: self.setting, fetch=self.fetch,
                            peer_check=lambda local, now, after=None: self.peer if after is None else None, decision_check=lambda sha1: self.decision)
 
     def hashed(self):
@@ -138,7 +143,7 @@ class OutcomeTest(Base):
         status, reason, how, fid, *_ = self.row("IMG_0001.jpg")
         self.assertEqual((status, reason, how, fid), (ST.SKIPPED, RE.ON_FLICKR, D.HOW.strong, 77))
         self.assertEqual(r.on_flickr, 1)
-        self.assertEqual(self.head_calls, [])  # no size check needed
+        self.assertEqual(self.fetched, [])  # no picture needed
 
     def test_rotated_local_file_still_matches(self):
         self.flickr(77, width=3024, height=4032)
@@ -230,52 +235,90 @@ class UncertainTest(Base):
     def url(self):
         return M.original_url("srv", "sec", 1, "jpg")
 
-    def test_an_old_namesake_of_another_size_is_uploaded(self):
+    def test_an_old_namesake_with_another_picture_is_uploaded(self):
         self.old_namesake()
+        self.pics[self.url()] = 40.0
         self.check()
         self.assertEqual(self.row("IMG_0001.jpg")[0], ST.QUEUED)
-        self.assertEqual(self.head_calls, [self.url()])
+        self.assertEqual(self.fetched, [self.url()])
 
-    def test_an_old_namesake_of_equal_size_goes_to_review(self):
+    def test_the_score_limit_is_twelve(self):
         self.old_namesake()
-        self.sizes[self.url()] = (self.root / "IMG_0001.jpg").stat().st_size
+        self.pics[self.url()] = 11.9
         self.check()
         self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+        self.m = M.Matcher(self.db, self.cat, fetch=self.fetch, comparer=self.comparer)
+        self.pics[self.url()] = 12.0
+        self.con.execute("UPDATE files SET status = ?", (ST.PENDING,))
+        self.m.check_pending(NOW)
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.QUEUED)
 
-    def test_an_old_namesake_waits_when_the_size_check_fails(self):
+    def test_an_old_namesake_waits_when_the_download_fails(self):
         self.old_namesake()
-        self.sizes[self.url()] = OSError("HTTP 429")
-        self.check()
-        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.PENDING)
+        self.pics[self.url()] = OSError("HTTP 429")
+        r = self.check()
+        self.assertEqual((self.row("IMG_0001.jpg")[0], r.deferred, r.checked), (ST.PENDING, 1, 0))
+        self.pics[self.url()] = 40.0  # and next time it works
+        self.m.check_pending(NOW)
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.QUEUED)
 
-    def test_with_no_way_to_ask_the_size_an_old_namesake_stays_in_review(self):
-        self.old_namesake()
-        self.m = M.Matcher(self.db, self.cat, uncertain=lambda: self.setting)
-        self.check()
-        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+    def test_with_no_way_to_compare_an_old_namesake_stays_in_review(self):
+        for kwargs in ({}, {"fetch": self.fetch, "comparer": lambda path: None},
+                       {"fetch": lambda url: (None, None), "comparer": self.comparer}):
+            with self.subTest(kwargs=list(kwargs)):
+                self.old_namesake()
+                self.pics[self.url()] = 40.0
+                self.m = M.Matcher(self.db, self.cat, **kwargs)
+                self.con.execute("UPDATE files SET status = ?", (ST.PENDING,))
+                self.check()
+                self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+        self.assertEqual(self.fetched, [])
 
-    def test_an_original_that_is_not_there_or_has_no_address_stays_in_review(self):
+    def test_a_picture_that_is_not_there_or_has_no_address_stays_in_review(self):
         self.old_namesake()
-        self.sizes[self.url()] = M.match.UNKNOWN_SIZE
-        self.check()
+        self.check()  # the download answers "not there"
         self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
         self.con.execute("UPDATE cat.photos SET osecret = NULL")
         self.con.execute("UPDATE files SET status = ?", (ST.PENDING,))
-        self.head_calls.clear()
+        self.fetched.clear()
         self.m.check_pending(NOW)
-        self.assertEqual((self.row("IMG_0001.jpg")[0], self.head_calls), (ST.REVIEW, []))
-        self.assertEqual(self.con.execute("SELECT count(*) FROM head_sizes").fetchone()[0], 0)
+        self.assertEqual((self.row("IMG_0001.jpg")[0], self.fetched), (ST.REVIEW, []))
+
+    def test_a_score_is_downloaded_once_and_again_after_the_file_changes(self):
+        self.old_namesake()
+        self.pics[self.url()] = 40.0
+        self.check()
+        self.con.execute("UPDATE files SET status = ?", (ST.PENDING,))
+        self.m.check_pending(NOW)
+        self.assertEqual(len(self.fetched), 1)
+        os.utime(self.root / "IMG_0001.jpg", (OLD - 60, OLD - 60))
+        self.con.execute("UPDATE files SET status = ?", (ST.PENDING,))
+        self.m.check_pending(NOW)
+        self.assertEqual(len(self.fetched), 2)
+
+    def test_the_oldest_scores_are_dropped(self):
+        self.old_namesake()
+        self.pics[self.url()] = 40.0
+        self.check()
+        with mock.patch.object(M, "SCORES_MAX", 1):
+            self.make("IMG_0001 copy.jpg", photo(scan=b"c"))
+            self.flickr(1, title="IMG_0001 copy", taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
+            self.check()
+        self.assertEqual(len(self.m._scores), 1)
 
     def test_files_held_under_the_old_rule_are_checked_once_more(self):
         self.old_namesake()
+        self.pics[self.url()] = 40.0
         self.scan()
         self.con.execute("UPDATE files SET status = ?", (ST.REVIEW,))
         fid = self.row("IMG_0001.jpg")[10]
         self.con.execute("INSERT INTO review (file_id, t, why, cands) VALUES (?,?,?,?)",
                          (fid, NOW, WHY.UNCONFIRMED, D.pack_ids([1])))
+        self.con.execute("INSERT INTO head_sizes (id, size, t) VALUES (1, 5, 5)")
         self.m.check_pending(NOW)
         self.assertEqual(self.row("IMG_0001.jpg")[0], ST.QUEUED)
         self.assertEqual(self.con.execute("SELECT count(*) FROM review").fetchone()[0], 0)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM head_sizes").fetchone()[0], 0)
         self.con.execute("UPDATE files SET status = ?", (ST.REVIEW,))
         self.m.check_pending(NOW)
         self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)  # only once
@@ -321,46 +364,12 @@ class UncertainTest(Base):
         self.assertFalse(self.m.decide_upload(99999, NOW))
 
 
-class SizeCheckTest(Base):
-    URL = "https://live.staticflickr.com/srv/77_sec_o.jpg"
-
-    def similar(self):
+class AddressTest(Base):
+    def test_a_lookalike_of_the_same_date_goes_to_review_with_no_download(self):
         self.flickr(77, title="Holiday")
         self.make("IMG_0001.jpg", photo())
-        self.size = (self.root / "IMG_0001.jpg").stat().st_size
-
-    def test_equal_size_confirms(self):
-        self.similar()
-        self.sizes[self.URL] = self.size
-        r = self.check()
-        self.assertEqual(self.row("IMG_0001.jpg")[:4], (ST.SKIPPED, RE.ON_FLICKR, D.HOW.size, 77))
-        self.assertEqual((self.head_calls, r.size_lookups), ([self.URL], 1))
-
-    def test_different_size_goes_to_review(self):
-        self.similar()
-        self.sizes[self.URL] = self.size + 1
         self.check()
-        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
-
-    def test_gone_original_goes_to_review(self):
-        self.similar()  # the lookup answers "not there"
-        self.check()
-        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
-
-    def test_network_trouble_leaves_the_file_waiting(self):
-        self.similar()
-        self.sizes[self.URL] = OSError("offline")
-        r = self.check()
-        self.assertEqual((self.row("IMG_0001.jpg")[0], r.deferred, r.checked), (ST.PENDING, 1, 0))
-        self.sizes[self.URL] = self.size  # and next time it works
-        self.m.check_pending(NOW)
-        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.SKIPPED)
-
-    def test_without_a_size_lookup_it_is_never_confirmed(self):
-        self.similar()
-        self.m = M.Matcher(self.db, self.cat)
-        self.check()
-        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+        self.assertEqual((self.row("IMG_0001.jpg")[0], self.fetched), (ST.REVIEW, []))
 
     def test_original_url(self):
         self.assertEqual(M.original_url("s", "o", 5, "png"), "https://live.staticflickr.com/s/5_o_o.png")
@@ -619,7 +628,7 @@ class ClassifyTest(Base):
                        taken=files.taken_to_seconds(taken), size=size)
 
     def snapshot(self):
-        return [self.con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("files", "head_sizes", "review", "events")]
+        return [self.con.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("files", "review", "events")]
 
     def test_it_says_what_a_check_would_say(self):
         self.flickr(1)
@@ -627,28 +636,110 @@ class ClassifyTest(Base):
         self.assertEqual((status, extra["reason"], extra["flickr_id"]), (ST.SKIPPED, RE.ON_FLICKR, 1))
         self.assertEqual(self.m.classify(self.local(name="other.jpg", taken="2001-01-01 00:00:00"), NOW)[0], ST.QUEUED)
 
-    def test_it_never_asks_flickr_for_a_size_and_writes_nothing(self):
-        self.flickr(2, title="different")
+    def old_namesake(self):
+        self.flickr(2, taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
+        self.pics[M.original_url("srv", "sec", 2, "jpg")] = 40.0
+
+    def test_it_downloads_no_picture_and_writes_nothing(self):
+        self.old_namesake()
         before = self.snapshot()
-        status, extra = self.m.classify(self.local(name="x.jpg"), NOW)
-        self.assertIn(status, (ST.REVIEW, ST.SKIPPED))
-        self.assertEqual(extra["review"][1], (2,))
-        self.assertEqual(self.head_calls, [])
+        status, extra = self.m.classify(self.local(), NOW)
+        self.assertEqual((status, extra["review"][1]), (ST.REVIEW, (2,)))
+        self.assertEqual(self.fetched, [])
         self.assertEqual(self.snapshot(), before)
 
-    def test_a_size_already_remembered_settles_it(self):
-        self.flickr(2, title="different")
-        local = self.local(name="x.jpg")
-        self.m._remember_size(2, local.size, NOW)
-        status, extra = self.m.classify(local, NOW)
-        self.assertEqual((status, extra["reason"], extra["flickr_id"]), (ST.SKIPPED, RE.ON_FLICKR, 2))
-        self.assertEqual(self.head_calls, [])
-        self.assertEqual(self.m.classify(self.local(name="x.jpg", size=local.size + 1), NOW)[0], ST.REVIEW)  # another size
+    def test_a_check_with_a_path_would_have_downloaded(self):
+        self.old_namesake()
+        path = str(self.make("IMG_0001.jpg", photo()))
+        self.m._decide(self.local(), 0, NOW, M.CheckResult(), twins=False, path=path)
+        self.assertEqual(len(self.fetched), 1)  # so the test above does prove classify stays off the network
 
-    def test_a_check_with_the_network_would_have_asked(self):
-        self.flickr(2, title="different")
-        self.m._decide(self.local(name="x.jpg"), 0, NOW, M.CheckResult(), {}, twins=False)
-        self.assertEqual(len(self.head_calls), 1)  # so the test above does prove classify stays off the network
+
+class BackOffTest(Base):
+    def namesakes(self, n):
+        for i in range(1, n + 1):
+            self.flickr(i, title=f"IMG_{i:04}", taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
+            self.make(f"IMG_{i:04}.jpg", photo(taken=f"2019:06:02 14:03:{i:02}"))
+
+    def url(self, i):
+        return M.original_url("srv", "sec", i, "jpg")
+
+    def test_three_failures_stop_the_downloads_for_a_while(self):
+        self.namesakes(8)
+        self.pics = {self.url(i): OSError("offline") for i in range(1, 9)}
+        self.check()
+        self.assertEqual(len(self.fetched), M.FAILS_TO_HOLD)
+        self.m.check_pending(NOW + M.HOLD_S - 1)
+        self.assertEqual(len(self.fetched), M.FAILS_TO_HOLD)
+        self.m.check_pending(NOW + M.HOLD_S)
+        self.assertEqual(len(self.fetched), 2 * M.FAILS_TO_HOLD)
+
+    def test_too_many_requests_stops_them_at_once_for_as_long_as_asked(self):
+        self.namesakes(3)
+        busy = OSError("HTTP 429")
+        busy.retry_after = 900
+        self.pics = {self.url(i): busy for i in range(1, 4)}
+        self.check()
+        self.m.check_pending(NOW + 899)
+        self.assertEqual(len(self.fetched), 1)
+        self.m.check_pending(NOW + 900)
+        self.assertEqual(len(self.fetched), 2)
+
+    def test_a_picture_that_always_fails_goes_to_review(self):
+        self.namesakes(1)
+        broken = OSError("HTTP 500")
+        broken.status = 500
+        self.pics = {self.url(1): broken}
+        self.scan()
+        for i in range(M.BAD_PICTURE_TRIES + 1):
+            self.m.check_pending(NOW + i * M.HOLD_S)
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+        self.assertEqual(len(self.fetched), M.BAD_PICTURE_TRIES)
+
+    def test_a_stop_between_downloads_leaves_the_file_waiting(self):
+        self.namesakes(1)
+        self.pics = {self.url(1): 40.0}
+        self.scan()
+        calls = iter([False, True])
+        self.m.check_pending(NOW, stop=lambda: next(calls, True))
+        self.assertEqual((self.row("IMG_0001.jpg")[0], self.fetched), (ST.PENDING, []))
+
+    def test_a_long_pass_that_downloads_ends_early(self):
+        self.namesakes(3)
+        self.pics = {self.url(i): 40.0 for i in range(1, 4)}
+        with mock.patch.object(M, "PASS_S", 0):
+            self.assertEqual(self.check().checked, 1)
+
+
+@unittest.skipUnless(M.pictures.heic.available(), "pillow and pillow-heif aren't installed")
+class RealPictureTest(Base):
+    def test_the_first_check_and_the_recheck_compare_the_real_file(self):
+        from PIL import Image, ImageDraw
+        img = Image.new("RGB", (4032, 3024), "white")
+        ImageDraw.Draw(img).rectangle([0, 0, 2000, 900], fill="black")
+        path = self.root / "IMG_0001.jpg"
+        img.save(path, exif=self.exif())
+        os.utime(path, (OLD, OLD))
+        out = io.BytesIO()
+        img.resize((1024, 768)).save(out, "JPEG")
+        self.flickr(1, taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
+        self.m = M.Matcher(self.db, self.cat, fetch=lambda url: (200, out.getvalue()))
+        self.check()
+        fid = self.row("IMG_0001.jpg")[10]
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.REVIEW)
+        self.con.execute("UPDATE files SET status = ?", (ST.QUEUED,))
+        with self.assertLogs("flickrsync.matcher", "INFO") as logged:
+            self.m._scores.clear()
+            self.assertEqual(self.m.recheck(fid, b"\x01" * 20, NOW), ST.REVIEW)
+        self.assertIn("score=0.", logged.output[0])
+
+    @staticmethod
+    def exif():
+        from PIL import Image
+        exif = Image.Exif()
+        exif.get_ifd(0x8769)[0x9003] = SHOT
+        return exif.tobytes()
+
 
 class NotesTest(Base):
     """Decision #227: the evidence behind a risky decision is logged and kept in ``match_notes``."""
@@ -663,52 +754,50 @@ class NotesTest(Base):
         self.make("IMG_0001.jpg", photo())
         self.size = (self.root / "IMG_0001.jpg").stat().st_size
 
+    def deleted(self, size):
+        self.cat.tombstone(77, NOW, "reread")
+        self.con.execute("UPDATE cat.tombstones SET size = ?", (size,))
+
     def test_a_file_in_review_has_a_note_and_a_log_line(self):
         self.similar()
-        self.sizes[self.URL] = 5_000
         with self.assertLogs("flickrsync.matcher", "INFO") as logged:
             self.check()
         fid = self.row("IMG_0001.jpg")[10]
-        self.assertEqual(self.notes(), [(fid, 0, 77, 4032, 3024, D.SIZE_SOURCE.LOOKED_UP, 0, 1, 5_000)])
+        self.assertEqual(self.notes(), [(fid, 0, 77, 4032, 3024, D.SIZE_SOURCE.NONE, 0, 1, None)])
         line = logged.output[0]
         self.assertIn('name="IMG_0001.jpg"', line)
         self.assertIn("cand=77", line)
-        self.assertIn("size_src=looked up", line)
         self.assertIn(f"local_size={self.size}", line)
-        self.assertNotIn("sec", line.replace("size_src", ""))  # no address or secret
+        self.assertNotIn("sec", line)  # no address or secret
 
-    def test_the_second_look_uses_the_remembered_size(self):
-        self.similar()
-        self.sizes[self.URL] = 5_000
-        self.check()
-        self.con.execute("UPDATE files SET status = ?", (ST.PENDING,))
-        self.m.check_pending(NOW + 1)
-        self.assertEqual(self.notes()[0][5], D.SIZE_SOURCE.REMEMBERED)
-
-    def test_a_flickr_with_no_size_is_noted_as_such(self):
-        self.similar()  # the fake server answers without a size
-        self.check()
-        self.assertEqual(self.notes()[0][5], D.SIZE_SOURCE.NO_SIZE)
+    def test_each_comparison_is_logged_without_the_address(self):
+        self.flickr(1, taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
+        self.make("IMG_0001.jpg", photo())
+        self.pics[M.original_url("srv", "sec", 1, "jpg")] = 40.0
+        with self.assertLogs("flickrsync.matcher", "INFO") as logged:
+            self.check()
+        self.assertEqual(logged.output[0].split(":", 2)[2], "picture item=1 status=200 bytes=4 score=40.0")
+        self.assertNotIn("sec", " ".join(logged.output))
 
     def test_a_file_skipped_by_size_has_a_note_with_its_rule(self):
         self.similar()
-        self.sizes[self.URL] = self.size
+        self.deleted(self.size)
         self.check()
         self.assertEqual(self.row("IMG_0001.jpg")[2], D.HOW.size)
         note = self.notes()[0]
-        self.assertEqual((note[1], note[2], note[5]), (D.HOW.size, 77, D.SIZE_SOURCE.LOOKED_UP))
+        self.assertEqual((note[1], note[2], note[5], note[8]), (D.HOW.size, 77, D.SIZE_SOURCE.REMEMBERED, self.size))
 
     def test_a_skip_as_possible_match_has_a_note(self):
         self.setting = "skip"
         self.similar()
-        self.sizes[self.URL] = 5_000
         self.check()
         self.assertEqual(self.row("IMG_0001.jpg")[:2], (ST.SKIPPED, RE.POSSIBLE_MATCH))
         self.assertEqual(len(self.notes()), 1)
 
-    def test_an_upload_after_a_size_ruled_one_out_has_a_note(self):
+    def test_an_upload_after_a_picture_ruled_one_out_has_a_note(self):
         self.flickr(1, taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
         self.make("IMG_0001.jpg", photo())
+        self.pics[M.original_url("srv", "sec", 1, "jpg")] = 40.0
         with self.assertLogs("flickrsync.matcher", "INFO"):
             self.check()
         self.assertEqual(self.row("IMG_0001.jpg")[0], ST.QUEUED)

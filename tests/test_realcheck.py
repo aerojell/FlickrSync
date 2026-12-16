@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import realcheck  # noqa: E402
 import realcheck_flickr as rf  # noqa: E402
 from cedarwoodcommon import files  # noqa: E402
-from flickrsync import config, flickr, strip  # noqa: E402
+from flickrsync import heic, config, flickr, strip  # noqa: E402
 from test_matcher import NOW  # noqa: E402
 from test_uploader import WAIT, UploaderBase  # noqa: E402
 
@@ -287,6 +287,51 @@ class WireCheckTest(unittest.TestCase):
         ep = server.client().endpoints
         for url in (ep.rest, ep.upload, ep.oauth):
             self.assertTrue(url.startswith("http://127.0.0.1:"), url)
+
+
+@unittest.skipUnless(heic.available(), "pillow and pillow-heif aren't installed")
+class PicturesCheckTest(unittest.TestCase):
+    """``pictures``: each photo against its copy on the test account (decision #228)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        self.photos, self.data = base / "photos", base / "data"
+        self.data.mkdir()
+        self.photos.mkdir()
+        config.save_login(self.data, config.Login("k", "s", "t", "ts", "1@N00", "tester"))
+        from PIL import Image, ImageDraw
+        self.paths = []
+        for n, box in enumerate(([0, 0, 200, 100], [150, 150, 399, 299])):
+            img = Image.new("RGB", (400, 300), "white")
+            ImageDraw.Draw(img).rectangle(box, fill="black")
+            self.paths.append(self.photos / f"{n}.jpg")
+            img.save(self.paths[-1])
+
+    def run_check(self, client):
+        args = argparse.Namespace(folder=str(self.photos), account="1@N00", data=str(self.data))
+        report = realcheck.Report("pictures")
+        with redirect_stdout(io.StringIO()), mock.patch.object(report, "save"):
+            code = rf.pictures_check(args, report, client=client)
+        return code, report.buf.getvalue()
+
+    def test_own_copies_pass(self):
+        client = FakeClient()
+        for p in self.paths:
+            client.add(p, p.read_bytes(), free=True)
+        code, report = self.run_check(client)
+        self.assertEqual(code, 0, report)
+        self.assertIn("2 passed, 0 FAILED, 0 can't be compared, 0 not checked", report)
+        self.assertNotIn("staticflickr", report)
+
+    def test_a_copy_that_looks_different_fails(self):
+        client = FakeClient()
+        client.add(self.paths[0], self.paths[1].read_bytes(), free=True)
+        code, report = self.run_check(client)
+        self.assertEqual(code, 1, report)
+        self.assertIn("1 FAILED", report)
+        self.assertIn("1 not checked", report)
 
 
 class OriginalCheckTest(unittest.TestCase):

@@ -50,9 +50,10 @@ RENEW_S = 2 * 3600  #: our claim is written again this often (it lapses after 6 
 REMAKE_S = 4 * 3600  #: one not written for this long (sleep, shutdown, a restore) starts over
 DEFERRED_LOOK_S = 600  #: files left to another computer are looked at again this often
 DEFERRED_BATCH = 200  #: ... this many at a time
-SIZE_FAILS_PER_PASS = 3  #: failed size lookups that end a claim pass (decision #220)
-SIZE_WAIT_S = 30 * 60  #: a file whose size lookup failed is left alone this long
-SIZE_WAIT_MAX = 500  #: files remembered as waiting for that; the oldest go first
+CLAIM_PASS_S = 30  #: a claim pass ends after this long (picture downloads), so claims are written promptly
+PICTURE_FAILS_PER_PASS = 3  #: failed picture downloads that end a claim pass (decision #220)
+PICTURE_WAIT_S = 30 * 60  #: a file whose picture download failed is left alone this long
+PICTURE_WAIT_MAX = 500  #: files remembered as waiting for that; the oldest go first
 RETRY_MAX = 500
 RETRY_FIRST_S = 60
 RETRY_LAST_S = 3600
@@ -229,7 +230,7 @@ class Uploader:
         self._timing: Dict[int, Tuple[int, int]] = {}  # file id -> (hash ms, check ms), for files claimed ahead
         self._ready: List[int] = []
         self._retry: Dict[int, Tuple[int, int]] = {}  # file id -> (not before, tries)
-        self._size_wait: Dict[int, int] = {}  # file id -> not before, after a failed size lookup (``SIZE_WAIT_MAX``)
+        self._picture_wait: Dict[int, int] = {}  # file id -> not before, after a failed picture download (``PICTURE_WAIT_MAX``)
         self._claim_hold = 0  # no claiming until then: the image server keeps failing
         self._backlog: List[exchange.LedgerLine] = []  # lines waiting to be written (batched, or the folder was busy)
         self._ledger_t = clock()  # when the ledger was last written
@@ -255,7 +256,7 @@ class Uploader:
             self._rewires += 1
             self._ready.clear()
             self._retry.clear()
-            self._size_wait.clear()
+            self._picture_wait.clear()
             self._claim_hold = 0
             self.block = None
 
@@ -674,10 +675,11 @@ class Uploader:
             waiting = {i for i, (not_before, n) in self._retry.items() if not_before > now and n >= GIVE_WAY_TRIES}
         waiting |= self.matcher.unread.waiting(now)
         with self._lock:
-            waiting |= {i for i, not_before in self._size_wait.items() if not_before > now}
+            waiting |= {i for i, not_before in self._picture_wait.items() if not_before > now}
         if now < self._claim_hold:
             return result
-        size_fails = 0
+        picture_fails = 0
+        started = self._clock()
         failures: Dict[int, int] = {}  # folder id -> files in it that couldn't be read in this look
 
         def cant_read(row: _Row, exc: Optional[OSError]) -> None:
@@ -696,7 +698,7 @@ class Uploader:
                 self._problem(row, now, cant_read_message(exc))
                 stats.record(self.db, now, row.kind, row.size, stats.ERROR, cap_kbs=int(self._cap_kbs()))
 
-        while room > 0 and not (stop is not None and stop()):
+        while room > 0 and not (stop is not None and stop()) and self._clock() - started < CLAIM_PASS_S:
             # every file dealt with leaves "waiting to upload", except those that couldn't be read,
             # and they (or their whole drive) are left out of the next look
             left_out = f" AND f.id NOT IN ({','.join('?' * len(waiting))})" if waiting else ""
@@ -741,14 +743,14 @@ class Uploader:
                 result.skipped += 1
                 continue
             t0 = self._clock()
-            new_status = self.matcher.recheck(row.id, sha1, now)
+            new_status = self.matcher.recheck(row.id, sha1, now, stop)
             check_ms = int((self._clock() - t0) * 1000)
             if new_status == WAIT:  # left waiting to upload, for a later look
                 waiting.add(row.id)
-                self._wait_for_size(row.id, now)
+                self._wait_for_picture(row.id, now)
                 result.deferred += 1
-                size_fails += 1
-                if size_fails >= SIZE_FAILS_PER_PASS:  # the server or the line is down: don't ask for every file
+                picture_fails += 1
+                if picture_fails >= PICTURE_FAILS_PER_PASS:  # the server or the line is down: don't ask for every file
                     self._claim_hold = now + DEFERRED_S
                     break
                 continue
@@ -760,7 +762,8 @@ class Uploader:
                                  cap_kbs=int(self._cap_kbs()))
                 result.skipped += 1
                 continue
-            holder = self.claims.holder(cfiles.sha1_to_hex(sha1), now, fold=False)
+            slow = self._clock() - t0 >= CLAIM_PASS_S  # others may have claimed meanwhile: read their claims again
+            holder = self.claims.holder(cfiles.sha1_to_hex(sha1), now, fold=slow)
             if holder is not None:  # another computer is on it: left to it until there is proof, or it lets go
                 self._set(row.id, now, STATUS.SKIPPED, reason=REASON.CLAIMED_BY_OTHER, peer=holder)
                 result.skipped += 1
@@ -774,8 +777,9 @@ class Uploader:
             keys.append(sha1)
             room -= 1
         if keys:
+            written = now + int(self._clock() - started)  # the claim wait runs from when others can see the claim
             try:
-                self._write_claims(self.claims, [(sha1, now) for sha1 in keys], now)
+                self._write_claims(self.claims, [(sha1, written) for sha1 in keys], written)
             except OSError as exc:
                 result.error = _short(exc)
                 with self._lock:
@@ -844,12 +848,12 @@ class Uploader:
         left = max(since, moved) + int(self.setting("claim_wait_min")) * 60 - now
         return left if left > 0 else None
 
-    def _wait_for_size(self, file_id: int, now: int) -> None:
+    def _wait_for_picture(self, file_id: int, now: int) -> None:
         with self._lock:
-            self._size_wait.pop(file_id, None)
-            while len(self._size_wait) >= SIZE_WAIT_MAX:
-                self._size_wait.pop(next(iter(self._size_wait)))
-            self._size_wait[file_id] = now + SIZE_WAIT_S
+            self._picture_wait.pop(file_id, None)
+            while len(self._picture_wait) >= PICTURE_WAIT_MAX:
+                self._picture_wait.pop(next(iter(self._picture_wait)))
+            self._picture_wait[file_id] = now + PICTURE_WAIT_S
 
     def ready_count(self) -> int:
         with self._lock:
@@ -970,7 +974,7 @@ class Uploader:
         check_ms = int((self._clock() - t0) * 1000) + (check_ms or 0)
         if status == WAIT:  # let the claim go, so it holds up neither other files nor other computers
             self._set(fid, now, STATUS.QUEUED)  # keep_claims releases the claim
-            self._wait_for_size(fid, now)
+            self._wait_for_picture(fid, now)
             return UploadResult("deferred", size=row.size)
         if status is not None:
             return UploadResult("skipped", size=row.size, hash_ms=hash_ms, check_ms=check_ms,

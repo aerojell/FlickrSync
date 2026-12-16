@@ -91,26 +91,16 @@ class TestUnknownFiles(Unknown):
             self.assertEqual(self.lookup([f], check=False)[0], {"i": 0, "state": "unknown", "reason": "not_checked"})
 
     def test_a_check_changes_nothing_and_asks_flickr_for_nothing(self):
-        self.flickr(501)
-        self.flickr(502, title="x")
-        files = [self.make("Downloads/a.jpg", photo()), self.make("Downloads/b.jpg", photo(scan=b"b"))]
+        self.flickr(501, title="a", taken="2016-03-01 10:00:00", uploaded=1_460_000_000)  # a picture would settle it
+        files = [self.make("Downloads/a.jpg", photo())]
         asked = []
         before = self.counts()
-        with mock.patch.object(self.svc.client, "head_size", lambda url: asked.append(url)):
+        with mock.patch.object(self.svc.client, "get_image", lambda url: asked.append(url), create=True):
             got = self.lookup(files)
-        self.assertEqual([r["reason"] for r in got], ["possible_match"] * 2)  # a size was needed to settle them
+        self.assertEqual([r["reason"] for r in got], ["possible_match"])
         self.assertEqual(asked, [])  # and none was asked for
         self.assertEqual(self.counts(), before)
         self.assertEqual(self.svc.db.con.execute("SELECT count(*) FROM folders WHERE mode = ?", (MODE.REQUESTED,)).fetchone()[0], 0)
-
-    def test_a_remembered_size_settles_a_match(self):
-        self.flickr(502, title="other name")
-        f = self.make("Downloads/a.jpg", photo())
-        self.assertEqual(self.lookup([f])[0]["reason"], "possible_match")
-        self.svc.db.con.execute("INSERT INTO head_sizes (id, size, t) VALUES (502, ?, ?)", (f["size"], NOW))
-        self.t[0] += common.LOOKUP_CACHE_TTL + 1  # the first answer was cached
-        got = self.lookup([f])[0]
-        self.assertEqual((got["state"], got["flickr_id"]), ("on_flickr", "502"))
 
     def test_files_that_are_not_photos_or_cannot_be_used(self):
         empty = self.make("Downloads/empty.jpg", b"")

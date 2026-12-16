@@ -19,6 +19,9 @@ class FakeClient:
         self.login = login
         self.kw = kw
 
+    def get_image(self, url):
+        return 404, None
+
     def head_size(self, url):
         return None
 
@@ -183,12 +186,6 @@ class TestGraph(Base):
         self.assertIsNotNone(s.client)
         self.assertEqual(set(flickr.ALLOWED), {"flickr.test.login", "flickr.people.getPhotos", flickr.UPLOAD})
 
-    def test_size_lookups_are_logged_without_their_address(self):
-        s = self.build(client_factory=flickr.new_client)
-        with self.assertLogs("flickrsync.sizes", "INFO") as logged:
-            s.client.head_observer("123", 200, 4567, "image/jpeg")
-        self.assertEqual(logged.output[0].split(":", 2)[2], "size lookup item=123 status=200 size=4567 type=image/jpeg")
-
     def test_each_start_writes_a_header_without_secrets(self):
         s = self.build()
         with self.assertLogs("flickrsync.services", "INFO") as logged:
@@ -255,7 +252,7 @@ class TestGraph(Base):
         s = self.build()
         self.assertIsNone(s._peer_check(None, 0))
         self.assertIsNone(s._decision_check(b"x" * 20))
-        self.assertIsNone(s._head_size("https://x/y.jpg"))
+        self.assertEqual(s._fetch_picture("https://x/y.jpg"), (404, None))  # the client is asked as usual
 
     def test_version_is_read(self):
         self.assertEqual(self.build().version, (support.REPO / "VERSION").read_text().strip())

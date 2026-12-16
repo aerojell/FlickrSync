@@ -377,20 +377,24 @@ class HeadSizeTest(ClientTestBase):
             with self.assertRaises(C.NotAllowed):
                 c.head_size(url)
 
-    def test_each_size_lookup_is_reported_without_its_address(self):
+    def test_a_picture_is_downloaded_from_the_image_server_only(self):
         c = self.client()
-        seen = []
-        c.head_observer = lambda *a: seen.append(a)
-        self.srv.reply(200, headers={"Content-Length": "212345", "Content-Type": "image/jpeg"})
-        c.head_size(self.srv.base + "/4567/40112233445_0f0e0d0c0b_o.jpg")
+        self.srv.reply(200, b"JPEGBYTES")
+        self.assertEqual(c.get_image(self.srv.base + "/4567/1_ab_o.jpg"), (200, b"JPEGBYTES"))
         self.srv.reply(404)
-        c.head_size(self.srv.base + "/4567/99_aabbccddee_o.jpg")
-        self.assertEqual(seen[0], ("40112233445", 200, 212345, "image/jpeg"))
-        self.assertEqual(seen[1][:2], ("99", 404))
-        self.assertNotIn("0f0e0d0c0b", repr(seen))  # the original's secret never leaves the client
-        c.head_observer = lambda *a: 1 / 0  # a fault in the observer changes nothing
-        self.srv.reply(200, headers={"Content-Length": "7"})
-        self.assertEqual(c.head_size(self.srv.base + "/4567/1_ab_o.jpg"), 7)
+        self.assertEqual(c.get_image(self.srv.base + "/4567/2_ab_o.jpg"), (404, None))
+        self.srv.reply(200, b"x" * 100)
+        self.assertEqual(c.get_image(self.srv.base + "/4567/3_ab_o.jpg", max_bytes=10), (200, None))
+        for status, headers, waits in ((429, {"Retry-After": "90"}, 90), (503, {}, None)):
+            self.srv.reply(status, headers=headers)
+            with self.assertRaises(C.TransientError) as cm:
+                c.get_image(self.srv.base + "/4567/4_ab_o.jpg")
+            self.assertEqual((cm.exception.status, getattr(cm.exception, "retry_after", None)), (status, waits))
+        self.assertEqual({r["method"] for r in self.srv.requests}, {"GET"})
+        self.assertEqual(self.counted, [])  # not API calls
+        for url in ["https://127.0.0.1/x", "http://evil.example/x", "http://127.0.0.1.evil.example/x"]:
+            with self.assertRaises(C.NotAllowed):
+                c.get_image(url)
 
     def test_default_hosts(self):
         c = C.FlickrClient(KEY, SECRET, allowed=READS)

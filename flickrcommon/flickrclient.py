@@ -15,8 +15,8 @@
   here: the caller decides, because the upload may have arrived.
 * **Streaming uploads**: the file is sent in 64 KB pieces and never held in
   memory.
-* **Original size checks** with HEAD requests to the image servers (not API
-  calls), at most 10 a second.
+* **Image servers** (not API calls): picture downloads, and HEAD size checks,
+  at most 10 a second.
 
 Standard library only; Python 3.14+.
 """
@@ -38,7 +38,6 @@ import zlib
 from dataclasses import dataclass
 from typing import IO, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Tuple
 
-from flickrcommon.match import UNKNOWN_SIZE
 
 #: Allowlist entry for the upload endpoint (not an API method).
 UPLOAD = "upload"
@@ -51,7 +50,9 @@ MAX_API_REPLY = 16 << 20  #: decompressed bytes of one API reply
 MAX_SMALL_REPLY = 64 << 10  #: upload and login replies
 BACKOFF_START = 60
 BACKOFF_MAX = 3600
-HEAD_MIN_INTERVAL = 0.1  #: at most 10 size checks a second
+HEAD_MIN_INTERVAL = 0.1  #: at most 10 requests a second to the image servers
+MAX_IMAGE = 20 << 20  #: the largest picture downloaded to be compared
+UNKNOWN_SIZE = -1  #: from :meth:`FlickrClient.head_size`: the original isn't there
 READ_RETRIES = 2
 
 
@@ -297,9 +298,6 @@ class FlickrClient:
         self._backoff = BACKOFF_START
         self._head_lock = threading.Lock()
         self._head_next = 0.0
-        #: Called after each size lookup with ``(item ID text, HTTP status, size or None, content type)``. The
-        #: address (which holds the original's secret) is never passed on. The app decides what to do with it.
-        self.head_observer: Optional[Callable[[str, int, Optional[int], str], None]] = None
 
     # ----------------------------------------------------------------- state
 
@@ -489,7 +487,7 @@ class FlickrClient:
         self._succeeded()
         return item
 
-    # ----------------------------------------------------------------- size checks (not API calls)
+    # ----------------------------------------------------------------- image servers (not API calls)
 
     def _image_url_ok(self, url: str) -> bool:
         parts = urllib.parse.urlsplit(url)
@@ -503,12 +501,7 @@ class FlickrClient:
         gives no size; ``UNKNOWN_SIZE`` if the original isn't there. Read-only; not an API call."""
         if not self._image_url_ok(url):
             raise NotAllowed("size checks only go to Flickr's image servers")
-        with self._head_lock:
-            now = self._clock()
-            wait = self._head_next - now
-            self._head_next = max(now, self._head_next) + HEAD_MIN_INTERVAL
-        if wait > 0:
-            self._sleep(wait)
+        self._pace_images()
         try:
             reply = self.pool.request("HEAD", url, {"User-Agent": self._ua})
         except (OSError, http.client.HTTPException) as exc:
@@ -517,7 +510,6 @@ class FlickrClient:
             n: Optional[int] = int(reply.headers.get("content-length", ""))
         except ValueError:
             n = None
-        self._observe_head(url, reply.status, n, reply.headers.get("content-type", ""))
         if reply.status in (404, 410):
             return UNKNOWN_SIZE
         if reply.status == 429 or reply.status >= 500:
@@ -530,15 +522,38 @@ class FlickrClient:
             return UNKNOWN_SIZE  # no original is empty: not an answer to rule anything out with
         return n if n > 0 else None
 
-    def _observe_head(self, url: str, status: int, size: Optional[int], content_type: str) -> None:
-        if self.head_observer is None:
-            return
-        name = urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1]
-        item = name.split("_", 1)[0]
+    def _pace_images(self) -> None:
+        with self._head_lock:
+            now = self._clock()
+            wait = self._head_next - now
+            self._head_next = max(now, self._head_next) + HEAD_MIN_INTERVAL
+        if wait > 0:
+            self._sleep(wait)
+
+    def get_image(self, url: str, max_bytes: int = MAX_IMAGE) -> Tuple[int, Optional[bytes]]:
+        """``(HTTP status, the picture's bytes)`` from the image server; the bytes are ``None`` if it isn't there, is
+        refused or is larger than ``max_bytes``. Network trouble, 429 and 5xx raise :class:`TransientError`.
+        Read-only; not an API call."""
+        if not self._image_url_ok(url):
+            raise NotAllowed("pictures only come from Flickr's image servers")
+        self._pace_images()
         try:
-            self.head_observer(item if item.isdigit() else "?", status, size, str(content_type)[:60])
-        except Exception:  # a logging fault must not change a decision
-            pass
+            reply = self.pool.request("GET", url, {"User-Agent": self._ua}, max_bytes=max_bytes)
+        except ReplyTooLarge:
+            return 200, None
+        except (OSError, http.client.HTTPException) as exc:
+            raise TransientError(str(exc)) from exc
+        if reply.status == 429 or reply.status >= 500:
+            error = TransientError(f"HTTP {reply.status}")
+            error.status = reply.status
+            if reply.status == 429:
+                asked = reply.headers.get("retry-after", "")
+                error.retry_after = int(asked) if asked.isdigit() else 0
+            raise error
+        length = reply.headers.get("content-length", "")
+        if length.isdigit() and "content-encoding" not in reply.headers and len(reply.body) < int(length):
+            raise TransientError("the picture's download was cut short")
+        return reply.status, reply.body if reply.status == 200 and reply.body else None
 
     # ----------------------------------------------------------------- login (OAuth 1.0a)
 

@@ -117,11 +117,8 @@ def _compare(local: Dict[str, Any], cand: Dict[str, Any], dates: Sequence[int], 
     size = (local["width"], local["height"])
     if all(size) and cand["width"] and cand["height"]:
         add("pixel size", size in ((cand["width"], cand["height"]), (cand["height"], cand["width"])))
-    # a video's looked-up size may be its picture's, so only an equal one says anything
-    if cand["size"] is not None and (cand["media"] == "photo" or cand["size"] == local["size"]):
+    if cand["size"] is not None:  # only a recorded size (a deleted item's) is known
         add("file size", cand["size"] == local["size"])
-    else:
-        notes.append("File size couldn't be compared.")
     taken = cand["taken"]
     if taken is not None and taken != local["taken"] and match.is_upload_time(taken, cand["uploaded"]):
         notes.append("Flickr's date is just its upload time.")
@@ -141,10 +138,9 @@ def _candidates(services: Any, ids: Sequence[int], local: Dict[str, Any]) -> Lis
                           "FROM cat.photos WHERE id = ?", (fid,)).fetchone()
         if row is not None:
             media, taken, w, h, fmt, title, uploaded, server, secret, gran = row
-            known = con.execute("SELECT size FROM head_sizes WHERE id = ?", (fid,)).fetchone()
             thumb = THUMB_URL.format(server=server, id=fid, secret=secret) if server and secret else None
             out.append({"id": fid, "title": title or "", "media": "video" if media == 1 else "photo", "taken": taken,
-                        "width": w, "height": h, "format": fmt, "uploaded": uploaded, "size": known[0] if known else None,
+                        "width": w, "height": h, "format": fmt, "uploaded": uploaded, "size": None,
                         "deleted": False, "thumb": thumb, "url": FLICKR_PAGE.format(nsid=nsid, id=fid) if nsid else None})
             _compare(local, out[-1], dates + ([taken] if taken is not None and not gran else []), titles + [title])
             continue

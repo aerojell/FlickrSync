@@ -108,12 +108,12 @@ class UploaderBase(MatcherBase):
         return r, s
 
 
-class SizeCheckFailsBeforeSending(UploaderBase):
-    """A file isn't sent while the size of a namesake that has just appeared can't be looked up (decision #220)."""
+class DownloadFailsBeforeSending(UploaderBase):
+    """A file isn't sent while the picture of a namesake that has just appeared can't be downloaded (decision #220)."""
 
     def namesake(self):
         self.flickr(1, title="a", taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
-        self.sizes[M.original_url("srv", "sec", 1, "jpg")] = OSError("HTTP 429")
+        self.pics[M.original_url("srv", "sec", 1, "jpg")] = OSError("HTTP 429")
 
     def test_at_the_claim_it_stays_waiting(self):
         self.add("a.jpg")
@@ -127,8 +127,8 @@ class SizeCheckFailsBeforeSending(UploaderBase):
         self.namesake()
         self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "deferred")
         self.assertEqual((self.client.calls, self.status("a.jpg"), self.up.ready_count()), ([], ST.QUEUED, 0))
-        self.sizes.clear()  # answered: no size, so the namesake is another photo
-        later = NOW + WAIT + U.SIZE_WAIT_S
+        self.pics = dict.fromkeys(self.pics, 40.0)  # answered: the namesake is another photo
+        later = NOW + WAIT + U.PICTURE_WAIT_S
         self.up.claim_next(later)
         self.up.settle(later + WAIT)
         self.assertEqual(self.up.upload_next(later + WAIT).kind, "uploaded")
@@ -139,13 +139,31 @@ class SizeCheckFailsBeforeSending(UploaderBase):
             self.add(name)
         for i, name in enumerate(names, 1):
             self.flickr(i, title=name[0], taken="2016-03-01 10:00:00", uploaded=1_460_000_000)
-            self.sizes[M.original_url("srv", "sec", i, "jpg")] = OSError("HTTP 429")
-        self.head_calls.clear()
+            self.pics[M.original_url("srv", "sec", i, "jpg")] = OSError("HTTP 429")
+        self.fetched.clear()
         self.up.claim_next(NOW)
         self.up.claim_next(NOW + 10)  # held: nothing is asked
-        self.assertEqual(len(self.head_calls), U.SIZE_FAILS_PER_PASS)
+        self.assertEqual(len(self.fetched), U.PICTURE_FAILS_PER_PASS)
         self.up.claim_next(NOW + U.DEFERRED_S)  # the next ones, not the same three
-        self.assertEqual(len(set(self.head_calls)), 2 * U.SIZE_FAILS_PER_PASS)
+        self.assertEqual(len(set(self.fetched)), 2 * U.PICTURE_FAILS_PER_PASS)
+
+
+class SlowClaimPass(UploaderBase):
+    def test_claims_are_stamped_when_written_and_the_pass_ends(self):
+        self.add("a.jpg")
+        self.add("b.jpg")
+        t = [0.0]
+        self.up._clock = lambda: t[0]
+        real = self.m.recheck
+
+        def slow(*args):
+            t[0] += WAIT + 5
+            return real(*args)
+
+        with mock.patch.object(self.m, "recheck", slow):
+            self.assertEqual(self.up.claim_next(NOW).claimed, 1)
+        self.assertEqual(self.db.con.execute("SELECT since FROM own_claims").fetchone()[0], NOW + WAIT + 5)
+        self.assertEqual(self.up.settle(NOW + WAIT).won, 0)  # the wait runs from when the claim was written
 
 
 class WaitingStatus(UploaderBase):
@@ -169,8 +187,8 @@ class WaitingStatus(UploaderBase):
 
 
 class NotConnected(unittest.TestCase):
-    def test_a_size_cannot_be_asked_so_it_is_unknown(self):
-        self.assertEqual(RealServices._head_size(SimpleNamespace(client=None), "u"), M.match.UNKNOWN_SIZE)
+    def test_no_picture_can_be_downloaded(self):
+        self.assertEqual(RealServices._fetch_picture(SimpleNamespace(client=None), "u"), (None, None))
 
 
 class FullRun(UploaderBase):
@@ -1339,7 +1357,7 @@ class RememberedMatches(UploaderBase):
         self.up.hash_matches(NOW)
         self.assertEqual((p.read_bytes(), os.stat(p).st_mtime), before)
 
-    def test_another_computer_finds_it_by_fingerprint_with_no_size_lookup(self):
+    def test_another_computer_finds_it_by_fingerprint_with_no_download(self):
         """The point of the feature: the other computer reads the line and knows the bytes are on Flickr."""
         p = self.matched()
         self.up.hash_matches(NOW)

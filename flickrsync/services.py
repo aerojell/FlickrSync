@@ -39,13 +39,7 @@ from flickrsync.__main__ import VERSION_FILE, Context, Services, StartupError
 from flickrsync.memwatch import MemoryWatch
 
 _LOG = log.get("services")
-_SIZE_LOG = log.get("sizes")
 
-
-def _log_size_lookup(item: str, status: int, size: Optional[int], content_type: str) -> None:
-    """One line for each size lookup to the image server (decision #227). No address: it holds a secret."""
-    _SIZE_LOG.info("size lookup item=%s status=%s size=%s type=%s", item, status, "none" if size is None else size,
-                   content_type or "none")
 
 WORK_DIR = "work"  #: temporary files of ours in the data folder (cleaned at start-up)
 MEMORY_FILE = "memory-restarts.json"
@@ -165,7 +159,7 @@ class RealServices(Services):
         self.presence = otherapps.LocalPresence(self._local_root, self.version)
         self.matcher = matcher_mod.Matcher(
             self.db, self.catalog, uncertain=lambda: self.settings.get("uncertain"),
-            head_size=self._head_size, peer_check=self._peer_check, decision_check=self._decision_check)
+            fetch=self._fetch_picture, peer_check=self._peer_check, decision_check=self._decision_check)
         self.memory = MemoryWatch(self.data / MEMORY_FILE, reader=memory_reader)
         self.setup_echo = shared_mod.SetupEcho(self.me)
         self.setup_lock = threading.Lock()  # held only while a Drive test result is replaced
@@ -232,8 +226,6 @@ class RealServices(Services):
         self.login = login
         if login is not None and login.token and login.token_secret:
             self.client = self._client_factory(login, on_call=self._on_call)
-            with contextlib.suppress(AttributeError):
-                self.client.head_observer = _log_size_lookup
         else:
             self.client = None
         seen = (login.api_key, login.token) if self.client is not None else None
@@ -473,8 +465,8 @@ class RealServices(Services):
         now = int(self.clock())
         return budget.calls_left(self.allowance(now), self.calls_hour(now)) > 60 * level
 
-    def _head_size(self, url: str) -> Optional[int]:
-        return self.client.head_size(url) if self.client is not None else match.UNKNOWN_SIZE  # not connected
+    def _fetch_picture(self, url: str) -> Tuple[Optional[int], Optional[bytes]]:
+        return self.client.get_image(url) if self.client is not None else (None, None)  # not connected
 
     def _peer_check(self, local: Any, now: int, after: Any = None) -> Any:
         ledger = self.peer_ledger

@@ -469,7 +469,13 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Built:** a log line per size lookup, a log line and a `match_notes` row for Review, possible-match, size-ruled and uploaded-after-ruling-out files, and a header at each start (`state.db` format 9; PLAN.md -> *Database design and footprint*, *Resource use*, *Duplicate detection* 9). No new Flickr call.
 - **Rejected:** log only with a separate `matches.log` (not kept or backed up); never rotating the log (no limit, against the footprint rules); a field on the shared upload history (changes the shared spec); a row for every file (about 300,000 rows for no gain, since the rule and Flickr ID are already kept). A **Copy diagnostics** button is for the next version (`NEXT-VERSION.md`).
 
-**228. Compare pictures, not file sizes** (16 Dec 2026; the user approved). *Duplicate detection* 7; not built.
+**228. Compare pictures, not file sizes** (16 Dec 2026; the user approved). *Duplicate detection* 7; built (#229).
 - **Why:** Flickr's image server gives no true original size, even to a signed request, so name-only matches were ruled out wrongly and one uploaded twice. Its small copy still scores the same picture 0.2 to 1.0 and different shots 16 or more (JPG only).
 - **Chosen:** 12 or more rules out; anything else, or no comparison, goes to Review (the user's choice over skipping look-alikes). Needs Pillow.
 - **Rejected:** all such matches to Review (too many); signing the size request (tested, no help).
+
+**229. Picture comparison: 100 per file, and limits are sized from real data** (16 Dec 2026; the user's choice).
+- **Why:** the planned limit of 6 was carried over from the size checks. In the real library, 663 groups of one name and pixel size were larger (116 with camera names); the largest had 59.
+- **Chosen:** 100 comparisons a file; 2,000 scores in memory; transparent, over-8-bit or over-60-million-pixel pictures go to Review; the Review note *File size couldn't be compared* is gone; `realcheck.py pictures` measures other formats; GitHub installs Pillow for the tests. `CLAUDE.md` now says to size a limit from real data with a buffer, and to say when that costs too much.
+- **Added after the code review:** downloads back off after failures, a picture that keeps failing goes to Review, long checking and claim passes end early, and claims are stamped when written (*Duplicate detection* 7).
+- **Rejected:** 6, 12, 30, 60 and 90 (too little or no buffer).

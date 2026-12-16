@@ -5,6 +5,9 @@ connected to the test account, uploads them. ``flickr`` then reads back what arr
 asks Flickr who is logged in, reads the photo list (both through the app's allowlisted client) and downloads originals
 from Flickr's image servers. It writes only the report.
 
+``pictures`` scores local photos against their copies on the test account, the way a name-only match is compared
+(decision #228). It only reads.
+
 ``original`` compares one original the user downloaded by hand with the photo it came from (decision #215). It makes no
 request at all, so it also serves a real account.
 """
@@ -12,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import http.server
 import os
 import re
@@ -24,7 +28,7 @@ import zlib
 from pathlib import Path
 
 from cedarwoodcommon import files
-from flickrsync import catalog, config, flickr, people, scanner, strip
+from flickrsync import catalog, config, flickr, matcher, people, pictures, scanner, strip
 
 NAME = "Zzyzx Realcheck"  # the made-up person in the samples
 KEEP = "keepme-realcheck"  # an ordinary keyword that must survive
@@ -530,6 +534,62 @@ def cmd_original(args: argparse.Namespace, report_class) -> int:
     return code
 
 
+def pictures_check(args: argparse.Namespace, r, client=None) -> int:
+    """Each photo against its own copy on Flickr (should look the same) and against the other photos' copies."""
+    data = _test_data_folder(args.data)
+    folder = Path(args.folder)
+    if not folder.is_dir():
+        sys.exit(f"{folder} is not a folder")
+    try:
+        login = config.load_login(data)
+    except config.ConfigError as exc:
+        sys.exit(str(exc))
+    if login is None or not login.connected:
+        sys.exit(f"{data} isn't connected to Flickr; connect the test account in that copy's Setup first")
+    client = client or flickr.new_client(login)
+    uid, user = flickr.test_login(client)
+    if uid != args.account:
+        sys.exit(f"The test copy is logged in as {uid} ({user}), not {args.account}; nothing was checked.")
+    paths = sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in scanner.PHOTO_EXTENSIONS)
+    if not paths:
+        sys.exit(f"{folder} holds no photos")
+    by_hash = {i["sha1"]: i for i in _library(client) if i["sha1"]}
+    copies, missing = {}, 0
+    for p in paths:
+        item = by_hash.get(hashlib.sha1(p.read_bytes()).digest())
+        url = item and matcher.original_url(item["server"], item["osecret"], item["id"], item["format"])
+        if not url:
+            missing += 1
+            r.line(f"{p.name}: NOT ON FLICKR, or no address for it")
+            continue
+        try:
+            copies[p] = _download(client, url)
+        except (flickr.fc.FlickrClientError, OSError, http.client.HTTPException) as exc:
+            missing += 1
+            r.line(f"{p.name}: its copy couldn't be fetched ({exc})")
+    same, other, not_compared = [], [], 0
+    for p in copies:
+        score = pictures.comparer(p)
+        own = score(copies[p]) if score else None
+        if own is None:
+            not_compared += 1
+            r.line(f"{p.name}: can't be compared (the app would send it to Review)")
+            continue
+        rest = [s for q, data_ in copies.items() if q != p for s in [score(data_)] if s is not None]
+        same.append(own)
+        other += rest
+        r.line(f"{p.name}: own copy {own:.1f}" + (f", nearest other {min(rest):.1f}" if rest else "")
+               + ("" if own < pictures.DIFFERENT_AT else "  FAIL: would be uploaded again"))
+    failed = sum(1 for s in same if s >= pictures.DIFFERENT_AT)
+    if same:
+        r.line(f"own copies: highest {max(same):.1f}; the app calls {pictures.DIFFERENT_AT} or more different")
+    if other:
+        r.line(f"other photos: lowest {min(other):.1f}")
+    r.line(f"{len(same) - failed} passed, {failed} FAILED, {not_compared} can't be compared, {missing} not checked")
+    r.save()
+    return 1 if failed or not same else 0
+
+
 def add_commands(sub, report_class) -> None:
     s = sub.add_parser("samples", help="write test photos holding made-up people data")
     s.add_argument("--folder", required=True)
@@ -570,6 +630,18 @@ def add_commands(sub, report_class) -> None:
     f.add_argument("--originals", help="a folder of originals downloaded by hand (file names holding the Flickr ID)")
     f.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="keep looking this long for new uploads")
     f.set_defaults(fn=run)
+
+    def compare(args: argparse.Namespace) -> int:
+        try:
+            return pictures_check(args, report_class("pictures"))
+        except flickr.fc.FlickrClientError as exc:
+            sys.exit(f"Flickr: {exc}")
+
+    c = sub.add_parser("pictures", help="score photos against their copies on the test account")
+    c.add_argument("--folder", required=True, help="photos already uploaded to the test account")
+    c.add_argument("--account", required=True, help="the test account's ID, as Setup step 5 shows it")
+    c.add_argument("--data", help="the test copy's data folder (default: FLICKRSYNC_DATA)")
+    c.set_defaults(fn=compare)
 
     o = sub.add_parser("original", help="check an original you downloaded from Flickr (no Flickr, no login)")
     o.add_argument("--file", required=True, help="the file downloaded from Flickr")

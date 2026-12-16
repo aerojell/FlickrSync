@@ -11,10 +11,10 @@ For each file that is "waiting to be checked" the matcher reads the header
   "Possible match on Flickr". Never uploaded either way (safety rule 8);
 * nothing similar -> **Waiting to upload**.
 
-Nothing here uploads, writes to Flickr or changes a local file. File sizes of
-a few candidates are looked up with HEAD requests to the image server (not API
-calls), only when the metadata alone isn't conclusive. Checking waits until
-the catalog has been read completely.
+Nothing here uploads, writes to Flickr or changes a local file. Where only the
+name and pixel size agree, the candidate's picture is downloaded from the image
+server (not an API call) and compared in memory with the local one. Checking
+waits until the catalog has been read completely.
 
 Standard library only; Python 3.14+.
 """
@@ -25,15 +25,16 @@ import json
 import os
 import threading
 import time
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from cedarwoodcommon import metadata
 from flickrcommon import match
 from flickrcommon.match import Local
-from flickrsync import log, scanner, stats
+from flickrsync import log, pictures, scanner, stats
 from flickrsync.catalog import Catalog
-from flickrsync.db import (DECISION, EVENT, FORMAT, HEAD_SIZES_MAX, HOW, KIND, LEVEL, MATCH_NOTES_MAX, REASON,
+from flickrsync.db import (DECISION, EVENT, FORMAT, HOW, KIND, LEVEL, MATCH_NOTES_MAX, REASON,
                            SIZE_SOURCE, STATUS, WHY, WORKING_MAX, Database, pack_ids, unpack_ids)
 
 #: A hook for other computers' ledgers: given the local file, the time, and (for "Upload anyway") when the user
@@ -42,12 +43,20 @@ PeerCheck = Callable[[Local, int, Optional[int]], Optional[Tuple[int, str, Optio
 #: A hook for the user's earlier Review decisions (any computer): given a fingerprint, return
 #: ``(DECISION code, Flickr ID or None, when)`` if the user already decided about a file with this content.
 DecisionCheck = Callable[[bytes], Optional[Tuple[int, Optional[int], int]]]
-#: Looks up an original's size on the image server: ``None`` if the server gives no size, ``match.UNKNOWN_SIZE`` if it
-#: couldn't be asked or the original isn't there. May raise on network trouble.
-SizeLookup = Callable[[str], Optional[int]]
-HEAD_PRUNE_EVERY = 500  #: how many remembered sizes are written between checks of the table's cap
-WAIT = -1  #: from ``recheck``: a size lookup failed, so the file isn't to be sent yet
-REVIEW_RULE = 220  #: the matching change after which files already in Review are checked once more
+#: Downloads a picture from the image server: ``(HTTP status, bytes)``, the bytes ``None`` if there is no picture to
+#: be had (the status is ``None`` when nothing was asked). Raises on network trouble.
+Fetch = Callable[[str], Tuple[Optional[int], Optional[bytes]]]
+#: ``pictures.comparer``: given a local path, a function scoring another picture against it, or ``None``.
+Comparer = Callable[[str], Optional[pictures.Score]]
+SCORES_MAX = 2000  #: scores kept in memory, so a file checked again (claim, upload) doesn't download again
+NOTES_PRUNE_EVERY = 500  #: how many notes are written between checks of the table's cap
+PASS_S = 60  #: a checking pass that downloads pictures ends after this long, so claims aren't held up
+FAILS_TO_HOLD = 3  #: failed downloads in a row (or one "too many requests") before no more are tried for a while
+HOLD_S = 5 * 60
+BAD_PICTURE_TRIES = 5  #: a picture the server keeps failing on (5xx) is then "can't be compared"
+BAD_PICTURES_MAX = 500
+WAIT = -1  #: from ``recheck``: a download failed, so the file isn't to be sent yet
+REVIEW_RULE = 228  #: the matching change after which files already in Review are checked once more
 
 _FORMAT_CODE = {name: code for name, code in FORMAT}
 _FORMAT_NAME = {code: name for name, code in FORMAT}
@@ -139,7 +148,7 @@ class CheckResult:
     deferred: int = 0  #: couldn't be checked now (drive gone, no answer); left waiting
     unreadable: int = 0  #: the file itself couldn't be read; these don't count towards the pass's limit
     vanished: int = 0  #: deleted or moved since the scan; its record is retired
-    size_lookups: int = 0
+    compared: int = 0  #: pictures downloaded and compared
     unavailable_folders: Set[int] = field(default_factory=set)
 
 
@@ -152,13 +161,18 @@ def original_url(server: Optional[str], secret: Optional[str], item_id: int, fmt
 
 class Matcher:
     def __init__(self, database: Database, catalog: Catalog, *, uncertain: Callable[[], str] = lambda: "review",
-                 head_size: Optional[SizeLookup] = None, peer_check: Optional[PeerCheck] = None,
+                 fetch: Optional[Fetch] = None, comparer: Comparer = pictures.comparer, peer_check: Optional[PeerCheck] = None,
                  decision_check: Optional[DecisionCheck] = None):
         self.db = database
         self.catalog = catalog
         self._uncertain = uncertain
-        self._head_size = head_size
-        self._head_writes = 0
+        self._fetch = fetch
+        self._comparer = comparer
+        self._scores: "OrderedDict[tuple, float]" = OrderedDict()
+        self._scores_lock = threading.Lock()
+        self._fails = 0
+        self._hold_until = 0
+        self._bad: Dict[int, int] = {}  # item id -> 5xx answers for its picture
         self._notes_written = 0
         self._peer_check = peer_check
         self._decision_check = decision_check
@@ -175,26 +189,27 @@ class Matcher:
         if not self.ready():
             return result
         self._recheck_held(now)
-        sizes: Dict[int, Optional[int]] = {}
         seen: Set[int] = set()
         waiting = self.unread.waiting(now)
+        started = time.monotonic()
         while result.checked + result.deferred + result.vanished < limit:
-            if stop is not None and stop():
+            if (stop is not None and stop()) or (result.compared and time.monotonic() - started >= PASS_S):
                 break
             row = self._next_pending(result.unavailable_folders, seen, waiting)
             if row is None:
                 break
             before = result.unreadable
-            self._check_one(row, now, result, sizes)
+            self._check_one(row, now, result, stop)
             (waiting if result.unreadable > before else seen).add(row[0])
         return result
 
     def _recheck_held(self, now: int) -> None:
         """Once, after the matching rule changes: files waiting in Review go back to be checked (PLAN.md ->
-        Duplicate detection, 7). Skipped files stay skipped."""
+        Duplicate detection, 7). Skipped files stay skipped. Sizes the image server gave are thrown away too."""
         if self.db.get_state("review_rule") == REVIEW_RULE:
             return
         with self.db.transaction() as con:
+            con.execute("DELETE FROM head_sizes")
             con.execute("DELETE FROM review WHERE file_id IN (SELECT id FROM files WHERE status = ?)", (STATUS.REVIEW,))
             con.execute("UPDATE files SET status = ?, status_t = ?, reason = NULL, how = NULL, flickr_id = NULL "
                         "WHERE status = ?", (STATUS.PENDING, now, STATUS.REVIEW))
@@ -221,7 +236,8 @@ class Matcher:
                 return row
         return None
 
-    def _check_one(self, row: tuple, now: int, result: CheckResult, sizes: Dict[int, Optional[int]]) -> None:
+    def _check_one(self, row: tuple, now: int, result: CheckResult,
+                   stop: Optional[Callable[[], bool]] = None) -> None:
         fid, dir_id, name, size, sha1, folder_id, rel, root = row
         path = os.path.join(root, *rel.split("/"), name) if rel else os.path.join(root, name)
         try:
@@ -260,8 +276,8 @@ class Matcher:
                     width=width, height=height)
 
         started = time.monotonic()
-        outcome = self._decide(local, fid, now, result, sizes)
-        if outcome is None:  # a size lookup failed on the network: try again later, as it was
+        outcome = self._decide(local, fid, now, result, path=path, stop=stop)
+        if outcome is None:  # a download failed on the network: try again later, as it was
             result.deferred += 1
             return
         status, extra = outcome
@@ -284,23 +300,26 @@ class Matcher:
                          " ".join(f"{rel_path}: {cant_read_message(exc)}".split())[:200]))
         stats.record(self.db, now, None, size, stats.ERROR)
 
-    def recheck(self, file_id: int, sha1: bytes, now: int) -> Optional[int]:
+    def recheck(self, file_id: int, sha1: bytes, now: int,
+                stop: Optional[Callable[[], bool]] = None) -> Optional[int]:
         """Check a queued or claimed file again once its fingerprint is known (just before it is uploaded).
 
         Applies the user's earlier decisions, other computers' ledgers and the catalog (whose
         fingerprint tags may now match) with the same rules as the first check. A file that
         turns out to be on Flickr is skipped, and one that is now uncertain goes to Review (or is
         skipped as a possible match). Returns the file's new status, ``None`` if nothing changed, or
-        :data:`WAIT` if a size lookup failed on the network. The local-twin rule isn't applied again.
+        :data:`WAIT` if a download failed on the network. The local-twin rule isn't applied again.
         """
         row = self.db.con.execute(
-            "SELECT name, size, kind, fmt, taken, width, height FROM files WHERE id = ?", (file_id,)).fetchone()
+            "SELECT f.name, f.size, f.kind, f.fmt, f.taken, f.width, f.height, d.path, o.path FROM files f "
+            "JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id WHERE f.id = ?", (file_id,)).fetchone()
         if row is None:
             return None
-        name, size, kind, fmt, taken, width, height = row
+        name, size, kind, fmt, taken, width, height, rel, root = row
+        path = os.path.join(root, *rel.split("/"), name) if rel else os.path.join(root, name)
         local = Local(kind="video" if kind == KIND.video else "photo", name=name, format=_FORMAT_NAME.get(fmt),
                       width=width, height=height, taken=taken, size=size, sha1=sha1)
-        outcome = self._decide(local, file_id, now, CheckResult(), {}, twins=False)
+        outcome = self._decide(local, file_id, now, CheckResult(), twins=False, path=path, stop=stop)
         if outcome is None:
             return WAIT
         status, extra = outcome
@@ -339,8 +358,8 @@ class Matcher:
     def dry_run(self, now: int, limit: int = 5) -> List[DryRunItem]:
         """Run the full check on a few of the local files and say what would happen, without changing anything:
         no status, claim or ledger line is written and nothing is uploaded (Setup step 10). Files still waiting
-        are preferred, spread across the list; a file that can't be read now is reported as such. Sizes already
-        looked up are reused; a new lookup is a HEAD request to the image server, as in a real check."""
+        are preferred, spread across the list; a file that can't be read now is reported as such. Pictures are
+        downloaded and compared as in a real check."""
         if not self.ready():
             return []
         rows = self.db.con.execute(
@@ -354,7 +373,6 @@ class Matcher:
                 (STATUS.SKIPPED, STATUS.PROBLEM)).fetchall()
         step = max(1, len(rows) // max(1, limit))
         out: List[DryRunItem] = []
-        sizes: Dict[int, Optional[int]] = {}
         for fid, name, size, sha1, rel, root in rows[::step][:limit]:
             path = os.path.join(root, *rel.split("/"), name) if rel else os.path.join(root, name)
             try:
@@ -374,7 +392,7 @@ class Matcher:
             width, height = info.display_size
             local = Local(kind=info.kind, name=name, format=info.format, width=width, height=height,
                           taken=info.taken, size=size, sha1=sha1)
-            outcome = self._decide(local, fid, now, CheckResult(), sizes, twins=False)
+            outcome = self._decide(local, fid, now, CheckResult(), twins=False, path=path)
             if outcome is None:
                 out.append(DryRunItem(path, "Couldn't be checked now (no answer from Flickr's image server)"))
                 continue
@@ -392,17 +410,17 @@ class Matcher:
     def classify(self, local: Local, now: int) -> Tuple[int, dict]:
         """What :meth:`_decide` would say about a file FlickrSync has no record of, **changing nothing** (the local
         API's lookup of an unknown file, decision #182): no row is written or queued, no local twin is looked for, and
-        no network request is made, so a size that is not already remembered stays unknown and the file comes back as
-        an uncertain match. Safe on any thread (each has its own connection)."""
-        out = self._decide(local, 0, now, CheckResult(), {}, twins=False, network=False)
+        no network request is made, so no picture is compared and a name-only match comes back as uncertain. Safe on any thread (each has its own connection)."""
+        out = self._decide(local, 0, now, CheckResult(), twins=False)
         if out is None:
             return STATUS.QUEUED, {}
         out[1].pop("note", None)  # the evidence is kept only for a file FlickrSync has a record of
         return out
 
-    def _decide(self, local: Local, fid: int, now: int, result: CheckResult,
-                sizes: Dict[int, Optional[int]], twins: bool = True,
-                network: bool = True) -> Optional[Tuple[int, dict]]:
+    def _decide(self, local: Local, fid: int, now: int, result: CheckResult, twins: bool = True,
+                path: Optional[str] = None,
+                stop: Optional[Callable[[], bool]] = None) -> Optional[Tuple[int, dict]]:
+        """The outcome for one file; ``None`` if a download failed. Without ``path`` no picture is compared."""
         # The user's own earlier choice about this content comes first, whatever another computer did.
         decided = self._decision_check(local.sha1) if self._decision_check is not None and local.sha1 else None
         if decided is not None:
@@ -428,18 +446,12 @@ class Matcher:
             return STATUS.SKIPPED, dict(reason=reason, peer=computer, flickr_id=flickr_id)
 
         cands = self.catalog.find_candidates(local)
-        res = match.match(local, cands, sizes)
-        fresh: Set[int] = set()  # sizes looked up for this file, as against remembered ones
-        if res.need_sizes:
-            if network:
-                if not self._fetch_sizes(res.need_sizes, sizes, result, now, fresh):
-                    return None
-            else:  # only the sizes already remembered; what's missing leaves the match uncertain
-                for item_id in res.need_sizes:
-                    known = self._remembered_size(item_id)
-                    if known is not None:
-                        sizes[item_id] = known
-            res = match.match(local, cands, sizes)
+        res = match.match(local, cands)
+        if res.need_looks and path is not None:
+            looks = self._look(res.need_looks, path, now, result, stop)
+            if looks is None:
+                return None
+            res = match.match(local, cands, looks)
 
         if res.certain:
             if res.deleted:
@@ -450,13 +462,13 @@ class Matcher:
                 reason = REASON.ON_FLICKR
             extra = dict(reason=reason, how=_HOW_CODE[res.how], flickr_id=res.id)
             if res.how == match.SIZE and fid:  # decided by size alone: keep what it rested on
-                extra["note"] = self._note(local, cands, res, sizes, fresh)
+                extra["note"] = self._note(local, cands, res)
             return STATUS.SKIPPED, extra
 
         if res.how == match.REVIEW:
             status, extra = self._uncertain_outcome(res, cands, result)
             if fid:
-                extra["note"] = self._note(local, cands, res, sizes, fresh)
+                extra["note"] = self._note(local, cands, res)
             return status, extra
 
         twin = self._local_twin(local, fid) if twins else None
@@ -475,30 +487,18 @@ class Matcher:
             return STATUS.SKIPPED, dict(reason=REASON.LOCAL_COPY, dup_id=other)
         result.queued += 1
         if res.ruled and fid:  # sent although a similar item was ruled out by size: keep why
-            return STATUS.QUEUED, dict(note=self._note(local, cands, res, sizes, fresh))
+            return STATUS.QUEUED, dict(note=self._note(local, cands, res))
         return STATUS.QUEUED, {}
 
     # ------------------------------------------------------------- the evidence (decision #227)
 
-    def _note(self, local: Local, cands: Sequence, res: match.Result, sizes: Dict[int, Optional[int]],
-              fresh: Set[int]) -> dict:
-        """What a risky decision rested on: the rule, the nearest candidate as the catalog knew it, where its
-        size came from, and how many candidates the size ruled out."""
+    def _note(self, local: Local, cands: Sequence, res: match.Result) -> dict:
+        """What a risky decision rested on: the rule, the nearest candidate as the catalog knew it, its recorded
+        size if it has one, and how many candidates were ruled out (by picture or recorded size)."""
         ids = [res.id] if res.id is not None else list(res.similar or res.ruled)
         cand = next((c for c in cands if ids and c.id == ids[0]), None)
-        if cand is None or (cand.size is None and cand.id not in sizes):
-            src = SIZE_SOURCE.NONE
-        elif cand.size is None and sizes[cand.id] is None:
-            src = SIZE_SOURCE.NO_SIZE
-        elif cand.size is None and sizes[cand.id] == match.UNKNOWN_SIZE:
-            src = SIZE_SOURCE.UNKNOWN
-        elif cand.id in fresh:
-            src = SIZE_SOURCE.LOOKED_UP
-        else:
-            src = SIZE_SOURCE.REMEMBERED
-        size = cand.size if cand is not None and cand.size is not None else (
-            sizes.get(cand.id) if cand is not None and isinstance(sizes.get(cand.id), int)
-            and sizes.get(cand.id) != match.UNKNOWN_SIZE else None)
+        size = cand.size if cand is not None else None
+        src = SIZE_SOURCE.NONE if size is None else SIZE_SOURCE.REMEMBERED
         return dict(rule=_HOW_CODE.get(res.how, 0) if res.certain else 0, cand=ids[0] if ids else None,
                     width=cand.width if cand else None, height=cand.height if cand else None,
                     taken=cand.taken if cand else None, size=size, ssrc=src,
@@ -527,7 +527,7 @@ class Matcher:
                       (fid, now, note["rule"], note["cand"], note["width"], note["height"], note["taken"],
                        note["size"], note["ssrc"], note["ruled"], note["ncands"]))
             self._notes_written += 1
-            if (self._notes_written - 1) % HEAD_PRUNE_EVERY == 0:  # the first write after a start, then every so often
+            if (self._notes_written - 1) % NOTES_PRUNE_EVERY == 0:  # the first write after a start, then every so often
                 extra = c.execute("SELECT count(*) FROM match_notes").fetchone()[0] - MATCH_NOTES_MAX
                 if extra > 0:
                     c.execute("DELETE FROM match_notes WHERE file_id IN "
@@ -549,48 +549,65 @@ class Matcher:
         result.review += 1
         return STATUS.REVIEW, extra
 
-    def _remembered_size(self, item_id: int) -> Optional[int]:
-        row = self.db.con.execute("SELECT size FROM head_sizes WHERE id = ?", (item_id,)).fetchone()
-        return row[0] if row else None
-
-    def _remember_size(self, item_id: int, size: int, now: int) -> None:
-        """Keep a looked-up size (an original never changes). The table is capped; the oldest go first."""
-        con = self.db.con
-        con.execute("INSERT OR REPLACE INTO head_sizes (id, size, t) VALUES (?,?,?)", (item_id, size, now))
-        self._head_writes += 1
-        if self._head_writes % HEAD_PRUNE_EVERY == 0:
-            extra = con.execute("SELECT count(*) FROM head_sizes").fetchone()[0] - HEAD_SIZES_MAX
-            if extra > 0:
-                con.execute("DELETE FROM head_sizes WHERE id IN (SELECT id FROM head_sizes ORDER BY t, id LIMIT ?)",
-                            (extra,))
-
-    def _fetch_sizes(self, ids: Sequence[int], sizes: Dict[int, Optional[int]], result: CheckResult,
-                     now: int = 0, fresh: Optional[Set[int]] = None) -> bool:
-        """Look up original sizes: remembered ones first, then HEAD requests. False if the network failed and
-        the file should wait."""
-        con = self.db.con
+    def _look(self, ids: Sequence[int], path: str, now: int, result: CheckResult,
+              stop: Optional[Callable[[], bool]] = None) -> Optional[Dict[int, bool]]:
+        """Compare the local picture with these items' pictures: ``True`` for a different one. ``None`` if the file
+        should wait: a download failed, downloads are held after failures, or we were asked to stop."""
+        looks = dict.fromkeys(ids, False)  # what can't be compared stays for the user
+        if self._fetch is None:
+            return looks
+        try:
+            st = os.stat(path)
+        except OSError:
+            return looks
+        score: Optional[pictures.Score] = None
         for item_id in ids:
-            if item_id in sizes:
-                continue
-            known = self._remembered_size(item_id)
-            if known is not None:
-                sizes[item_id] = known
-                continue
-            row = con.execute("SELECT server, osecret, format FROM cat.photos WHERE id = ?", (item_id,)).fetchone()
-            url = original_url(*row[:2], item_id, row[2]) if row else None
-            if url is None or self._head_size is None:
-                sizes[item_id] = match.UNKNOWN_SIZE  # a tombstone, or nothing to ask: not the same as "no size"
-                continue
-            try:
-                sizes[item_id] = self._head_size(url)
-                if fresh is not None:
-                    fresh.add(item_id)
-                result.size_lookups += 1
-                if isinstance(sizes[item_id], int) and sizes[item_id] >= 0:
-                    self._remember_size(item_id, sizes[item_id], now)
-            except Exception:  # network trouble: don't decide on missing information
-                return False
-        return True
+            key = (path, st.st_size, st.st_mtime_ns, item_id)
+            with self._scores_lock:
+                got = self._scores.get(key)
+            if got is None:
+                row = self.db.con.execute("SELECT server, osecret, format FROM cat.photos WHERE id = ?",
+                                          (item_id,)).fetchone()
+                url = original_url(row[0], row[1], item_id, row[2]) if row else None
+                if url is None or self._bad.get(item_id, 0) >= BAD_PICTURE_TRIES:
+                    continue
+                if now < self._hold_until or (stop is not None and stop()):
+                    return None
+                if score is None:
+                    score = self._comparer(path)  # the local picture is read once
+                    if score is None:
+                        return looks
+                try:
+                    status, data = self._fetch(url)
+                except Exception as exc:  # network trouble: don't decide on missing information
+                    self._failed(item_id, now, exc)
+                    return None
+                self._fails = 0
+                got = None if data is None else score(data)
+                _LOG.info("picture item=%s status=%s bytes=%s score=%s", item_id, "none" if status is None else status,
+                          "none" if data is None else len(data), "none" if got is None else f"{got:.1f}")
+                if got is None:
+                    continue
+                result.compared += 1
+                with self._scores_lock:
+                    self._scores[key] = got
+                    while len(self._scores) > SCORES_MAX:
+                        self._scores.popitem(last=False)
+            looks[item_id] = got >= pictures.DIFFERENT_AT
+        return looks
+
+    def _failed(self, item_id: int, now: int, exc: Exception) -> None:
+        """Back off from the image server (safety rule 6), and give up on a picture it keeps failing on."""
+        if (getattr(exc, "status", None) or 0) >= 500:
+            self._bad[item_id] = self._bad.pop(item_id, 0) + 1
+            while len(self._bad) > BAD_PICTURES_MAX:
+                self._bad.pop(next(iter(self._bad)))
+        self._fails += 1
+        retry_after = getattr(exc, "retry_after", None)  # only set for "too many requests"
+        if retry_after is not None or self._fails >= FAILS_TO_HOLD:
+            self._hold_until = now + max(HOLD_S, retry_after or 0)
+            self._fails = 0
+            _LOG.warning("picture downloads held for %s s after: %s", self._hold_until - now, exc)
 
     def _local_twin(self, local: Local, fid: int) -> Optional[Tuple[int, int, bool]]:
         """An earlier file that is the same shot (HEIC and its exported JPG) and is already on its way to Flickr."""

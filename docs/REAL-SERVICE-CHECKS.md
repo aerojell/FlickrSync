@@ -19,7 +19,7 @@ Marked ✱ are new from step 8a.
 - ✱ `python -m venv` and `pillow-heif` wheels for this Python, and `winget install Python.Python.3.14`.
 - **Done 7 Dec (decision #108):** `people.getPhotos` returns each photo's `secret`, and Flickr shows a **private** photo's `_q` preview to a browser that isn't signed in, to anyone who has the address.
 - Whether the `machine_tags` returned for an upload keep the computer ID as sent (`flickrsync:by`, decision #225; crash recovery and decision #161 compare it).
-- `url_o` HEAD sizes equal the original's size; how deep `people.getPhotos` pages before a cap; how quickly a new upload appears in the listing and in machine-tag searches; whether a deleted item leaves the listing at once (tombstones rely on it).
+- how deep `people.getPhotos` pages before a cap; how quickly a new upload appears in the listing and in machine-tag searches; whether a deleted item leaves the listing at once (tombstones rely on it).
 - Whether Google Drive for desktop re-uploads a changed file whole, how long it keeps replaced and deleted versions (30 days?) and whether they count toward storage (decision #77).
 - Folder modification times on the user's NTFS/exFAT drives; the free and total space reported for the Drive volume against the account's storage.
 - Which XMP fields common tools use for people (Lightroom, digiKam, Windows Photos, Picasa, Apple Photos) and that Flickr shows nothing after stripping; which video originals Flickr keeps and how it reports video date taken.

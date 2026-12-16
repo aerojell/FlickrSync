@@ -3,7 +3,7 @@ by every Flickr app so they agree on what "the same item" is.
 
 Pure functions, no I/O. The caller finds candidates (library items and
 tombstones near the local file's date or with its name), and, when asked,
-looks up the original file sizes of a few candidates with HEAD requests.
+compares the local picture with a candidate's and says which differ.
 
 Rules, in order:
 
@@ -15,15 +15,16 @@ Rules, in order:
   is a converted JPEG.
 * **video**: filename, date within 26 hours (time zones), compatible
   dimensions, exactly one candidate.
-* **size**: among similar candidates, exactly one whose original size equals
-  the local file's size.
+* **size**: among similar candidates, exactly one whose recorded original size
+  equals the local file's size.
 * otherwise **review** if anything is similar (bursts, edited copies, several
   candidates), or **none**.
 
 A photo that only shares its name and pixel size, while its date is more than 48
-hours from the local file's, is weak (camera names repeat over the years): equal
-size sends it to review, never to a skip; a different or unreported size rules it
-out; beyond the size-check limit the date alone rules it out. A date within 14
+hours from the local file's, is weak (camera names repeat over the years): it is
+never skipped. A different recorded size, or else a different picture, rules it
+out; an equal size, a picture that looks the same, one that can't be compared or
+one beyond the comparison limit goes to review. A date within 14
 hours of the item's upload time is one Flickr filled in, so it counts as unknown.
 Tombstones keep no upload time, so this never applies to them.
 
@@ -47,15 +48,13 @@ CERTAIN = (EXACT, STRONG, SIZE, HEIC, VIDEO)
 
 #: Videos: the local date is the container's UTC time; Flickr's is wall-clock.
 VIDEO_WINDOW = 26 * 3600
-#: Most candidates whose sizes are checked for one file (HEAD requests are polite).
-MAX_SIZE_CHECKS = 6
+#: Most pictures compared for one file (decision #228). The largest group of one name and pixel size seen in a real
+#: library was 59. A candidate beyond the limit goes to review.
+MAX_COMPARES = 100
 #: A name-only photo match dated further than this from the local file is weak.
 NAME_ONLY_WINDOW = 48 * 3600
 #: A date this close to the upload time was filled in by Flickr (any time zone).
 UPLOAD_TIME_SLACK = 14 * 3600
-#: In ``sizes``: asked, but there was no answer to go by (nothing to ask, or the original wasn't there). Unlike
-#: ``None`` (the server answered and gave no size), it never rules a candidate out.
-UNKNOWN_SIZE = -1
 #: Videos: dimensions "compatible" if aspect ratios differ by at most this.
 _ASPECT_TOLERANCE = 0.02
 
@@ -131,8 +130,8 @@ class Result:
     id: Optional[int] = None  #: the matched item, for certain results
     deleted: bool = False  #: the match is a tombstone
     similar: Tuple[int, ...] = ()  #: for ``review``: the candidates to show
-    need_sizes: Tuple[int, ...] = ()  #: look these sizes up, then call :func:`match` again
-    ruled: Tuple[int, ...] = ()  #: similar items the size ruled out (a name-only match whose size differs)
+    need_looks: Tuple[int, ...] = ()  #: compare these pictures, then call :func:`match` again
+    ruled: Tuple[int, ...] = ()  #: similar items ruled out: a name-only match whose size or picture differs
 
     @property
     def certain(self) -> bool:
@@ -231,7 +230,7 @@ def _certain_in(a: Local, group: Sequence[Candidate]) -> Optional[Tuple[str, Can
 
 
 def _similar(a: Local, group: Sequence[Candidate]) -> List[Candidate]:
-    """Candidates worth a size check or a look in Review."""
+    """Candidates worth a size or picture check, or a look in Review."""
     out = []
     for c in group:
         if c.media != a.kind:
@@ -244,14 +243,14 @@ def _similar(a: Local, group: Sequence[Candidate]) -> List[Candidate]:
     return out
 
 
-def match(local: Local, candidates: Iterable[Candidate], sizes: Optional[Mapping[int, Optional[int]]] = None) -> Result:
+def match(local: Local, candidates: Iterable[Candidate], looks: Optional[Mapping[int, bool]] = None) -> Result:
     """Apply the rules to one local file.
 
-    ``sizes`` maps candidate IDs to their original file sizes: ``None`` if the
-    server answered with no size, :data:`UNKNOWN_SIZE` if there was no answer to go by. If the result's ``need_sizes`` is not empty, look those up
-    and call again with ``sizes``; until then the file isn't certain.
+    ``looks`` maps candidate IDs to what comparing the pictures said: ``True`` for a different picture, ``False`` for
+    one that looks the same or couldn't be compared. If the result's ``need_looks`` is not empty, compare those and
+    call again with ``looks``; until then they are kept for review.
     """
-    sizes = dict(sizes or {})
+    looks = dict(looks or {})
     cands = list(candidates)
     live = [c for c in cands if not c.deleted]
     gone = [c for c in cands if c.deleted]
@@ -271,43 +270,30 @@ def match(local: Local, candidates: Iterable[Candidate], sizes: Optional[Mapping
     similar = _similar(local, live) + _similar(local, gone)
     weak = {c.id for c in similar if _far_name_only(local, c)}
     ruled: Tuple[int, ...] = ()
+    need: Tuple[int, ...] = ()
     if weak:
-        # the others get the size checks first, then the name-only ones closest in date
+        # the name-only ones go after the others, closest in date first
         similar.sort(key=lambda c: (True, min(abs(local.taken - d) for d in _dates(c))) if c.id in weak else (False, 0))
-
-        def differs(c: Candidate) -> bool:
-            if c.size is not None:
-                return c.size != local.size
-            return c.id in sizes and sizes[c.id] not in (local.size, UNKNOWN_SIZE)  # ``None``: Flickr reports no size
-
-        kept = [c for i, c in enumerate(similar) if c.id not in weak or (i < MAX_SIZE_CHECKS and not differs(c))]
-        ruled = tuple(c.id for c in similar if c not in kept)
-        similar = kept
+        ruled = tuple(c.id for c in similar
+                      if c.id in weak and (c.size != local.size if c.size is not None else looks.get(c.id, False)))
+        similar = [c for c in similar if c.id not in ruled]
+        unsized = [c.id for c in similar if c.id in weak and c.size is None]
+        compared = sum(1 for i in looks if i in weak)  # those already answered count towards the limit
+        asked = [i for i in unsized if i not in looks]
+        need = tuple(asked[:max(0, MAX_COMPARES - compared)])
     if not similar:
         return Result(NONE, ruled=ruled)
 
-    # Size check: exactly one similar candidate with the local file's size.
+    # Size check: exactly one similar candidate whose recorded size is the local file's.
     if local.size is not None:
-        checked = similar[:MAX_SIZE_CHECKS]
-        known: Dict[int, Optional[int]] = {}
-        need = []
-        for c in checked:
-            if c.size is not None:
-                known[c.id] = c.size
-            elif c.id in sizes:
-                known[c.id] = sizes[c.id]
-            else:
-                need.append(c.id)
         for group in (live, gone):
             ids = {c.id for c in group}
-            equal = [c for c in checked if c.id in ids and known.get(c.id) == local.size]
-            if len(equal) == 1 and not need and equal[0].id not in weak:
+            equal = [c for c in similar if c.id in ids and c.size == local.size]
+            if len(equal) == 1 and equal[0].id not in weak:
                 return Result(SIZE, equal[0].id, equal[0].deleted, ruled=ruled)
-            if len(equal) > 1 or (equal and equal[0].id in weak):
+            if equal:
                 break  # identical sizes in several items, or only the size agrees: the user decides
-        if need:
-            return Result(REVIEW, similar=tuple(c.id for c in similar), need_sizes=tuple(need), ruled=ruled)
-    return Result(REVIEW, similar=tuple(c.id for c in similar), ruled=ruled)
+    return Result(REVIEW, similar=tuple(c.id for c in similar), need_looks=need, ruled=ruled)
 
 
 def local_twins(a: Local, b: Local) -> bool:
