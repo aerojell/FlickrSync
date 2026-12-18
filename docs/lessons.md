@@ -20,16 +20,15 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** the `wire` check on the user's own tagged photos found leaks the made-up samples missed (a plain name tag, EXIF `XPKeywords`, Windows' `MicrosoftPhoto` 1.0 keyword lists). Build privacy test data from real tools' output.
 - **Worked well:** a first run on the real library showed what no test had: name and pixel size alone flood Review with other years' photos. Try matching on real data before a big upload.
 - **Watch for:** a new "try again later" result inside a loop. Both reviewers found it had no limit: a failing server would be asked for every waiting file, and stuck files blocked the queue. Bound the pass and test with many failing items.
-- **Slowed us down:** a command with the placeholder `First Last` was run as written. Use placeholders that can't pass as a value (`YOUR NAME`) and say to replace them.
 - **Watch for:** Flickr converts what it stores: a TIFF's "original" is a JPEG, and the byte-for-byte check failed on a good upload. Try every file type against the real service before trusting a comparison.
 - **Watch for:** an address asked without signing in can answer with something else: Flickr's "original" was a 1024 px copy. Compare with a signed-in download before trusting what the app reads there.
 - **Worked well:** proving "same file" by a signed-in Original's SHA-1 against the fingerprint the app recorded, and finding the second computer's file from the shared folder's decisions and ledger plus the one remembered size. No file needed copying first.
 - **Watch for:** a clean-up run "every N writes" by a counter reset at each start never runs if restarts come first. Run it on the first write too.
 - **Watch for:** a notice that a file changed on disk can show only some of its lines. I took the excerpt for the whole file and wrongly said step 6 was missing; read the file before saying a part is gone.
 - **Watch for:** a commit hash written in a steps file fails the document check. Name the commit by its message, and run `python tools/run_tests.py docs` before committing.
-- **Slowed us down:** steps. Follow the file, give one action with its button name, and check every expected result before the next.
 - **Slowed us down:** a limit carried over from old code (6 size checks) was proposed without counting the real data; 663 groups were larger. Count first, with a buffer (now in `CLAUDE.md`).
 - **Watch for:** making one step much slower (6 small requests to 100 downloads) breaks what assumed it was quick: claim timestamps, back-off, stop and pause.
 - **Watch for:** before suggesting a public project is safe to share, turn on GitHub's own secret scanning; it flagged a made-up test key that our search had passed over without mention.
-- **Watch for:** steps pointed to by number after changes left you unsure; write each out.
 - **Worked well:** scoring made-up edits on the test account found the limit's weak side, no upload.
+- **Watch for:** steps pointed to by number, or a "you should see" with no request to paste, lose results; write each step out and end it with a STOP naming what to paste (#232).
+- **Watch for:** the first date in a photo's EXIF is the wrong tag; read `DateTimeOriginal` before saying a photo is not on Flickr.
