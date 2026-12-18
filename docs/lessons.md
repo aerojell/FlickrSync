@@ -32,3 +32,4 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** scoring made-up edits on the test account found the limit's weak side, no upload.
 - **Watch for:** steps pointed to by number, or a "you should see" with no request to paste, lose results; write each step out and end it with a STOP naming what to paste (#232).
 - **Watch for:** the first date in a photo's EXIF is the wrong tag; read `DateTimeOriginal` before saying a photo is not on Flickr.
+- **Slowed us down:** asking for what can be read here, and two commands in one block (#233).

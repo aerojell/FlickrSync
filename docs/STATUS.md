@@ -25,7 +25,7 @@
 **Pick up here:** with your photos, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app has no folders, so it shows Setup step 8 and uploads nothing.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push; those before this wrap-up passed.
+- **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up (the commits since the last pushed run are docs only); those before passed.
 - **#228:** compared on real photos (done, #233). Not yet seen: **Open full size** on HEIC and TIFF; the code-review fixes were not reviewed again. Setup's final check may be slow for a file with many namesakes.
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** the waiting status (#222) at the next real upload; **Open full size** with HEIC and TIFF (a JPG opened, #223); the `match_notes` rows behind the log lines (#227).
