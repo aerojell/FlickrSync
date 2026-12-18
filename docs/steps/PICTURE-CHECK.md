@@ -4,7 +4,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Why:** #228 compares pictures to decide whether a same-named photo is already on Flickr. It has been measured on JPG only and not yet tried in the real app.
 
-**Where you are:** section A is done (17 Dec: A2 passed, 16 files, 0 FAILED, 0 can't be compared). Section B was started on 18 Dec and stopped at step 12; the first pass (second file scored 0.3, third file 15.1) is in decision #232, and the steps were rewritten with a STOP after each one, so the run starts again at step 7.
+**Where you are:** sections A, B and C are done (17 and 18 Dec; #233). Results: scores 0.3, 15.1, 55.1 and 57.1 were right and nothing uploaded. Section A of `docs/steps/EXTERNAL-DRIVE.md` is next.
 
 **Stop for any of these:** a result that differs from what's written, anything uploaded from your real app, or you are unsure. Send me what the screen says.
 
@@ -55,22 +55,46 @@ Section B is next.
    - **First:** a photo that is on Flickr (not uploaded by FlickrSync), copied unchanged.
    - **Second:** another such photo. After copying, on the copy in `trial` only, in File Explorer open **Properties → Details** and move **Date taken** back one month.
    - **Third:** a photo that is not on Flickr by name or date, renamed to the file name of a different Flickr photo of the same pixel size, taken more than 2 days from it.
-   **STOP:** run this in PowerShell and paste the output:
-   ```
-   Get-ChildItem "C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261216\trial" | Select-Object Name, Length
-   ```
+   If `trial` already holds the three files, I list it myself (read only) and tell you which file is which; you paste nothing. Otherwise I give you the copy commands and then list the folder myself.
 9. With the computer plugged in, on **Folders**, add `trial` as **Upload once**. Wait until the counts stop changing for one minute.
    **STOP:** paste all the text of the `trial` row on **Folders**, every number and word.
 10. Open **Review**. Don't choose anything.
     **STOP:** paste the text of every card in Review. (If Review is empty, say so.)
-11. In PowerShell run:
-    ```
-    Select-String -Path "$env:APPDATA\FlickrSync\flickrsync.log" -Pattern "picture item=", " match " | Select-Object -Last 20 | ForEach-Object { $_.Line }
-    ```
-    **STOP:** paste the output.
+11. Tell me you are at step 11. I read the last 20 `picture item=` and ` match ` lines of `%APPDATA%\FlickrSync\flickrsync.log` myself (read only) and report them; you paste nothing.
 12. On **Folders**, **Remove** the `trial` folder.
-    **STOP:** tell me whether `trial` is gone from the list.
+    **STOP:** paste all the text of the **Folders** tab.
 13. Only now press **Resume uploads**. Resuming with `trial` still there could upload the third file.
     **STOP:** paste the text the status bar shows.
 
-**After step 13:** I record the results. If all parts pass, section A of `docs/steps/EXTERNAL-DRIVE.md` comes next.
+Section B was done on 18 Dec: the 0.3 and 15.1 scores were right and nothing uploaded. The renamed file also matched two Flickr photos by date and size, so the case "different picture, no other match, treated as new" was not reached. Section C covers it.
+
+## C. Try the "treated as new" case (real app, uploads paused)
+
+The file: a copy of `pictures\IMG_8170.JPG` (4032×3024), named `IMG_8003.jpg` and dated 15 March 2020, 12:00. I checked the catalog read only: Flickr has two 4032×3024 photos titled `IMG_8003` (Sep 2016 and Jul 2026), and the nearest photo to that date is 48 minutes away. Expected: both candidates score above 12, the file is treated as new and held because uploads are paused, and it does not appear in Review.
+
+14. Press **Pause uploads** in your real app.
+    **STOP:** paste the text the status bar shows. It should say **Paused: You paused uploads**.
+15. In PowerShell run these two commands one at a time, in this order, each in its own run. First:
+    ```
+    New-Item -ItemType Directory -Force "C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261216\trial2" | Out-Null
+    ```
+    Then, when that has finished with no error:
+    ```
+    Copy-Item "C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261216\pictures\IMG_8170.JPG" "C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261216\trial2\IMG_8003.jpg"
+    ```
+    Then set the copy's Date taken to 15 March 2020, 12:00 (File Explorer's Properties changes only the date, not the time, so use this one command; it rewrites the date text in place, same size, copy only):
+    ```
+    $p="C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261216\trial2\IMG_8003.jpg"; $e=[Text.Encoding]::GetEncoding(28591); $s=$e.GetString([IO.File]::ReadAllBytes($p)).Replace("2026:08:04 15:35:43","2020:03:15 12:00:00").Replace("2026-08-04T15:35:43","2020-03-15T12:00:00"); [IO.File]::WriteAllBytes($p,$e.GetBytes($s))
+    ```
+    **STOP:** paste all the text in the PowerShell window after the last command (nothing new if it ran without an error). I check the folder myself and tell you what I see. Then wait 3 minutes before step 16: the app skips any file changed in the last 2 minutes, and an **Upload once** folder then finishes with 0 files. If that happens, press **Rescan for new files** on its row.
+16. With the computer plugged in, on **Folders**, add `trial2` as **Upload once**. Wait until the counts stop changing for one minute.
+    **STOP:** paste all the text of the `trial2` row, every number and word.
+17. I read the `picture item=` and ` match ` lines of `%APPDATA%\FlickrSync\flickrsync.log` myself (read only) and report them; you paste nothing.
+18. Open **Review**. Don't choose anything.
+    **STOP:** paste all the text of the **Review** tab.
+19. On **Folders**, **Remove** the `trial2` folder.
+    **STOP:** paste all the text of the **Folders** tab.
+20. Only now press **Resume uploads**. Resuming with `trial2` still there could upload the file.
+    **STOP:** paste the text the status bar shows.
+
+**After step 20:** I record the results. If all parts pass, section A of `docs/steps/EXTERNAL-DRIVE.md` comes next.

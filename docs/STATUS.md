@@ -16,17 +16,17 @@
 
 ## In progress
 
-- **Trying #228 (yours to review):** not yet tried in the real app. Steps: `docs/steps/PICTURE-CHECK.md` (scores on the test account, then copies in the real app with **uploads paused**). Section A passed 17 Dec (16 files, own copy 0.2 to 1.0; #231). Section B (18 Dec) stopped at step 12: scores 0.3 and 15.1 were right; the first file's counts were lost. Steps rewritten with a STOP after each (#232); redo from step 7.
-- **External drive:** HEIC is scored (#231); wait for section B.
+- **Picture check (#228) tried in the real app (18 Dec, #233):** passed with uploads paused: a same picture with a changed date went to Review (0.3), a different picture was ruled out (15.1, 55.1, 57.1), a file with no twin was treated as new, nothing uploaded. Steps: `docs/steps/PICTURE-CHECK.md` (done).
+- **External drive:** HEIC is scored (#231); the picture check is done, so section A of `docs/steps/EXTERNAL-DRIVE.md` is next.
 - **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
 
 ## Next
 
-**Pick up here:** with your photos, `docs/steps/PICTURE-CHECK.md`, section B (steps 7 to 13, rerun; uploads stay paused); after the checks, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
+**Pick up here:** with your photos, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app has no folders, so it shows Setup step 8 and uploads nothing.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push; those before this wrap-up passed.
-- **#228, not run or seen:** any comparison on real photos in the app (section B); the Review card without the size note in a browser; the code-review fixes were not reviewed again. Setup's final check may be slow for a file with many namesakes.
+- **#228:** compared on real photos (done, #233). Not yet seen: **Open full size** on HEIC and TIFF; the code-review fixes were not reviewed again. Setup's final check may be slow for a file with many namesakes.
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** the waiting status (#222) at the next real upload; **Open full size** with HEIC and TIFF (a JPG opened, #223); the `match_notes` rows behind the log lines (#227).
 - **Second computer:** the tags and privacy of its 6 uploads on Flickr (**Names to remove** shows your list: confirmed).
