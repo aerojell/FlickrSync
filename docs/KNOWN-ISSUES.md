@@ -3,19 +3,22 @@
 Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed or a new one is found.
 
 ## Known gaps in finished work
-- **Flickr's image server gives no true original size** (only a 1024-pixel copy), so a name-only match is compared by picture (#228). The score limit is measured on JPG only; HEIC, TIFF, PNG and edited copies are not (`realcheck.py pictures`). A picture already on Flickr under a date over 48 h off and visibly changed since is uploaded again.
+- **Flickr gives no true original size,** so a name-only match is compared by picture (#228); measured on JPG only. Detail: `KNOWN-ISSUES-DETAIL.md`, *Picture check*.
+- **A first scan got stuck (18 Dec, not explained):** a new folder said *Scanning* with 0 files for 12 minutes; **Restart** cleared it. Detail: `KNOWN-ISSUES-DETAIL.md`, *A first scan got stuck*.
+- **An upload-once folder's drive is noticed missing, and back, only by a rescan (18 Dec):** after eject, **Offline** showed only once **Rescan for new files** was pressed; after plug-in it stayed **Offline** (retry every 6 h). Detail: `KNOWN-ISSUES-DETAIL.md`, *An upload-once folder's drive*.
+- **A misleading *Finish about* date (18 Dec):** a computer that is mostly idle showed *Finish about Dec 21* for 2 files that uploaded in seconds. Detail: `KNOWN-ISSUES-DETAIL.md`, *A misleading Finish about date*.
 - **A flaky test:** `test_backuptab` `test_check_now_measures_and_returns_the_card` failed once in a full quick run (the background space check had not finished within its 10 s join) and passed alone and on a rerun (9 Dec).
-- **Local API lookups (9e-1):** a path that differs only in capitals from the stored one is answered `unknown` (not matched), and a folder whose own name starts with `..` is always `unknown`. Both are on the safe side (nothing is uploaded because of them). Fix with 9e-2 if a real app runs into it.
-- **The Drive space check forgets the next copy's size:** the 6-hourly check (`jobs.py`) records it as 0, so *Almost full* because the next weekly copy would not fit can be missed, and the copy is tried anyway. The 1 GB level still works (code review, 11 Dec).
+- **Local API lookups (9e-1):** a path differing only in capitals, or a folder named from `..`, is answered `unknown` (safe). Detail: `KNOWN-ISSUES-DETAIL.md`, *Local API lookups*.
+- **The Drive space check forgets the next copy's size,** so *Almost full* can be missed. Detail: `KNOWN-ISSUES-DETAIL.md`, *The Drive space check*.
 - **A file whose size and time can't be read after its claim** is tried every 5 minutes for ever, and keeps its claim, so no other computer takes it.
 - **With more than 500 unreadable files** a folder can go unchecked for about an hour before the counting moves on.
 - **On Linux and macOS a stale mount** can leave the folder there while reads fail, so its files can become Problems (**Retry all** brings them back).
 - **An interrupted upload waits for 30 minutes of continuous running.** The time is kept in memory, so a computer that never runs that long leaves the file *Uploading*. Nothing is uploaded twice.
-- **A folder doesn't follow its drive to a new letter or mount point:** it shows Offline at the old one. Remove it and add it again (the Known drives card offers it if another computer has it). Browse can also add it a second time under the new letter (code review, 8 Dec). Left for a later version (decision #196).
+- **A folder doesn't follow its drive to a new letter:** it shows Offline; remove it and add it again (#196). Detail: `KNOWN-ISSUES-DETAIL.md`, *A folder doesn't follow its drive*.
 - **A folder removed while the shared folder can't be reached** stays in this computer's list of drives, so the other computers may still offer it (**Dismiss** hides it). Folders removed before 9d-4c are still listed too.
-- **IPTC keywords (decision #89):** keywords that are a `People|` branch or match a person's name in the XMP are blanked. Not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
-- **Names to remove, limits** (decision #217): a name stays in the file name (Flickr shows it as the title), a title or caption, and a video; a computer that hasn't yet received the list from Google Drive uses its older one; and a computer still running an older FlickrSync ignores the list, so update both.
-- **Flickr code 9, *duplicate detected* (decision #88, #95):** it is a Problem for now. It carries the existing item's ID, so it may be better treated as "already on Flickr"; that needs one read-only check on the real service, which is part of the real-service check pass before step 9.
+- **IPTC keywords (#89):** a person named only in IPTC, a PNG's iptc text, or data after the image end is not blanked. Detail: `KNOWN-ISSUES-DETAIL.md`, *IPTC keywords*.
+- **Names to remove, limits (#217):** a name stays in a file name, title, caption or video; an older computer ignores the list. Detail: `KNOWN-ISSUES-DETAIL.md`, *Names to remove*.
+- **Flickr code 9, *duplicate detected* (#88, #95):** a Problem for now; may be better treated as "already on Flickr". Detail: `KNOWN-ISSUES-DETAIL.md`, *Flickr code 9*.
 
 
 ## Safety review, 12 Dec 2026 (before the first real upload)

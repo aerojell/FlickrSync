@@ -505,3 +505,14 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Why:** `docs/steps/EXTERNAL-DRIVE.md` still had steps that needed the user's input with no STOP, and used "write down" and "send me" (the picture-check steps had already moved to pasted text, #232 and #233).
 - **Chosen:** every step that needs input ends with a **STOP** naming the text to paste (status bar, folder row, Known drives card, Review tab, file names, and each upload's privacy, tags and title on Flickr); section A is split by computer, with `git pull` in its own code block; waits are exact (one minute, five minutes, three minutes); section F says not to press **Resume uploads** until I reply. No step was added or removed, and no app code changed.
 - **Rejected:** a STOP only after steps where a result can differ (same reason as #232).
+
+**235. A second file for the full details of known issues** (18 Dec 2026; the user's request).
+- **Why:** `KNOWN-ISSUES.md` has a 6,000-byte limit and was at 5,974 bytes; fitting a new entry (a first scan that stuck until a restart) meant cutting its evidence from about 1,500 to 800 bytes. The user does not want to lose details.
+- **Chosen:** `docs/KNOWN-ISSUES-DETAIL.md` (limit 20,000 bytes, set from one entry of about 1.5 KB and a few new ones a month, about 13 entries of room; fixed issues then go to `docs/archive/`). `KNOWN-ISSUES.md` keeps one or two lines for each issue and a pointer; eight long entries were moved word for word, so the list has room (4.7 KB).
+- **Rejected:** raising the 6,000 limit (the list is hard to scan when it grows); moving only the new entry (the next one would need the same move).
+
+**236. Split documents, never drop content; lessons split into a current file and an archive** (18 Dec 2026; the user's request).
+- **Why:** to fit `lessons.md` under its 6 KB limit at the wrap-up I dropped five bullets and shortened `STATUS.md` without asking first. The user does not want to lose any collected data or content, and would rather have a document split.
+- **Chosen:** a rule in `CLAUDE.md` (*Never lose collected data or content*): split instead of dropping, move word for word to an archive or detail file, tell the user first, ask before anything goes. `docs/lessons.md` keeps the 10 newest bullets, each new one starting with its date; the rest, with the five dropped bullets restored, is in `docs/archive/LESSONS-to-18-Dec.md` (no limit). The old `STATUS.md` was added word for word to `docs/archive/STATUS-history.md`. To make room in `CLAUDE.md` (10,996 of 11,000 bytes) its *Steps I carry out myself* section moved word for word to `docs/STEPS-RULES.md` (limit 4,000), imported by `@` as `ENGINEERING.md` is; one rule was added there: a bold **Quick:** line for a timed step.
+- **Rejected:** raising a limit each time it is hit (the files are read first in a session and the limits keep them cheap); keeping "merge or drop old bullets" (it lost the five).
+

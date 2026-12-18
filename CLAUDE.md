@@ -24,6 +24,7 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
 - **Stop immediately** when asked to pause, and report what's done and what isn't.
 - **Ask about real decisions,** with a recommended default for each so the user can say "go". Don't skip step 9f's screen-by-screen check against the mockup.
 - **Size a limit from real data.** Before recommending or keeping a limit, threshold or cap (including one already in the code or plan), measure what it has to cover where you can, and recommend a value that covers every case found, with some buffer. If that costs too much (time, downloads, memory, disk, API calls), say what it costs and what a lower value would miss, and let the user choose.
+- **Never lose collected data or content.** Never delete, shorten, merge or drop text, data or records from any document, log, lesson, known issue, decision or file to meet a size limit, or to tidy. **Split it instead:** move it word for word to an archive or detail file, say where it went, and tell me *before* any content would go. If something truly has to go, ask first.
 - **Keep the docs in step.** After any agreed change: one `DECISIONS.md` entry (with the date and reason), the affected plan section in `docs/plan/`, and `STATUS.md`. The one other record is the end-of-session `/wrapup` (a line in `docs/session-log.md`, up to 3 bullets in `docs/lessons.md`). No commit hashes in any document (`tools/check_docs.py` fails on them).
   - **Write `STATUS.md` as it will read after the commit, and commit it with the work,** so it is never stale once the user says "commit". Say "done" or "committed", never "not committed" or "waiting to be pushed". Keep "Waiting on you" to real decisions. Keep it to one page.
   - Before committing, re-read `STATUS.md`'s top section and fix anything the commit makes untrue.
@@ -31,16 +32,7 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
 
 ## Steps I carry out myself
 
-- Steps I'll follow more than once, across sessions, or that can't be undone (a first real run, a second computer, a release, a recovery) live in one file each in docs/steps/. STATUS.md points to the file and never copies the steps.
-- When I ask for such steps: read STATUS.md and the file, tell me which step I'm on, then copy the steps word for word. Don't reword, reorder, merge, skip or add steps, and don't fill gaps from memory.
-- **Every step that needs something from me ends with a STOP** that says exactly what to paste (the text on screen or command output, never my summary). Once a STOP is reached I paste it and you answer before the next step; never run on to the next step, and never ask me for a result a step did not ask for. A step I must look at ("you should see...") is not enough: it names the screen and asks me to paste it. A new steps file is written this way from the start.
-- **One command per code block,** run in order, the next only after the last finished with no error.
-- **Before a STOP, read what you can yourself** (folder, log, database, read only). Ask me to paste only what only I see.
-- Each message that gives me steps repeats them in full, including the STOP and the paths, commands and names; never "as before" or "see above".
-- Check them against the code and other docs. List any difference (command, flag, button name, shell) with its file; don't fix it in your answer.
-- No file yet: write one first (numbered steps, exact commands, which shell, what I should see, a STOP where a result can differ), show it, and save it after my yes.
-- A step changes only in its file, after my yes. Commit it and tell me what changed.
-- A one-off answer (a quick how-to) needs no file.
+@docs/STEPS-RULES.md
 
 ## Before any commit: nothing private goes to GitHub
 

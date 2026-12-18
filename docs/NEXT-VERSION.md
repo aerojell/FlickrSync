@@ -28,6 +28,12 @@ Each item: what, why, cost or catch, and where it came from.
   - Catch: a different photo that looks alike gets closer, so the limit of 12 must be sized again from real data; a zoom or crop needs a different method. Only matters for a file that keeps its name and size but loses its date taken (an export normally keeps it).
   - Wanted by the user, 17 Dec 2026. Nothing is changed in the app.
 
+## What goes to Flickr
+
+- **An option to strip the location (GPS) from the uploaded copy.** Today a photo's own location goes to Flickr with it (seen on three private HEIC uploads, 18 Dec 2026). Only face regions and names are removed (the *Remove people tags* setting).
+  - Why not now: the user wants to keep it (to sort the photos by place on Flickr later); the photos are private.
+  - Catch: a setting (off by default), a UI change so mockup first, and it must be done on the in-memory copy only, never on the original file.
+
 ## Dashboard
 
 - **Show that files are still being checked against Flickr.** The top of the dashboard says "Ready: press Start upload now" while no file has been checked yet, and nothing says checking is held on battery. Show the progress ("Checking 120 of 4,000") and why it is waiting.

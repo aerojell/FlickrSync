@@ -1,0 +1,52 @@
+# Known issues: the full details
+
+Created 18 Dec 2026 (decision #235). `KNOWN-ISSUES.md` is the short list, one or two lines for each issue; each long one ends with *Detail:* and the heading below. Read a section only when working on that issue. Nothing in the text was shortened when it moved. Limit: 20,000 bytes (`tools/check_docs.py`); when it fills, move fixed issues to `docs/archive/`.
+
+## Picture check: Flickr gives no true size
+**Flickr's image server gives no true original size** (only a 1024-pixel copy), so a name-only match is compared by picture (#228). The score limit is measured on JPG only; HEIC, TIFF, PNG and edited copies are not (`realcheck.py pictures`). A picture already on Flickr under a date over 48 h off and visibly changed since is uploaded again.
+
+## A first scan got stuck (18 Dec 2026, not explained)
+- **Seen on PC 1:** a new upload-once folder on an external drive (`J:`, 33 files) was added at 14:32. At 14:44 it still said *Scanning* with 0 files. **Scan now** did nothing. **Settings → Restart** cleared it: the scan finished within a minute (14:46) and found all 33 files.
+- **Read before the restart (read only):**
+  - The folder row had `scan_t` empty, and the database had no directory or file rows.
+  - The drive listed in 0.00 s from outside the app, and Windows named the volume correctly (removable, NTFS).
+  - The shared `drive-index` folder was empty, so the file-list step was skipped.
+  - Uploads were paused by the user. The scan job is not held by a pause (it is neither `pausable` nor `heavy`).
+  - The computer was on power.
+  - The app had run since 11:10 (about 3 hours) and used 60 MB and 0% CPU.
+  - The log had no line from 11:40 on, and no event or Problem was recorded since the three old library-refresh failures of 16 and 17 Dec.
+- **So:** the scan thread was not running the job, or was waiting, and nothing logged it.
+- **To look at:** the `scan` loop in `jobs.py` and the engine's thread loop (`engine.py`, `_loop` and `tick`) for a place that waits with no log line; and a log line when a scan starts and ends.
+- **Note:** a restart ends the user's pause, so press **Pause uploads** again straight after one.
+
+## Local API lookups (9e-1)
+**Local API lookups (9e-1):** a path that differs only in capitals from the stored one is answered `unknown` (not matched), and a folder whose own name starts with `..` is always `unknown`. Both are on the safe side (nothing is uploaded because of them). Fix with 9e-2 if a real app runs into it.
+
+## The Drive space check forgets the next copy's size
+**The Drive space check forgets the next copy's size:** the 6-hourly check (`jobs.py`) records it as 0, so *Almost full* because the next weekly copy would not fit can be missed, and the copy is tried anyway. The 1 GB level still works (code review, 11 Dec).
+
+## A folder doesn't follow its drive to a new letter
+**A folder doesn't follow its drive to a new letter or mount point:** it shows Offline at the old one. Remove it and add it again (the Known drives card offers it if another computer has it). Browse can also add it a second time under the new letter (code review, 8 Dec). Left for a later version (decision #196).
+
+## IPTC keywords (decision #89)
+**IPTC keywords (decision #89):** keywords that are a `People|` branch or match a person's name in the XMP are blanked. Not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.
+
+## Names to remove, limits (decision #217)
+**Names to remove, limits** (decision #217): a name stays in the file name (Flickr shows it as the title), a title or caption, and a video; a computer that hasn't yet received the list from Google Drive uses its older one; and a computer still running an older FlickrSync ignores the list, so update both.
+
+## Flickr code 9, duplicate detected (decisions #88, #95)
+**Flickr code 9, *duplicate detected* (decision #88, #95):** it is a Problem for now. It carries the existing item's ID, so it may be better treated as "already on Flickr"; that needs one read-only check on the real service, which is part of the real-service check pass before step 9.
+
+## An upload-once folder's drive is noticed missing, and back, only by a rescan (18 Dec 2026)
+- **Seen on PC 1** (external drive `J:`, upload-once folder, uploads paused, first scan done): the drive was ejected and unplugged at about 14:55. At 15:01 the row still said *Uploading · 9%*, and the app listed no offline folder. Pressing **Rescan for new files** showed **Offline** and *Drive not connected · 30 files waiting · they upload when you plug it in* at once.
+- **Then** the drive was plugged back into the same port. At 15:08 `J:` listed again, but the row still said **Offline**.
+- **Why:** only the `scan` job (`jobs.py`, `_scan`) sets or clears a folder's offline state. It skips an upload-once folder once its first scan is done (`jobs.py:296`), unless a rescan is asked for; the full scan (`scan_full`) takes watched folders only (`jobs.py:338`); the 10-minute drives job skips a folder that is marked offline (`jobs.py:492`). A rescan that finds the drive missing keeps its request and is retried every `external_rescan_min` (default 360 minutes). Uploads skip an offline folder.
+- **So:** the plan's promise (*they upload when you plug it in*, `docs/plan/18-dashboard.md`) holds only after a rescan or up to 6 hours later. Whether **Resume uploads** also rechecks the drive has not been tried yet.
+- **To look at:** have the scan job also look at an upload-once folder that has files waiting, at a short interval (the file list of the drive is not read, only whether the root answers), or look at an offline folder whenever its volume appears.
+- **And the button:** **Rescan for new files** is disabled while a folder is offline or scanning (`flickrsync/ui/folders.js:117`), so once the row says **Offline** there is no way to ask for a look. Seen at 15:10: the drive was back and the button was grey. Only a restart of FlickrSync (which ends the user's pause) or the 6-hour retry clears it.
+
+## A misleading Finish about date (18 Dec 2026)
+- **Seen on PC 2:** the Computers card said *Finish about* 21 Dec for 2 files (2.8 MB) that were waiting for the claim wait. They uploaded 8 seconds after it ended. PC 2's clock was right (within seconds of PC 1's, from the shared heartbeat and the saved state).
+- **Why:** the estimate was marked `estimating` ("not enough data; `wall_s` is a rough figure", `stats.py`). It divides the work left by the share of the last 11 days that this computer spent uploading (duty 0.004%: 6 uploads in that time), so a computer that is mostly off gets days for a few files.
+- **To look at:** show **—** or a short phrase when the estimate is rough and few files remain, or leave the date out until there is enough data (a UI change, so mockup first).
+
