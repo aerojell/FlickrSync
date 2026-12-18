@@ -17,12 +17,12 @@
 ## In progress
 
 - **Picture check (#228) tried in the real app (18 Dec, #233):** passed with uploads paused: a same picture with a changed date went to Review (0.3), a different picture was ruled out (15.1, 55.1, 57.1), a file with no twin was treated as new, nothing uploaded. Steps: `docs/steps/PICTURE-CHECK.md` (done).
-- **External drive:** HEIC is scored (#231); the picture check is done. The steps file is rewritten with a STOP after every step that needs your input (#234); section A is next.
-- **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
+- **External drive:** the picture check is done and the steps stop after every input step (#234). The trial drive is **`J:`** (USB; removable to the app); read `X:` in the file as `J:`. Step A.6's copy is done: `J:\FlickrSyncDriveTest` has 33 files (30 not on Flickr, 3 HEIC that are), checked. A.1 to A.5, A.7 not run.
+- **Trial on your two computers:** the small folders are done; the external drive steps are agreed (#226).
 
 ## Next
 
-**Pick up here:** with your photos, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Its steps now stop after every step that needs your input (#234). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app has no folders, so it shows Setup step 8 and uploads nothing.
+**Pick up here:** with your photos and `J:` plugged in, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app has no folders, so it shows Setup step 8 and uploads nothing.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up (the commits since the last pushed run are docs only); those before passed.
@@ -30,7 +30,7 @@
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** the waiting status (#222) at the next real upload; **Open full size** with HEIC and TIFF (a JPG opened, #223); the `match_notes` rows behind the log lines (#227).
 - **Second computer:** the tags and privacy of its 6 uploads on Flickr (**Names to remove** shows your list: confirmed).
-- **The new hint** under the computer's name on Settings (#225): not seen in a browser.
+- **The hint** under the computer's name (#225): unseen.
 - **By hand:** the new-computer banner's two buttons, Setup after **This is a new computer**, and step 5 with a real account.
 - **By eye:** Overview folders line and **Now: N at a time**; Skipped, a refused upload scrolls into view; Folders, Edit tags and Cancel the rest; Review, bulk questions and Show more; Backups, red warning and automatic recovery; Setup, restore box, HEIC not installed, change-location question, final check and step 11; Settings, computer tables, other apps and a ready package.
 

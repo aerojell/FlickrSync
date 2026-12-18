@@ -6,7 +6,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** an agreed or suggested change can already exist, or be impossible or pointless as written. Search `docs/plan/` and check the code before proposing or building it.
 - **Watch for:** a new rule can leave old answers behind: a stored result, a line read only once, or code that treats a now temporary state as final. List them for each rule.
 - **Slowed us down:** claim changes that passed their own tests and failed review. Before changing claims, compare old and new rules over several days of both computers acting (`tools/claims_model.py`).
-- **Slowed us down:** repeating test runs. Send the output to a file, run only the affected tests while fixing, and start the slow run after the review.
 - **Worked well:** breaking the code on purpose (one edit at a time, restoring after each) showed that three new tests could not fail. Do it for every new guard or limit.
 - **Watch for:** a reviewer's suggested fix can miss the cause (the drive rule was passed the wrong kind of path; asking about the file's folder would not have fixed it). Reproduce the case before applying it.
 - **Watch for:** a mock that accepts anything. The local API's *upload again* passed no Flickr ID, which the real writer refuses; its `Mock(record=...)` test passed for weeks. Run each write path once against the real class.
@@ -33,3 +32,4 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Watch for:** steps pointed to by number, or a "you should see" with no request to paste, lose results; write each step out and end it with a STOP naming what to paste (#232).
 - **Watch for:** the first date in a photo's EXIF is the wrong tag; read `DateTimeOriginal` before saying a photo is not on Flickr.
 - **Slowed us down:** asking for what can be read here, and two commands in one block (#233).
+- **Slowed us down:** a USB drive looked "Fixed" in Windows; the app checks the bus type too (`cedarwoodcommon/volumes.py`). Read the code first.
