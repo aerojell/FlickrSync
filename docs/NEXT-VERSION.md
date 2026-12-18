@@ -21,6 +21,13 @@ Each item: what, why, cost or catch, and where it came from.
 - A file added in the same second as a scan, exFAT folder times, and moving or deleting a file while it uploads.
 - The macOS and Linux items. Detail for all of these is in `REAL-SERVICE-CHECKS.md`.
 
+## Duplicate detection
+
+- **Match brightness and contrast before comparing pictures** (decision #231). Today the score is the raw mean grey difference, so an edited copy that keeps its file name and pixel size scores as a different picture and uploads again (the accepted risk of #228). Measured 17 Dec on the test account (6 photos: JPG, HEIC, PNG): ordinary changes (black and white, tint, sharpen, blur, vignette, JPEG recompressed) scored 0.2 to 7.2; brightness or contrast changed by 10% scored up to 15; by 25%, up to 59; a zoom of 1% (same size) scored 6 to 22. The score also varies by photo (the same 10% brightening gave 2.2 on one and 14.5 on another).
+  - Idea: match the two small grey pictures' brightness and contrast before scoring, and re-measure on the same files (same-picture scores, different photos, the near-identical shots at 5.8 to 6.3, and the edits above).
+  - Catch: a different photo that looks alike gets closer, so the limit of 12 must be sized again from real data; a zoom or crop needs a different method. Only matters for a file that keeps its name and size but loses its date taken (an export normally keeps it).
+  - Wanted by the user, 17 Dec 2026. Nothing is changed in the app.
+
 ## Dashboard
 
 - **Show that files are still being checked against Flickr.** The top of the dashboard says "Ready: press Start upload now" while no file has been checked yet, and nothing says checking is held on battery. Show the progress ("Checking 120 of 4,000") and why it is waiting.

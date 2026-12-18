@@ -1,6 +1,6 @@
 # Status
 
-**As of 16 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
+**As of 17 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -11,22 +11,22 @@
 - **First real upload, checked (13 Dec):** 24 test files uploaded; private, no names in tags or titles; `realcheck.py original` passed on downloaded JPEG, PNG, TIFF and HEIC files (Flickr keeps a TIFF as a JPEG); the samples are deleted from Flickr.
 - **Second computer (13 Dec):** on the right account; it uploaded 6 test files and matched 3 already on Flickr (seen in the shared folder). One JPG failed twice (connection aborted), then went up.
 - **14 Dec:** new uploads are tagged with the computer ID, not its name (#225; spec v1.11). The 30 files uploaded before still carry the names.
-- **15 and 16 Dec:** a size check caused a duplicate upload (deleted by hand): Flickr gives no true size. Name-only matches are now compared by picture (#228, #229; built and code reviewed). Decisions 138 to 177 archived; old test folders moved to `Cedarwood\Testing`.
-- **Public repository (16 Dec, #230):** noreply commit email, a pre-commit secrets check, GitHub secret scanning and push protection on (its one alert was a made-up test value, closed). The README is rewritten for sharing.
+- **15 and 16 Dec:** a size check caused a duplicate upload (deleted by hand): Flickr gives no true size. Name-only matches are now compared by picture (#228, #229; built and code reviewed). Decisions 138 to 177 archived.
+- **Public repository (16 Dec, #230):** noreply commit email, a pre-commit secrets check, GitHub secret scanning and push protection on (its one alert was a made-up test value, closed). README rewritten.
 
 ## In progress
 
-- **Trying #228 (yours to review):** not yet tried in the real app. Steps: `docs/steps/PICTURE-CHECK.md` (scores on the test account, then copies in the real app with **uploads paused**); none run yet.
-- **External drive:** don't upload from it until HEIC has been scored with `realcheck.py pictures`.
+- **Trying #228 (yours to review):** not yet tried in the real app. Steps: `docs/steps/PICTURE-CHECK.md` (scores on the test account, then copies in the real app with **uploads paused**). Section A passed 17 Dec (16 files, own copy 0.2 to 1.0; #231). Next section B; not run.
+- **External drive:** HEIC is scored (#231); wait for section B.
 - **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
 
 ## Next
 
-**Pick up here:** with your photos, `docs/steps/PICTURE-CHECK.md`, step 1; after the checks, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
+**Pick up here:** with your photos, `docs/steps/PICTURE-CHECK.md`, section B (steps 7 to 12); after the checks, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push; those before this wrap-up passed.
-- **#228, not run or seen:** `realcheck.py pictures` (HEIC, TIFF, PNG); any comparison on real photos in the app; the Review card without the size note in a browser; the code-review fixes were not reviewed again. Setup's final check may be slow for a file with many namesakes.
+- **#228, not run or seen:** any comparison on real photos in the app (section B); the Review card without the size note in a browser; the code-review fixes were not reviewed again. Setup's final check may be slow for a file with many namesakes.
 - **Names to remove:** the #218 box changes were seen in the busy demo; not on your real data.
 - **In the running app:** the waiting status (#222) at the next real upload; **Open full size** with HEIC and TIFF (a JPG opened, #223); the `match_notes` rows behind the log lines (#227).
 - **Second computer:** the tags and privacy of its 6 uploads on Flickr (**Names to remove** shows your list: confirmed).
@@ -53,11 +53,11 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 - **Old name tags (optional):** on Flickr, change `flickrsync:by=<name>` to `b9bba3` (this PC's 24) or `0dd4a7` (second PC's 6). Leave the `sha1` tag.
 - **Clear up the test:** delete `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr` (your downloads), `Documents\personal\Cedarwood\Debug\20261215` (PC 2's data copy) and the sample photos on the test Flickr account.
-- **Old versions:** look at the test account's Storage total (0.28 GB), then `versions --cleanup`.
+- **Old versions:** check the test account's Storage total (0.28 GB), then `versions --cleanup`.
 - **9e-2a (#180, #181):** should a requested file that a local app later moves or deletes be followed?
 - **9e-1 (#178):** should the three answers the spec doesn't cover change, and should a pairing request show outside Settings?
 - **9d-4c:** the Known drives card, tried in section D of `docs/steps/EXTERNAL-DRIVE.md`.
-- **Build-process task, Stage 4** waits for "apply". Branches `backup/before-*-20261202` can be deleted.
+- **Build-process task, Stage 4** waits for "apply".
 
 ## Tests
 
@@ -70,7 +70,6 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **A test copy:** `set "FLICKRSYNC_DATA=C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261214\test-data"` then `py -3.14 run.py` in Command Prompt; keep Start at login off. Steps: `REAL-SERVICE-CHECKS.md`. `REAL-SERVICE-CHECKS.md` and older steps files still show `C:\` paths.
 - **Lots of data:** `Start busy demo.cmd` (port 8766 while your real FlickrSync runs).
 - **Commands:** `/pickup` (start of a session: where we left off), `/start-step`, `/fix-bug`, `/add-feature`, `/change-design`, `/safety-review`, `/busy-demo`, `/wrapup`; the `code-reviewer` agent takes a pack from `python tools/review_pack.py`.
-- **Deferred ideas:** `docs/NEXT-VERSION.md`.
 - **Public repository (#230):** a pre-commit hook checks for secrets; in a new clone run `git config core.hooksPath .githooks`. See `docs/PUBLIC-REPOSITORY.md`.
 - **Away from your photos:** the task list and its status are in `docs/TASKS-NO-PHOTOS.md`.
 

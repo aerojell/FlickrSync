@@ -484,3 +484,9 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Chosen:** commits use GitHub's noreply address; a rule in `CLAUDE.md` to check before every commit; a pre-commit hook (`.githooks/pre-commit`, `tools/check_secrets.py`) that blocks known key shapes, data and photo files, and email addresses; the same check in the user's `/wrapup`.
 - **Limits:** it finds known shapes only, and runs only in a clone where `core.hooksPath` is set.
 - **Rejected:** making the repository private; rewriting old commits to remove the email address (copies would keep it).
+
+**231. Picture check measured on HEIC, PNG and edited copies; brightness matching parked** (17 Dec 2026; the user's choice).
+- **Measured on the test account:** 16 files scored 0.2 to 1.0 against their own copy (6 HEIC, 2 PNG, 2 TIFF, 6 JPG), so 12 holds. The first 2 TIFFs were refused for an opaque alpha channel; re-exported as 8-bit RGB they scored 0.2 (nearest other 49.9). Near-identical shots seconds apart scored 5.8 to 6.3 against each other; they are never compared in the app (same date). Edited copies: brightness or contrast changes of 10% scored up to 15 and of 25% up to 59, so an edited copy that keeps name and size but loses its date can upload again (accepted risk, #228).
+- **Chosen:** the limit stays at 12; matching brightness and contrast before comparing goes on the later-version list (`docs/NEXT-VERSION.md`, *Duplicate detection*). No code changes.
+- **Rejected:** raising the limit to cover edits (about 35 or more would let different photos through; the lowest different-photo score is 5.8); lowering it (an edited copy would upload again at once).
+
