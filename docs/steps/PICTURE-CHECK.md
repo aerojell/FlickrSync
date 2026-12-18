@@ -4,7 +4,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Why:** #228 compares pictures to decide whether a same-named photo is already on Flickr. It has been measured on JPG only and not yet tried in the real app.
 
-**Where you are:** section A is done (17 Dec: A2 passed, 16 files, 0 FAILED, 0 can't be compared). Next is section B.
+**Where you are:** section A is done (17 Dec: A2 passed, 16 files, 0 FAILED, 0 can't be compared). Section B was started on 18 Dec and stopped at step 12; the first pass (second file scored 0.3, third file 15.1) is in decision #232, and the steps were rewritten with a STOP after each one, so the run starts again at step 7.
 
 **Stop for any of these:** a result that differs from what's written, anything uploaded from your real app, or you are unsure. Send me what the screen says.
 
@@ -47,18 +47,30 @@ Section B is next.
 
 ## B. Try it in the real app
 
-7. In your real app, open **Settings → Restart**. When it is back, press **Pause uploads**. The status bar should say **Paused**. A restart or reboot ends the pause, so press it again if that happens.
-8. Make `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261216\trial`. Use photos that are on Flickr but that FlickrSync did **not** upload, and put only **copies** in it:
-   - **First:** a copy of one photo, unchanged.
-   - **Second:** a copy of another photo. In File Explorer, **Properties → Details**, move its **Date taken** back one month.
-   - **Third:** pick a third photo on Flickr and note its file name. Copy a *different* shot with the same pixel size, taken more than 2 days from it, and give the copy that file name.
-9. With the computer plugged in, on **Folders**, add `trial` as **Upload once**. Wait until the counts stop changing. You should see 3 files, 0 uploaded, 1 already on Flickr (the first) and 1 in Review (the second). The third waits to be uploaded.
-10. Open **Review**. The second photo's card should have no note about file size. **Don't choose anything.**
+**Rule for this section:** at each **STOP**, paste what is asked, then wait for my reply before the next step. Don't summarise a result; paste the text.
+
+7. In your real app, open **Settings → Restart**. When it is back, press **Pause uploads**. A restart or reboot ends the pause, so press it again if that happens.
+   **STOP:** paste the text the status bar shows. It should say **Paused**.
+8. Tell me you are at step 8. I reply with the PowerShell commands that make the `trial` folder in `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261216` and copy (not move) three files into it, with a Flickr link for each. The photo paths and links are not kept in this public file. The three files are:
+   - **First:** a photo that is on Flickr (not uploaded by FlickrSync), copied unchanged.
+   - **Second:** another such photo. After copying, on the copy in `trial` only, in File Explorer open **Properties → Details** and move **Date taken** back one month.
+   - **Third:** a photo that is not on Flickr by name or date, renamed to the file name of a different Flickr photo of the same pixel size, taken more than 2 days from it.
+   **STOP:** run this in PowerShell and paste the output:
+   ```
+   Get-ChildItem "C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261216\trial" | Select-Object Name, Length
+   ```
+9. With the computer plugged in, on **Folders**, add `trial` as **Upload once**. Wait until the counts stop changing for one minute.
+   **STOP:** paste all the text of the `trial` row on **Folders**, every number and word.
+10. Open **Review**. Don't choose anything.
+    **STOP:** paste the text of every card in Review. (If Review is empty, say so.)
 11. In PowerShell run:
     ```
-    Select-String -Path "$env:APPDATA\FlickrSync\flickrsync.log" -Pattern "picture item=", " match " | Select-Object -Last 20
+    Select-String -Path "$env:APPDATA\FlickrSync\flickrsync.log" -Pattern "picture item=", " match " | Select-Object -Last 20 | ForEach-Object { $_.Line }
     ```
-    You should see a `picture item=` line with a score **under 12** (the second) and one with **12 or more** (the third). Send me the output.
-12. On **Folders**, **Remove** the `trial` folder. Check it is gone, and only then press **Resume uploads**. Resuming with it still there would upload the third photo.
+    **STOP:** paste the output.
+12. On **Folders**, **Remove** the `trial` folder.
+    **STOP:** tell me whether `trial` is gone from the list.
+13. Only now press **Resume uploads**. Resuming with `trial` still there could upload the third file.
+    **STOP:** paste the text the status bar shows.
 
-**After step 12:** I record the results. If both parts pass, section A of `docs/steps/EXTERNAL-DRIVE.md` comes next.
+**After step 13:** I record the results. If all parts pass, section A of `docs/steps/EXTERNAL-DRIVE.md` comes next.

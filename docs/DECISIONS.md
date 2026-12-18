@@ -490,3 +490,8 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Chosen:** the limit stays at 12; matching brightness and contrast before comparing goes on the later-version list (`docs/NEXT-VERSION.md`, *Duplicate detection*). No code changes.
 - **Rejected:** raising the limit to cover edits (about 35 or more would let different photos through; the lowest different-photo score is 5.8); lowering it (an edited copy would upload again at once).
 
+**232. Steps files stop after every step that needs the user's input** (18 Dec 2026; the user's request).
+- **Why:** in section B of `PICTURE-CHECK.md`, step 9 said what the user "should see" but never asked for it, so the first file's counts were lost; the steps ran together and results mixed.
+- **Chosen:** every step that needs the user's input ends with a **STOP** naming exactly what to paste; the next step starts only after the reply. Each message repeats the steps in full. The rule is in `CLAUDE.md` (*Steps I carry out myself*); `PICTURE-CHECK.md` section B is rewritten to it (steps 7 to 13).
+- **Same day:** the first try of section B scored the second file 0.3 and the third 15.1, so the picture check did what it should; the third file still went to Review because Flickr already had that photo twice under other names (the file-picking error, not the check). A replacement third file was chosen, read from the right date tag.
+- **Rejected:** a pause only where a result can differ (the user could not tell which steps those were).

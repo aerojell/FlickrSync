@@ -1,6 +1,6 @@
 # Status
 
-**As of 17 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
+**As of 18 Dec 2026.** Build steps 0 to 8 are done, and the dashboard (step 9) is built and screen-checked. The real-service checks are under way. **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -16,13 +16,13 @@
 
 ## In progress
 
-- **Trying #228 (yours to review):** not yet tried in the real app. Steps: `docs/steps/PICTURE-CHECK.md` (scores on the test account, then copies in the real app with **uploads paused**). Section A passed 17 Dec (16 files, own copy 0.2 to 1.0; #231). Next section B; not run.
+- **Trying #228 (yours to review):** not yet tried in the real app. Steps: `docs/steps/PICTURE-CHECK.md` (scores on the test account, then copies in the real app with **uploads paused**). Section A passed 17 Dec (16 files, own copy 0.2 to 1.0; #231). Section B (18 Dec) stopped at step 12: scores 0.3 and 15.1 were right; the first file's counts were lost. Steps rewritten with a STOP after each (#232); redo from step 7.
 - **External drive:** HEIC is scored (#231); wait for section B.
 - **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
 
 ## Next
 
-**Pick up here:** with your photos, `docs/steps/PICTURE-CHECK.md`, section B (steps 7 to 12); after the checks, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
+**Pick up here:** with your photos, `docs/steps/PICTURE-CHECK.md`, section B (steps 7 to 13, rerun; uploads stay paused); after the checks, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app now has no folders, so it shows Setup step 8 and uploads nothing.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push; those before this wrap-up passed.
