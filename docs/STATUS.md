@@ -17,12 +17,12 @@
 ## In progress
 
 - **Picture check (#228) tried in the real app (18 Dec, #233):** passed with uploads paused: a same picture with a changed date went to Review (0.3), a different picture was ruled out (15.1, 55.1, 57.1), a file with no twin was treated as new, nothing uploaded. Steps: `docs/steps/PICTURE-CHECK.md` (done).
-- **External drive:** HEIC is scored (#231); the picture check is done, so section A of `docs/steps/EXTERNAL-DRIVE.md` is next.
+- **External drive:** HEIC is scored (#231); the picture check is done. The steps file is rewritten with a STOP after every step that needs your input (#234); section A is next.
 - **Trial on your two computers:** the small folders are done. The external drive steps are agreed (#226); none is run yet.
 
 ## Next
 
-**Pick up here:** with your photos, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app has no folders, so it shows Setup step 8 and uploads nothing.
+**Pick up here:** with your photos, section A of `docs/steps/EXTERNAL-DRIVE.md`, which updates both computers (#225). Its steps now stop after every step that needs your input (#234). Without them, `docs/TASKS-NO-PHOTOS.md`: next is the offer to add the Flickr notice to the mockup (Settings tab, bottom). Your real app has no folders, so it shows Setup step 8 and uploads nothing.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up (the commits since the last pushed run are docs only); those before passed.
