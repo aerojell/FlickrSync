@@ -15,18 +15,18 @@
 
 ## In progress
 
-- **Remaining before 1.0.0 (#239):** item 2 passed on the real drive (19 Dec, #249); item 7's real trial waits for after 1.0.0 (#247). Optional, last: item 6 (banner says Ready) and item 5 (*Finish about*), mockup first. Deferred: items 3 and 4 and the rest.
+- **Remaining before 1.0.0 (#239):** item 2 passed on the real drive (19 Dec, #249); item 7's real trial waits for after 1.0.0 (#247). Items 6 (banner says Ready) and 5 (*Finish about*) are left out of version 1 (#250), as are items 3 and 4 and the rest.
 - **Section F and G are the last trial steps** (the real folder, 19 Dec): the folder `K:\<your iPhone folder>\2026-10` is added as Upload once (339 files, 36 already on Flickr). Review decided (all 4 uploaded as new). 21 files uploaded and 5 checked on Flickr: private, right tags, no names. Uploads are **paused** with 279 left (246 photos, 33 videos, 1.86 GB); estimate 30 to 45 minutes after **Resume uploads**. Section E and C.4 wait until after 1.0.0 (#248).
 
 ## Next
 
-**Pick up here:** `EXTERNAL-DRIVE.md` section G step 5: **Resume uploads** and let the rest run, then I check the 3 videos on Flickr (a step to add, with your yes). Items 6 and 5 if wanted. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** `EXTERNAL-DRIVE.md` section G step 5: **Resume uploads** and let the rest run, then I check the 3 videos on Flickr (a step to add, with your yes). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): the last push's run passed; the doc edits of this session are committed with the wrap-up, so check the run of that push.
 - **Slow tests** (`py -3.14 tools/run_tests.py --slow`): passed 19 Dec after items 2 and 7 (2,008 tests, skipped 2, 8½ minutes). Run them again before the release tag.
 - **#228:** **Open full size** on HEIC and TIFF not yet seen; the review fixes were not reviewed again.
-- **Names to remove** on your real data; the waiting status (#222) at a real upload; the `match_notes` rows (#227); the hint under the computer's name (#225).
+- **Names to remove** on your real data; the waiting status (#222) at a real upload (the `match_notes` rows were checked 19 Dec and match, #250); the hint under the computer's name (#225).
 - **By hand:** the new-computer banner's buttons, Setup after **This is a new computer**, step 5 with a real account.
 - **By eye:** Overview folders line; Skipped scroll; Folders Edit tags; Review bulk questions; Backups red warning; Setup restore box and final check; Settings tables.
 

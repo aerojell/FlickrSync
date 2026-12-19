@@ -590,3 +590,8 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Tried (PC 1, `DRIVE-FIXES-TRIAL.md`):** the drive noticed Offline and back; **Rescan for new files** pressable while Offline, run on return; the folder followed its drive from `J:` to `K:` with counts and history kept, the note cleared by **Got it**; **Full rescan** found nothing new; 2 new files (a HEIC and a JPG) uploaded after the move, private, tags `drivetest`, `flickrsync:sha1=` and `flickrsync:by=b9bba3`, no names.
 - **Small gaps, not fixed (`KNOWN-ISSUES-DETAIL.md`, *Drive trial notes*):** no message after a rescan pressed while Offline, *Uploading* shown while paused, a full rescan logged as "rescan", the move noticed about 3 minutes after the letter change.
 - **Not tried:** item 7 (#247) and the eject during an upload (#248).
+
+**250. Items 6 and 5 are left out of version 1** (19 Dec 2026, local time; the user decided).
+- **Item 6:** the top banner says Ready while files are still unchecked. **Item 5:** the *Finish about* date is days away for a few files on an idle computer. Both are listed in `KNOWN-ISSUES.md` and `NEXT-VERSION.md`.
+- **Why:** neither loses data or touches a safety rule; each is a display problem that needs a mockup first.
+- **Checked the same day (read-only, real data):** the `match_notes` rows (#227) match the spec (56 rows, none for a clear match, none orphaned). The waiting status (#222) was not seen.
