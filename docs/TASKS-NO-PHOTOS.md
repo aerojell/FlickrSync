@@ -17,14 +17,14 @@ From *Build order* in `docs/plan/22-build-order.md`. The release itself still wa
 |---|---|
 | README | Done |
 | Flickr notice in the dashboard (the API terms ask for it prominently in the app; mockup first) | Not started |
-| Version 1.0.0 (`VERSION` says 0.1.0) | Not started |
+| Version 1.0.0 (`VERSION` says 1.0.0) | Done |
 | Migrations | Not started |
 | Slow tests (`python tools/run_tests.py --slow`) | Not started |
 | Tag | Not started, waits for the trial |
 
 ## Task 1: README outline
 
-Written for someone installing it for the first time. The version stays 0.1.0, with the "work in progress" note, until the trial passes. Outline approved and written.
+Written for someone installing it for the first time. The version stayed 0.1.0, with the "work in progress" note, until the trial passed; it is now 1.0.0. Outline approved and written.
 
 1. What it is
 2. Safety, corrected for the shared Names to remove list

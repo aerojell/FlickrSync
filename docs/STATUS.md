@@ -1,6 +1,6 @@
 # Status
 
-**As of 19 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is finished except one file; the release (step 10) starts when you say "trial done". **Version 1 is Windows only** (decision #191).
+**As of 19 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done (one PNG left, #256); the release (step 10) is under way: the version is 1.0.0 in the files, and the tag and release notes are still to do. **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -10,19 +10,20 @@
 - **18 Dec:** picture check tried in the real app, passed with uploads paused (#233). Known-issue details moved to `KNOWN-ISSUES-DETAIL.md` (#235).
 - **18 to 19 Dec, the external drive (decisions #239 to #249; full text in `docs/archive/STATUS-history.md`):** trial sections A to D passed on both computers; item 2 (a drive noticed offline and back, a folder following its drive to a new letter, **Full rescan**), item 7 (an interrupted upload's wait kept across restarts) and the watchdog logging are built and code reviewed; item 2 passed on the real drive. Section E and the eject-while-uploading check wait until after 1.0.0 (#247, #248).
 - **19 Dec (later; the real folder and the release work):** 331 files uploaded, 44 skipped, none twice; 9 videos and 21 files checked on Flickr (private, only the checksum and `b9bba3` tags, no names) (#256). The `match_notes` rows (#227) match the spec; the waiting status (#222) was seen at a real upload (#250, #254). Flickr's notice is a footer on every page (#251); the README, release steps (`docs/steps/RELEASE.md`) and what is left out of version 1 are recorded (#250, #252, #253); the local API questions are kept as built (#255). 2,010 quick tests pass.
+- **19 Dec (release steps 1 to 4, #257 to #259):** the Drive space check on the real `G:` passed (#257); the slow tests passed; `VERSION`, `README.md` and `TASKS-NO-PHOTOS.md` say 1.0.0 (#259); Claude gives you delete commands, never deletes (#258).
 
 ## In progress
 
-- **Release 1.0.0:** `docs/steps/RELEASE.md` (#252): the Drive space check, the slow tests, version 1.0.0, the tag, release notes in `docs/` and on GitHub. Left out of version 1: items 6, 5, 3, 4 and the rest (#250), Drive's old versions, start at login, the screen checks (#253).
+- **Release 1.0.0:** `docs/steps/RELEASE.md` (#252): steps 1 to 5 are done (Drive space, slow tests, version 1.0.0, these docs). Left: restart and look at the version and footer, the tag, the release notes in `docs/` and on GitHub, the check of the tag's run. Left out of version 1: items 6, 5, 3, 4 and the rest (#250), Drive's old versions, start at login, the screen checks (#253).
 - **The external drive trial is finished except one file** (19 Dec): the real folder `K:\<your iPhone folder>\2026-10` (Upload once, 339 files) has 331 uploaded, 44 skipped as already on Flickr, 0 in Review, 0 Problems, no file uploaded twice. The 9 videos and 21 files before them were checked on Flickr: private, only the `flickrsync:sha1` and `flickrsync:by=b9bba3` tags, no names. **`IMG_9163.PNG` lost Flickr's answer four times** and is left (#256); uploads are **paused** so it isn't tried again. Section E and C.4 wait until after 1.0.0 (#248).
 
 ## Next
 
-**Pick up here:** `docs/steps/RELEASE.md` step 1, when you say "trial done" (clean-up list below first). Section G's steps 1 to 6 are done, step 5 with one exception (the PNG). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** `docs/steps/RELEASE.md` step 6 (Settings → Restart; paste the version line and the footer). Steps 1 to 5 are done. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): the last three pushes passed (19 Dec); the wrap-up commit starts one more run, so check that one.
-- **Slow tests** (`py -3.14 tools/run_tests.py --slow`): last passed 19 Dec before the footer change (2,008 tests, skipped 2, 8½ minutes). Run them again before the release tag (step 3 of `RELEASE.md`).
+- **GitHub** (`gh run list --limit 3`): the last pushes passed (19 Dec); this commit's push starts one more run, so check that one.
+- **Slow tests:** passed 19 Dec after the footer change (2,010 tests, skipped 2, 7½ minutes); nothing but the version and docs has changed since.
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the hint under the computer's name (#225). **Restart FlickrSync** (**Settings → Restart**) to see the new footer, which has not been seen in the real dashboard.
 
@@ -45,10 +46,10 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
-- **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps. They start once the trial ends: the Drive space check, the slow tests, version 1.0.0, the tag, the release notes (in `docs/` and on GitHub) (#252, #253).
+- **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, now at step 6: restart, the tag (I ask first), the release notes, the GitHub release (I ask first) (#252, #253).
 - **Page footer with Flickr's notice (#251):** done: mockup, `DESIGN.md`, the plan, the dashboard and its tests. **Restart FlickrSync** (**Settings → Restart**) to see it, after the upload finishes. Not seen in the real dashboard yet.
-- **Decide when the trial is over** (`docs/steps/RELEASE.md` step 1 waits for "trial done"): leave uploads paused or press **Resume uploads** (the PNG would then be tried a fifth time). The people-data gap is deferred with a README and Flickr-notice line (agreed).
-- **Delete** `G:\My Drive\Cedarwood\Testing\pc2-state.json` when the trial ends; **clear up the test:** `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr`, `Documents\personal\Cedarwood\Debug\20261215`, and the sample photos on Flickr (including the 30 + 2 drive-test uploads and the 2 of 19 Dec: tag `drivetest`).
+- **The paused PNG (#256):** uploads stay paused so `IMG_9163.PNG` isn't tried a fifth time; press **Resume uploads** whenever you want it tried. The people-data gap is deferred with a README and Flickr-notice line (agreed).
+- **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
 - **Build-process task, Stage 4** waits for "apply".
 

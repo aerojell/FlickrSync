@@ -626,3 +626,14 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Found:** `IMG_9163.PNG` lost Flickr's answer four times in six hours; 331 other files uploaded normally. Details in `KNOWN-ISSUES-DETAIL.md`.
 - **Decision:** uploads were paused before a fifth try; the file is left (not uploaded by hand) until after the release. No retry limit is built for version 1 (`NEXT-VERSION.md`). **Why:** the app's rule is never to guess after a lost answer, and one file doesn't justify changing the recovery.
 - **Moved:** the *A flaky test* line moved word for word from `KNOWN-ISSUES.md` to `KNOWN-ISSUES-DETAIL.md`, to keep the short list under its size limit (the user was told first).
+
+**257. The Drive space check on the real Drive passes** (19 Dec 2026, local time; the user pasted Google's figure).
+- **Found:** `tools/realcheck.py drive --location "G:\My Drive"` (read-only) showed used 0.01 GB of 15 GB; Google account → Storage showed Drive 10.15 MB (11.14 MB with Gmail's 1,022 KB). The listed file sizes add up to about 10 MB, so they agree.
+- **Decision:** the check is closed (step 2 of `RELEASE.md`). **Why:** the test Drive already agreed (#200).
+
+**258. Claude never deletes files or folders; it gives the commands** (19 Dec 2026, local time; the user asked for it).
+- **Decision:** a rule in `CLAUDE.md`: Claude lists what would go (read only), then gives exact PowerShell commands for the user to run. **Why:** deleting can't be undone, and one item was in the real Drive.
+
+**259. Version 1.0.0 is set in the files** (19 Dec 2026, local time; the user said "yes" to the diff, release step 4).
+- **Changed:** `VERSION` (0.1.0 to 1.0.0), `README.md` line 5 (the "work in progress" note replaced by "Version 1.0.0", tried on two Windows computers, Windows only), `docs/TASKS-NO-PHOTOS.md`. The slow tests passed first; 2,010 quick tests pass after.
+- **Not yet:** the tag, the release notes and the GitHub Release (steps 7 to 10 of `RELEASE.md`, each asked first). **Why:** the tag is outward-facing. Other `0.1.0` strings are example versions of other apps and stay.

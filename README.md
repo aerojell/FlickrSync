@@ -2,7 +2,7 @@
 
 FlickrSync is a background app for Windows that uploads the photos and videos in your folders and external drives to one Flickr account. It skips what is already on Flickr, can run on several computers at once without uploading anything twice, and shows what it is doing in a dashboard in your browser.
 
-> **Status: work in progress (version 0.1.0).** The app is built and being tried on real photos. It isn't released yet, so expect rough edges.
+> **Version 1.0.0.** The app has been tried on real photos on two Windows computers. Version 1 is for Windows only.
 
 ## Safety first
 
