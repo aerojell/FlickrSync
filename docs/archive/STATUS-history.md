@@ -205,3 +205,22 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 ## Moved from STATUS.md on 18 Dec 2026 (decision #239, scope narrowed)
 
 - **Earlier plan (#237):** six items (first scan stuck, offline drive not noticed, sent bytes vs fingerprint, unreadable file retried for ever, *Finish about* date, banner says Ready). Item 2 is documented and in the mockup (Folders: an Offline upload-once row with **Rescan for new files** pressable). The Folders mockup also has two layout changes (#238): the row icon level with the path (Watched and Upload once), and **Got it** to the right of the tags-changed note, centred. **No code is built yet; waiting for your "go".** The plan is `docs/FIXES-BEFORE-1.0.md` (order 2, 1, 4, 3, 6, 5); items 1 and 3 to 6 get their own decision entries when agreed. Item 2 first measures one drive-root check on `J:` (the 1-minute interval).
+
+## Moved from STATUS.md on 18 Dec 2026 (wrap-up, sixth session; text replaced by the 18 Dec lines)
+
+> **As of 18 Dec 2026.**
+
+> ## In progress
+
+- **Scope for 1.0.0 (#239): one folder on an external drive, one computer.** Fix, in order: item 2 (offline drive, with a folder following its drive to a new letter, reversing #196), item 1 (first scan stuck), item 7 (interrupted upload counted across restarts). Optional, last: 6 and 5. Deferred: 3 and 4 and the rest. The Folders mockup is agreed: two new sample rows (*Moved from J: to K:*, and a refused move), Full rescan as a button, two rows of buttons, **Got it** as a link (#240, #241).
+
+> **Pick up here:** item 2 is built, with the Folders page changes (#242); restart FlickrSync, then try it with the real drive (unplug, replug, a different port or letter). Item 1 (first scan stuck): the log now says what is running (#243); the cause is not found, so the fix waits for your choice. Item 7 (interrupted upload counted across restarts) is built (#244). Next: items 6 and 5 (optional), then the real-drive trial of items 2 and 7.
+
+> - **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up; the last three passed.
+
+> - **A first scan can stick** until FlickrSync restarts (18 Dec, unexplained).
+- **An upload-once folder's drive** is noticed missing or back only by a rescan, and **Rescan** is grey while it is Offline.
+
+> - A folder doesn't follow its drive to a new letter: fix agreed with item 2 (#239).
+
+> - **Try item 2 with the real drive** (restart FlickrSync first): unplug and replug `J:` (same port, then another), and press **Rescan for new files** while Offline. The people-data gap is deferred with a README and Flickr-notice line (agreed).

@@ -12,7 +12,7 @@ People data (names in file names, captions, video, location) is deferred, with a
 - Step 4: if it can't be reproduced, show a warning on the folder row when a scan has run more than a set time with no progress. The time is sized from real scan durations (33 files took under a minute).
 - Tests: a scan stuck in a fake job is flagged; a normal one is not.
 
-## 2. Offline drive not noticed, and Rescan grey (built 19 Dec 2026, #239; one root check was not measured: `J:` was not plugged in; `os.path.isdir` on a root is a single system call)
+## 2. Offline drive not noticed, and Rescan grey (built 18 Dec 2026, #239; one root check was not measured: `J:` was not plugged in; `os.path.isdir` on a root is a single system call)
 - Cause is known (`jobs.py:296`, `:338`, `:492`; `folders.js:117`).
 - Step 1: the scan job also checks an upload-once folder that has files waiting, at a short interval. It reads only whether the drive root answers, not the file list.
 - Step 2: an Offline folder is re-checked as soon as its volume appears, and when you press **Resume uploads**.
@@ -42,7 +42,7 @@ People data (names in file names, captions, video, location) is deferred, with a
 - Then the banner code. Check how the unchecked count is already counted on the Overview.
 - Tests: Ready only when nothing is unchecked.
 
-## 7. An interrupted upload waits for 30 minutes of continuous running (#239; built 19 Dec 2026, #244)
+## 7. An interrupted upload waits for 30 minutes of continuous running (#239; built 18 Dec 2026, #244)
 - Today the time of the first check is kept in memory (`plan/13-uploading.md`, *After a crash*, step 3), so a computer that restarts often leaves the file *Uploading*. Nothing is uploaded twice.
 - Step 1: read where that time is kept and how a restart clears it. Read only.
 - Step 2: keep the time with the file in the database (one number per *Uploading* file, removed when it is settled), so 30 minutes counts across restarts. The plan section gets the size and clean-up rule before any column is added.

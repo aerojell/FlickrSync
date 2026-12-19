@@ -11,18 +11,21 @@
 - **18 Dec:** picture check tried in the real app, passed with uploads paused (#233). Known-issue details moved to `KNOWN-ISSUES-DETAIL.md` (#235).
 - **External drive trial (18 Dec; `docs/steps/EXTERNAL-DRIVE.md`; the drive is `J:` on PC 1, `E:` on PC 2):** A, B and D passed. 30 files uploaded, 3 matched, all private with the right tags, no names (HEIC, JPG, video). PC 2 added the drive from the Known drives card, uploaded nothing twice, then 2 new files (tag `0dd4a7`). C.4 (eject while uploading) wasn't tried. C.2 failed: a drive that comes back isn't noticed (`KNOWN-ISSUES.md`).
 
+- **18 Dec (version 1 is one folder on an external drive, #239):** item 2 built: an upload-once drive is noticed offline and back within a minute, **Rescan** works while Offline, a folder follows its drive to a new letter, new **Full rescan** button, Folders page changes (#240, #241, #242). Item 7: an interrupted upload's 30-minute wait now counts across restarts (#244). Item 1: not fixed, the watchdog and scan log lines will show the cause next time (#243). Code reviewed, findings fixed (#245). All pushed.
+
 ## In progress
 
-- **Scope for 1.0.0 (#239): one folder on an external drive, one computer.** Fix, in order: item 2 (offline drive, with a folder following its drive to a new letter, reversing #196), item 1 (first scan stuck), item 7 (interrupted upload counted across restarts). Optional, last: 6 and 5. Deferred: 3 and 4 and the rest. The Folders mockup is agreed: two new sample rows (*Moved from J: to K:*, and a refused move), Full rescan as a button, two rows of buttons, **Got it** as a link (#240, #241).
+- **Remaining before 1.0.0 (#239):** the real-drive trial of items 2 and 7 (not tried yet). Optional, last: item 6 (banner says Ready) and item 5 (*Finish about*), mockup first. Deferred: items 3 and 4 and the rest.
 - **Section E is next, on PC 1,** with the drive moved back from PC 2. PC 2 would not eject it (Windows said a program uses it; Resource Monitor showed none; restarting FlickrSync didn't help). Unknown if it is out yet: ask where it is.
 - **Not in the steps file yet (waits for your yes):** a pause before E's rescan; **Quick:** lines on timed steps; `J:` for `X:`; D.3 "press the button on the card, pick nothing"; PC 2 pastes replaced by the saved-state command (below); drop the pastes I can read.
 
 ## Next
 
-**Pick up here:** item 2 is built, with the Folders page changes (#242); restart FlickrSync, then try it with the real drive (unplug, replug, a different port or letter). Item 1 (first scan stuck): the log now says what is running (#243); the cause is not found, so the fix waits for your choice. Item 7 (interrupted upload counted across restarts) is built (#244). Next: items 6 and 5 (optional), then the real-drive trial of items 2 and 7. Also open: `docs/steps/EXTERNAL-DRIVE.md`, section E (then F, the real folder, only after E). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** restart FlickrSync, then try items 2 and 7 with the real drive (unplug, replug, a different port or letter; press **Rescan for new files** while Offline). Then items 6 and 5 if wanted. Also open: `docs/steps/EXTERNAL-DRIVE.md`, section E (then F, the real folder, only after E). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up; the last three passed.
+- **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up; the run for the code push (items 1 and 7) was still running at wrap-up, the two before it passed.
+- **Slow tests** (`py -3.14 tools/run_tests.py --slow`): not run since items 2 and 7 changed the engine, scan and uploader; run them before a release.
 - **On PC 1,** if the folder still says **Offline**, restart FlickrSync and press **Pause uploads** at once (a restart ends the pause).
 - **PC 2's saved state:** `curl.exe -s --create-dirs -o "G:\My Drive\Cedarwood\Testing\pc2-state.json" http://localhost:8765/api/state` on PC 2 lets PC 1 read it. Delete that file when done.
 - **#228:** **Open full size** on HEIC and TIFF not yet seen; the review fixes were not reviewed again.
@@ -40,16 +43,14 @@ The order for version 1 (*Build order*):
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The ones that matter now:
-- **A first scan can stick** until FlickrSync restarts (18 Dec, unexplained).
-- **An upload-once folder's drive** is noticed missing or back only by a rescan, and **Rescan** is grey while it is Offline.
+- **A first scan can stick** until FlickrSync restarts (18 Dec, unexplained; logging added, #243).
 - **A *Finish about* date days away** for a few files on an idle computer.
 - **The top banner says Ready** while files are still unchecked (`NEXT-VERSION.md`).
 - A name in a **file name**, a caption or a video still reaches Flickr; a photo's location goes too (`NEXT-VERSION.md`).
-- A folder doesn't follow its drive to a new letter: fix agreed with item 2 (#239).
 
 ## Waiting on you
 
-- **Try item 2 with the real drive** (restart FlickrSync first): unplug and replug `J:` (same port, then another), and press **Rescan for new files** while Offline. The people-data gap is deferred with a README and Flickr-notice line (agreed).
+- **Try items 2 and 7 with the real drive** (restart FlickrSync first). The people-data gap is deferred with a README and Flickr-notice line (agreed).
 - **The steps-file changes** above (a yes, then I edit the file and list them).
 - **Delete** `G:\My Drive\Cedarwood\Testing\pc2-state.json` when the trial ends; **clear up the test:** `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr`, `Documents\personal\Cedarwood\Debug\20261215`, and the sample photos on Flickr (including the 30 + 2 drive-test uploads).
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
@@ -59,7 +60,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Tests
 
-- **2,000 quick tests pass on Python 3.14** (19 Dec; plain `python` here is 3.10, where four files fail on the version check: use `py -3.14`). The slow ones were last run on 16 Dec (1,969, with #228) and not since item 2. GitHub runs the quick tests and the document check on every push (#197).
+- **2,008 quick tests pass on Python 3.14** (18 Dec; plain `python` here is 3.10, where four files fail on the version check: use `py -3.14`). The slow ones were last run on 16 Dec (1,969, with #228) and not since items 2 and 7. GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes
 
