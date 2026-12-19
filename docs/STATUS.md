@@ -17,7 +17,7 @@
 
 - **Remaining before 1.0.0 (#239):** the real-drive trial of items 2 and 7 (not tried yet). Optional, last: item 6 (banner says Ready) and item 5 (*Finish about*), mockup first. Deferred: items 3 and 4 and the rest.
 - **Section E is next, on PC 1,** with the drive moved back from PC 2. PC 2 would not eject it (Windows said a program uses it; Resource Monitor showed none; restarting FlickrSync didn't help). Unknown if it is out yet: ask where it is.
-- **Steps file changed (18 Dec, your yes):** a pause before E's rescan (and a resume step after it); **Quick:** lines on C.3, D.4, D.5 and E.4; `J:` and `E:` for `X:`; D.3 "press the button on the card, pick nothing"; PC 2 pastes replaced by the saved-state command; pastes I can read replaced by "say done" (#246). A fresh rewrite of sections A to D is parked in `NEXT-VERSION.md`.
+- **Steps file changed (18 Dec, your yes):** a pause before E's rescan (and a resume step after it); **Quick:** lines on C.3, D.4, D.5 and E.4; `J:` and `E:` for `X:`; D.3 "press the button on the card, pick nothing"; PC 2 pastes replaced by the saved-state command; pastes I can read replaced by "say done" (#246; a rewrite of A to D is parked).
 
 ## Next
 
