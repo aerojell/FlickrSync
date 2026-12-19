@@ -12,7 +12,7 @@ FlickrSync is built so it can't harm your library:
 - **Upload permission only.** It asks Flickr for `write` access, never `delete`.
 - **Your photo and video files are only read.** FlickrSync writes to its own data folder, its own folder in Google Drive and, if you choose, a start-at-login entry.
 - **Unsure matches are never uploaded on their own.** They wait in the Review tab for you, or are skipped if you choose that setting.
-- **People data is stripped by default.** Face areas and person names stored inside a photo are removed from the copy sent to Flickr. See the limits [below](#what-it-wont-do).
+- **People data is stripped by default.** Face areas and person names stored inside a photo are removed from the copy sent to Flickr. Your own **Names to remove** list is the one thing about people that goes through Google Drive, locked with your Flickr API secret (which never goes there). Your original files are never changed. See the limits [below](#what-it-wont-do).
 
 ## Requirements
 
@@ -56,9 +56,9 @@ If a new version changes the database, FlickrSync backs it up first.
 ## What it won't do
 
 - **Names can still reach Flickr** in a file name (Flickr shows it as the title), a title or caption, or a video.
+- **A photo's location goes to Flickr** with it, as the camera stored it. FlickrSync doesn't remove it.
 - **It isn't a sync in both directions.** It doesn't download your library, and deleting a file on your computer changes nothing on Flickr.
 - **It makes no albums.**
-- **A folder doesn't follow its drive to a new drive letter.** Remove the folder and add it again.
 - **Telling look-alike photos apart is still being tested.** A photo already on Flickr that you have since cropped or heavily edited, and whose date differs by more than two days, can be uploaded again.
 
 More in [known issues](docs/KNOWN-ISSUES.md) and [known limits](docs/KNOWN-LIMITS.md).

@@ -86,6 +86,10 @@ Bugs are in `docs/KNOWN-ISSUES.md`, and checks you still owe are in `docs/STATUS
 - **Resolve the one shared file every computer may write** (`shared/FOR-OTHER-APPS.md`, accepted for now as an exception to safety rule 9). Either remove the copy, or give each computer its own and have apps take the newest.
   - Catch: first check what the spec says about the copy; changing that follows its *Versions* rules. Two computers writing at once can leave a Google Drive conflict copy.
   - Raised in the 9e-2b review (decision #184); accepted 10 Dec 2026 (#190).
+- **Pacing of the claim wait, especially when no other computer is online** (asked 19 Dec 2026). Claims are made at most 100 ahead of the upload queue and each must settle for 10 minutes, so when a batch is used up uploading stops with *Running · waiting N min so computers don't upload twice* until the next claims are old enough. Seen on the real folder (19 Dec, one computer active, the other offline): uploads paused for a few minutes mid-run and the run took longer than the 30 to 45 minute estimate.
+  - Ideas to look at: claim the next batch before the current one runs out; shorten or skip the wait when no other computer is online (`last_seen_t` and the heartbeat say who is online).
+  - Catch: the wait is what stops two computers uploading the same file, so this touches the multi-computer safety design. It needs a plan section and a `DECISIONS.md` entry first (*Multiple computers*, `docs/plan/04-multiple-computers.md`; *Uploading*, `docs/plan/13-uploading.md`), and a test with a second computer that comes online during the wait. Also worth a log line when uploading waits, so the length of a pause can be read afterwards.
+  - Left alone for version 1 (the user decided, 19 Dec 2026). Came from: the user.
 
 ## macOS and Linux
 
