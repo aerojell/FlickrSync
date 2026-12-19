@@ -7,7 +7,7 @@ Listed 16 Dec 2026, for working away from the external drive. Statuses are updat
 | 1 | Prepare the version 1.0 release, starting with the README | Approve an outline, then review the text | In progress: README done |
 | 2 | Fix the top banner saying **Ready** while files are still unchecked, with nothing saying checking waits for power (`NEXT-VERSION.md`) | Approve the wording and mockup | Not started |
 | 3 | Check screens by eye with the demo's fake data (the *By eye* list in `STATUS.md`) | Open `Start busy demo.cmd` and say what looks wrong | Not started |
-| 4 | Settle the open API questions (#178, #180) | Say "keep", or ask about them | Not started |
+| 4 | Settle the open API questions (#178, #180) | Say "keep", or ask about them | Done: kept (#255) |
 
 ## Task 1: the parts of the release
 

@@ -617,3 +617,7 @@ In `docs/archive/DECISIONS-138-177.md`.
 **254. Two display slips after a Review decision are left for a later version** (19 Dec 2026, local time; the user agreed to the recommendation).
 - **Found:** after 6 videos were decided in Review, the status bar said *Running · idle* for a minute or two while files were prepared, and the estimate card kept saying 3 files waited in Review for up to 5 minutes (read from the database and the running app, nothing changed).
 - **Decision:** recorded in `KNOWN-ISSUES.md`, `KNOWN-ISSUES-DETAIL.md` and `NEXT-VERSION.md`; no code changed. **Why:** both clear within minutes, lose nothing and affect no safety rule.
+
+**255. The open local API questions are answered "keep"** (19 Dec 2026, local time; the user said "keep").
+- **Kept as built:** a requested file that a local app later moves or deletes isn't followed (#180, #181); the three answers the spec doesn't cover stay as they are (#178); a pairing request shows only when Settings reloads (#178).
+- **Why:** no other app has called the local API yet, every answer is on the safe side, a new reason value would be a spec minor version, and a header notice is a design change. Listed in `NEXT-VERSION.md` (*Local API*) to revisit when a real app is paired.

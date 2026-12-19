@@ -90,6 +90,10 @@ Left out of version 1 on 12 Dec 2026 (decision #219); from the review of #217. U
 
 ## Local API
 
+- **Open questions on the local API, answered "keep" for version 1 (decision #255, 19 Dec 2026).** Revisit when a real app is paired:
+  - **Following a moved or deleted requested file** (9e-2a, #180, #181): today a requested file that a local app later moves or deletes isn't followed, and a moved one becomes a Problem. Following it needs the local app's moves to feed into requested files.
+  - **The three answers the spec doesn't cover** (9e-1, #178): a file held back by the photos-or-videos setting is told as `skipped` / `unsupported_format`, a Problem as `unknown` / `unreadable`, and while the library is being read `recovering`. A new reason value would be a spec minor version.
+  - **A pairing request shown outside Settings** (9e-1, #178): today it shows when Settings reloads (about every 20 seconds). A header notice is a design change: mockup first.
 - **Keep the change feed in `state.db`** instead of memory (9e-2b starts with memory only). A small pruned table of `(cursor, file_id)` would survive restarts, so apps would not get a `reset` after each update or reboot, and the spec's "7 days" wording would hold again.
   - Catch: a new table with a size limit and a clean-up rule in the plan, a format 9 migration with its backup, and one extra insert per state change (in the same write as the change).
   - Do it only if a real app turns out to hit resets often. Raised in the 9e-2b proposal, 9 Dec 2026.
