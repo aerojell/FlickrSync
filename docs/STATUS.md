@@ -14,12 +14,12 @@
 
 ## In progress
 
-- **Release 1.0.0:** `docs/steps/RELEASE.md` (#252): steps 1 to 5 are done (Drive space, slow tests, version 1.0.0, these docs). Left: restart and look at the version and footer, the tag, the release notes in `docs/` and on GitHub, the check of the tag's run. Left out of version 1: items 6, 5, 3, 4 and the rest (#250), Drive's old versions, start at login, the screen checks (#253).
+- **Release 1.0.0:** `docs/steps/RELEASE.md` (#252): steps 1 to 6 are done (Drive space, slow tests, version 1.0.0, docs, restart: version and footer seen). Left: commit the notes, the tag, the GitHub release, the check of the tag's run. Left out of version 1: items 6, 5, 3, 4 and the rest (#250), Drive's old versions, start at login, the screen checks (#253).
 - **The external drive trial is finished except one file** (19 Dec): the real folder `K:\<your iPhone folder>\2026-10` (Upload once, 339 files) has 331 uploaded, 44 skipped as already on Flickr, 0 in Review, 0 Problems, no file uploaded twice. The 9 videos and 21 files before them were checked on Flickr: private, only the `flickrsync:sha1` and `flickrsync:by=b9bba3` tags, no names. **`IMG_9163.PNG` lost Flickr's answer four times** and is left (#256); uploads are **paused** so it isn't tried again. Section E and C.4 wait until after 1.0.0 (#248).
 
 ## Next
 
-**Pick up here:** `docs/steps/RELEASE.md` step 6 (Settings → Restart; paste the version line and the footer). Steps 1 to 5 are done. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** `docs/steps/RELEASE.md` step 7: the release notes are written (`docs/RELEASE-NOTES-1.0.0.md`) and wait for your "yes", then "commit". Steps 1 to 6 are done. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): the last pushes passed (19 Dec); this commit's push starts one more run, so check that one.
@@ -46,7 +46,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
-- **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, now at step 6: restart, the tag (I ask first), the release notes, the GitHub release (I ask first) (#252, #253).
+- **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, now at step 7: the notes first, then the tag and the GitHub release (I ask first for each) (#252, #253, #260).
 - **Page footer with Flickr's notice (#251):** done: mockup, `DESIGN.md`, the plan, the dashboard and its tests. **Restart FlickrSync** (**Settings → Restart**) to see it, after the upload finishes. Not seen in the real dashboard yet.
 - **The paused PNG (#256):** uploads stay paused so `IMG_9163.PNG` isn't tried a fifth time; press **Resume uploads** whenever you want it tried. The people-data gap is deferred with a README and Flickr-notice line (agreed).
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.

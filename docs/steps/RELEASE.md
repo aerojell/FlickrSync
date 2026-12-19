@@ -27,13 +27,16 @@ Follow these as written. If a step has to change, this file is changed first and
 6. In Settings, press **Restart**. Look at the Settings page and the bottom of any page.
    **STOP:** paste the version line (it should say 1.0.0) and the footer text.
 
-7. Make the tag. This is outward-facing, so I ask first: `git tag -a v1.0.0 -m "FlickrSync 1.0.0"`, then `git push origin v1.0.0`.
-   **STOP:** say "tag it".
-
-8. **(me)** Write the release notes in `docs/RELEASE-NOTES-1.0.0.md`: what FlickrSync does, the safety rules, what it won't do (from the README and `KNOWN-ISSUES.md`), and the checks left out of version 1. I check the text for keys, account IDs, names and photo details, since the repository is public, and show it to you.
+7. **(me)** Write the release notes in `docs/RELEASE-NOTES-1.0.0.md`: what FlickrSync does, the safety rules, what it won't do (from the README and `KNOWN-ISSUES.md`), and the checks left out of version 1. I check the text for keys, account IDs, names and photo details, since the repository is public, and show it to you.
    **STOP:** say "yes" if the notes are right.
 
-9. **(me)** Commit the notes, with your "commit". Then create the GitHub Release from the tag with the same text. This is outward-facing, so I ask first: `gh release create v1.0.0 --title "FlickrSync 1.0.0" --notes-file docs/RELEASE-NOTES-1.0.0.md`.
+8. **(me)** Commit the notes and push `main`, so the tag will include them. Needs your "commit".
+   **STOP:** say "commit".
+
+9. Make the tag. This is outward-facing, so I ask first: `git tag -a v1.0.0 -m "FlickrSync 1.0.0"`, then `git push origin v1.0.0`.
+   **STOP:** say "tag it".
+
+10. **(me)** Create the GitHub Release from the tag with the same text as the notes file. This is outward-facing, so I ask first: `gh release create v1.0.0 --title "FlickrSync 1.0.0" --notes-file docs/RELEASE-NOTES-1.0.0.md`.
    **STOP:** say "publish it".
 
-10. **(me)** Check the GitHub run for the tag's commit. If it fails, I say so and don't claim the release is done.
+11. **(me)** Check the GitHub run for the tag's commit. If it fails, I say so and don't claim the release is done.

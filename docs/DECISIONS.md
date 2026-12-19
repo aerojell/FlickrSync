@@ -635,5 +635,7 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Decision:** a rule in `CLAUDE.md`: Claude lists what would go (read only), then gives exact PowerShell commands for the user to run. **Why:** deleting can't be undone, and one item was in the real Drive.
 
 **259. Version 1.0.0 is set in the files** (19 Dec 2026, local time; the user said "yes" to the diff, release step 4).
-- **Changed:** `VERSION` (0.1.0 to 1.0.0), `README.md` line 5 (the "work in progress" note replaced by "Version 1.0.0", tried on two Windows computers, Windows only), `docs/TASKS-NO-PHOTOS.md`. The slow tests passed first; 2,010 quick tests pass after.
-- **Not yet:** the tag, the release notes and the GitHub Release (steps 7 to 10 of `RELEASE.md`, each asked first). **Why:** the tag is outward-facing. Other `0.1.0` strings are example versions of other apps and stay.
+- **Changed:** `VERSION`, `README.md` line 5 and `docs/TASKS-NO-PHOTOS.md` (0.1.0 to 1.0.0). The slow tests passed first; 2,010 quick tests pass after. Other `0.1.0` strings are example versions of other apps and stay.
+
+**260. The release notes come before the tag** (19 Dec 2026, local time; the user chose it).
+- **Changed:** `docs/steps/RELEASE.md` steps 7 to 11: notes, commit and push, tag, GitHub Release, check the tag's run. **Why:** the tag then includes the notes, and a pushed tag is hard to move.
