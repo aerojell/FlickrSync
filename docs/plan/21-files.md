@@ -170,7 +170,7 @@ tests/            quick tests run by default (`python -m unittest discover -s te
                   upload-once folders (one scan only, no background rescans, completes only when
                   every file has a final outcome incl. Review, completion date kept across rescans,
                   rescan queues only new/changed files, rescan is quick (changed subfolders only) except
-                  on FAT32 or Full rescan, per-folder counters match a full recount, rescan blocked while the drive is offline,
+                  on FAT32 or Full rescan, per-folder counters match a full recount, a rescan pressed while the drive is offline only checks the drive; an offline upload-once folder with files waiting goes offline and back within a minute with no rescan (#237),
                   switching between watched and upload once),
                   efficiency (quick rescan finds new/renamed files and full rescan finds in-place edits,
                   FAT32 always full, external drives on the slower schedule, catalog refreshed at most

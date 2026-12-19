@@ -13,12 +13,13 @@
 
 ## In progress
 
+- **Fixes before 1.0.0 (#237):** six items agreed (first scan stuck, offline drive not noticed, sent bytes vs fingerprint, unreadable file retried for ever, *Finish about* date, banner says Ready). Item 2 is documented and in the mockup (Folders: an Offline upload-once row with **Rescan for new files** pressable). The Folders mockup also has two layout changes (#238): the row icon level with the path (Watched and Upload once), and **Got it** to the right of the tags-changed note, centred. **No code is built yet; waiting for your "go".** The plan is `docs/FIXES-BEFORE-1.0.md` (order 2, 1, 4, 3, 6, 5); items 1 and 3 to 6 get their own decision entries when agreed. Item 2 first measures one drive-root check on `J:` (the 1-minute interval).
 - **Section E is next, on PC 1,** with the drive moved back from PC 2. PC 2 would not eject it (Windows said a program uses it; Resource Monitor showed none; restarting FlickrSync didn't help). Unknown if it is out yet: ask where it is.
 - **Not in the steps file yet (waits for your yes):** a pause before E's rescan; **Quick:** lines on timed steps; `J:` for `X:`; D.3 "press the button on the card, pick nothing"; PC 2 pastes replaced by the saved-state command (below); drop the pastes I can read.
 
 ## Next
 
-**Pick up here:** `docs/steps/EXTERNAL-DRIVE.md`, section E (then F, the real folder, only after E). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** on your "go", build the Folders changes (item 2 and #238), then items 1, 4, 3, 6, 5. Also open: `docs/steps/EXTERNAL-DRIVE.md`, section E (then F, the real folder, only after E). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up; the last three passed.
@@ -48,6 +49,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
+- **"Go" on the Folders mockup** (item 2's Rescan button, icon alignment, **Got it**); the people-data gap is deferred with a README and Flickr-notice line (agreed).
 - **The steps-file changes** above (a yes, then I edit the file and list them).
 - **Delete** `G:\My Drive\Cedarwood\Testing\pc2-state.json` when the trial ends; **clear up the test:** `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr`, `Documents\personal\Cedarwood\Debug\20261215`, and the sample photos on Flickr (including the 30 + 2 drive-test uploads).
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.

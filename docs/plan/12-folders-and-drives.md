@@ -8,6 +8,7 @@
 - Every 15 seconds the app checks which **drives** are reachable: one check per drive or volume, however many watched and upload-once folders are on it. Folders follow their drive's state, and folders on an unplugged drive aren't checked at all:
   - Unplugged → *Offline*, and its queue waits.
   - Plugged back in → rescanned within seconds.
+  - **An upload-once folder with files waiting** is looked at about once a minute (decision #237): only whether its drive root answers, never the file list, and not at all when nothing waits, so an idle drive can sleep. It shows *Offline* within a minute of being unplugged, and when the drive is back it goes online, uploads resume, and a full read of the folder is queued. **Resume uploads** makes the same look at once. **Rescan for new files** stays pressable while the folder is *Offline*: it only checks the drive, and does the rescan if the drive is there. It is grey only while the folder is *Scanning*.
 - **Quick rescan every 15 minutes:** only folders whose modification time changed since the last scan are listed again. New, deleted and renamed files change their folder's time, so they're found within 15 minutes.
 - **Full rescan every 6 hours,** when a drive is plugged in, and with **Scan now.** This catches photos edited in place, which change the file's time but not the folder's.
 - **FAT32 drives** don't update folder times reliably, so they always get full rescans. NTFS, exFAT, APFS, HFS+ and ext4 support quick rescans.

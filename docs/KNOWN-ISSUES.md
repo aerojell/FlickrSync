@@ -5,7 +5,7 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 ## Known gaps in finished work
 - **Flickr gives no true original size,** so a name-only match is compared by picture (#228); measured on JPG only. Detail: `KNOWN-ISSUES-DETAIL.md`, *Picture check*.
 - **A first scan got stuck (18 Dec, not explained):** a new folder said *Scanning* with 0 files for 12 minutes; **Restart** cleared it. Detail: `KNOWN-ISSUES-DETAIL.md`, *A first scan got stuck*.
-- **An upload-once folder's drive is noticed missing, and back, only by a rescan (18 Dec):** after eject, **Offline** showed only once **Rescan for new files** was pressed; after plug-in it stayed **Offline** (retry every 6 h). Detail: `KNOWN-ISSUES-DETAIL.md`, *An upload-once folder's drive*.
+- **An upload-once folder's drive is noticed missing, and back, only by a rescan (18 Dec):** after eject, **Offline** showed only once **Rescan for new files** was pressed; after plug-in it stayed **Offline** (retry every 6 h). Fix agreed 18 Dec (#237), not built yet. Detail: `KNOWN-ISSUES-DETAIL.md`, *An upload-once folder's drive*.
 - **A misleading *Finish about* date (18 Dec):** a computer that is mostly idle showed *Finish about Dec 21* for 2 files that uploaded in seconds. Detail: `KNOWN-ISSUES-DETAIL.md`, *A misleading Finish about date*.
 - **A flaky test:** `test_backuptab` `test_check_now_measures_and_returns_the_card` failed once in a full quick run (the background space check had not finished within its 10 s join) and passed alone and on a rerun (9 Dec).
 - **Local API lookups (9e-1):** a path differing only in capitals, or a folder named from `..`, is answered `unknown` (safe). Detail: `KNOWN-ISSUES-DETAIL.md`, *Local API lookups*.
