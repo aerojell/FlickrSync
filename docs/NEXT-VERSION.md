@@ -97,6 +97,22 @@ Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repos
 - **The dashboard may start slowly on macOS** (slow dashboard tests on GitHub's machines; a guess, not checked).
 - **GitHub tests:** put `macos-latest` and `ubuntu-latest` back in `.github/workflows/tests.yml`.
 
+## An iPhone app
+
+Asked 19 Dec 2026: how much work to upload from an iPhone directly? Nothing in the docs mentioned iOS before. FlickrSync can't be ported (Python 3.14 and a local browser dashboard don't run on iOS), so any iOS app is a new app that reuses the design, not the code. Rough estimates from general knowledge, not measured.
+
+- **Native Swift app (PhotoKit and the Flickr upload endpoint):** about 2 to 4 months part-time for something solid (OAuth, dedupe, upload queue, small UI, tests).
+  - Catch: iOS decides when background work runs, so there is no always-on sync. It needs an Apple developer account (about $99 a year) and TestFlight or App Store review.
+- **Shortcuts automation:** days, but fragile, little dedupe, and it can't enforce the safety rules.
+- **Today's route (phone to external drive or folder, then FlickrSync):** no work; it is what the trial uses now.
+- **Recommended if wanted later:** a small iOS app that only sends *new* photos to a watched folder or to the local API, so FlickrSync still does the dedupe and uploading (about 3 to 6 weeks) and the safety rules stay in one place.
+- **Hard parts:**
+  - Dedupe against a 1 TB+ library within the shared 2,500 calls/hour budget.
+  - Google Drive for desktop doesn't exist on iOS, so the phone needs its own sharing path or must go through a Windows computer.
+  - The safety rules (write-only OAuth, nothing on Flickr modified, private by default, people tags stripped) would all be rewritten.
+  - iCloud "Optimise Storage" means originals may need downloading first; HEIC and Live Photos need handling.
+- **Came from:** the user, 19 Dec 2026. No decision yet; if it is taken up, plan first (a plan section and a `DECISIONS.md` entry).
+
 ## Steps files
 
 - **Rewrite sections A to D of `docs/steps/EXTERNAL-DRIVE.md` for a later run** (the first real external drive trial ran them with the old wording; on 18 Dec 2026 they got the saved-state command, "say done" STOPs, drive letters and Quick lines, decision #246, but were not run again).
