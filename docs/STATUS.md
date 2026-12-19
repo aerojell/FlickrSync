@@ -22,7 +22,7 @@
 **Pick up here:** nothing is required: 1.0.0 is out. Next is your choice from *Waiting on you* (the paused PNG, `NEXT-VERSION.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): the last pushes passed (19 Dec); this commit's push starts one more run, so check that one.
+- **GitHub** (`gh run list --limit 3`): the release commit and the `v1.0.0` tag runs passed (19 Dec); the wrap-up push starts one more run, so check that one (the `STATUS` push before it was still running when the session ended).
 - **Slow tests:** passed 19 Dec after the footer change (2,010 tests, skipped 2, 7½ minutes); nothing but the version and docs has changed since.
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the hint under the computer's name (#225). **Restart FlickrSync** (**Settings → Restart**) to see the new footer, which has not been seen in the real dashboard.
