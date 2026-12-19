@@ -124,6 +124,10 @@ Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repos
 - **The dashboard may start slowly on macOS** (slow dashboard tests on GitHub's machines; a guess, not checked).
 - **GitHub tests:** put `macos-latest` and `ubuntu-latest` back in `.github/workflows/tests.yml`.
 
+## Uploading
+
+- **A limit on retries of one file whose answer keeps getting lost** (found 19 Dec 2026, decision #256): a PNG lost Flickr's answer four times in six hours, each time followed by a 30-minute wait and another try. Idea: after the third lost answer make it a Problem with **It's on Flickr** and **Upload again**. Catch: the recovery rule is never to guess, so a change needs a plan section and a test. Detail: `KNOWN-ISSUES-DETAIL.md`.
+
 ## Upgrading old databases
 
 - **Test the real migrations on a real old database.** `flickrsync/db.py` has steps for `state.db` formats 2 to 9 and `catalog.db` format 2. The tests (`tests/test_db.py`, `tests/test_backup.py`) check the mechanism with made-up migrations (backup first, rollback, missing step, newer database refused), but no test opens an old-format database and runs the real steps.

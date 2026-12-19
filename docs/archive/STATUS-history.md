@@ -247,3 +247,27 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **Slow tests** (`py -3.14 tools/run_tests.py --slow`): not run since items 2 and 7 changed the engine, scan and uploader; run them before a release.
 
 **Pick up here:** run the slow tests, then `EXTERNAL-DRIVE.md` F (the real folder). Items 6 and 5 if wanted. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+
+## Moved from STATUS.md on 19 Dec 2026 (the drive trial finished except one file)
+
+- **Section F and G are the last trial steps** (the real folder, 19 Dec): the folder `K:\<your iPhone folder>\2026-10` is added as Upload once (339 files, 36 already on Flickr). Review decided (all 4 uploaded as new). 21 files uploaded and 5 checked on Flickr: private, right tags, no names. Uploads are **paused** with 279 left (246 photos, 33 videos, 1.86 GB); estimate 30 to 45 minutes after **Resume uploads**. Section E and C.4 wait until after 1.0.0 (#248).
+- **Press Resume uploads** (section G step 5) when you are back, and say "resumed". The people-data gap is deferred with a README and Flickr-notice line (agreed).
+**Pick up here:** `EXTERNAL-DRIVE.md` section G step 5 (the folder's row says completed; one PNG, `IMG_9163.PNG`, lost Flickr's answer three times and is being tried again), then step 6: check the 9 videos on Flickr. Then `docs/steps/RELEASE.md`. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+
+## Moved from STATUS.md at the 19 Dec 2026 wrap-up (second move that day)
+
+**As of 19 Dec 2026.** Build steps 0 to 9 and 11 are done. The real-service checks and the external drive trial are under way. **Version 1 is Windows only** (decision #191).
+- **Remaining before 1.0.0 (#239):** item 2 passed on the real drive (19 Dec, #249); item 7's real trial waits for after 1.0.0 (#247). Items 6 (banner says Ready) and 5 (*Finish about*) are left out of version 1 (#250), as are items 3 and 4 and the rest.
+- **GitHub** (`gh run list --limit 3`): the last push's run passed; the doc edits of this session are committed with the wrap-up, so check the run of that push.
+- **Slow tests** (`py -3.14 tools/run_tests.py --slow`): passed 19 Dec after items 2 and 7 (2,008 tests, skipped 2, 8½ minutes). Run them again before the release tag.
+- **Names to remove** on your real data; the waiting status (#222) at a real upload (the `match_notes` rows were checked 19 Dec and match, #250); the hint under the computer's name (#225).
+3. **Trial on your two computers:** small folders done; the external drive under way.
+4. **Release (step 10):** README (done), the Flickr notice, version 1.0.0, migrations, slow tests, tag.
+- **A first scan can stick** until FlickrSync restarts (18 Dec, unexplained; logging added, #243).
+- **2,010 quick tests pass on Python 3.14** (19 Dec; plain `python` here is 3.10, where four files fail on the version check: use `py -3.14`). The slow ones were last run on 16 Dec (1,969, with #228) and not since items 2 and 7. GitHub runs the quick tests and the document check on every push (#197).
+
+## Moved from STATUS.md at the 19 Dec 2026 wrap-up (the three external-drive bullets, replaced there by one summary)
+
+- **External drive trial (18 Dec; `docs/steps/EXTERNAL-DRIVE.md`; the drive is `J:` on PC 1, `E:` on PC 2):** A, B and D passed. 30 files uploaded, 3 matched, all private with the right tags, no names (HEIC, JPG, video). PC 2 added the drive from the Known drives card, uploaded nothing twice, then 2 new files (tag `0dd4a7`). C.4 (eject while uploading) wasn't tried. C.2's failure (a drive that comes back isn't noticed) is fixed (#242, #249).
+- **18 Dec (version 1 is one folder on an external drive, #239):** item 2 built: an upload-once drive is noticed offline and back within a minute, **Rescan** works while Offline, a folder follows its drive to a new letter, new **Full rescan** button, Folders page changes (#240, #241, #242). Item 7: an interrupted upload's 30-minute wait now counts across restarts (#244). Item 1: not fixed, the watchdog and scan log lines will show the cause next time (#243). Code reviewed, findings fixed (#245). All pushed.
+- **19 Dec (item 2 on the real drive, #249):** passed: offline and back, a new letter (`J:` to `K:`), 2 files uploaded private with the right tags. Section E and the eject-while-uploading check wait until after 1.0.0 (#248), item 7's trial too (#247). Steps: `DRIVE-FIXES-TRIAL.md`. Slow tests passed (2,008, skipped 2).

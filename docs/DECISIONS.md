@@ -621,3 +621,8 @@ In `docs/archive/DECISIONS-138-177.md`.
 **255. The open local API questions are answered "keep"** (19 Dec 2026, local time; the user said "keep").
 - **Kept as built:** a requested file that a local app later moves or deletes isn't followed (#180, #181); the three answers the spec doesn't cover stay as they are (#178); a pairing request shows only when Settings reloads (#178).
 - **Why:** no other app has called the local API yet, every answer is on the safe side, a new reason value would be a spec minor version, and a header notice is a design change. Listed in `NEXT-VERSION.md` (*Local API*) to revisit when a real app is paired.
+
+**256. One PNG that Flickr never answers is left alone for version 1** (19 Dec 2026, local time; the user decided).
+- **Found:** `IMG_9163.PNG` lost Flickr's answer four times in six hours; 331 other files uploaded normally. Details in `KNOWN-ISSUES-DETAIL.md`.
+- **Decision:** uploads were paused before a fifth try; the file is left (not uploaded by hand) until after the release. No retry limit is built for version 1 (`NEXT-VERSION.md`). **Why:** the app's rule is never to guess after a lost answer, and one file doesn't justify changing the recovery.
+- **Moved:** the *A flaky test* line moved word for word from `KNOWN-ISSUES.md` to `KNOWN-ISSUES-DETAIL.md`, to keep the short list under its size limit (the user was told first).

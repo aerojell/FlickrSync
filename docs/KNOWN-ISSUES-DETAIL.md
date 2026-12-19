@@ -68,3 +68,18 @@ Seen on the real folder after deciding 6 videos in Review (**Not a duplicate, up
 - **Idle, then waiting:** the status bar said *Running · idle* with 7 files in *Claim settling*, then *waiting 4 min so computers don't upload twice* a minute later. Cause: `settling_left` (`flickrsync/uploader.py`, decision #222) takes the oldest claim row of the files in *Claim settling*; a file just decided has no claim row until it is read and fingerprinted (the 84 MB video takes longest), so it returns nothing and the bar says idle.
 - **A stale Review line:** the Overview estimate card (`flickrsync/ui/overview.js`) said "3 files are waiting for you in Review" while the six totals and the database said 0. `review_n` comes from the estimate, which the `estimate` job recalculates every 300 s (`ESTIMATE_EVERY`, `flickrsync/jobs.py`) and which a Review decision does not ask for.
 - **Ideas, not built:** show *Running · preparing N files* while files in *Claim settling* have no claim row; ask for a new estimate (`make_due("estimate")`) after a Review decision, or take `review_n` from the live totals. Each needs a test. Left for a later version (decision #254).
+
+## A flaky test
+
+Moved word for word from `KNOWN-ISSUES.md` on 19 Dec 2026 (decision #256), to keep that file under its 6,000-byte limit.
+
+- **A flaky test:** `test_backuptab` `test_check_now_measures_and_returns_the_card` failed once in a full quick run (the background space check had not finished within its 10 s join) and passed alone and on a rerun (9 Dec).
+
+## A PNG whose answer Flickr never sends (19 Dec 2026)
+
+Seen in the external drive trial, section G (read from the database, the log and the file itself, read only).
+
+- **What happened:** `IMG_9163.PNG` (1179 x 2556, 699 KB, an iPhone screenshot) was sent four times (about 07:48, 11:56, 12:36 and 13:19). Each time the connection closed before Flickr's answer: "Remote end closed connection without response" three times, "An established connection was aborted by the software in your host machine" once. FlickrSync never guesses after a lost answer: it checked the library each time, found nothing, and tried again 30 minutes after that check (`docs/plan/13-uploading.md`, *After a crash*).
+- **The file looks normal:** one `sRGB` chunk, 250 bytes of `eXIf`, a 931-byte `iTXt` chunk, 43 `IDAT` chunks. The other 331 uploads, including 9 videos up to 85 MB, got their answers. The user checked Flickr at 12:55: the file was not there. Cause unknown; one error came from this computer's side, so a security program or the network may be involved.
+- **Handling:** the user paused uploads before a fifth try and chose to leave the file (19 Dec 2026). It stays *Uploading* with its lost answer pending. If it is uploaded by hand on Flickr, FlickrSync should find it as already on Flickr at the next library read (to check).
+- **Ideas, not built:** a limit on how often one file is retried; a Problem after the third lost answer, with the **It's on Flickr** and **Upload again** buttons. Left for a later version (decision #256).

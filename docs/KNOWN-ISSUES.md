@@ -8,7 +8,8 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **An upload-once folder's drive is noticed missing, and back, only by a rescan (18 Dec):** after eject, **Offline** showed only once **Rescan for new files** was pressed; after plug-in it stayed **Offline** (retry every 6 h). **Fixed 18 Dec (#237, #239); real drive passed 19 Dec (#249).** Detail: `KNOWN-ISSUES-DETAIL.md`, *An upload-once folder's drive*.
 - **A misleading *Finish about* date (18 Dec):** a computer that is mostly idle showed *Finish about Dec 21* for 2 files that uploaded in seconds. Detail: `KNOWN-ISSUES-DETAIL.md`, *A misleading Finish about date*.
 - **Two display slips after a Review decision (19 Dec):** `KNOWN-ISSUES-DETAIL.md`, *Display slips*.
-- **A flaky test:** `test_backuptab` `test_check_now_measures_and_returns_the_card` failed once in a full quick run (the background space check had not finished within its 10 s join) and passed alone and on a rerun (9 Dec).
+- **A flaky test (9 Dec):** `KNOWN-ISSUES-DETAIL.md`, *A flaky test*.
+- **A PNG Flickr never answers (19 Dec, #256):** `KNOWN-ISSUES-DETAIL.md`, *A PNG whose answer Flickr never sends*.
 - **Local API lookups (9e-1):** a path differing only in capitals, or a folder named from `..`, is answered `unknown` (safe). Detail: `KNOWN-ISSUES-DETAIL.md`, *Local API lookups*.
 - **The Drive space check forgets the next copy's size,** so *Almost full* can be missed. Detail: `KNOWN-ISSUES-DETAIL.md`, *The Drive space check*.
 - **A file whose size and time can't be read after its claim** is tried every 5 minutes for ever, and keeps its claim, so no other computer takes it.
