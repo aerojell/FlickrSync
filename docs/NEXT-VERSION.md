@@ -105,3 +105,7 @@ Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repos
   7. On Flickr, search the title: exactly 1.
   - Not checked: that a killed process leaves the file **Uploading**; that the `recover_lost` value can be read; the Task Manager process name.
   - Why parked: item 7 is covered by tests and two code reviews, never raises an upload (a file is only sent again if the library list shows it is not on Flickr), and the trial is long. Release step 10 may still choose to run it.
+
+- **Eject the drive while an upload is running (`EXTERNAL-DRIVE.md` C.4), parked with the item 7 trial (decision #248).** It is the likeliest real-world event with one external drive, and it is an interrupted upload like item 7: do both in one trial after version 1. Until then do not claim in the README that unplugging mid-upload is safe. Release step 10 may still choose to run it first.
+- **Section E of `EXTERNAL-DRIVE.md` (the drive back on PC 1 after PC 2 uploaded from it)** checks that a second computer's uploads are recognised. Several computers are outside version 1 (#239). Today's rescan on PC 1 already counted PC 2's 2 earlier uploads as on Flickr (5, up from 3), with nothing uploaded twice.
+  - Moved from `STATUS.md` word for word (18 Dec 2026): "PC 2 would not eject it (Windows said a program uses it; Resource Monitor showed none; restarting FlickrSync didn't help)." The drive is on PC 1 now.

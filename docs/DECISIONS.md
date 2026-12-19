@@ -580,3 +580,8 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Why:** the trial of an interrupted upload takes about 45 minutes and needs a killed process; item 7 has tests and two code reviews, and can only ever wait longer, not upload twice.
 - **Chosen:** `docs/steps/DRIVE-FIXES-TRIAL.md` covers item 2 (drive offline and back, a new port or letter, **Rescan for new files** while Offline, **Full rescan**, the two files uploading). The item 7 steps are kept word for word in `NEXT-VERSION.md`.
 - **Left open:** the release step (10) may still decide to run the item 7 trial first.
+
+**248. Section E and C.4 of the external drive steps wait until after version 1** (18 Dec 2026; the user's yes).
+- **Why:** version 1 is one computer and one folder on an external drive (#239). E tests a second computer's uploads (already seen on PC 1's rescan: 2 files counted as on Flickr, none twice). C.4 (eject during an upload) is an interrupted upload like item 7 (#247).
+- **Chosen:** E is marked deferred in `EXTERNAL-DRIVE.md` (text kept); F now follows A to D and `DRIVE-FIXES-TRIAL.md`; C.4 is parked beside item 7 in `NEXT-VERSION.md`, and the README must not say unplugging mid-upload is safe until it is tried.
+- **Still needed before 1.0.0:** section C of `DRIVE-FIXES-TRIAL.md`, section F, the slow tests, a push, cleanup of the test data and uploads.

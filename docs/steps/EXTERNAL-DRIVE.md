@@ -60,7 +60,7 @@ Follow these as written. If a step has to change, this file is changed first and
    **Quick:** the next step starts a timer. After **Resume uploads** the status bar waits about 10 minutes so computers don't upload twice, then uploading takes only a few minutes. Step 4 must be tried during that upload, so stay at the computer from the end of the wait.
 3. Press **Resume uploads**. The status bar first says it is waiting so computers don't upload twice (about 10 minutes).
    **STOP:** say "done". I read the status bar.
-4. When a few files have uploaded, try **Safely remove hardware** again. If Windows says the drive is in use, leave it in (don't pull the cable). If it lets you, unplug, wait a minute, and plug it back in: uploading should carry on.
+4. **(Parked until after version 1, with the item 7 trial: decision #248.)** When a few files have uploaded, try **Safely remove hardware** again. If Windows says the drive is in use, leave it in (don't pull the cable). If it lets you, unplug, wait a minute, and plug it back in: uploading should carry on.
    **STOP:** paste what Windows said (the message text). I read the `FlickrSyncDriveTest` row on **Folders** after that.
 5. Wait for **Completed**. Uploaded plus already on Flickr should be 33.
    **STOP:** say "done". I read the `FlickrSyncDriveTest` row on **Folders**.
@@ -95,7 +95,9 @@ Follow these as written. If a step has to change, this file is changed first and
 6. On Flickr, open the 2 new uploads.
    **STOP:** for each, paste the privacy setting, the full list of tags and the title. Expected: private, tags `drivetest` and `flickrsync:by=0dd4a7`, no names.
 
-## E. Back to PC 1
+## E. Back to PC 1 (deferred until after version 1, decision #248)
+
+Version 1 is one computer and one folder (#239), so this section waits. Kept word for word for the later run.
 
 1. On **PC 1**, press **Pause uploads** first, so nothing uploads before the rescan.
    **STOP:** say "done". I read the status bar; it should say **Paused**.
@@ -106,7 +108,7 @@ Follow these as written. If a step has to change, this file is changed first and
 4. Press **Resume uploads**. Wait five minutes. Nothing should upload.
    **STOP:** say "done". I read the `FlickrSyncDriveTest` row and the status bar.
 
-## F. The real folder (only after A to E pass)
+## F. The real folder (only after A to D pass and `DRIVE-FIXES-TRIAL.md`)
 
 1. Press **Pause uploads** on PC 1.
    **STOP:** say "done". I read the status bar; it should say **Paused**.
