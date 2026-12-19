@@ -60,3 +60,11 @@ Item 2 (#242) tried on the real drive (`docs/steps/DRIVE-FIXES-TRIAL.md`, PC 1):
 - **Log label:** a full rescan is logged as "rescan" (`jobs.py`: `"rescan" if rescan else "full" if full else "first"`); the 5.6 s run time (against 0.0 s) shows it was a full listing.
 - **Timing:** the move to `K:` was logged about 3 minutes after the letter change (the step expected 1 minute); the 10-minute claim wait before the 2 uploads took less than 10 minutes (Resume about 23:47, uploaded by 23:58).
 - **Location:** a HEIC upload still carries its GPS place (known, `NEXT-VERSION.md`). A JPG with no EXIF showed no date taken on Flickr.
+
+## Display slips after a Review decision (19 Dec 2026)
+
+Seen on the real folder after deciding 6 videos in Review (**Not a duplicate, upload it**), read from the database and the running app (read only).
+
+- **Idle, then waiting:** the status bar said *Running · idle* with 7 files in *Claim settling*, then *waiting 4 min so computers don't upload twice* a minute later. Cause: `settling_left` (`flickrsync/uploader.py`, decision #222) takes the oldest claim row of the files in *Claim settling*; a file just decided has no claim row until it is read and fingerprinted (the 84 MB video takes longest), so it returns nothing and the bar says idle.
+- **A stale Review line:** the Overview estimate card (`flickrsync/ui/overview.js`) said "3 files are waiting for you in Review" while the six totals and the database said 0. `review_n` comes from the estimate, which the `estimate` job recalculates every 300 s (`ESTIMATE_EVERY`, `flickrsync/jobs.py`) and which a Review decision does not ask for.
+- **Ideas, not built:** show *Running · preparing N files* while files in *Claim settling* have no claim row; ask for a new estimate (`make_due("estimate")`) after a Review decision, or take `review_n` from the live totals. Each needs a test. Left for a later version (decision #254).

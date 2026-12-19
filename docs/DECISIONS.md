@@ -613,3 +613,7 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Kept:** Drive free space on the real Drive (`G:`), the slow tests, the GitHub run of the tagged commit and the trial's video check.
 - **Told to users:** the README says start at login after a sign-out isn't tested; the release notes list every deferred check.
 - **Release notes:** written in the repository (`docs/RELEASE-NOTES-1.0.0.md`) and on the GitHub Release page, from the same text (`docs/steps/RELEASE.md`, saved 19 Dec).
+
+**254. Two display slips after a Review decision are left for a later version** (19 Dec 2026, local time; the user agreed to the recommendation).
+- **Found:** after 6 videos were decided in Review, the status bar said *Running · idle* for a minute or two while files were prepared, and the estimate card kept saying 3 files waited in Review for up to 5 minutes (read from the database and the running app, nothing changed).
+- **Decision:** recorded in `KNOWN-ISSUES.md`, `KNOWN-ISSUES-DETAIL.md` and `NEXT-VERSION.md`; no code changed. **Why:** both clear within minutes, lose nothing and affect no safety rule.

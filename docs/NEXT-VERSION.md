@@ -61,6 +61,8 @@ Neither can cause a duplicate upload or send people data. Deferred by the user o
 
 ## Dashboard
 
+- **Two short display slips after files are decided in Review** (found 19 Dec 2026): the status bar says *Running · idle* while files are prepared, and the estimate card's "files waiting for you in Review" line lags up to 5 minutes. Ideas: show *Running · preparing N files*; ask for a new estimate after a Review decision. Detail: `KNOWN-ISSUES-DETAIL.md`. Left out of version 1 (decision #254).
+
 - **Show that files are still being checked against Flickr.** The top of the dashboard says "Ready: press Start upload now" while no file has been checked yet, and nothing says checking is held on battery. Show the progress ("Checking 120 of 4,000") and why it is waiting.
   - Catch: a UI change, so mockup first. From the user's first real upload test, 12 Dec 2026. **Left out of version 1 on 19 Dec 2026 (decision #250).**
 - **A *Finish about* date that is days away for a few files on an idle computer** (`KNOWN-ISSUES.md`, 18 Dec 2026). Mockup first. **Left out of version 1 on 19 Dec 2026 (decision #250).**
