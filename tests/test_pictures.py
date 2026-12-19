@@ -48,6 +48,21 @@ class ScoreTest(unittest.TestCase):
                 score = pictures.comparer(self.save(img, name))(self.copy(img))
                 self.assertLess(score, 3)
 
+    def test_comparing_writes_no_file_anywhere(self):
+        # Flickr's API terms: don't store Flickr users' photos beyond a reasonable time (decision #251). The small copy
+        # from Flickr exists only as bytes in memory; no file appears in the folder or in the temp folder.
+        img = self.picture()
+        local = self.save(img, "a.jpg")
+        data = self.copy(img)
+        scratch = self.tmp / "scratch"; scratch.mkdir()  # a private temp folder, so other programs' files can't confuse the check
+        self.addCleanup(setattr, tempfile, "tempdir", tempfile.tempdir)
+        tempfile.tempdir = str(scratch)
+        watched = [self.tmp, scratch]
+        before = [sorted(p.name for p in d.iterdir()) for d in watched]
+        score = pictures.comparer(local)(data)
+        self.assertLess(score, 3)  # it really compared
+        self.assertEqual([sorted(p.name for p in d.iterdir()) for d in watched], before)
+
     def test_a_different_picture_scores_high(self):
         score = pictures.comparer(self.save(self.picture(), "a.jpg"))(self.copy(self.picture(shift=500)))
         self.assertGreaterEqual(score, pictures.DIFFERENT_AT)

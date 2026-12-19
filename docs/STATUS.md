@@ -47,7 +47,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
-- **Page footer with Flickr's notice (#251):** mockup, `DESIGN.md` and the dashboard plan are done. Look at the mockup and say "go" to build it in the dashboard (it blocks 1.0.0; the README already has the notice). Then a test that no Flickr image reaches the data folder.
+- **Page footer with Flickr's notice (#251):** done: mockup, `DESIGN.md`, the plan, the dashboard and its tests. **Restart FlickrSync** (**Settings → Restart**) to see it, after the upload finishes. Not seen in the real dashboard yet.
 - **Press Resume uploads** (section G step 5) when you are back, and say "resumed". The people-data gap is deferred with a README and Flickr-notice line (agreed).
 - **Delete** `G:\My Drive\Cedarwood\Testing\pc2-state.json` when the trial ends; **clear up the test:** `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr`, `Documents\personal\Cedarwood\Debug\20261215`, and the sample photos on Flickr (including the 30 + 2 drive-test uploads and the 2 of 19 Dec: tag `drivetest`).
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
@@ -57,7 +57,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Tests
 
-- **2,008 quick tests pass on Python 3.14** (18 Dec; plain `python` here is 3.10, where four files fail on the version check: use `py -3.14`). The slow ones were last run on 16 Dec (1,969, with #228) and not since items 2 and 7. GitHub runs the quick tests and the document check on every push (#197).
+- **2,010 quick tests pass on Python 3.14** (19 Dec; plain `python` here is 3.10, where four files fail on the version check: use `py -3.14`). The slow ones were last run on 16 Dec (1,969, with #228) and not since items 2 and 7. GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes
 

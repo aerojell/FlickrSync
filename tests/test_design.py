@@ -166,6 +166,17 @@ class Structure(unittest.TestCase):
     def test_page_width_and_gutter(self):
         self.assertIn("max-width:1280px", re.sub(r"\s+", "", CSS))
 
+    def test_page_footer_has_flickrs_notice_word_for_word(self):
+        # Decision #251: Flickr's API terms ask for this notice prominently on the application; one footer on the page every tab shares.
+        notice = "This product uses the Flickr API but is not endorsed or certified by SmugMug, Inc."
+        self.assertEqual(HTML.count("<footer>"), 1)
+        footer = HTML[HTML.index("<footer>"):HTML.index("</footer>")]
+        self.assertIn(notice, footer)
+        self.assertIn("talks only to Flickr", footer)
+        self.assertLess(HTML.index("</main>"), HTML.index("<footer>"))
+        self.assertNotIn("flickr_logo", HTML)  # no Flickr logo without written permission
+        self.assertRegex(re.sub(r"\s+", "", CSS), r"footer\{[^}]*color:var\(--mute2\);font-size:13px")
+
     def test_every_tab_starts_with_a_page_title(self):
         # DESIGN.md, Page structure: a page title outside any card. Each built tab calls pageHead(...) or draws its own h("h1", ...).
         # (Overview is the one exception: it opens with the Flickr library card.)
