@@ -19,7 +19,7 @@
 
 ## Next
 
-**Pick up here:** item 2 is built, with the Folders page changes (#242); restart FlickrSync, then try it with the real drive (unplug, replug, a different port or letter). Next: item 1 (first scan stuck), item 7, then 6 and 5 if time allows. Also open: `docs/steps/EXTERNAL-DRIVE.md`, section E (then F, the real folder, only after E). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** item 2 is built, with the Folders page changes (#242); restart FlickrSync, then try it with the real drive (unplug, replug, a different port or letter). Item 1 (first scan stuck): the log now says what is running (#243); the cause is not found, so the fix waits for your choice. Item 7 (interrupted upload counted across restarts) is built (#244). Next: items 6 and 5 (optional), then the real-drive trial of items 2 and 7. Also open: `docs/steps/EXTERNAL-DRIVE.md`, section E (then F, the real folder, only after E). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up; the last three passed.
@@ -59,7 +59,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Tests
 
-- **1,994 quick tests pass on Python 3.14** (19 Dec; plain `python` here is 3.10, where four files fail on the version check: use `py -3.14`). The slow ones were last run on 16 Dec (1,969, with #228) and not since item 2. GitHub runs the quick tests and the document check on every push (#197).
+- **2,000 quick tests pass on Python 3.14** (19 Dec; plain `python` here is 3.10, where four files fail on the version check: use `py -3.14`). The slow ones were last run on 16 Dec (1,969, with #228) and not since item 2. GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes
 

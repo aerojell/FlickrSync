@@ -553,3 +553,19 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Review fixes:** drive IDs are read once for each drive root (a sleeping drive is not woken each minute); two drives with one ID are never followed; the move and its note are written together under the lock; the pending full read is cleared with the folder; a rescan pressed while Offline is recorded when the drive is back.
 - **Not measured:** one drive-root check on `J:` (not plugged in). **Not tried:** the real unplug and replug on a new letter.
 
+**243. First scan stuck: the log says what is running; the cause is not yet known** (19 Dec 2026; the user's "go", item 1 of `FIXES-BEFORE-1.0.md`).
+- **Read:** every folder is scanned by one thread, one after another (`jobs.py` `scan`, `engine.py` `_tick_jobs`). A call into a drive that does not answer would hold it, and nothing would be logged. This fits the 18 Dec case (no log line from 11:40, **Scan now** useless, a restart cured it) but was not reproduced.
+- **Built (no change to any work):** a job's start time and thread are kept while it runs; a **watchdog** job (every minute, shared-folder thread) logs once a job that has run for 5 minutes, with the last calls of its thread, and once a folder that has waited 2 minutes for its first scan, with the jobs running then; first scans, rescans and full scans log their start and end. No folder path or name is logged (decision on logs, #227).
+- **Not built, waits for your yes (a UI change, mockup first):** a warning on the folder row when its first scan has waited a set time, and a way out that does not need a restart (the thread can't be stopped from outside; a replacement thread would be needed).
+- **Rejected for now:** guessing at a fix for a cause not seen; a timeout on the drive calls (Python can't cancel a call into the system).
+
+**244. An interrupted upload's 30-minute wait counts across restarts** (19 Dec 2026; the user's "go", item 7).
+- **Why:** the time of the first look at a file left *Uploading* was kept in memory, so a computer that restarts, or never runs 30 minutes at a time, never put the file back; it stayed *Uploading*. Nothing was uploaded twice, and the safety rules are unchanged: the file is still never sent again unless the library list shows it is not on Flickr.
+- **Chosen:** the first look is kept in the `state` table (`recover_lost`: one JSON value, one entry per *Uploading* file, so a handful; written only when it changes; entries of files that are no longer *Uploading* are dropped at the next look; a damaged value is ignored). No new table or column, no migration.
+- **Rejected:** a column on `files` (a migration for a few values); counting from `status_t` (it counts from when the upload began, which #156 rejected: the upload may have stopped at any point of a long one).
+
+**245. Review fixes for #243 and #244** (19 Dec 2026).
+- **#243:** the watchdog runs on a thread of its own, not in the shared-folder group (a Drive call that hangs there would also have stopped the watchdog). It does not see a hang inside a job's readiness test, only inside its run. A job's start time and thread are one value.
+- **#244:** each `recover_lost` entry is `[time, status_t]` and counts only if the file's `status_t` is the same, so a restored or rebuilt database can't give a file an old look (it would have been requeued after one refresh, with no 30 minutes). Every change of the notes is under the uploader's lock, and the note is dropped before the file becomes *Uploading* again, so a crash during that upload starts a fresh wait. The time is wall-clock seconds.
+- **Left as it is:** a folder that is stopped or has a missing drive is also logged once as waiting for its first scan after 2 minutes (the line lists the running jobs, so it can be told from a stuck scan).
+

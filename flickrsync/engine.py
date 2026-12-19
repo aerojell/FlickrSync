@@ -25,10 +25,12 @@ touches photo files itself, apart from :func:`hash_review`, which reads files to
 from __future__ import annotations
 
 import os
+import sys
 import threading
 import time
+import traceback
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from cedarwoodcommon import power as _power
 from flickrsync import log as _log
@@ -81,6 +83,7 @@ class Job:
     failures: int = field(default=0, repr=False)
     last_error: str = field(default="", repr=False)
     held_since: Optional[float] = field(default=None, repr=False)  #: when a heavy job was first held back
+    running: Optional[Tuple[float, int]] = field(default=None, repr=False)  #: while it runs: (when on the monotonic clock, thread id), one value so a reader never sees half
 
     def interval(self) -> float:
         return float(self.every() if callable(self.every) else self.every)
@@ -151,6 +154,8 @@ class Engine:
         self._restart_asked: Optional[int] = None  #: when a memory restart was asked for
         #: Set when it is safe to stop and re-launch: memory stayed too high and no upload is running.
         self.restart_ready = threading.Event()
+        self.watchdog: Optional[Callable[[int], None]] = None  #: run every ``watchdog_every`` seconds on a thread of its own (decision #243)
+        self.watchdog_every = 60.0
         if memory is not None:
             self.add("shared", Job("memory", self._memory_step, MEMORY_EVERY_S))
 
@@ -310,14 +315,39 @@ class Engine:
                 continue
             job.held_since = None
             ran.append(job.name)
+            job.running = (time.monotonic(), threading.get_ident())
             try:
                 result = job.run(t)
             except Exception as exc:  # a job must never end its thread
                 self._failed(job, exc, self._now() if now is None else now)
                 continue
+            finally:
+                job.running = None
             self._succeeded(job)
             end = self._now() if now is None else now  # the interval counts from when the job finished
             job.next_t = end if result is AGAIN else end + job.interval()
+
+    def running_jobs(self, longer_than: float = 0.0) -> List[Tuple[Job, float]]:
+        """The jobs running now that have run for more than ``longer_than`` seconds, with how long. A job stuck in a
+        call to the system shows here, and nowhere else (the thread of its group does no other work meanwhile)."""
+        now = time.monotonic()
+        out = []
+        for jobs in self._jobs.values():
+            for job in jobs:
+                running = job.running
+                if running is not None and now - running[0] > longer_than:
+                    out.append((job, now - running[0]))
+        return out
+
+    @staticmethod
+    def where(job: Job, depth: int = 6) -> str:
+        """The last few calls of the thread that is running ``job``, for the log (file names and lines of the code only)."""
+        running = job.running
+        frame = sys._current_frames().get(running[1]) if running is not None else None
+        if frame is None:
+            return "not running"
+        return " < ".join(f"{os.path.basename(f.filename)}:{f.lineno} {f.name}"
+                          for f in reversed(traceback.extract_stack(frame)[-depth:]))
 
     def next_due(self, group: str, now: Optional[int] = None) -> float:
         """Seconds until a job of ``group`` is next due (0 if one is due now); ``MAX_SLEEP_S`` if none."""
@@ -464,9 +494,20 @@ class Engine:
         self._started = self._clock()
         for group in GROUPS:
             self._spawn(f"flickrsync-{group}", self._loop, group)
+        if self.watchdog is not None:
+            self._spawn("flickrsync-watchdog", self._watchdog_loop)
         if self._upload_step is not None:
             for n in range(self._n_workers):
                 self._spawn(f"flickrsync-upload-{n + 1}", self._worker, n + 1)
+
+    def _watchdog_loop(self) -> None:
+        """The watchdog has a thread of its own: it must run when a job of any group is stuck in a call to the system,
+        and it only reads and logs."""
+        while not self.sleep(self.watchdog_every):
+            try:
+                self.watchdog(self._now())
+            except Exception as exc:  # a broken watchdog must not end its thread
+                log.warning("the watchdog failed: %s", exc)
 
     def _spawn(self, name: str, target: Callable[..., None], *args: object) -> None:
         thread = threading.Thread(target=target, args=args, name=name, daemon=True)

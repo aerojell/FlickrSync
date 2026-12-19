@@ -1,5 +1,6 @@
 """flickrsync.uploader: fingerprint, check, claim, settle and upload one file at a time."""
 import hashlib
+import json
 import os
 import threading
 import time
@@ -978,6 +979,59 @@ class Recovery(UploaderBase):
         self.assertEqual((r.waiting, r.requeued), (1, 0))
         self.assertEqual(self.recover(found + U.RECOVER_WAIT_S - 1).requeued, 0)
         self.assertEqual(self.recover(found + U.RECOVER_WAIT_S).requeued, 1)
+        self.assertEqual(self.up._lost, {})
+
+    def test_the_wait_counts_across_a_restart(self):
+        """Decision #244: the first look is kept on disk, so a computer that restarts every few minutes still settles."""
+        self.crash()
+        found = NOW + WAIT
+        self.assertEqual(self.recover(found).requeued, 0)
+        self.restart()  # the program is closed and started again: nothing is remembered in memory
+        fid = self.row("a.jpg")[10]
+        self.assertEqual(self.up._lost, {fid: (found, self.up._status_t(fid))})
+        self.assertEqual(self.recover(found + U.RECOVER_WAIT_S - 1).requeued, 0)  # not before the 30 minutes
+        self.restart()
+        self.assertEqual(self.recover(found + U.RECOVER_WAIT_S).requeued, 1)  # counted from the first look
+        self.restart()
+        self.assertEqual(self.up._lost, {})  # nothing left over once it is settled
+
+    def test_a_note_for_a_file_that_is_no_longer_uploading_is_dropped(self):
+        self.db.set_state(U.LOST_KEY, '{"999": 5}')
+        self.restart()
+        self.crash()
+        self.recover(NOW + WAIT)
+        self.assertNotIn(999, self.up._lost)
+        self.assertNotIn("999", self.db.get_state(U.LOST_KEY))
+
+    def test_a_note_of_an_earlier_upload_of_the_same_id_is_not_used(self):
+        """A restored or rebuilt database can reuse an id: the look counts only for the same upload (its status time)."""
+        row = self.crash()
+        self.db.set_state(U.LOST_KEY, json.dumps({str(row.id): [NOW - 99 * U.RECOVER_WAIT_S, 1]}))
+        self.restart()
+        r = self.recover(NOW + WAIT)
+        self.assertEqual((r.waiting, r.requeued), (1, 0))  # a fresh wait, not requeued at once
+
+    def test_the_note_is_dropped_before_the_file_uploads_again(self):
+        p = self.add("a.jpg")
+        self.run_to_ready()
+        fid = self.row("a.jpg")[10]
+        self.up._lost[fid] = (1, 1)
+        with self.up._lock:
+            self.up._save_lost()
+        self.assertIn(str(fid), self.db.get_state(U.LOST_KEY))
+        self.up.upload_next(NOW + WAIT)
+        self.assertNotIn(str(fid), self.db.get_state(U.LOST_KEY) or "")
+
+    def test_nothing_is_written_when_nothing_changed(self):
+        self.crash()
+        self.recover(NOW + WAIT)
+        with mock.patch.object(self.db, "set_state") as write:
+            self.recover(NOW + WAIT + 10)
+        write.assert_not_called()
+
+    def test_a_damaged_note_is_ignored(self):
+        self.db.set_state(U.LOST_KEY, "not json")
+        self.restart()
         self.assertEqual(self.up._lost, {})
 
     def test_when_the_library_cant_be_read_it_never_guesses(self):

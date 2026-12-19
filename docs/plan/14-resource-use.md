@@ -1,7 +1,7 @@
 ## Resource use
 
 - Runs at below-normal process priority.
-- Four background threads that sleep when idle: drive watcher, catalog sync, shared-folder sync (heartbeat, ledgers, claims), uploader (up to four uploads at once). Backups run as a scheduled job on the catalog-sync thread, copying the database in small steps.
+- Four background threads that sleep when idle: drive watcher, catalog sync, shared-folder sync (heartbeat, ledgers, claims), uploader (up to four uploads at once). Backups run as a scheduled job on the catalog-sync thread, copying the database in small steps. **A job stuck in a call to the system** (a drive that does not answer) would hold up every job after it in its thread; a **watchdog** on a thread of its own (once a minute, decision #243, so a stuck job anywhere cannot stop it) writes to the log, once, a job that has run for 5 minutes with the last calls of its thread, and a folder that has waited 2 minutes for its first scan with the jobs running then. It changes no work. A first scan, a rescan or a full scan is logged at its start and end; one a few seconds long on a watched folder is not.
 - See *Efficiency* for scanning, network and dashboard savings.
 - The time estimate is recalculated every 5 minutes from a few small queries.
 - Optional upload speed cap.

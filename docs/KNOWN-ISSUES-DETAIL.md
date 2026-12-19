@@ -18,6 +18,7 @@ Created 18 Dec 2026 (decision #235). `KNOWN-ISSUES.md` is the short list, one or
 - **So:** the scan thread was not running the job, or was waiting, and nothing logged it.
 - **To look at:** the `scan` loop in `jobs.py` and the engine's thread loop (`engine.py`, `_loop` and `tick`) for a place that waits with no log line; and a log line when a scan starts and ends.
 - **Note:** a restart ends the user's pause, so press **Pause uploads** again straight after one.
+- **Read 19 Dec (#243):** one thread runs every scan, folder after folder (`scan` and `scan-full` share the `watcher` thread). A call into a drive that does not answer (a listing, or the volume lookup, `volumes.py` `_windows_bus_type`) would hold it, and so every folder after it; nothing is logged meanwhile, **Scan now** only marks the job due, and a restart clears it. That fits what was seen but is **not proved**. The watchdog and the scan log lines (#243) will show it the next time.
 
 ## Local API lookups (9e-1)
 **Local API lookups (9e-1):** a path that differs only in capitals from the stored one is answered `unknown` (not matched), and a folder whose own name starts with `..` is always `unknown`. Both are on the safe side (nothing is uploaded because of them). Fix with 9e-2 if a real app runs into it.

@@ -21,6 +21,7 @@ import json
 import os
 import sqlite3
 import threading
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Set
 
@@ -41,6 +42,9 @@ MB = 1024 * 1024
 
 # --- how often each job looks (seconds); every job also has its own "is it due" test, so these are cheap checks
 SCAN_EVERY = 30
+WATCHDOG_EVERY = 60.0
+LONG_JOB_S = 300  #: a job that has run this long is written to the log once, with where it is
+FIRST_SCAN_WAIT_S = 120  #: a folder waiting this long for its first scan is written to the log once
 WATCH_ONCE_S = 60  #: an upload-once folder with files waiting has its drive looked at this often (decision #237)
 FULL_SCAN_EVERY = 300
 FULL_SCAN_AFTER_S = 6 * 3600  #: a watched folder is read in full this often (and when its drive comes back)
@@ -105,6 +109,8 @@ class Jobs:
         self.unplugged: Set[str] = set()  #: volume IDs whose drive has just gone: their file list is written once more
         self._prefilled: Set[int] = set()  #: folders whose shared file list has been looked at this run
         self._drive_cache: Dict[int, tuple] = {}  #: folder -> (volume ID, label, path from the volume root) while online
+        self._long_logged: Set[str] = set()  #: jobs already logged as running long (until they end)
+        self._wait_logged: Set[int] = set()  #: folders already logged as waiting for a first scan
         self._looked: Dict[int, float] = {}  #: upload-once folder -> when its drive was last looked at (one number each)
         self._root_ids: Dict[str, Optional[str]] = {}  #: drive root -> its volume ID (None: two drives share one ID); read once for each root
         self.blocked: Dict[int, str] = {}  #: folder -> the path its drive is at now, when another folder already has it
@@ -143,6 +149,8 @@ class Jobs:
         e("shared", Job("shared-settings", self.shared_settings, SETTINGS_EVERY, ready=shared_ok))
         e("shared", Job("flush-ledger", self.flush_ledger, FLUSH_EVERY))
         e("shared", Job("pause-check", self.pause_check, PAUSES_EVERY))
+        self.engine.watchdog = self.watchdog  # a thread of its own, so a stuck job anywhere cannot stop it
+        self.engine.watchdog_every = WATCHDOG_EVERY
         e("shared", Job("estimate", self.estimate, ESTIMATE_EVERY))
         e("shared", Job("activity", self.activity, ACTIVITY_EVERY))
         e("shared", Job("known-drives", self.known_drives, KNOWN_DRIVES_EVERY, ready=shared_ok))
@@ -225,9 +233,17 @@ class Jobs:
 
     def _scan(self, fid: int, now: int, *, full: bool, rescan: bool = False) -> Optional[scanner.ScanResult]:
         self._tried[fid] = now
+        first = self.db.con.execute("SELECT scan_t FROM folders WHERE id = ?", (fid,)).fetchone()
+        loud = full or rescan or first is None or first[0] is None  # a quick rescan of a watched folder is not logged
+        t0 = time.monotonic()
+        if loud:
+            _LOG.info("scan of folder %s starts (%s)", fid, "rescan" if rescan else "full" if full else "first")
         self._prefill(fid, now)
         res = scanner.scan_folder(self.db, fid, full=full, now=now, limits=self.limits(), rescan=rescan,
                                   should_stop=self.stopping)
+        if loud or time.monotonic() - t0 > 10:
+            _LOG.info("scan of folder %s ends: %s, %d new, %d changed, %d removed, %d folders listed, %.1f s", fid,
+                      res.status, res.new, res.changed, res.removed, res.dirs_listed, time.monotonic() - t0)
         was_offline = fid in self.offline
         if res.status == "offline":
             if not was_offline:
@@ -776,6 +792,26 @@ class Jobs:
         svc = self.svc
         svc.estimate = svc.estimator.estimate(now, self.online_folders(), cap_kbs=svc._cap_kbs(),
                                               allowance_per_hour=svc.allowance(now))
+
+    def watchdog(self, now: int):
+        """Write to the log what an unexplained wait needs (18 Dec: a first scan sat at 0 files for 12 minutes and nothing
+        was logged): a job that has run for five minutes, once, with where its thread is; and a folder that has waited
+        two minutes for its first scan, once, with the jobs running then. Nothing here changes any work."""
+        running = self.engine.running_jobs(LONG_JOB_S)
+        for job, secs in running:
+            if job.name not in self._long_logged:
+                self._long_logged.add(job.name)
+                _LOG.warning("job %s has been running for %d minutes; its thread is at: %s", job.name, int(secs // 60),
+                             self.engine.where(job))
+        self._long_logged &= {job.name for job, _ in running}  # one that has ended may be logged again next time
+        waiting = {fid for fid, added in self.db.con.execute(
+            "SELECT id, added_t FROM folders WHERE scan_t IS NULL AND mode != ?", (MODE.REQUESTED,))
+            if now - (added or now) >= FIRST_SCAN_WAIT_S}
+        for fid in sorted(waiting - self._wait_logged):
+            now_running = ", ".join(f"{j.name} ({int(s)} s)" for j, s in self.engine.running_jobs()) or "none"
+            _LOG.warning("folder %s has waited over %d seconds for its first scan; jobs running: %s", fid,
+                         FIRST_SCAN_WAIT_S, now_running)
+        self._wait_logged = waiting
 
     def activity(self, now: int):
         svc = self.svc

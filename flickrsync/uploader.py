@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 import threading
 import time
@@ -61,6 +62,7 @@ DEFERRED_S = 300  #: a file on a drive that doesn't answer is looked at again af
 LEDGER_BACKLOG = 500
 UNREAD_PER_FOLDER = 5  #: after this many unreadable files in one look, the folder is left until the next
 LEDGER_BATCH_S = 10  #: "upload finished" and "failed" lines are written at most this often (decision #77)
+LOST_KEY = "recover_lost"  #: app state: JSON {file id: first recovery look}, one entry per *Uploading* file (decision #244)
 RECOVER_WAIT_S = 30 * 60  #: an interrupted upload not yet in the library list may still be on its way to appearing
 RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this long goes to Problems
 HASH_CHUNK = 1 << 20
@@ -243,7 +245,8 @@ class Uploader:
         self._inflight: Set[int] = set()
         self._rewires = 0
         self._taken: Dict[int, int] = {}  # file id -> ``_rewires`` when a worker took it
-        self._lost: Dict[int, int] = {}  # file id -> first recovery look (one per *Uploading* file, rebuilt each look)
+        self._lost: Dict[int, Tuple[int, int]] = self._load_lost()  # file id -> (first recovery look, status_t of that *Uploading*): one per *Uploading* file, rebuilt each look, kept across restarts; guarded by ``_lock``
+        self._lost_saved = json.dumps({k: list(v) for k, v in self._lost.items()}, sort_keys=True)
         self._move_lock = threading.Lock()  # one ``move_claims`` at a time
         self.block: Optional[str] = None  #: set when Flickr says the login failed or the account is full
 
@@ -1007,7 +1010,9 @@ class Uploader:
         except people.Unreadable:  # never upload with names left in
             self._put_back(fid)
             return UploadResult("paused", message=NAMES_UNREADABLE)
-        self._lost.pop(fid, None)
+        with self._lock:  # before the file is *Uploading* again: a crash from here on starts a fresh wait
+            if self._lost.pop(fid, None) is not None:
+                self._save_lost()
         self._set(fid, now, STATUS.UPLOADING)
         try:
             self._write_start(self._line("start", row, now, conv="heic-jpeg" if is_heic else None))
@@ -1200,6 +1205,23 @@ class Uploader:
             pass
         return found
 
+    def _load_lost(self) -> Dict[int, Tuple[int, int]]:
+        """The first recovery looks kept from the last run, so the 30 minutes count across restarts (decision #244).
+        Each is ``[time, status_t]``: the look counts only for the same upload of the same file, so a database that was
+        restored or rebuilt can't give a file an old look. Times are wall-clock seconds."""
+        try:
+            raw = json.loads(self.db.get_state(LOST_KEY) or "{}")
+            return {int(k): (int(v[0]), int(v[1])) for k, v in raw.items()}
+        except (ValueError, TypeError, AttributeError, IndexError, KeyError):
+            return {}
+
+    def _save_lost(self) -> None:
+        """Call with ``_lock`` held."""
+        text = json.dumps({k: list(v) for k, v in self._lost.items()}, sort_keys=True)
+        if text != self._lost_saved:
+            self.db.set_state(LOST_KEY, text)
+            self._lost_saved = text
+
     def _status_t(self, file_id: int) -> int:
         return self.db.con.execute("SELECT status_t FROM files WHERE id = ?", (file_id,)).fetchone()[0]
 
@@ -1220,7 +1242,14 @@ class Uploader:
         """
         result = RecoverResult()
         rows = [r for r in (self._row(i) for i in self.interrupted()) if r is not None]
-        self._lost = {r.id: self._lost.get(r.id, now) for r in rows}
+        with self._lock:
+            fresh = {}
+            for r in rows:
+                st = self._status_t(r.id)
+                old = self._lost.get(r.id)
+                fresh[r.id] = old if old is not None and old[1] == st else (now, st)  # an entry of an earlier upload of this id is not used
+            self._lost = fresh
+            self._save_lost()
         if not rows:
             return result
         for r in rows:
@@ -1257,10 +1286,11 @@ class Uploader:
                 else:
                     self._set(r.id, now, STATUS.SKIPPED, reason=REASON.ON_FLICKR, flickr_id=hit[0])
                 result.found += 1
-            elif result.refreshed and now - self._lost.get(r.id, now) >= wait_s:
+            elif result.refreshed and now - self._lost.get(r.id, (now, 0))[0] >= wait_s:
                 self._set(r.id, now, STATUS.QUEUED)
                 self._write_ledger(self._line("fail", r, now, err="interrupted"))
-                self._lost.pop(r.id, None)
+                with self._lock:
+                    self._lost.pop(r.id, None)
                 result.requeued += 1
             elif not result.refreshed and age >= give_up_s:
                 self._problem(r, now, UNCONFIRMED,
@@ -1268,6 +1298,8 @@ class Uploader:
                 result.problems += 1
             else:
                 result.waiting += 1
+        with self._lock:
+            self._save_lost()
         return result
 
     def _finish_recovered(self, row: _Row, now: int, flickr_id: int, *, write_line: bool) -> None:
