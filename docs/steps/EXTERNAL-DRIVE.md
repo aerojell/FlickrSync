@@ -131,4 +131,16 @@ Added 19 Dec 2026 (yes from you). Videos can't be opened from Review: play them 
 5. If all is right, press **Resume uploads** and let the rest run.
    **STOP:** when the folder's row says completed, say "done". I read the final counts.
 
+6. Open each link and check four things for each video: it plays or shows as processing (not "couldn't process"), it is **private**, its tags include `flickrsync:by=b9bba3`, and no person's name appears in the title, description or tags.
+   - `IMG_9241.MOV`: https://www.flickr.com/photo.gne?id=55716590317
+   - `IMG_9242.MOV`: https://www.flickr.com/photo.gne?id=55717979565
+   - `IMG_9243.MOV`: https://www.flickr.com/photo.gne?id=55716593862
+   - `IMG_9244.MOV`: https://www.flickr.com/photo.gne?id=55717696093
+   - `IMG_9245.MOV`: https://www.flickr.com/photo.gne?id=55717697173
+   - `IMG_9246.MOV`: https://www.flickr.com/photo.gne?id=55717696648
+   - `IMG_9307.MOV`: https://www.flickr.com/photo.gne?id=55717651073
+   - `IMG_9309.MOV`: https://www.flickr.com/photo.gne?id=55717935880
+   - `IMG_9310.MOV`: https://www.flickr.com/photo.gne?id=55717651193
+   **STOP:** for each file, paste its privacy, its tags and what the title and description say. A video may still say "processing" for a few minutes, so wait and open it again.
+
 **Stop for any of these** (as at the top of this file): a file uploaded twice, a public photo, a person's name or a computer name in a tag, or a problem that doesn't clear. Press **Pause uploads** and paste the counts and the screen text.

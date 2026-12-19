@@ -20,7 +20,7 @@
 
 ## Next
 
-**Pick up here:** `EXTERNAL-DRIVE.md` section G step 5: **Resume uploads** and let the rest run, then I check the 3 videos on Flickr (a step to add, with your yes). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** `EXTERNAL-DRIVE.md` section G step 5 (the folder's row says completed; one PNG, `IMG_9163.PNG`, lost Flickr's answer three times and is being tried again), then step 6: check the 9 videos on Flickr. Then `docs/steps/RELEASE.md`. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): the last push's run passed; the doc edits of this session are committed with the wrap-up, so check the run of that push.
