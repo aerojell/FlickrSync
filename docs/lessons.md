@@ -18,3 +18,4 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 
 - **Worked well:** reading the app's state myself (`/api/state`, the log, `state.db` read only) at each step of the drive trial turned most STOPs into "say done" and caught a count that differed (37 files, not 33) before it was blamed on the app. Do it before asking for a paste.
 - **Slowed us down:** I asked for a result the steps file never asked for, and wrote as if it had been left out; the user rightly objected (rule in `CLAUDE.md`). Photos to check on Flickr also need a link each (same file).
+- **Slowed us down:** the first batch after **Resume uploads** only starts after the 10-minute claim wait, and the first 21 files were the smallest, so a time estimate from them would have been far too short. Say the wait in the Quick line, and size an estimate from the remaining files' sizes, not from the files done.

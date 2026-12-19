@@ -2,7 +2,7 @@
 
 Follow these as written. If a step has to change, this file is changed first and you are told what changed.
 
-**Where you are (18 Dec 2026):** A to D done; C.4 wasn't tried and C.2 failed (the fixes are built, #242). Next is section E, after you restart FlickrSync on PC 1. Changed 18 Dec (yes from you): the E pause, Quick lines, drive letters, D.3 wording, and I read what I can.
+**Where you are (19 Dec 2026):** A to D done; C.2's failure is fixed and passed on the real drive (#242, #249). Section E and C.4 wait until after 1.0.0 (#248). Next is section F. Changed 18 Dec (yes from you): the E pause, Quick lines, drive letters, D.3 wording, and I read what I can. Changed 19 Dec (yes from you): this line, and F step 2 names the drive letter and the buttons.
 
 **Words used:** *PC 1* is your first computer (ID `b9bba3`), *PC 2* the second (ID `0dd4a7`). The drive is `J:` on PC 1 and `E:` on PC 2. If Windows gives it another letter, use that letter.
 
@@ -112,6 +112,23 @@ Version 1 is one computer and one folder (#239), so this section waits. Kept wor
 
 1. Press **Pause uploads** on PC 1.
    **STOP:** say "done". I read the status bar; it should say **Paused**.
-2. Add the real folder on the drive as **Upload once**.
+2. On **Folders**, press **Browse**, pick the real folder on the drive (`J:` on PC 1, or the letter Windows gives it now), choose **Upload once** under **How**, then press **Add folder**.
 3. Wait for the counts to stop changing (a large folder can take hours).
    **STOP:** say "done". I read the folder's row on **Folders**. Don't press **Resume uploads** until I reply.
+
+## G. The real folder: decide Review, then a small first batch
+
+Added 19 Dec 2026 (yes from you). Videos can't be opened from Review: play them in File Explorer, in `K:\<your iPhone folder>\2026-10` (use the drive's current letter).
+
+1. On **Review** (**Possible duplicates**), open https://www.flickr.com/photo.gne?id=<ID of IMG_9254 on Flickr> (`IMG_9254`) and compare it with `IMG_9254.JPG` (use **Open full size**). If it is the same photo, press **Same file, skip**. If not, press **Not a duplicate, upload it**.
+   **STOP:** say which button you pressed. I read **Review** to check it.
+2. Open https://www.flickr.com/photo.gne?id=<ID of IMG_9294 on Flickr> (`IMG_9294`). For each of `IMG_9307.MOV`, `IMG_9309.MOV` and `IMG_9310.MOV`, play the local file in File Explorer. Press **Same file, skip** only if it is that video. Otherwise press **Not a duplicate, upload it**.
+   **STOP:** paste, for each of the three files, which button you pressed. I read **Review**; it should show 0 left.
+3. **Quick:** this starts uploading. Press **Resume uploads** on PC 1 and say "resumed" straight away. I read the counts and tell you when to press **Pause uploads**, after about 5 files have uploaded.
+   **STOP:** say "resumed".
+4. Press **Pause uploads** when I say.
+   **STOP:** say "paused". I read the status bar, the folder's row, and for each uploaded file its privacy and tags (private, the computer ID `b9bba3`, no person's name). I then give you a Flickr link for each uploaded file, with its file name beside it. Open them and paste what you see.
+5. If all is right, press **Resume uploads** and let the rest run.
+   **STOP:** when the folder's row says completed, say "done". I read the final counts.
+
+**Stop for any of these** (as at the top of this file): a file uploaded twice, a public photo, a person's name or a computer name in a tag, or a problem that doesn't clear. Press **Pause uploads** and paste the counts and the screen text.

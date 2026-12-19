@@ -9,6 +9,9 @@ Each item: what, why, cost or catch, and where it came from.
 - **A folder follows its drive to a new letter or mount point** (today it shows Offline until it is removed and added again; `KNOWN-ISSUES.md`).
   - Catch: needs its own plan; Browse can also add the same folder twice under the new letter.
   - Left out of version 1 on 11 Dec 2026 (decision #196). **Moved into version 1 on 18 Dec 2026 (decision #239);** kept here until it is built.
+- **A scan-progress pill on every folder row** (asked 19 Dec 2026, on every folder, watched and upload once). Today a row says "uploading" while the app is paused and still checking files against Flickr, so it is unclear whether to wait.
+  - States: **Scanning for files…**, **Checking against Flickr… (25 of 339 checked)**, **Scan complete** (stays until the first upload, or fades after a day: to decide).
+  - Needs: the mockup first (a new pill on the **Style guide** screen only if no existing pill fits), `DESIGN.md`, a plan section and one `DECISIONS.md` entry, then code after your "go".
 
 ## History
 
@@ -27,6 +30,12 @@ Each item: what, why, cost or catch, and where it came from.
   - Idea: match the two small grey pictures' brightness and contrast before scoring, and re-measure on the same files (same-picture scores, different photos, the near-identical shots at 5.8 to 6.3, and the edits above).
   - Catch: a different photo that looks alike gets closer, so the limit of 12 must be sized again from real data; a zoom or crop needs a different method. Only matters for a file that keeps its name and size but loses its date taken (an export normally keeps it).
   - Wanted by the user, 17 Dec 2026. Nothing is changed in the app.
+- **Read the date taken from PNG files** (asked 19 Dec 2026). Today the local database holds no taken date for the PNGs checked (`IMG_9162.PNG`, `IMG_9250.PNG`), yet Flickr shows one.
+  - Idea: read a PNG's `eXIf` chunk and its `Creation Time` text; skip `tIME` (it can be the edit time, not the capture time).
+  - Catch: the taken date is a matching clue, so this changes match scores and what goes to Review. First count how many PNGs on the drive carry a date and from which field, then re-measure the matching on the same files. Many PNGs (screenshots) carry none. Nothing is changed in the app; the code that reads the date was not read yet.
+- **An *Open on this computer* button for videos on Review** (asked 19 Dec 2026). Today a video row shows only a "Video" placeholder and no way to play the local file (`_picture` in `flickrsync/review.py` skips videos), so comparing it with the Flickr video means finding it in File Explorer.
+  - Idea: a button that opens the local file in the default player, read-only.
+  - Catch: it opens something outside the app, so it needs a mockup, a `DESIGN.md` look, a plan section, a safety check (the path must be a file FlickrSync indexed, still unchanged, never taken from the request) and one `DECISIONS.md` entry first. No code until you say go.
 
 ## What goes to Flickr
 
