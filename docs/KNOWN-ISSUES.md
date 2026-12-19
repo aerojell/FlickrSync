@@ -5,7 +5,7 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 ## Known gaps in finished work
 - **Flickr gives no true original size,** so a name-only match is compared by picture (#228); measured on JPG, HEIC, PNG and TIFF (#231). Detail: `KNOWN-ISSUES-DETAIL.md`, *Picture check*.
 - **A first scan got stuck (18 Dec, not explained):** a new folder said *Scanning* with 0 files for 12 minutes; **Restart** cleared it. Diagnostics added 18 Dec (#243): the log now says what is running; not fixed. Detail: `KNOWN-ISSUES-DETAIL.md`, *A first scan got stuck*.
-- **An upload-once folder's drive is noticed missing, and back, only by a rescan (18 Dec):** after eject, **Offline** showed only once **Rescan for new files** was pressed; after plug-in it stayed **Offline** (retry every 6 h). **Fixed 18 Dec (#237, #239), not yet tried with the real drive.** Detail: `KNOWN-ISSUES-DETAIL.md`, *An upload-once folder's drive*.
+- **An upload-once folder's drive is noticed missing, and back, only by a rescan (18 Dec):** after eject, **Offline** showed only once **Rescan for new files** was pressed; after plug-in it stayed **Offline** (retry every 6 h). **Fixed 18 Dec (#237, #239); real drive passed 19 Dec (#249).** Detail: `KNOWN-ISSUES-DETAIL.md`, *An upload-once folder's drive*.
 - **A misleading *Finish about* date (18 Dec):** a computer that is mostly idle showed *Finish about Dec 21* for 2 files that uploaded in seconds. Detail: `KNOWN-ISSUES-DETAIL.md`, *A misleading Finish about date*.
 - **A flaky test:** `test_backuptab` `test_check_now_measures_and_returns_the_card` failed once in a full quick run (the background space check had not finished within its 10 s join) and passed alone and on a rerun (9 Dec).
 - **Local API lookups (9e-1):** a path differing only in capitals, or a folder named from `..`, is answered `unknown` (safe). Detail: `KNOWN-ISSUES-DETAIL.md`, *Local API lookups*.
@@ -14,7 +14,7 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **With more than 500 unreadable files** a folder can go unchecked for about an hour before the counting moves on.
 - **On Linux and macOS a stale mount** can leave the folder there while reads fail, so its files can become Problems (**Retry all** brings them back).
 - **An interrupted upload waits for 30 minutes.** *Fixed 18 Dec (#244):* the first look is kept on disk, so restarts no longer start the wait again. (Before: the time was kept in memory, so a computer that never ran that long left the file *Uploading*. Nothing was ever uploaded twice.)
-- **A folder doesn't follow its drive to a new letter:** it shows Offline; remove it and add it again. **Fixed 18 Dec (#239, reverses #196), not yet tried with the real drive.** Detail: `KNOWN-ISSUES-DETAIL.md`, *A folder doesn't follow its drive*.
+- **A folder doesn't follow its drive to a new letter:** it shows Offline; remove it and add it again. **Fixed 18 Dec (#239, reverses #196); real drive passed 19 Dec (#249).** Detail: `KNOWN-ISSUES-DETAIL.md`, *A folder doesn't follow its drive*.
 - **A folder removed while the shared folder can't be reached** stays in this computer's list of drives, so the other computers may still offer it (**Dismiss** hides it). Folders removed before 9d-4c are still listed too.
 - **IPTC keywords (#89):** a person named only in IPTC, a PNG's iptc text, or data after the image end is not blanked. Detail: `KNOWN-ISSUES-DETAIL.md`, *IPTC keywords*.
 - **Names to remove, limits (#217):** a name stays in a file name, title, caption or video; an older computer ignores the list. Detail: `KNOWN-ISSUES-DETAIL.md`, *Names to remove*.
@@ -46,3 +46,4 @@ Rebuilt in decisions #160 and #161. What is left:
 
 ## Known limits (by design, for awareness)
 In `KNOWN-LIMITS.md`.
+- **Small gaps seen in the drive trial (19 Dec, #249):** **Rescan for new files** while Offline gives no message (it runs when the drive is back); the folder says *Uploading* while paused; the log calls a full rescan "rescan". Detail: `KNOWN-ISSUES-DETAIL.md`, *Drive trial notes*.

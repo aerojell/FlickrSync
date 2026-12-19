@@ -51,3 +51,12 @@ Created 18 Dec 2026 (decision #235). `KNOWN-ISSUES.md` is the short list, one or
 - **Why:** the estimate was marked `estimating` ("not enough data; `wall_s` is a rough figure", `stats.py`). It divides the work left by the share of the last 11 days that this computer spent uploading (duty 0.004%: 6 uploads in that time), so a computer that is mostly off gets days for a few files.
 - **To look at:** show **—** or a short phrase when the estimate is rough and few files remain, or leave the date out until there is enough data (a UI change, so mockup first).
 
+
+## Drive trial notes (19 Dec 2026, decision #249)
+
+Item 2 (#242) tried on the real drive (`docs/steps/DRIVE-FIXES-TRIAL.md`, PC 1): offline and back on the same port and another port (same letter), then `J:` to `K:` in Disk Management. Passed; these were seen on the way:
+- **Rescan for new files while Offline:** the button can be pressed and nothing is shown. The press is kept and the rescan runs when the drive is back (it did, at once, in the log). Nothing on screen says it was taken.
+- **Paused, but *Uploading*:** with uploads paused and files waiting, the folder state read *Uploading*. Nothing uploaded.
+- **Log label:** a full rescan is logged as "rescan" (`jobs.py`: `"rescan" if rescan else "full" if full else "first"`); the 5.6 s run time (against 0.0 s) shows it was a full listing.
+- **Timing:** the move to `K:` was logged about 3 minutes after the letter change (the step expected 1 minute); the 10-minute claim wait before the 2 uploads took less than 10 minutes (Resume about 23:47, uploaded by 23:58).
+- **Location:** a HEIC upload still carries its GPS place (known, `NEXT-VERSION.md`). A JPG with no EXIF showed no date taken on Flickr.

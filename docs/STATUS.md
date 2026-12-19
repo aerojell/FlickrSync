@@ -1,6 +1,6 @@
 # Status
 
-**As of 18 Dec 2026.** Build steps 0 to 9 and 11 are done. The real-service checks and the external drive trial are under way. **Version 1 is Windows only** (decision #191).
+**As of 19 Dec 2026.** Build steps 0 to 9 and 11 are done. The real-service checks and the external drive trial are under way. **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -15,13 +15,13 @@
 
 ## In progress
 
-- **Remaining before 1.0.0 (#239):** the real-drive trial of item 2 (`docs/steps/DRIVE-FIXES-TRIAL.md`); item 7's real trial waits for after 1.0.0 (#247). Optional, last: item 6 (banner says Ready) and item 5 (*Finish about*), mockup first. Deferred: items 3 and 4 and the rest.
+- **Remaining before 1.0.0 (#239):** item 2 passed on the real drive (19 Dec, #249); item 7's real trial waits for after 1.0.0 (#247). Optional, last: item 6 (banner says Ready) and item 5 (*Finish about*), mockup first. Deferred: items 3 and 4 and the rest.
 - **Section F is the last trial step** (the real folder), after `DRIVE-FIXES-TRIAL.md`. Section E and C.4 wait until after 1.0.0 (#248).
 - **Steps file changed (18 Dec, your yes):** a pause before E's rescan (and a resume step after it); **Quick:** lines on C.3, D.4, D.5 and E.4; `J:` and `E:` for `X:`; D.3 "press the button on the card, pick nothing"; PC 2 pastes replaced by the saved-state command; pastes I can read replaced by "say done" (#246; a rewrite of A to D is parked).
 
 ## Next
 
-**Pick up here:** restart FlickrSync, then do `docs/steps/DRIVE-FIXES-TRIAL.md` (item 2 on the real drive). Then items 6 and 5 if wanted. Then `EXTERNAL-DRIVE.md` F. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** run the slow tests, then `EXTERNAL-DRIVE.md` F (the real folder). Items 6 and 5 if wanted. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up; the run for the code push (items 1 and 7) was still running at wrap-up, the two before it passed.
@@ -50,9 +50,9 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
-- **Try item 2 with the real drive** (restart FlickrSync first). The people-data gap is deferred with a README and Flickr-notice line (agreed).
+- **Go for section F.** The people-data gap is deferred with a README and Flickr-notice line (agreed).
 - **The steps-file changes** above (a yes, then I edit the file and list them).
-- **Delete** `G:\My Drive\Cedarwood\Testing\pc2-state.json` when the trial ends; **clear up the test:** `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr`, `Documents\personal\Cedarwood\Debug\20261215`, and the sample photos on Flickr (including the 30 + 2 drive-test uploads).
+- **Delete** `G:\My Drive\Cedarwood\Testing\pc2-state.json` when the trial ends; **clear up the test:** `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr`, `Documents\personal\Cedarwood\Debug\20261215`, and the sample photos on Flickr (including the 30 + 2 drive-test uploads and the 2 of 19 Dec: tag `drivetest`).
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
 - **Old versions:** check the test account's Storage (0.28 GB), then `versions --cleanup`.
 - **9e-2a (#180, #181)** and **9e-1 (#178):** open questions on the local API.

@@ -585,3 +585,8 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Why:** version 1 is one computer and one folder on an external drive (#239). E tests a second computer's uploads (already seen on PC 1's rescan: 2 files counted as on Flickr, none twice). C.4 (eject during an upload) is an interrupted upload like item 7 (#247).
 - **Chosen:** E is marked deferred in `EXTERNAL-DRIVE.md` (text kept); F now follows A to D and `DRIVE-FIXES-TRIAL.md`; C.4 is parked beside item 7 in `NEXT-VERSION.md`, and the README must not say unplugging mid-upload is safe until it is tried.
 - **Still needed before 1.0.0:** section C of `DRIVE-FIXES-TRIAL.md`, section F, the slow tests, a push, cleanup of the test data and uploads.
+
+**249. Item 2 passed on the real drive** (19 Dec 2026, local time).
+- **Tried (PC 1, `DRIVE-FIXES-TRIAL.md`):** the drive noticed Offline and back; **Rescan for new files** pressable while Offline, run on return; the folder followed its drive from `J:` to `K:` with counts and history kept, the note cleared by **Got it**; **Full rescan** found nothing new; 2 new files (a HEIC and a JPG) uploaded after the move, private, tags `drivetest`, `flickrsync:sha1=` and `flickrsync:by=b9bba3`, no names.
+- **Small gaps, not fixed (`KNOWN-ISSUES-DETAIL.md`, *Drive trial notes*):** no message after a rescan pressed while Offline, *Uploading* shown while paused, a full rescan logged as "rescan", the move noticed about 3 minutes after the letter change.
+- **Not tried:** item 7 (#247) and the eject during an upload (#248).
