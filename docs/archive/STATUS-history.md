@@ -224,3 +224,26 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 > - A folder doesn't follow its drive to a new letter: fix agreed with item 2 (#239).
 
 > - **Try item 2 with the real drive** (restart FlickrSync first): unplug and replug `J:` (same port, then another), and press **Rescan for new files** while Offline. The people-data gap is deferred with a README and Flickr-notice line (agreed).
+
+
+## Moved from `STATUS.md` on 19 Dec 2026 (wrap-up), word for word
+
+- **12 and 13 Dec:** your Flickr library read (332,337 items); new Review rule (#220, #228), waiting status (#222), **Open full size** (#223). First real upload checked: 24 files private, no names; `realcheck.py original` passed on JPEG, PNG, TIFF and HEIC. Second computer set up and uploaded 6 files.
+
+- **14 to 16 Dec:** uploads tagged with the computer ID, not its name (#225). A size check caused a duplicate, so name-only matches are compared by picture (#228, #229). Public repository with a secrets check (#230).
+
+- **External drive trial (18 Dec; `docs/steps/EXTERNAL-DRIVE.md`; the drive is `J:` on PC 1, `E:` on PC 2):** A, B and D passed. 30 files uploaded, 3 matched, all private with the right tags, no names (HEIC, JPG, video). PC 2 added the drive from the Known drives card, uploaded nothing twice, then 2 new files (tag `0dd4a7`). C.4 (eject while uploading) wasn't tried. C.2 failed: a drive that comes back isn't noticed (`KNOWN-ISSUES.md`).
+
+- **Steps file changed (18 Dec, your yes):** a pause before E's rescan (and a resume step after it); **Quick:** lines on C.3, D.4, D.5 and E.4; `J:` and `E:` for `X:`; D.3 "press the button on the card, pick nothing"; PC 2 pastes replaced by the saved-state command; pastes I can read replaced by "say done" (#246; a rewrite of A to D is parked).
+
+- **On PC 1,** if the folder still says **Offline**, restart FlickrSync and press **Pause uploads** at once (a restart ends the pause).
+
+- **PC 2's saved state:** `curl.exe -s --create-dirs -o "G:\My Drive\Cedarwood\Testing\pc2-state.json" http://localhost:8765/api/state` on PC 2 lets PC 1 read it. Delete that file when done.
+
+- **The steps-file changes** above (a yes, then I edit the file and list them).
+
+- **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up; the run for the code push (items 1 and 7) was still running at wrap-up, the two before it passed.
+
+- **Slow tests** (`py -3.14 tools/run_tests.py --slow`): not run since items 2 and 7 changed the engine, scan and uploader; run them before a release.
+
+**Pick up here:** run the slow tests, then `EXTERNAL-DRIVE.md` F (the real folder). Items 6 and 5 if wanted. Without the drive, `docs/TASKS-NO-PHOTOS.md`.

@@ -6,28 +6,25 @@
 
 - **Steps 0 to 9 and 11:** built, committed and code reviewed (#215 to #218, #220, #222, #223; the last round of fixes not reviewed again). No real app has called the local API yet.
 - **People data:** made-up samples passed (#207 to #209); your own tagged photos then showed your name going out as a tag, fixed by **Names to remove** (#217, #218).
-- **12 and 13 Dec:** your Flickr library read (332,337 items); new Review rule (#220, #228), waiting status (#222), **Open full size** (#223). First real upload checked: 24 files private, no names; `realcheck.py original` passed on JPEG, PNG, TIFF and HEIC. Second computer set up and uploaded 6 files.
-- **14 to 16 Dec:** uploads tagged with the computer ID, not its name (#225). A size check caused a duplicate, so name-only matches are compared by picture (#228, #229). Public repository with a secrets check (#230).
+- **12 to 16 Dec:** first real uploads checked, the Review rule and waiting status (#220 to #229), uploads tagged with the computer ID (#225), public repository (#230). Moved text: `docs/archive/STATUS-history.md`.
 - **18 Dec:** picture check tried in the real app, passed with uploads paused (#233). Known-issue details moved to `KNOWN-ISSUES-DETAIL.md` (#235).
-- **External drive trial (18 Dec; `docs/steps/EXTERNAL-DRIVE.md`; the drive is `J:` on PC 1, `E:` on PC 2):** A, B and D passed. 30 files uploaded, 3 matched, all private with the right tags, no names (HEIC, JPG, video). PC 2 added the drive from the Known drives card, uploaded nothing twice, then 2 new files (tag `0dd4a7`). C.4 (eject while uploading) wasn't tried. C.2 failed: a drive that comes back isn't noticed (`KNOWN-ISSUES.md`).
+- **External drive trial (18 Dec; `docs/steps/EXTERNAL-DRIVE.md`; the drive is `J:` on PC 1, `E:` on PC 2):** A, B and D passed. 30 files uploaded, 3 matched, all private with the right tags, no names (HEIC, JPG, video). PC 2 added the drive from the Known drives card, uploaded nothing twice, then 2 new files (tag `0dd4a7`). C.4 (eject while uploading) wasn't tried. C.2's failure (a drive that comes back isn't noticed) is fixed (#242, #249).
 
 - **18 Dec (version 1 is one folder on an external drive, #239):** item 2 built: an upload-once drive is noticed offline and back within a minute, **Rescan** works while Offline, a folder follows its drive to a new letter, new **Full rescan** button, Folders page changes (#240, #241, #242). Item 7: an interrupted upload's 30-minute wait now counts across restarts (#244). Item 1: not fixed, the watchdog and scan log lines will show the cause next time (#243). Code reviewed, findings fixed (#245). All pushed.
+- **19 Dec (item 2 on the real drive, #249):** passed: offline and back, a new letter (`J:` to `K:`), 2 files uploaded private with the right tags. Section E and the eject-while-uploading check wait until after 1.0.0 (#248), item 7's trial too (#247). Steps: `DRIVE-FIXES-TRIAL.md`. Slow tests started, result not read.
 
 ## In progress
 
 - **Remaining before 1.0.0 (#239):** item 2 passed on the real drive (19 Dec, #249); item 7's real trial waits for after 1.0.0 (#247). Optional, last: item 6 (banner says Ready) and item 5 (*Finish about*), mockup first. Deferred: items 3 and 4 and the rest.
 - **Section F is the last trial step** (the real folder), after `DRIVE-FIXES-TRIAL.md`. Section E and C.4 wait until after 1.0.0 (#248).
-- **Steps file changed (18 Dec, your yes):** a pause before E's rescan (and a resume step after it); **Quick:** lines on C.3, D.4, D.5 and E.4; `J:` and `E:` for `X:`; D.3 "press the button on the card, pick nothing"; PC 2 pastes replaced by the saved-state command; pastes I can read replaced by "say done" (#246; a rewrite of A to D is parked).
 
 ## Next
 
-**Pick up here:** run the slow tests, then `EXTERNAL-DRIVE.md` F (the real folder). Items 6 and 5 if wanted. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** read the slow-test result (above), then `EXTERNAL-DRIVE.md` F (the real folder). Items 6 and 5 if wanted. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up; the run for the code push (items 1 and 7) was still running at wrap-up, the two before it passed.
-- **Slow tests** (`py -3.14 tools/run_tests.py --slow`): not run since items 2 and 7 changed the engine, scan and uploader; run them before a release.
-- **On PC 1,** if the folder still says **Offline**, restart FlickrSync and press **Pause uploads** at once (a restart ends the pause).
-- **PC 2's saved state:** `curl.exe -s --create-dirs -o "G:\My Drive\Cedarwood\Testing\pc2-state.json" http://localhost:8765/api/state` on PC 2 lets PC 1 read it. Delete that file when done.
+- **GitHub** (`gh run list --limit 3`): the 5 commits of 19 Dec are not pushed yet, so none has had a run; the earlier runs passed. After a push, check its run.
+- **Slow tests** (`py -3.14 tools/run_tests.py --slow`): started 19 Dec 00:05, passing so far, final result not read. If this session's result is lost, run them again before a release.
 - **#228:** **Open full size** on HEIC and TIFF not yet seen; the review fixes were not reviewed again.
 - **Names to remove** on your real data; the waiting status (#222) at a real upload; the `match_notes` rows (#227); the hint under the computer's name (#225).
 - **By hand:** the new-computer banner's buttons, Setup after **This is a new computer**, step 5 with a real account.
@@ -51,7 +48,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 ## Waiting on you
 
 - **Go for section F.** The people-data gap is deferred with a README and Flickr-notice line (agreed).
-- **The steps-file changes** above (a yes, then I edit the file and list them).
+- **Push** the 5 commits of 19 Dec (your yes).
 - **Delete** `G:\My Drive\Cedarwood\Testing\pc2-state.json` when the trial ends; **clear up the test:** `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr`, `Documents\personal\Cedarwood\Debug\20261215`, and the sample photos on Flickr (including the 30 + 2 drive-test uploads and the 2 of 19 Dec: tag `drivetest`).
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
 - **Old versions:** check the test account's Storage (0.28 GB), then `versions --cleanup`.
