@@ -87,3 +87,10 @@ Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repos
 - **A stale mount** can leave a folder there while reads fail, so its files become Problems.
 - **The dashboard may start slowly on macOS** (slow dashboard tests on GitHub's machines; a guess, not checked).
 - **GitHub tests:** put `macos-latest` and `ubuntu-latest` back in `.github/workflows/tests.yml`.
+
+## Steps files
+
+- **Rewrite sections A to D of `docs/steps/EXTERNAL-DRIVE.md` for a later run** (the first real external drive trial ran them with the old wording; on 18 Dec 2026 they got the saved-state command, "say done" STOPs, drive letters and Quick lines, decision #246, but were not run again).
+  - Why: A to D passed as first written, so a rewrite is only worth doing if the trial is repeated (for example on a new drive or a third computer). Then write the sections fresh for that case, not as patches.
+  - Catch: until then the steps file keeps A to D as they are, and each is checked against the code before it is used again.
+  - Came from: the user, 18 Dec 2026.

@@ -569,3 +569,9 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **#244:** each `recover_lost` entry is `[time, status_t]` and counts only if the file's `status_t` is the same, so a restored or rebuilt database can't give a file an old look (it would have been requeued after one refresh, with no 30 minutes). Every change of the notes is under the uploader's lock, and the note is dropped before the file becomes *Uploading* again, so a crash during that upload starts a fresh wait. The time is wall-clock seconds.
 - **Left as it is:** a folder that is stopped or has a missing drive is also logged once as waiting for its first scan after 2 minutes (the line lists the running jobs, so it can be told from a stuck scan).
 
+
+**246. External drive steps changed; sections A to D to be rewritten later** (18 Dec 2026; the user's "yes to all").
+- **Why:** section E could have uploaded the 2 new files before its rescan; timed steps had no **Quick:** line (`STEPS-RULES.md`); `X:` meant two letters; D.3 didn't say the card button needs no folder picker; many STOPs asked for text that I can read from the running app.
+- **Chosen:** E pauses uploads first and resumes after; **Quick:** lines before C.3, D.4, D.5 and E.4; `J:` on PC 1 and `E:` on PC 2; D.3 reworded; PC 1 STOPs say "done" and I read the state; PC 2 STOPs run the saved-state command and the user says "saved". Only what the user alone sees is pasted. A rewrite of A to D is parked in `NEXT-VERSION.md` (*Steps files*).
+- **Not checked yet:** that `/api/state` holds every row and card the PC 2 STOPs rely on; if not, those STOPs go back to pastes.
+- **Rejected:** rewriting A to D now (they passed as written and are not due to run again).
