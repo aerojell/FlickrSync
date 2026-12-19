@@ -25,15 +25,13 @@
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): the last push's run passed; the doc edits of this session are committed with the wrap-up, so check the run of that push.
 - **Slow tests** (`py -3.14 tools/run_tests.py --slow`): passed 19 Dec after items 2 and 7 (2,008 tests, skipped 2, 8½ minutes). Run them again before the release tag.
-- **#228:** **Open full size** on HEIC and TIFF not yet seen; the review fixes were not reviewed again.
+- **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the waiting status (#222) at a real upload (the `match_notes` rows were checked 19 Dec and match, #250); the hint under the computer's name (#225).
-- **By hand:** the new-computer banner's buttons, Setup after **This is a new computer**, step 5 with a real account.
-- **By eye:** Overview folders line; Skipped scroll; Folders Edit tags; Review bulk questions; Backups red warning; Setup restore box and final check; Settings tables.
 
 The order for version 1 (*Build order*):
 
 1. **The screen check:** done, apart from 5+ computers and dark theme (#198).
-2. **Real-service checks:** Drive space, Drive's old versions, start at login after a sign-out. Some wait (#199).
+2. **Real-service checks:** Drive space on the real Drive only; the rest are left out of version 1 (#253).
 3. **Trial on your two computers:** small folders done; the external drive under way.
 4. **Release (step 10):** README (done), the Flickr notice, version 1.0.0, migrations, slow tests, tag.
 
@@ -47,11 +45,11 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
+- **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps. They start once the trial ends: the Drive space check, the slow tests, version 1.0.0, the tag, the release notes (in `docs/` and on GitHub) (#252, #253).
 - **Page footer with Flickr's notice (#251):** done: mockup, `DESIGN.md`, the plan, the dashboard and its tests. **Restart FlickrSync** (**Settings → Restart**) to see it, after the upload finishes. Not seen in the real dashboard yet.
 - **Press Resume uploads** (section G step 5) when you are back, and say "resumed". The people-data gap is deferred with a README and Flickr-notice line (agreed).
 - **Delete** `G:\My Drive\Cedarwood\Testing\pc2-state.json` when the trial ends; **clear up the test:** `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr`, `Documents\personal\Cedarwood\Debug\20261215`, and the sample photos on Flickr (including the 30 + 2 drive-test uploads and the 2 of 19 Dec: tag `drivetest`).
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
-- **Old versions:** check the test account's Storage (0.28 GB), then `versions --cleanup`.
 - **9e-2a (#180, #181)** and **9e-1 (#178):** open questions on the local API.
 - **Build-process task, Stage 4** waits for "apply".
 

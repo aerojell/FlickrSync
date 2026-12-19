@@ -24,6 +24,17 @@ Each item: what, why, cost or catch, and where it came from.
 - A file added in the same second as a scan, exFAT folder times, and moving or deleting a file while it uploads.
 - The macOS and Linux items. Detail for all of these is in `REAL-SERVICE-CHECKS.md`.
 
+## Checks left out of version 1 (decision #253, 19 Dec 2026)
+
+Neither can cause a duplicate upload or send people data. Deferred by the user on 19 Dec 2026: the first two as the real-service checks, the rest as the screen checks (step 3 of the first release draft).
+
+- **Drive's old versions** (whether Drive keeps replaced files and counts them toward storage; `REAL-SERVICE-CHECKS.md`, 11 Dec observations): needs days of watching Storage on the test account (0.28 GB), then `versions --cleanup`. Effect if wrong: the Drive storage figure on Backups could be low.
+- **Start at login after a real Windows sign-out** (the `.vbs` was run for real, but not from the Startup folder). Effect if wrong: FlickrSync doesn't start by itself after a sign-out; you start it by hand. The README says it's untested.
+- **#228:** **Open full size** on HEIC and TIFF not yet seen; the review fixes were not reviewed again. Effect: only the Review screen.
+- **By hand:** the new-computer banner's buttons, Setup after **This is a new computer**, step 5 with a real account.
+- **By eye:** Overview folders line; Skipped scroll; Folders Edit tags; Review bulk questions; Backups red warning; Setup restore box and final check; Settings tables.
+- **Kept in version 1:** Drive free space on the real Drive (`G:`), because it is quick and the real account is now set up (#200).
+
 ## Duplicate detection
 
 - **Match brightness and contrast before comparing pictures** (decision #231). Today the score is the raw mean grey difference, so an edited copy that keeps its file name and pixel size scores as a different picture and uploads again (the accepted risk of #228). Measured 17 Dec on the test account (6 photos: JPG, HEIC, PNG): ordinary changes (black and white, tint, sharpen, blur, vignette, JPEG recompressed) scored 0.2 to 7.2; brightness or contrast changed by 10% scored up to 15; by 25%, up to 59; a zoom of 1% (same size) scored 6 to 22. The score also varies by photo (the same 10% brightening gave 2.2 on one and 14.5 on another).
@@ -101,6 +112,12 @@ Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repos
 - **A stale mount** can leave a folder there while reads fail, so its files become Problems.
 - **The dashboard may start slowly on macOS** (slow dashboard tests on GitHub's machines; a guess, not checked).
 - **GitHub tests:** put `macos-latest` and `ubuntu-latest` back in `.github/workflows/tests.yml`.
+
+## Upgrading old databases
+
+- **Test the real migrations on a real old database.** `flickrsync/db.py` has steps for `state.db` formats 2 to 9 and `catalog.db` format 2. The tests (`tests/test_db.py`, `tests/test_backup.py`) check the mechanism with made-up migrations (backup first, rollback, missing step, newer database refused), but no test opens an old-format database and runs the real steps.
+  - Catch: the old schemas aren't stored anywhere, so each old format must be rebuilt first (from the git history of `db.py`). From the next format change on, keep a small sample database per format in the tests.
+  - Why it can wait: a new install is created at the current format, and the one real `state.db` is already at 9 and backed up. Left out of version 1 on 19 Dec 2026 (decision #252). Came from: the release-steps check, 19 Dec 2026.
 
 ## An iPhone app
 

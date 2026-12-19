@@ -19,7 +19,7 @@ The one folder holds every app and the shared packages (`cedarwoodcommon`, `flic
 - **The start-up-at-login entry** points at the start-up file in the cloned folder, so it keeps working after `git pull`. Moving the folder makes the entry *out of date*; Settings detects that and offers **Fix**, which rewrites it (see *Running in the background*).
 
 **Versions across computers.**
-- **Version number:** a single version for the whole repository (e.g. `1.3.0`), plus the git commit when available. Shown in Settings ("Version 1.3.0 (a1b2c3d)") and for each computer on the Computers card. Each heartbeat already carries it. The number is read from the `VERSION` file (and the commit from the repository, if there is one); **FlickrSync never checks for updates over the network.**
+- **Version number:** a single version for the whole repository (e.g. `1.3.0`). Shown in Settings ("Version 1.3.0") and for each computer on the Computers card. Each heartbeat already carries it. The number is read from the `VERSION` file only; the git commit is not shown (decision #252); **FlickrSync never checks for updates over the network.**
 - **Different versions:** a banner says which computer is behind ("LAPTOP runs 1.2.0; this computer runs 1.3.0. Update LAPTOP"). Computers on different versions keep working together as long as they share the same major format version.
 - **Format guard:** if a computer sees shared files with a newer **major** format version than it understands (spec *Versions*), it pauses its uploads and says to update, instead of misreading them. Newer minor versions are fine; unknown fields are ignored.
 - **The local API** reports its version in `/api/v1/status`, so your other apps can tell you to update FlickrSync too.

@@ -59,6 +59,7 @@ If a new version changes the database, FlickrSync backs it up first.
 - **A photo's location goes to Flickr** with it, as the camera stored it. FlickrSync doesn't remove it.
 - **It isn't a sync in both directions.** It doesn't download your library, and deleting a file on your computer changes nothing on Flickr.
 - **It makes no albums.**
+- **Start at login after a Windows sign-out isn't tested yet.** If FlickrSync isn't running after you sign back in, start it with `Start FlickrSync.cmd`.
 - **Telling look-alike photos apart is still being tested.** A photo already on Flickr that you have since cropped or heavily edited, and whose date differs by more than two days, can be uploaded again.
 
 More in [known issues](docs/KNOWN-ISSUES.md) and [known limits](docs/KNOWN-LIMITS.md).
