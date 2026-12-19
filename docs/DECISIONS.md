@@ -595,3 +595,9 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Item 6:** the top banner says Ready while files are still unchecked. **Item 5:** the *Finish about* date is days away for a few files on an idle computer. Both are listed in `KNOWN-ISSUES.md` and `NEXT-VERSION.md`.
 - **Why:** neither loses data or touches a safety rule; each is a display problem that needs a mockup first.
 - **Checked the same day (read-only, real data):** the `match_notes` rows (#227) match the spec (56 rows, none for a clear match, none orphaned). The waiting status (#222) was not seen.
+
+**251. A footer with Flickr's notice on every dashboard page** (19 Dec 2026, local time; the user agreed).
+- **Why:** Flickr's API terms (https://www.flickr.com/services/api/tos/) say the notice *This product uses the Flickr API but is not endorsed or certified by SmugMug, Inc.* must be placed "prominently on your application". It was only in the README. The terms also ask for a disclosure of how data is collected and stored; one line covers it.
+- **Decided:** a one-line footer in plain 13 `--mute2` text on every page, in the mockup (all fifteen screen files and the Style guide), `DESIGN.md` (*Page footer*) and `plan/18-dashboard.md`. No new colour or size. **Not built yet:** the dashboard code waits for your "go".
+- **Rejected:** Flickr's "standard header" (it is for commercial partners, loads a style sheet and script from Flickr's servers over plain http, and says "you've left Flickr"); the Flickr logo (needs written permission).
+- **Checked:** the picture check keeps Flickr's small copy in memory only (no write found in `services.py`); a test that no Flickr image reaches the data folder is still to be added. The waiting status (#222) was seen at a real upload on 19 Dec (12:04).

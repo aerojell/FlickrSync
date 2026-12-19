@@ -1,6 +1,7 @@
 ## Dashboard
 
 - **Look (decisions #115 and #116):** every tab follows `docs/DESIGN.md` (tokens, type, shape, components), enforced by `tests/test_design.py`; the mockup canvas has a **Style guide** screen. Each tab opens with a page title and intro outside the cards (Overview opens with the Flickr library card). Not built yet, planned later as a feature because they need new data: Overview's *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows.
+- **Page footer (decision #251):** every page ends with one line of plain text (it wraps on a narrow window): Flickr's required notice, word for word (*This product uses the Flickr API but is not endorsed or certified by SmugMug, Inc.*; no Flickr logo, no link to Flickr's servers), then *FlickrSync keeps its data on this computer and in your Google Drive, and talks only to Flickr.* It is not a card; its style is in `DESIGN.md` (*Page footer*). Tests: the notice text is on every page (including Setup) and no new colour or size is used.
 - **Overview:**
   - Status: Setup not finished / Reading library / Running / Paused (with reason) / Waiting for drive / Waiting for shared folder / Waiting for API allowance. While files are claimed and none is uploading yet, *Running* says why and for how long: **Running · waiting 8 min so computers don't upload twice** (the minutes left of the claim wait, rounded up; decision #222)
   - Totals and current file progress and speed

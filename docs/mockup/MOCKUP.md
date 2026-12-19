@@ -27,6 +27,7 @@ All numbers, filenames and folders in the mockup are **sample data**.
 
 ## Design notes
 
+- **Page footer (decision #251):** every screen file ends with the same one-line footer: Flickr's required notice and a line on where FlickrSync's data lives. Plain 13 `--mute2` text, no new colour or size.
 - **Type:** Inter for body text, Space Grotesk for headings and numbers, JetBrains Mono for commands and paths.
 - **Buttons:** white buttons have a `#C3CAD5` edge and a hairline shadow (decision #113); blue buttons have white text.
 - **Colours:** background `#F6F7F9`; cards white with a `#E3E6EB` border and 12 px radius; text `#14171C`; muted text `#4A5260` / `#5B6472`; accent blue `#1F5BD8`.
