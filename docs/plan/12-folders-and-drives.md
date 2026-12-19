@@ -19,6 +19,7 @@
 - **Files that disappear** (deleted or moved by you or another app) leave the queue quietly. Moves published by your local photo app are applied without re-reading (see *Your local photo app*).
 - Nested folders (one folder inside another, of either kind) are rejected.
 - The same external drive can be plugged into any computer. Matching is by content and metadata, not by path or drive letter.
+- **A folder follows its drive to a new letter or mount point** (decision #239, reversing #196; not built yet). An *Offline* folder whose volume ID is found on a connected drive under a different path gets its path rewritten (its files are stored relative to the folder), goes online and a full read is queued. If another folder already has the new path, nothing is rewritten and the row says so. The row shows *Moved to K:* until **Got it** is pressed. The photos are never touched.
 
 **Two kinds of folder** (chosen when adding one; a folder can be switched between them later):
 
@@ -36,7 +37,7 @@
 4. **Completed:** once every file has a final outcome (uploaded, already on Flickr, skipped or decided in Review), the folder is marked **Completed** with the date, e.g. "Uploaded Nov 12, 2026". Files that failed with a Problem keep it at "Uploading" until they succeed or are skipped.
 5. **Rescan for new files:**
    - A **quick rescan** of just that folder: only subfolders whose modification time changed since the last scan are listed again, so a 50,000-file archive with a few new files is rescanned in seconds. Only new or changed files are queued.
-   - FAT32 drives get a full rescan, because they don't update folder times reliably. A **Full rescan** link next to the button also re-reads everything, for photos edited in place.
+   - FAT32 drives get a full rescan, because they don't update folder times reliably. A **Full rescan** button next to it (decision #240; it was a link) also re-reads everything, for photos edited in place. The row's buttons sit in two rows of two (a lone Open Review takes the right column, next to Remove) (Rescan for new files, Full rescan; then Open Review when needed), and Remove stands alone at the far right of the row, as on the other cards.
    - When it finishes, the folder shows "last rescan Nov 18, 2026 (no new files)" or "(12 new files uploaded)". The original completion date is kept. The folder shows as Uploading again, without the date, while the new files are processed.
    - If the folder's drive isn't plugged in, the button is disabled with "plug in drive H: to rescan". A request made anyway is kept until a scan finishes, and is retried at the usual interval.
 6. **Unplugged mid-upload:** an upload-once folder on a drive that's unplugged before it completes waits, like a watched folder, and carries on when the drive returns.

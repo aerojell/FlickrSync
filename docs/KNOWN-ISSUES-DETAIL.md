@@ -3,7 +3,7 @@
 Created 18 Dec 2026 (decision #235). `KNOWN-ISSUES.md` is the short list, one or two lines for each issue; each long one ends with *Detail:* and the heading below. Read a section only when working on that issue. Nothing in the text was shortened when it moved. Limit: 20,000 bytes (`tools/check_docs.py`); when it fills, move fixed issues to `docs/archive/`.
 
 ## Picture check: Flickr gives no true size
-**Flickr's image server gives no true original size** (only a 1024-pixel copy), so a name-only match is compared by picture (#228). The score limit is measured on JPG only; HEIC, TIFF, PNG and edited copies are not (`realcheck.py pictures`). A picture already on Flickr under a date over 48 h off and visibly changed since is uploaded again.
+**Flickr's image server gives no true original size** (only a 1024-pixel copy), so a name-only match is compared by picture (#228). The score limit was first measured on JPG only; HEIC, PNG and TIFF were scored later (17 Dec, #231: all 16 under the limit of 12); edited copies were measured for brightness, contrast and zoom (`realcheck.py pictures`). *(Corrected 18 Dec, #239; the old wording said only JPG was measured.)* A picture already on Flickr under a date over 48 h off and visibly changed since is uploaded again.
 
 ## A first scan got stuck (18 Dec 2026, not explained)
 - **Seen on PC 1:** a new upload-once folder on an external drive (`J:`, 33 files) was added at 14:32. At 14:44 it still said *Scanning* with 0 files. **Scan now** did nothing. **Settings → Restart** cleared it: the scan finished within a minute (14:46) and found all 33 files.
@@ -26,7 +26,7 @@ Created 18 Dec 2026 (decision #235). `KNOWN-ISSUES.md` is the short list, one or
 **The Drive space check forgets the next copy's size:** the 6-hourly check (`jobs.py`) records it as 0, so *Almost full* because the next weekly copy would not fit can be missed, and the copy is tried anyway. The 1 GB level still works (code review, 11 Dec).
 
 ## A folder doesn't follow its drive to a new letter
-**A folder doesn't follow its drive to a new letter or mount point:** it shows Offline at the old one. Remove it and add it again (the Known drives card offers it if another computer has it). Browse can also add it a second time under the new letter (code review, 8 Dec). Left for a later version (decision #196).
+**A folder doesn't follow its drive to a new letter or mount point:** it shows Offline at the old one. Remove it and add it again (the Known drives card offers it if another computer has it). Browse can also add it a second time under the new letter (code review, 8 Dec). Left for a later version (decision #196); **agreed for version 1 on 18 Dec (#239), not built yet.**
 
 ## IPTC keywords (decision #89)
 **IPTC keywords (decision #89):** keywords that are a `People|` branch or match a person's name in the XMP are blanked. Not covered: a person named only in IPTC with no XMP people data, a PNG's `Raw profile type iptc` text, a dropped (unparseable) XMP's names, and data after the image end.

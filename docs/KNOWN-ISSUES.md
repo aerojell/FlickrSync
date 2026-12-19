@@ -3,7 +3,7 @@
 Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed or a new one is found.
 
 ## Known gaps in finished work
-- **Flickr gives no true original size,** so a name-only match is compared by picture (#228); measured on JPG only. Detail: `KNOWN-ISSUES-DETAIL.md`, *Picture check*.
+- **Flickr gives no true original size,** so a name-only match is compared by picture (#228); measured on JPG, HEIC, PNG and TIFF (#231). Detail: `KNOWN-ISSUES-DETAIL.md`, *Picture check*.
 - **A first scan got stuck (18 Dec, not explained):** a new folder said *Scanning* with 0 files for 12 minutes; **Restart** cleared it. Detail: `KNOWN-ISSUES-DETAIL.md`, *A first scan got stuck*.
 - **An upload-once folder's drive is noticed missing, and back, only by a rescan (18 Dec):** after eject, **Offline** showed only once **Rescan for new files** was pressed; after plug-in it stayed **Offline** (retry every 6 h). Fix agreed 18 Dec (#237), not built yet. Detail: `KNOWN-ISSUES-DETAIL.md`, *An upload-once folder's drive*.
 - **A misleading *Finish about* date (18 Dec):** a computer that is mostly idle showed *Finish about Dec 21* for 2 files that uploaded in seconds. Detail: `KNOWN-ISSUES-DETAIL.md`, *A misleading Finish about date*.
@@ -14,7 +14,7 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **With more than 500 unreadable files** a folder can go unchecked for about an hour before the counting moves on.
 - **On Linux and macOS a stale mount** can leave the folder there while reads fail, so its files can become Problems (**Retry all** brings them back).
 - **An interrupted upload waits for 30 minutes of continuous running.** The time is kept in memory, so a computer that never runs that long leaves the file *Uploading*. Nothing is uploaded twice.
-- **A folder doesn't follow its drive to a new letter:** it shows Offline; remove it and add it again (#196). Detail: `KNOWN-ISSUES-DETAIL.md`, *A folder doesn't follow its drive*.
+- **A folder doesn't follow its drive to a new letter:** it shows Offline; remove it and add it again. Fix agreed 18 Dec (#239, reverses #196), not built yet. Detail: `KNOWN-ISSUES-DETAIL.md`, *A folder doesn't follow its drive*.
 - **A folder removed while the shared folder can't be reached** stays in this computer's list of drives, so the other computers may still offer it (**Dismiss** hides it). Folders removed before 9d-4c are still listed too.
 - **IPTC keywords (#89):** a person named only in IPTC, a PNG's iptc text, or data after the image end is not blanked. Detail: `KNOWN-ISSUES-DETAIL.md`, *IPTC keywords*.
 - **Names to remove, limits (#217):** a name stays in a file name, title, caption or video; an older computer ignores the list. Detail: `KNOWN-ISSUES-DETAIL.md`, *Names to remove*.

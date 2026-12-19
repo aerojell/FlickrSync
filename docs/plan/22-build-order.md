@@ -59,6 +59,6 @@
 3. **A trial on the user's two computers:** a small folder first, then an external drive moved between them.
 4. **Release (step 10):** README, version 1.0.0, migrations, the slow tests and a tag.
 
-A folder following its drive to a new letter is left for a later version (decision #196), and so are the screen checks of the 5+ computers table and the dark theme (#198).
+A folder following its drive to a new letter is now part of version 1 (decision #239, reversing #196), built with the offline-drive fix (`docs/FIXES-BEFORE-1.0.md`). The screen checks of the 5+ computers table and the dark theme (#198).
 
 The local API ships as built, although no real app has called it yet.

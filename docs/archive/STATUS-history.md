@@ -201,3 +201,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 - Specification: `docs/PLAN.md` and `docs/plan/`. Decisions: `docs/DECISIONS.md`. Problems: `docs/KNOWN-ISSUES.md`. History: `docs/archive/`.
 - **Your setup:** two Windows computers with Google Drive for desktop on one account, a Flickr library over 1 TB, external drives. Defaults: up to 4 parallel uploads, private, oldest first, claim wait 10 minutes, 2 GB backup cap.
+
+## Moved from STATUS.md on 18 Dec 2026 (decision #239, scope narrowed)
+
+- **Earlier plan (#237):** six items (first scan stuck, offline drive not noticed, sent bytes vs fingerprint, unreadable file retried for ever, *Finish about* date, banner says Ready). Item 2 is documented and in the mockup (Folders: an Offline upload-once row with **Rescan for new files** pressable). The Folders mockup also has two layout changes (#238): the row icon level with the path (Watched and Upload once), and **Got it** to the right of the tags-changed note, centred. **No code is built yet; waiting for your "go".** The plan is `docs/FIXES-BEFORE-1.0.md` (order 2, 1, 4, 3, 6, 5); items 1 and 3 to 6 get their own decision entries when agreed. Item 2 first measures one drive-root check on `J:` (the 1-minute interval).

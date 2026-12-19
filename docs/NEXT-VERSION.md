@@ -8,7 +8,7 @@ Each item: what, why, cost or catch, and where it came from.
 
 - **A folder follows its drive to a new letter or mount point** (today it shows Offline until it is removed and added again; `KNOWN-ISSUES.md`).
   - Catch: needs its own plan; Browse can also add the same folder twice under the new letter.
-  - Left out of version 1 on 11 Dec 2026 (decision #196).
+  - Left out of version 1 on 11 Dec 2026 (decision #196). **Moved into version 1 on 18 Dec 2026 (decision #239);** kept here until it is built.
 
 ## History
 

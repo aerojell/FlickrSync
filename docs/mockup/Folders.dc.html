@@ -160,9 +160,8 @@ a{color:#1F5BD8}a:hover{color:#163F99}
                 <button type="button" style="font: inherit; font-size: 13px; padding: 4px 4px; min-height: 32px; border: none; background: none; color: #1F5BD8; text-decoration: underline; cursor: pointer">Edit tags</button>
               </div>
               <sc-if value="{{o.hasNews}}" hint-placeholder-val="{{false}}">
-                <div style="display: flex; align-items: center; gap: 12px; font-size: 12px; color: #3D4552">
-                  <span style="min-width: 0">{{o.news}}</span>
-                  <button type="button" style="flex: none; font: inherit; font-size: 12px; font-weight: 500; padding: 4px 10px; min-height: 32px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Got it</button>
+                <div style="font-size: 12px; color: #3D4552">
+                  <span>{{o.news}}</span> <button type="button" style="display: inline-block; font: inherit; padding: 8px 2px; margin: -8px 0; border: none; background: none; color: #1F5BD8; text-decoration: underline; cursor: pointer">Got it</button>
                 </div>
               </sc-if>
             </sc-if>
@@ -176,16 +175,16 @@ a{color:#1F5BD8}a:hover{color:#163F99}
               <div style="color: #5B6472; font-size: 12px">Applies to files uploaded from now on. Files already uploaded keep the tags they have. On an external drive, a change here reaches your other computers' copy of this folder within a few minutes (the newest change wins).</div>
             </sc-if>
           </div>
-          <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 200px)); gap: 8px">
             <sc-if value="{{o.canRescan}}" hint-placeholder-val="{{true}}">
-              <button type="button" style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #FFFFFF; color: #163F99; cursor: pointer">Rescan for new files</button>
-              <button type="button" style="font: inherit; font-size: 13px; padding: 8px 4px; min-height: 44px; border: none; background: none; color: #1F5BD8; text-decoration: underline; cursor: pointer">Full rescan</button>
+              <button type="button" style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 44px; box-sizing: border-box; width: 100%; border-radius: 8px; border: 1px solid #1F5BD8; background: #FFFFFF; color: #163F99; cursor: pointer">Rescan for new files</button>
+              <button type="button" style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 44px; box-sizing: border-box; width: 100%; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Full rescan</button>
             </sc-if>
             <sc-if value="{{o.needsReview}}" hint-placeholder-val="{{false}}">
-              <a href="Review.dc.html" style="font-weight: 500; padding: 8px 16px; min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; border-radius: 8px; border: 1px solid #6B3FC9; color: #4A2A93; text-decoration: none">Open Review</a>
+              <a href="Review.dc.html" style="grid-column: {{o.reviewCol}}; font-weight: 500; padding: 8px 16px; min-height: 44px; box-sizing: border-box; width: 100%; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid #6B3FC9; color: #4A2A93; text-decoration: none">Open Review</a>
             </sc-if>
-            <button type="button" style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Remove</button>
           </div>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 8px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Remove</button>
         </div>
       </sc-for>
     </div>
@@ -214,7 +213,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2620}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3000}}'>
 class Component extends DCLogic {
   renderVals() {
     return {
@@ -247,10 +246,20 @@ class Component extends DCLogic {
           dates: 'Added today 9:14 AM · last seen 2 min ago',
           showBar: false, pct: 0, width: '0%', canRescan: true, needsReview: false,
           showTags: false, tagList: [], tagNote: '', hasNews: false, news: '', editingTags: true },
+        { path: 'K:\\Drive test', state: 'Scanning…', pillBg: '#EAF0FC', pillFg: '#163F99',
+          detail: '33 files: 30 uploaded · 3 already on Flickr · reading the folder again at its new place',
+          dates: 'Added Dec 18, 2026 · drive found again at K: (it was J:)',
+          showBar: false, pct: 100, width: '100%', canRescan: false, needsReview: false,
+          showTags: true, tagList: [{ text: 'drivetest', bg: '#EEF0F3', fg: '#3D4552', weight: '400', deco: 'none' }], tagNote: '', hasNews: true, news: 'Moved from J: to K:, today 9:31 AM. Its files and history carried over. Shown for 7 days or until you press', editingTags: false },
+        { path: 'J:\\Wedding 2016 copy', state: 'Offline', pillBg: '#FFF4E0', pillFg: '#7A4A00',
+          detail: 'The drive is at K: now, but K:\\Wedding 2016 copy is already added here, so nothing was moved · remove one of the two',
+          dates: 'Added Dec 18, 2026 · last seen 2 min ago',
+          showBar: false, pct: 0, width: '0%', canRescan: true, needsReview: false,
+          showTags: false, tagList: [], tagNote: '', hasNews: false, news: '', editingTags: false },
         { path: 'C:\\Users\\you\\Downloads\\Grandma photos', state: 'Waiting for Review', pillBg: '#F1ECFC', pillFg: '#4A2A93',
           detail: '214 files: 198 uploaded · 13 already on Flickr · 3 waiting on the Review tab',
           dates: 'Completes when you decide on the 3 files in Review',
-          showBar: false, pct: 99, width: '99%', canRescan: false, needsReview: true,
+          showBar: false, pct: 99, width: '99%', canRescan: false, needsReview: true, reviewCol: '2',
           showTags: true, tagList: [], tagNote: 'None', hasNews: false, news: '', editingTags: false },
         { path: 'E:\\Old Phone Backup 2014', state: 'Uploading · 62%', pillBg: '#EAF0FC', pillFg: '#163F99',
           detail: '1,204 of 1,940 files checked · 512 uploaded · 690 already on Flickr · 2 skipped',
