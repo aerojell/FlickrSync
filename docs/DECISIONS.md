@@ -575,3 +575,8 @@ In `docs/archive/DECISIONS-138-177.md`.
 - **Chosen:** E pauses uploads first and resumes after; **Quick:** lines before C.3, D.4, D.5 and E.4; `J:` on PC 1 and `E:` on PC 2; D.3 reworded; PC 1 STOPs say "done" and I read the state; PC 2 STOPs run the saved-state command and the user says "saved". Only what the user alone sees is pasted. A rewrite of A to D is parked in `NEXT-VERSION.md` (*Steps files*).
 - **Not checked yet:** that `/api/state` holds every row and card the PC 2 STOPs rely on; if not, those STOPs go back to pastes.
 - **Rejected:** rewriting A to D now (they passed as written and are not due to run again).
+
+**247. The real trial of item 7 waits until after version 1; a steps file for item 2 only** (18 Dec 2026; the user's request).
+- **Why:** the trial of an interrupted upload takes about 45 minutes and needs a killed process; item 7 has tests and two code reviews, and can only ever wait longer, not upload twice.
+- **Chosen:** `docs/steps/DRIVE-FIXES-TRIAL.md` covers item 2 (drive offline and back, a new port or letter, **Rescan for new files** while Offline, **Full rescan**, the two files uploading). The item 7 steps are kept word for word in `NEXT-VERSION.md`.
+- **Left open:** the release step (10) may still decide to run the item 7 trial first.

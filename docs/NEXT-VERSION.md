@@ -94,3 +94,14 @@ Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repos
   - Why: A to D passed as first written, so a rewrite is only worth doing if the trial is repeated (for example on a new drive or a third computer). Then write the sections fresh for that case, not as patches.
   - Catch: until then the steps file keeps A to D as they are, and each is checked against the code before it is used again.
   - Came from: the user, 18 Dec 2026.
+
+- **Real trial of an interrupted upload (item 7, #244): about 45 minutes, parked after version 1 (decision #247).** Steps as drafted on 18 Dec 2026 (to become a steps file when it is done):
+  1. Pause uploads; copy one large video (several hundred MB, not on Flickr) into the test folder; wait 3 minutes; **Rescan for new files**; one file waiting.
+  2. **Resume uploads**; the status bar waits about 10 minutes, then the video uploads. **Quick:** the user must be there to stop it during the upload.
+  3. During the upload, **End task** on the FlickrSync Python process in Task Manager (not **Settings → Quit**).
+  4. Start `Start FlickrSync.cmd`, **Pause uploads** at once. The video should say **Uploading**; read the first-look time (`recover_lost` in the `state` table).
+  5. After 10 minutes **Restart**, pause at once: the first-look time must be the same.
+  6. At 35 minutes after the first look, **Restart** with uploads resumed: the video is waiting (then uploads) or Completed as already on Flickr, never twice.
+  7. On Flickr, search the title: exactly 1.
+  - Not checked: that a killed process leaves the file **Uploading**; that the `recover_lost` value can be read; the Task Manager process name.
+  - Why parked: item 7 is covered by tests and two code reviews, never raises an upload (a file is only sent again if the library list shows it is not on Flickr), and the trial is long. Release step 10 may still choose to run it.
