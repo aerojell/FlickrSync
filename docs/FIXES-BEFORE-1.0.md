@@ -12,7 +12,7 @@ People data (names in file names, captions, video, location) is deferred, with a
 - Step 4: if it can't be reproduced, show a warning on the folder row when a scan has run more than a set time with no progress. The time is sized from real scan durations (33 files took under a minute).
 - Tests: a scan stuck in a fake job is flagged; a normal one is not.
 
-## 2. Offline drive not noticed, and Rescan grey
+## 2. Offline drive not noticed, and Rescan grey (built 19 Dec 2026, #239; one root check was not measured: `J:` was not plugged in; `os.path.isdir` on a root is a single system call)
 - Cause is known (`jobs.py:296`, `:338`, `:492`; `folders.js:117`).
 - Step 1: the scan job also checks an upload-once folder that has files waiting, at a short interval. It reads only whether the drive root answers, not the file list.
 - Step 2: an Offline folder is re-checked as soon as its volume appears, and when you press **Resume uploads**.

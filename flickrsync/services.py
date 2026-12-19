@@ -559,6 +559,8 @@ class RealServices(Services):
         """"Pause uploads" / "Resume". Kept only while FlickrSync runs: a restart resumes."""
         self.user_paused = bool(on)
         self.engine.set_pause("user", USER_PAUSE if on else None)
+        if not on and self.jobs is not None:
+            self.jobs.recheck_drives()  # a drive that came back while paused is noticed at once
 
     def scan_now(self) -> None:
         for name in ("scan", "scan-full"):
@@ -612,6 +614,10 @@ class RealServices(Services):
     def dismiss_folder_tags_news(self, folder_id: int) -> None:
         scanner.dismiss_tags_news(self.db, int(folder_id))
 
+    def dismiss_folder_moved(self, folder_id: int) -> None:
+        """The user pressed Got it on *Moved from J: to K:*."""
+        self.db.con.execute("DELETE FROM state WHERE key = ?", (f"moved:{int(folder_id)}",))
+
     def remove_folder(self, folder_id: int) -> None:
         with drives.WRITE_LOCK:  # the drives job must not write the folder back meanwhile
             row = self.db.con.execute("SELECT path, vol FROM folders WHERE id = ?", (int(folder_id),)).fetchone()
@@ -628,13 +634,16 @@ class RealServices(Services):
         self.engine.make_due("known-drives")
         self.engine.make_due("estimate")
 
-    def rescan_folder(self, folder_id: int) -> bool:
-        """"Rescan for new files" on an upload-once folder."""
+    def rescan_folder(self, folder_id: int, full: bool = False) -> bool:
+        """"Rescan for new files" (or **Full rescan**, with ``full``) on an upload-once folder."""
         row = self.db.con.execute("SELECT mode FROM folders WHERE id = ?", (int(folder_id),)).fetchone()
         if row is None or row[0] != MODE.ONCE or self.jobs is None:
             return False
-        self.jobs.request_rescan(int(folder_id))
+        self.jobs.request_rescan(int(folder_id), full)
         return True
+
+    def full_rescan_folder(self, folder_id: int) -> bool:
+        return self.rescan_folder(folder_id, True)
 
     # ------------------------------------------------------------------------------------ the Services contract
 

@@ -451,6 +451,7 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/folders/picker-check", picker_check)
     dash.post("/api/folders/remove", folder_action(services.remove_folder))
     dash.post("/api/folders/rescan", folder_action(services.rescan_folder))
+    dash.post("/api/folders/full-rescan", folder_action(services.full_rescan_folder))
 
     def requests_cancel(body: Any) -> Reply:
         rid = _int(body.get("id")) if isinstance(body, dict) else None
@@ -461,3 +462,4 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/requests/cancel", requests_cancel)
     dash.post("/api/folders/tags", folder_tags)
     dash.post("/api/folders/tags-seen", folder_action(services.dismiss_folder_tags_news))
+    dash.post("/api/folders/moved-seen", folder_action(services.dismiss_folder_moved))

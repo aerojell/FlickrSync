@@ -403,7 +403,7 @@ class TestActions(Data):
         state = lambda: next(f for f in views.folders_section(self.svc) if f["id"] == fid)  # noqa: E731
         self.assertEqual((state()["state"], state()["completed_t"]), ("completed", NOW))
         (folder / "new.jpg").write_bytes(b"\xff\xd8\xff\xd9")
-        self.svc.rescan_folder(fid)
+        self.svc.full_rescan_folder(fid)
         self.svc.jobs.scan(NOW + 5)
         self.assertEqual((state()["state"], state()["completed_t"]), ("uploading", NOW))  # the page shows the date only when completed
 
@@ -441,11 +441,41 @@ class TestActions(Data):
         (folder / "new.jpg").write_bytes(b"\xff\xd8\xff\xd9")
         self.svc.jobs.scan(NOW + 1)  # an upload-once folder isn't scanned again by itself
         self.assertEqual(self.con.execute("SELECT count(*) FROM files").fetchone()[0], 0)
-        self.svc.rescan_folder(fid)
+        self.svc.full_rescan_folder(fid)  # Full rescan lists every subfolder
         self.svc.jobs.scan(NOW + 2)
         self.assertEqual(self.con.execute("SELECT count(*) FROM files").fetchone()[0], 1)
         row = self.con.execute("SELECT rescan_t, rescan_new FROM folders WHERE id = ?", (fid,)).fetchone()
         self.assertEqual(row, (NOW + 2, 1))
+
+    def test_a_quick_rescan_lists_only_the_subfolders_whose_time_changed(self):
+        folder = self.tmp / "pics"
+        sub = folder / "sub"
+        sub.mkdir(parents=True)
+        fid = self.svc.add_folder(str(folder), MODE.ONCE)
+        self.svc.jobs.scan(NOW)
+        stored = self.con.execute("SELECT mtime FROM dirs WHERE path = 'sub'").fetchone()[0]
+        (sub / "new.jpg").write_bytes(b"\xff\xd8\xff\xd9")
+        os.utime(sub, (stored, stored))  # as if the folder's time had not changed
+        self.svc.rescan_folder(fid)
+        self.svc.jobs.scan(NOW + 2)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM files").fetchone()[0], 0)  # not listed again
+        self.svc.full_rescan_folder(fid)
+        self.svc.jobs.scan(NOW + 4)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM files").fetchone()[0], 1)  # Full rescan finds it
+        self.assertEqual(self.svc.jobs.full_requests, set())
+
+    def test_a_quick_rescan_finds_a_file_in_a_subfolder_whose_time_changed(self):
+        folder = self.tmp / "pics"
+        sub = folder / "sub"
+        sub.mkdir(parents=True)
+        fid = self.svc.add_folder(str(folder), MODE.ONCE)
+        self.svc.jobs.scan(NOW)
+        (sub / "new.jpg").write_bytes(b"\xff\xd8\xff\xd9")
+        os.utime(sub, (1, 1))  # a time that differs from the stored one: the folder changed
+        self.svc.rescan_folder(fid)
+        self.svc.jobs.scan(NOW + 2)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM files").fetchone()[0], 1)
+        self.assertEqual(self.con.execute("SELECT rescan_new FROM folders WHERE id = ?", (fid,)).fetchone()[0], 1)
 
 
 class TestHTTP(Data):

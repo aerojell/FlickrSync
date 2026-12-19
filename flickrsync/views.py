@@ -10,6 +10,7 @@ skip log is not a section: it is paged through :func:`skipped_page` and :func:`s
 from __future__ import annotations
 
 import dataclasses
+import json
 import os
 import threading
 import time
@@ -265,8 +266,21 @@ def folders_section(services: Any) -> List[Dict[str, Any]]:
                     "completed_t": completed_t, "rescan_t": rescan_t, "rescan_new": rescan_new,
                     "tags": scanner_mod.folder_tags(tags_raw) if mode == MODE.ONCE else [],
                     "tags_shared": bool(mode == MODE.ONCE and jobs is not None and jobs.tags_are_shared(fid)),
-                    "tags_news": _tags_news(scanner_mod.folder_tags(tags_raw), news_raw, now)})
+                    "tags_news": _tags_news(scanner_mod.folder_tags(tags_raw), news_raw, now),
+                    "moved": _moved(db.get_state(f"moved:{fid}"), now),
+                    "blocked": jobs.blocked.get(fid) if jobs is not None else None})
     return out
+
+
+def _moved(raw: Optional[str], now: int) -> Optional[Dict[str, Any]]:
+    """*Moved from J: to K:* (decision #239): where the folder was and is, and when; ``None`` after seven days."""
+    try:
+        v = json.loads(raw) if raw else None
+        if isinstance(v, dict) and now - int(v["t"]) < scanner_mod.MOVED_DAYS * 86400:
+            return {"from": str(v["from"]), "to": str(v["to"]), "t": int(v["t"])}
+    except (ValueError, KeyError, TypeError):
+        pass
+    return None
 
 
 def _tags_news(tags: List[str], raw: Optional[str], now: int) -> Optional[Dict[str, Any]]:

@@ -19,7 +19,7 @@
 
 ## Next
 
-**Pick up here:** the Folders mockup is agreed (#238 to #241). On your "go", build the Folders changes (item 2 with the drive letter, and #238), then items 1 and 7, then 6 and 5 if time allows. Also open: `docs/steps/EXTERNAL-DRIVE.md`, section E (then F, the real folder, only after E). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** item 2 is built, with the Folders page changes (#242); restart FlickrSync, then try it with the real drive (unplug, replug, a different port or letter). Next: item 1 (first scan stuck), item 7, then 6 and 5 if time allows. Also open: `docs/steps/EXTERNAL-DRIVE.md`, section E (then F, the real folder, only after E). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the push of this wrap-up; the last three passed.
@@ -49,7 +49,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
-- **"Go" on the Folders mockup** (item 2's Rescan button, the *Moved to K:* rows, Full rescan as a button in two rows (#240), icon alignment, **Got it**); the people-data gap is deferred with a README and Flickr-notice line (agreed).
+- **Try item 2 with the real drive** (restart FlickrSync first): unplug and replug `J:` (same port, then another), and press **Rescan for new files** while Offline. The people-data gap is deferred with a README and Flickr-notice line (agreed).
 - **The steps-file changes** above (a yes, then I edit the file and list them).
 - **Delete** `G:\My Drive\Cedarwood\Testing\pc2-state.json` when the trial ends; **clear up the test:** `Testing\20261214\test-data`, `Testing\20261211\photos`, `H:\My Drive\test_20261211_001`, `Testing\20261215\first-flickr`, `Documents\personal\Cedarwood\Debug\20261215`, and the sample photos on Flickr (including the 30 + 2 drive-test uploads).
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
@@ -59,7 +59,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Tests
 
-- **All 1,969 tests passed, slow ones included** (16 Dec, with #228). No app code changed since. GitHub runs the quick tests and the document check on every push (#197).
+- **1,994 quick tests pass on Python 3.14** (19 Dec; plain `python` here is 3.10, where four files fail on the version check: use `py -3.14`). The slow ones were last run on 16 Dec (1,969, with #228) and not since item 2. GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes
 

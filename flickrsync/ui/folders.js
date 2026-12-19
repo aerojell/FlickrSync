@@ -80,7 +80,9 @@ function mountFolders(panel) {
     picker.replaceChildren(...(ok ? [addTop, browseNote, tagsBox, below] : [sec("app").no_screen ? noScreen : note]));
     place();
     const detail = f => n0(f.files) + " files \u00b7 " + n0(f.uploaded) + " uploaded \u00b7 " + n0(f.on_flickr) + " already on Flickr \u00b7 " + n0(f.skipped) + " skipped" + (f.review ? " \u00b7 " + n0(f.review) + " in Review" : "") + (f.problems ? " \u00b7 " + n0(f.problems) + " problems" : "");
-    const away = f => "Drive not connected" + (f.waiting ? " \u00b7 " + n0(f.waiting) + " files waiting \u00b7 they upload when you plug it in" : "");
+    const drive = p => /^[A-Za-z]:/.test(p) ? p.slice(0, 2) : p;  // J:\\Photos -> J:
+    const away = f => f.blocked ? "The drive is at " + drive(f.blocked) + " now, but " + f.blocked + " is already added here, so nothing was moved \u00b7 remove one of the two"
+      : "Drive not connected" + (f.waiting ? " \u00b7 " + n0(f.waiting) + " files waiting \u00b7 they upload when you plug it in (checked every minute)" : "") + (f.mode === "once" ? "; Rescan checks now" : "");
     // a tag another computer added is green and bold; one it removed stays in the list, struck through (decision #112)
     const tagLine = f => {
       const news = f.tags_news, added = news ? news.added : [];
@@ -89,8 +91,10 @@ function mountFolders(panel) {
       return [h("div", { class: "tags" }, "Tags for new uploads:", chips.length ? chips : h("span", { class: "mute" }, "none"),
         f.tags_shared ? "" : h("span", { class: "tiny mute" }, "This computer only (not on a plugged-in external drive)"),
         h("button", { class: "linkbtn", type: "button", onclick: () => { editing.set(f.id, h("input", { type: "text", id: "editTags" + f.id, style: "flex:1 1 240px", "aria-label": "Tags for " + f.path, value: f.tags.join(", ") })); draw(true); } }, "Edit tags")),
-        news ? h("div", { class: "news" }, "Changed on " + news.by + ", " + day(news.t) + ": " + [news.added.length ? news.added.join(", ") + " added" : "", news.removed.length ? news.removed.join(", ") + " removed (struck through)" : ""].filter(Boolean).join(", ") + ". Shown for 7 days or until you press",
-          h("button", { class: "act sm", type: "button", onclick: () => act("/api/folders/tags-seen", { id: f.id }) }, "Got it")) : "",
+        news ? h("div", { class: "news" }, "Changed on " + news.by + ", " + day(news.t) + ": " + [news.added.length ? news.added.join(", ") + " added" : "", news.removed.length ? news.removed.join(", ") + " removed (struck through)" : ""].filter(Boolean).join(", ") + ". Shown for 7 days or until you press ",
+          h("button", { class: "linkbtn inline", type: "button", onclick: () => act("/api/folders/tags-seen", { id: f.id }) }, "Got it")) : "",
+        f.moved ? h("div", { class: "news" }, "Moved from " + drive(f.moved.from) + " to " + drive(f.moved.to) + ", " + day(f.moved.t) + ". Its files and history carried over. Shown for 7 days or until you press ",
+          h("button", { class: "linkbtn inline", type: "button", onclick: () => act("/api/folders/moved-seen", { id: f.id }) }, "Got it")) : "",
         open ? editBox(f, open) : ""];
     };
     const editBox = (f, input) => {
@@ -107,16 +111,17 @@ function mountFolders(panel) {
       const [txt, kind] = FSTATE[f.state] || [f.state, ""];
       const once = f.mode === "once";
       const ico = icon(once ? "folder" : "drive");
-      return h("div", { class: "item" }, ico, h("div", { class: "ibody" }, h("div", { class: "iline" }, h("b", { style: "font-size:15px;word-break:break-all" }, f.path), pill(txt + (once && f.state === "uploading" ? " \u00b7 " + Math.round(f.percent) + "%" : ""), kind)),
+      return h("div", { class: "item fold" }, ico, h("div", { class: "ibody" }, h("div", { class: "iline" }, h("b", { style: "font-size:15px;word-break:break-all" }, f.path), pill(txt + (once && f.state === "uploading" ? " \u00b7 " + Math.round(f.percent) + "%" : ""), kind)),
         once && f.state === "uploading" ? bar(f.percent) : "",
         h("div", { class: "small" + (once ? "" : " mute") }, f.state === "offline" ? away(f) : detail(f)),
         once ? h("div", { class: "tiny mute" }, (f.state === "completed" ? "Completed " + day(f.completed_t) + " \u00b7 " : "") + (f.rescan_t ? "Last rescan " + day(f.rescan_t) + ", " + n0(f.rescan_new) + " new file(s)" : "Never rescanned") + (f.left_s != null ? " \u00b7 " + (f.left_s < 90 ? "" : "about ") + dur(f.left_s) + " of uploading left" : "")) : "",
         once ? tagLine(f) : ""),
         once ? "" : h("div", { class: "when" }, "Last scan " + ago(f.scan_t)),
-        h("div", { class: "btns" },
-          once ? h("button", { class: "act rescan", type: "button", disabled: f.state === "offline" || f.state === "scanning", onclick: () => act("/api/folders/rescan", { id: f.id }) }, "Rescan for new files") : "",
-          f.review ? h("button", { class: "act openrev", type: "button", onclick: () => setTab("Review") }, "Open Review") : "",
-          h("button", { class: "act", type: "button", onclick: () => remove(f) }, "Remove")));
+        h("div", { class: "btnset" },
+          once ? h("button", { class: "act rescan", type: "button", disabled: f.state === "scanning", onclick: () => act("/api/folders/rescan", { id: f.id }) }, "Rescan for new files") : "",
+          once ? h("button", { class: "act", type: "button", disabled: f.state === "scanning", onclick: () => act("/api/folders/full-rescan", { id: f.id }) }, "Full rescan") : "",
+          f.review ? h("button", { class: "act openrev" + (once ? "" : " alone"), type: "button", onclick: () => setTab("Review") }, "Open Review") : ""),
+        h("button", { class: "act", type: "button", onclick: () => remove(f) }, "Remove"));
     };
     const sect = (title, sub, items) => h("section", { class: "card" }, h("div", { class: "head" }, h("h2", {}, title), h("span", { class: "sub" }, sub)), items.length ? h("div", { class: "list" }, items.map(rowOf)) : h("p", { class: "mute", style: "margin:0" }, "None yet."));
     // Files other apps asked for (decision #180): shown once something has been requested

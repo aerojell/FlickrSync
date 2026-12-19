@@ -38,6 +38,7 @@ from . import config
 from .db import KIND, MODE, REASON, STATUS, Database
 
 TAGS_NEWS_DAYS = 7  #: how long a tag change made on another computer stays marked (decision #112)
+MOVED_DAYS = 7  #: how long *Moved from J: to K:* stays on a folder's row (decision #239)
 RECENT_SECONDS = 120  #: files newer than this wait for the next scan
 PHOTO_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".gif", ".tif", ".tiff", ".heic", ".heif"})
 VIDEO_EXTENSIONS = frozenset({".mp4", ".mov", ".m4v", ".avi", ".wmv", ".mpg", ".mpeg", ".3gp", ".mts", ".m2ts"})

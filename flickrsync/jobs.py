@@ -17,9 +17,11 @@ fixed, and every API call is counted for the hourly budget.
 """
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import threading
+from pathlib import Path
 from typing import Dict, List, Optional, Set
 
 from cedarwoodcommon import power, volumes
@@ -39,6 +41,7 @@ MB = 1024 * 1024
 
 # --- how often each job looks (seconds); every job also has its own "is it due" test, so these are cheap checks
 SCAN_EVERY = 30
+WATCH_ONCE_S = 60  #: an upload-once folder with files waiting has its drive looked at this often (decision #237)
 FULL_SCAN_EVERY = 300
 FULL_SCAN_AFTER_S = 6 * 3600  #: a watched folder is read in full this often (and when its drive comes back)
 LIBRARY_EVERY = 60
@@ -85,6 +88,7 @@ class Jobs:
         self.catalog = services.catalog
         self.offline: Set[int] = set()  #: folders whose last scan found the drive missing
         self.rescan_requests: Set[int] = set()  #: upload-once folders the user asked to rescan (the scan job does it)
+        self.full_requests: Set[int] = set()  #: ... and the ones that asked for **Full rescan** (every subfolder is listed)
         self._rescan_lock = threading.Lock()  #: the dashboard thread adds requests, the scan job removes them
         self.pending_full: Set[int] = set()  #: folders whose drive came back: scanned in full soon
         self._tried: Dict[int, float] = {}  #: folder -> when we last tried to scan it (a missing drive isn't retried each tick)
@@ -101,6 +105,9 @@ class Jobs:
         self.unplugged: Set[str] = set()  #: volume IDs whose drive has just gone: their file list is written once more
         self._prefilled: Set[int] = set()  #: folders whose shared file list has been looked at this run
         self._drive_cache: Dict[int, tuple] = {}  #: folder -> (volume ID, label, path from the volume root) while online
+        self._looked: Dict[int, float] = {}  #: upload-once folder -> when its drive was last looked at (one number each)
+        self._root_ids: Dict[str, Optional[str]] = {}  #: drive root -> its volume ID (None: two drives share one ID); read once for each root
+        self.blocked: Dict[int, str] = {}  #: folder -> the path its drive is at now, when another folder already has it
 
     # ------------------------------------------------------------------------------------------------ install
 
@@ -178,6 +185,10 @@ class Jobs:
         self.offline.discard(fid)
         self._prefilled.discard(fid)
         self._drive_cache.pop(fid, None)
+        self._looked.pop(fid, None)
+        self.blocked.pop(fid, None)
+        self.pending_full.discard(fid)
+        self.db.con.execute("DELETE FROM state WHERE key = ?", (f"moved:{fid}",))
 
     def online_folders(self) -> List[int]:
         return [r[0] for r in self.db.con.execute("SELECT id FROM folders") if r[0] not in self.offline]
@@ -201,11 +212,15 @@ class Jobs:
             else self.settings.get("scan_min")
         return float(minutes) * 60
 
-    def request_rescan(self, fid: int) -> None:
-        """"Rescan for new files" on an upload-once folder: done by the next run of the scan job."""
+    def request_rescan(self, fid: int, full: bool = False) -> None:
+        """"Rescan for new files" (only subfolders whose time changed are listed) or **Full rescan** (all of them) on an
+        upload-once folder: done by the next run of the scan job."""
         with self._rescan_lock:
             self.rescan_requests.add(fid)
+            if full:
+                self.full_requests.add(fid)
         self._tried.pop(fid, None)  # the first try is at once; an offline drive is then tried at the usual interval
+        self._looked.pop(fid, None)  # an offline drive is looked at once, on any letter
         self.engine.make_due("scan")
 
     def _scan(self, fid: int, now: int, *, full: bool, rescan: bool = False) -> Optional[scanner.ScanResult]:
@@ -216,12 +231,7 @@ class Jobs:
         was_offline = fid in self.offline
         if res.status == "offline":
             if not was_offline:
-                self.offline.add(fid)
-                vol = self.db.con.execute("SELECT vol FROM folders WHERE id = ?", (fid,)).fetchone()
-                if vol and vol[0] and fid in self._drive_cache:
-                    self.unplugged.add(vol[0])
-                self.engine.make_due("estimate")
-                self.engine.make_due("drives")
+                self._mark_offline(fid)
         elif res.status == "ok":
             if was_offline:
                 self.offline.discard(fid)
@@ -234,6 +244,120 @@ class Jobs:
             if res.new or res.changed or res.removed or prefilled:
                 self.engine.wake("uploader")
         return res
+
+    def _mark_offline(self, fid: int) -> None:
+        self.offline.add(fid)
+        vol = self.db.con.execute("SELECT vol FROM folders WHERE id = ?", (fid,)).fetchone()
+        if vol and vol[0] and fid in self._drive_cache:
+            self.unplugged.add(vol[0])
+        self.engine.make_due("estimate")
+        self.engine.make_due("drives")
+
+    def recheck_drives(self) -> None:
+        """"Resume uploads": every upload-once drive is looked at again at once."""
+        self._looked.clear()
+        self.engine.make_due("scan")
+
+    def _waiting(self, fid: int) -> bool:
+        return self.db.con.execute(
+            "SELECT 1 FROM files f JOIN dirs d ON d.id = f.dir_id WHERE d.folder_id = ? AND f.status <= ? LIMIT 1",
+            (fid, WORKING_MAX)).fetchone() is not None
+
+    def _drive_here(self, path: str, vol: Optional[str], check_id: bool) -> bool:
+        """Does the folder's drive answer? Reads only the root of the drive, never a file list. A drive back at the old
+        letter must also be the same drive (another one may have taken the letter)."""
+        try:
+            if not os.path.isdir(path):
+                return False
+        except OSError:
+            return False
+        if check_id and vol:
+            info = volumes.volume_for_path(path)
+            if info is not None and info.id and info.id != vol:
+                return False
+        return True
+
+    def _mount_of(self, vol: str, cache: Dict[str, Optional[str]]) -> Optional[str]:
+        """The root of the connected drive with this volume ID, or None (also when two drives share the ID). The roots
+        are listed without reading from any drive; a root's ID is read once, when it first appears, so a drive that is
+        asleep is not woken every minute. The answer is built once for each pass of the scan job."""
+        if "" not in cache:
+            roots = volumes.mount_roots()
+            for gone in [r for r in self._root_ids if r not in roots]:
+                del self._root_ids[gone]
+            for root in roots:
+                if root not in self._root_ids:
+                    info = volumes.volume_for_path(root)
+                    self._root_ids[root] = info.id if info is not None and info.id else ""
+            seen: Dict[str, Optional[str]] = {}
+            for root, vid in self._root_ids.items():
+                if vid:
+                    seen[vid] = None if vid in seen else root
+            cache.update(seen)
+            cache[""] = None  # built: not looked up again this pass
+        return cache.get(vol)
+
+    @staticmethod
+    def _root_of(path: str) -> str:
+        """The drive root a path starts with ('J:\\'); a drive mounted under a folder is not followed."""
+        return Path(path).anchor
+
+    def _follow(self, fid: int, path: str, vol: Optional[str], cache: Dict[str, Optional[str]], now: int) -> bool:
+        """A folder whose drive is now under another letter follows it (decision #239, reversing #196). Only the folder's
+        own path changes: its files are stored relative to it. Nothing is changed if another folder has the new path."""
+        if not vol:
+            return False
+        old_root = self._root_of(path)
+        new_root = self._mount_of(vol, cache)
+        if not old_root or not new_root or os.path.normcase(new_root) == os.path.normcase(old_root):
+            return False
+        new_path = os.path.join(new_root, path[len(old_root):]) if path[len(old_root):] else new_root
+        try:
+            if not os.path.isdir(new_path):
+                return False
+        except OSError:
+            return False
+        try:
+            with drives_mod.WRITE_LOCK:
+                nc = os.path.normcase
+                if any(scanner._inside(nc(new_path), nc(r[0])) or scanner._inside(nc(r[0]), nc(new_path))
+                       for r in self.db.con.execute("SELECT path FROM folders WHERE id != ?", (fid,))):
+                    raise sqlite3.IntegrityError("already added, or nested")
+                if self.db.con.execute("UPDATE folders SET path = ? WHERE id = ?", (new_path, fid)).rowcount != 1:
+                    return False  # removed meanwhile
+                self.db.set_state(f"moved:{fid}", json.dumps({"from": path, "to": new_path, "t": now}))
+        except sqlite3.IntegrityError:
+            self.blocked[fid] = new_path
+            return False
+        self.blocked.pop(fid, None)
+        self._drive_cache.pop(fid, None)
+        _LOG.info("folder %s follows its drive %s to a new place", fid, vol)
+        self.engine.make_due("drives")
+        self.engine.make_due("known-drives")
+        return True
+
+    def _watch_once(self, fid: int, path: str, vol: Optional[str], now: int, cache: Dict[str, Optional[str]],
+                    *, rescan: bool = False) -> None:
+        """An upload-once folder with files waiting: its drive is looked at about once a minute, so it shows Offline soon
+        after it is unplugged and goes online (with a full read) soon after it is back, on any letter. Nothing is
+        looked at while nothing waits, so an idle drive can sleep (decision #237)."""
+        if now - self._looked.get(fid, 0) < WATCH_ONCE_S:
+            return
+        was_offline = fid in self.offline
+        if not was_offline and not self._waiting(fid):
+            return
+        self._looked[fid] = now
+        here = self._drive_here(path, vol, True)  # also an online folder: another disk may have taken the letter
+        if not here and self._follow(fid, path, vol, cache, now):
+            here = True
+            path = self.db.con.execute("SELECT path FROM folders WHERE id = ?", (fid,)).fetchone()[0]
+        if here:
+            self.blocked.pop(fid, None)
+            if was_offline:
+                self._scan(fid, now, full=True, rescan=rescan)  # goes online, uploads resume, the folder is read in full
+                self.pending_full.discard(fid)
+        elif not was_offline:
+            self._mark_offline(fid)
 
     def _prefill(self, fid: int, now: int) -> None:
         """Before the first scan of a folder on an external drive, take the file list another computer made of it, so
@@ -274,7 +398,9 @@ class Jobs:
     def scan(self, now: int):
         """First scans and quick rescans. An upload-once folder is scanned only the first time."""
         self._sync_limits(now)
-        for fid, path, mode, scan_t in self.db.con.execute("SELECT id, path, mode, scan_t FROM folders ORDER BY id").fetchall():
+        cache: Dict[str, Optional[str]] = {}
+        for fid, path, mode, scan_t, vol in self.db.con.execute(
+                "SELECT id, path, mode, scan_t, vol FROM folders ORDER BY id").fetchall():
             if self.stopping():
                 break
             if mode == MODE.REQUESTED:  # files other apps asked for: nothing lists the drive (decision #180)
@@ -285,15 +411,23 @@ class Jobs:
             if requested:
                 if mode != MODE.ONCE:
                     self._drop_rescan(fid)
+                elif fid in self.offline:
+                    # the button only checks the drive (on any letter); the rescan follows if the drive is there
+                    self._watch_once(fid, path, vol, now, cache, rescan=True)
+                    if fid in self.offline:
+                        continue  # the request is kept
+                    self._drop_rescan(fid)
+                    continue  # the full read of a drive that came back is the rescan
                 elif now - self._tried.get(fid, 0) >= self._interval(path) or fid not in self._tried:
-                    # nothing watches it, so look at every subfolder
-                    res = self._scan(fid, now, full=True, rescan=True)
+                    # a quick rescan lists the subfolders whose time changed; Full rescan lists every one
+                    res = self._scan(fid, now, full=fid in self.full_requests, rescan=True)
                     if res is not None and res.status == "ok":  # an offline drive or a stopped scan keeps the request
                         self._drop_rescan(fid)
                     continue
                 else:
                     continue
             if scan_t is not None and mode == MODE.ONCE:
+                self._watch_once(fid, path, vol, now, cache)
                 continue
             last = max(scan_t or 0, self._tried.get(fid, 0))  # a drive that isn't there is not tried every tick
             if last and now - last < self._interval(path):
@@ -319,6 +453,7 @@ class Jobs:
     def _drop_rescan(self, fid: int) -> None:
         with self._rescan_lock:
             self.rescan_requests.discard(fid)
+            self.full_requests.discard(fid)
 
     def mark_completed(self, now: int) -> None:
         """An upload-once folder that has been scanned and has nothing left to do or to review is *Completed*; the
@@ -614,6 +749,16 @@ class Jobs:
             claims.clean(now)
             peer_ledger.prune(now)
 
+    def _expire_moved(self, now: int) -> None:
+        """*Moved from J: to K:* is dropped after seven days (one small value for each moved folder)."""
+        for key, raw in self.db.con.execute("SELECT key, value FROM state WHERE key LIKE 'moved:%'").fetchall():
+            try:
+                old = now - int(json.loads(raw)["t"]) >= scanner.MOVED_DAYS * 86400
+            except (ValueError, KeyError, TypeError):
+                old = True
+            if old:
+                self.db.con.execute("DELETE FROM state WHERE key = ?", (key,))
+
     def shared_settings(self, now: int):
         sync = self.svc.settings_sync
         if sync is None:
@@ -729,6 +874,7 @@ class Jobs:
             return
         db_mod.nightly_housekeeping(self.db, now, self.svc._utc_offset())
         scanner.expire_tags_news(self.db, now)
+        self._expire_moved(now)
         self.svc.local_api.requests.purge(now)
         self.db.set_state(HOUSEKEEPING_KEY, str(now))
 
