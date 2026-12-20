@@ -271,3 +271,12 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **External drive trial (18 Dec; `docs/steps/EXTERNAL-DRIVE.md`; the drive is `J:` on PC 1, `E:` on PC 2):** A, B and D passed. 30 files uploaded, 3 matched, all private with the right tags, no names (HEIC, JPG, video). PC 2 added the drive from the Known drives card, uploaded nothing twice, then 2 new files (tag `0dd4a7`). C.4 (eject while uploading) wasn't tried. C.2's failure (a drive that comes back isn't noticed) is fixed (#242, #249).
 - **18 Dec (version 1 is one folder on an external drive, #239):** item 2 built: an upload-once drive is noticed offline and back within a minute, **Rescan** works while Offline, a folder follows its drive to a new letter, new **Full rescan** button, Folders page changes (#240, #241, #242). Item 7: an interrupted upload's 30-minute wait now counts across restarts (#244). Item 1: not fixed, the watchdog and scan log lines will show the cause next time (#243). Code reviewed, findings fixed (#245). All pushed.
 - **19 Dec (item 2 on the real drive, #249):** passed: offline and back, a new letter (`J:` to `K:`), 2 files uploaded private with the right tags. Section E and the eject-while-uploading check wait until after 1.0.0 (#248), item 7's trial too (#247). Steps: `DRIVE-FIXES-TRIAL.md`. Slow tests passed (2,008, skipped 2).
+
+## Moved from STATUS.md at the 20 Dec 2026 wrap-up (one bullet, replaced there by a pointer)
+
+- **18 Dec:** picture check tried in the real app, passed with uploads paused (#233). Known-issue details moved to `KNOWN-ISSUES-DETAIL.md` (#235).
+
+## Moved from STATUS.md at the 20 Dec 2026 wrap-up (two more bullets: the footer item, done; and 12 to 16 Dec)
+
+- **Page footer with Flickr's notice (#251):** done: mockup, `DESIGN.md`, the plan, the dashboard and its tests. Seen in the real dashboard after a restart (20 Dec): the text matches `DESIGN.md`.
+- **12 to 16 Dec:** first real uploads checked, the Review rule and waiting status (#220 to #229), uploads tagged with the computer ID (#225), public repository (#230). Moved text: `docs/archive/STATUS-history.md`.

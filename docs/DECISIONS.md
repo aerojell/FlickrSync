@@ -603,3 +603,10 @@ In `docs/archive/DECISIONS-178-184.md`.
 **261. Revisit the first limits with real data in a later version** (20 Dec 2026, local time; the user asked for it).
 - **Decision:** a *Limits* item in `docs/NEXT-VERSION.md`: list every limit, measure it against the trial's real data, and keep, raise or lower it. **Why:** they were set before any real use. Safety rules 6 and 10 are not changed by this.
 - **Also:** `DECISIONS.md` went over its 90,000-byte limit, so #178 to #184 moved word for word to `docs/archive/DECISIONS-178-184.md`, with an index here and in `tools/check_docs.py`.
+
+**262. Video support with ffmpeg is planned for a later version** (20 Dec 2026, local time; the user asked for it, chose *required*, and confirmed the change to rule 7).
+- **Found (read only, real library):** Flickr's preview of a video is its first frame (`url_q` from `flickr.people.getPhotos`, 3 calls); the same video scored 1.4 to 11.7 against it and different videos 47.6 or more; Flickr's date taken is the file's creation time in local time, a whole offset (4 h), and a whole-quarter-hour test cuts false same-day candidates by about 99 %; 25 of 34 videos are HEVC, which browsers on Windows play only with an extension; Flickr gives no duration.
+- **Decision:** `docs/plan/23-video-support.md`: ffmpeg is **required** (a Setup step, uploads wait without it), one pinned LGPL build checked against its checksum; a date-offset rule and a first-frame comparison for videos; a video viewer on Review cards. **Why required:** the user's choice; HEVC playback and frame comparison both need a decoder.
+- **Rule 7 changes only when this is built:** "Install for me" may also download that one build into the data folder. `CLAUDE.md` and `02-safety-guarantees.md` stay as they are until then. The comparison limit is sized from the whole library first.
+- **Not done yet:** the mockup, the plan edits to `06`, `09`, `02`, `18`, `21`, and any code.
+

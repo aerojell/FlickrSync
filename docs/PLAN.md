@@ -31,6 +31,7 @@ A background app for native Windows (it also works on macOS and Linux). It watch
 | Running in the background | `docs/plan/20-running-in-the-background.md` |
 | Files | `docs/plan/21-files.md` |
 | Build order | `docs/plan/22-build-order.md` |
+| Video support (ffmpeg), proposed | `docs/plan/23-video-support.md` |
 
 ## Sub-sections that other files refer to by name
 

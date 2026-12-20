@@ -1,15 +1,16 @@
 # Status
 
-**As of 19 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done (one PNG left, #256); **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
+**As of 20 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done (one PNG left, #256); **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
 
 ## Done
 
 - **Steps 0 to 9 and 11:** built, committed and code reviewed (#215 to #218, #220, #222, #223; the last round of fixes not reviewed again). No real app has called the local API yet.
 - **People data:** made-up samples passed (#207 to #209); your own tagged photos then showed your name going out as a tag, fixed by **Names to remove** (#217, #218).
-- **12 to 16 Dec:** first real uploads checked, the Review rule and waiting status (#220 to #229), uploads tagged with the computer ID (#225), public repository (#230). Moved text: `docs/archive/STATUS-history.md`.
-- **18 Dec:** picture check tried in the real app, passed with uploads paused (#233). Known-issue details moved to `KNOWN-ISSUES-DETAIL.md` (#235).
+- **12 to 16 Dec:** first real uploads checked, Review rule and waiting status (#220 to #229), computer ID tag (#225), public repository (#230). Full text: `docs/archive/STATUS-history.md`.
+- **18 Dec:** picture check passed (#233); known-issue details moved (#235). Full text: `docs/archive/STATUS-history.md`.
 - **18 to 19 Dec, the external drive (decisions #239 to #249; full text in `docs/archive/STATUS-history.md`):** trial sections A to D passed on both computers; item 2 (a drive noticed offline and back, a folder following its drive to a new letter, **Full rescan**), item 7 (an interrupted upload's wait kept across restarts) and the watchdog logging are built and code reviewed; item 2 passed on the real drive. Section E and the eject-while-uploading check wait until after 1.0.0 (#247, #248).
 - **19 Dec (later; the real folder and the release work):** 331 files uploaded, 44 skipped, none twice; 9 videos and 21 files checked on Flickr (private, only the checksum and `b9bba3` tags, no names) (#256). The `match_notes` rows (#227) match the spec; the waiting status (#222) was seen at a real upload (#250, #254). Flickr's notice is a footer on every page (#251); the README, release steps (`docs/steps/RELEASE.md`) and what is left out of version 1 are recorded (#250, #252, #253); the local API questions are kept as built (#255). 2,010 quick tests pass.
+- **20 Dec (#261, #262):** the footer was seen in the real dashboard. A later review of the first limits is noted (#261). Video support is planned and measured on the real library (details in #262): `docs/plan/23-video-support.md`, ffmpeg **required**; not approved or built, rule 7 unchanged until it is. Decisions #178 to #184 moved to `docs/archive/`.
 - **19 Dec (release 1.0.0, #257 to #260):** the Drive space check on the real `G:` passed (#257); the slow tests passed; `VERSION`, `README.md` and `TASKS-NO-PHOTOS.md` say 1.0.0 (#259); Claude gives you delete commands, never deletes (#258); release notes written, committed and tagged, then published on GitHub (#260).
 
 ## In progress
@@ -19,10 +20,10 @@
 
 ## Next
 
-**Pick up here:** nothing is required: 1.0.0 is out. Next is your choice from *Waiting on you* (the paused PNG, `NEXT-VERSION.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** nothing is required: 1.0.0 is out. If you want video support (#262), the next step is its **mockup** (Setup step *Video support* and the Review card's play control), then your look, then "go". Otherwise your choice from *Waiting on you* (the paused PNG, `NEXT-VERSION.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): the release commit and the `v1.0.0` tag runs passed (19 Dec); the wrap-up push starts one more run, so check that one (the `STATUS` push before it was still running when the session ended).
+- **GitHub** (`gh run list --limit 3`): every run to the 19 Dec wrap-up passed. The 20 Dec commits are not pushed yet; after the push, check that run.
 - **Slow tests:** passed 19 Dec after the footer change (2,010 tests, skipped 2, 7½ minutes); nothing but the version and docs has changed since.
 - **Later version (#261):** revisit the first limits with real data (`NEXT-VERSION.md`, *Limits*).
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
@@ -48,7 +49,6 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 ## Waiting on you
 
 - **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, all done (#252, #253, #260).
-- **Page footer with Flickr's notice (#251):** done: mockup, `DESIGN.md`, the plan, the dashboard and its tests. Seen in the real dashboard after a restart (20 Dec): the text matches `DESIGN.md`.
 - **The paused PNG (#256):** uploads stay paused so `IMG_9163.PNG` isn't tried a fifth time; press **Resume uploads** whenever you want it tried. The people-data gap is deferred with a README and Flickr-notice line (agreed).
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
