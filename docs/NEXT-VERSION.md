@@ -128,6 +128,10 @@ Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repos
 
 - **A limit on retries of one file whose answer keeps getting lost** (found 19 Dec 2026, decision #256): a PNG lost Flickr's answer four times in six hours, each time followed by a 30-minute wait and another try. Idea: after the third lost answer make it a Problem with **It's on Flickr** and **Upload again**. Catch: the recovery rule is never to guess, so a change needs a plan section and a test. Detail: `KNOWN-ISSUES-DETAIL.md`.
 
+## Limits
+
+- **Revisit the first set of limits now that there is real data** (asked 20 Dec 2026). The thresholds, caps and defaults in the code and plan were set before any real use (for example parallel uploads, claim wait, retry waits, backup cap, API budget, size and age limits). Go through them, measure each against what the real trial showed (two computers, the external drive, 331 files uploaded, the real Drive), and keep, raise or lower each one. Follow the CLAUDE.md rule *Size a limit from real data*: recommend a value that covers every case found, with some buffer, and say what a cheaper value would miss. Start by listing every limit with where it lives (code and `docs/plan/`) and why it was set. The safety limits stay as they are: the API budget under 2,500 calls/hour (rule 6) and the 7-day new-computer package (rule 10) change only with the explicit confirmation CLAUDE.md asks for.
+
 ## Upgrading old databases
 
 - **Test the real migrations on a real old database.** `flickrsync/db.py` has steps for `state.db` formats 2 to 9 and `catalog.db` format 2. The tests (`tests/test_db.py`, `tests/test_backup.py`) check the mechanism with made-up migrations (backup first, rollback, missing step, newer database refused), but no test opens an old-format database and runs the real steps.

@@ -24,8 +24,9 @@
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): the release commit and the `v1.0.0` tag runs passed (19 Dec); the wrap-up push starts one more run, so check that one (the `STATUS` push before it was still running when the session ended).
 - **Slow tests:** passed 19 Dec after the footer change (2,010 tests, skipped 2, 7½ minutes); nothing but the version and docs has changed since.
+- **Later version (#261):** revisit the first limits with real data (`NEXT-VERSION.md`, *Limits*).
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
-- **Names to remove** on your real data; the hint under the computer's name (#225). **Restart FlickrSync** (**Settings → Restart**) to see the new footer, which has not been seen in the real dashboard.
+- **Names to remove** on your real data; the hint under the computer's name (#225). The footer was seen on 20 Dec.
 
 The order for version 1 (*Build order*):
 
@@ -47,7 +48,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 ## Waiting on you
 
 - **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, all done (#252, #253, #260).
-- **Page footer with Flickr's notice (#251):** done: mockup, `DESIGN.md`, the plan, the dashboard and its tests. **Restart FlickrSync** (**Settings → Restart**) to see it, after the upload finishes. Not seen in the real dashboard yet.
+- **Page footer with Flickr's notice (#251):** done: mockup, `DESIGN.md`, the plan, the dashboard and its tests. Seen in the real dashboard after a restart (20 Dec): the text matches `DESIGN.md`.
 - **The paused PNG (#256):** uploads stay paused so `IMG_9163.PNG` isn't tried a fifth time; press **Resume uploads** whenever you want it tried. The people-data gap is deferred with a README and Flickr-notice line (agreed).
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
