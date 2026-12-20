@@ -37,7 +37,7 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <a href="Skipped.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Skipped</a>
       <a href="Backups.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Backups</a>
       <a href="Settings.dc.html" style="padding: 12px 16px; text-decoration: none; color: #4A5260; font-weight: 500; border-bottom: 2px solid transparent">Settings</a>
-      <a href="Setup.dc.html" aria-current="page" style="padding: 12px 16px; text-decoration: none; color: #14171C; font-weight: 600; border-bottom: 2px solid #1F5BD8; display: inline-flex; gap: 8px; align-items: center">Setup <span style="background: #FFF4E0; color: #7A4A00; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600">5/11</span></a>
+      <a href="Setup.dc.html" aria-current="page" style="padding: 12px 16px; text-decoration: none; color: #14171C; font-weight: 600; border-bottom: 2px solid #1F5BD8; display: inline-flex; gap: 8px; align-items: center">Setup <span style="background: #FFF4E0; color: #7A4A00; border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 600">5/12</span></a>
     </nav>
   </div>
 </header>
@@ -48,17 +48,17 @@ a{color:#1F5BD8}a:hover{color:#163F99}
 
     <div style="display: flex; flex-direction: column; gap: 10px">
       <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; font-weight: 600">Set up this computer</h1>
-      <p style="margin: 0; color: #4A5260; max-width: 760px">For the very first computer running FlickrSync: create the Google Drive folders and the Flickr app, and read your Flickr library. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press <strong>Start upload now</strong> in step 11.</p>
+      <p style="margin: 0; color: #4A5260; max-width: 760px">For the very first computer running FlickrSync: create the Google Drive folders and the Flickr app, and read your Flickr library. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press <strong>Start upload now</strong> in step 12.</p>
       <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
         <nav aria-label="Setup path" style="display: inline-flex; flex-wrap: wrap; gap: 8px">
           <a href="SetupFirst.dc.html" aria-current="page" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; border-radius: 999px; text-decoration: none; border: 1px solid #14171C; background: #14171C; color: #FFFFFF">First computer</a>
           <a href="Setup.dc.html" style="font: inherit; font-size: 13px; font-weight: 500; padding: 8px 16px; min-height: 40px; box-sizing: border-box; display: inline-flex; align-items: center; border-radius: 999px; text-decoration: none; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C">Adding another computer</a>
         </nav>
-        <span style="color: #5B6472; font-size: 13px">Chosen at the start. After step 3, FlickrSync switches automatically if it finds other computers in the shared folder.</span>
+        <span style="color: #5B6472; font-size: 13px">Chosen at the start. After step 4, FlickrSync switches automatically if it finds other computers in the shared folder.</span>
       </div>
       <div style="display: flex; align-items: center; gap: 12px; max-width: 420px">
-        <div role="progressbar" aria-label="Setup progress" aria-valuenow="45" aria-valuemin="0" aria-valuemax="100" style="flex: 1; height: 6px; border-radius: 999px; background: #E3E6EB; overflow: hidden"><div style="width: 45%; height: 100%; background: #1F5BD8"></div></div>
-        <span style="font-weight: 600; font-size: 13px">5 of 11 done</span>
+        <div role="progressbar" aria-label="Setup progress" aria-valuenow="42" aria-valuemin="0" aria-valuemax="100" style="flex: 1; height: 6px; border-radius: 999px; background: #E3E6EB; overflow: hidden"><div style="width: 42%; height: 100%; background: #1F5BD8"></div></div>
+        <span style="font-weight: 600; font-size: 13px">5 of 12 done</span>
       </div>
     </div>
 
@@ -111,9 +111,24 @@ a{color:#1F5BD8}a:hover{color:#163F99}
     </section>
 
     <section aria-labelledby="s3" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
+      <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #FFF4E0; color: #7A4A00; border: 2px solid #B26B00; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 700">3</div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s3" style="margin: 0; font-size: 16px; font-weight: 600">3. Video support</h2><span style="padding: 2px 10px; border-radius: 999px; background: #FFF4E0; color: #7A4A00; font-size: 12px; font-weight: 600">Required</span></div>
+        <div style="color: #4A5260">FlickrSync uses ffmpeg to compare a video with the ones already on Flickr, and to play videos in Review. It's required: uploads don't start until it's installed. Each computer downloads its own copy, once.</div>
+        <div style="display: flex; gap: 8px; align-items: center; font-size: 13px"><span style="color: #B42318; font-weight: 600">✕</span><span><strong>ffmpeg</strong> not installed</span></div>
+        <dl style="margin: 0; display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 4px 16px; font-size: 13px"><dt style="color: #5B6472">What</dt><dd style="margin: 0">ffmpeg 9.1, the LGPL build for Windows (64-bit)</dd><dt style="color: #5B6472">From</dt><dd style="margin: 0">github.com/BtbN/FFmpeg-Builds, one pinned release</dd><dt style="color: #5B6472">Size</dt><dd style="margin: 0">83 MB download</dd><dt style="color: #5B6472">Checked</dt><dd style="margin: 0">Against the checksum built into FlickrSync, before it's used</dd><dt style="color: #5B6472">Saved in</dt><dd style="margin: 0">FlickrSync's own data folder, with its licence text. Nothing else on the computer changes.</dd></dl>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+          <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Install for me</button>
+          <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Check again</button>
+        </div>
+        <div style="border-top: 1px solid #EEF0F3; padding-top: 10px; color: #5B6472; font-size: 12px">While it downloads, the circle turns blue with a progress bar (&ldquo;Downloading 34 of 83 MB&rdquo;). Then the step shows <strong>Done</strong> and &ldquo;ffmpeg 9.1&rdquo;. A new ffmpeg version only ever comes with a new FlickrSync release. If ffmpeg goes missing or stops working later, uploads wait and this step offers <strong>Install for me</strong> again.</div>
+      </div>
+    </section>
+
+    <section aria-labelledby="s4" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
       <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #1E8A55; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></div>
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s3" style="margin: 0; font-size: 16px; font-weight: 600">3. Google Drive folders</h2><span style="padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 12px; font-weight: 600">Done</span></div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s4" style="margin: 0; font-size: 16px; font-weight: 600">4. Google Drive folders</h2><span style="padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 12px; font-weight: 600">Done</span></div>
         <ol style="margin: 0; padding-left: 20px; color: #3D4552; display: flex; flex-direction: column; gap: 4px">
           <li>Install <a href="https://www.google.com/drive/download/">Google Drive for desktop</a> and sign in with the Google account you'll use on every computer.</li>
           <li>Choose where in Google Drive FlickrSync should keep its files (for example My Drive), then <strong>Create folders</strong>.</li>
@@ -150,38 +165,38 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       </div>
     </section>
 
-    <section aria-labelledby="s4" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
-      <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #1E8A55; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></div>
-      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s4" style="margin: 0; font-size: 16px; font-weight: 600">4. Flickr API key</h2><span style="padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 12px; font-weight: 600">Done</span></div>
-        <div style="color: #4A5260">Key ending <strong>3f9a</strong> is saved on this computer. The secret is never shown again.</div>
-        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); align-self: flex-start">Replace key</button>
-      </div>
-    </section>
-
     <section aria-labelledby="s5" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
       <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #1E8A55; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></div>
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s5" style="margin: 0; font-size: 16px; font-weight: 600">5. Connect your Flickr account</h2><span style="padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 12px; font-weight: 600">Done</span></div>
-
-        <div style="color: #4A5260">Connected as [YOUR FLICKR NAME], account ID <a href="https://www.flickr.com/photos/87654321@N00/"><strong>87654321@N00</strong></a> (opens that account's photos), with upload-only access (no delete).</div><div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; cursor: pointer; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Disconnect</button></div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s5" style="margin: 0; font-size: 16px; font-weight: 600">5. Flickr API key</h2><span style="padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 12px; font-weight: 600">Done</span></div>
+        <div style="color: #4A5260">Key ending <strong>3f9a</strong> is saved on this computer. The secret is never shown again.</div>
+        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); align-self: flex-start">Replace key</button>
       </div>
     </section>
 
     <section aria-labelledby="s6" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
       <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #1E8A55; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></div>
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s6" style="margin: 0; font-size: 16px; font-weight: 600">6. Name this computer</h2><span style="padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 12px; font-weight: 600">Done</span></div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s6" style="margin: 0; font-size: 16px; font-weight: 600">6. Connect your Flickr account</h2><span style="padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 12px; font-weight: 600">Done</span></div>
+
+        <div style="color: #4A5260">Connected as [YOUR FLICKR NAME], account ID <a href="https://www.flickr.com/photos/87654321@N00/"><strong>87654321@N00</strong></a> (opens that account's photos), with upload-only access (no delete).</div><div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; cursor: pointer; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; box-shadow: 0 1px 2px rgba(20,23,28,0.10)">Disconnect</button></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="s7" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
+      <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #1E8A55; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s7" style="margin: 0; font-size: 16px; font-weight: 600">7. Name this computer</h2><span style="padding: 2px 10px; border-radius: 999px; background: #E7F5EE; color: #16603C; font-size: 12px; font-weight: 600">Done</span></div>
         <div style="color: #4A5260">Other computers will see this computer by the name below.</div>
         <div style="display: flex; flex-direction: column; gap: 4px; max-width: 360px"><label for="name" style="font-size: 13px; font-weight: 500; color: #3D4552">Computer name</label><input id="name" type="text" value="DESKTOP-OFFICE" style="font: inherit; padding: 10px 12px; min-height: 44px; box-sizing: border-box; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C"></div>
         <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); align-self: flex-start">Save name</button>
       </div>
     </section>
 
-    <section aria-labelledby="s7" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
-      <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #EAF0FC; color: #163F99; border: 2px solid #1F5BD8; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 700">7</div>
+    <section aria-labelledby="s8" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
+      <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #EAF0FC; color: #163F99; border: 2px solid #1F5BD8; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 700">8</div>
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s7" style="margin: 0; font-size: 16px; font-weight: 600">7. Read your Flickr library</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 12px; font-weight: 600">Reading… 60%</span></div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s8" style="margin: 0; font-size: 16px; font-weight: 600">8. Read your Flickr library</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EAF0FC; color: #163F99; font-size: 12px; font-weight: 600">Reading… 60%</span></div>
         <div style="color: #4A5260">Reading the list of everything already on Flickr, so nothing gets uploaded twice. No uploads start until it finishes.</div>
         <div style="display: flex; flex-direction: column; gap: 4px; max-width: 560px">
           <div style="display: flex; justify-content: space-between; font-size: 12px; color: #4A5260"><span>128,500 of about 214,000 items</span><span>about 6 min left</span></div>
@@ -191,29 +206,29 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       </div>
     </section>
 
-    <section aria-labelledby="s8" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
-      <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #FFFFFF; color: #4A5260; border: 2px solid #CDD2DA; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 700">8</div>
-      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s8" style="margin: 0; font-size: 16px; font-weight: 600">8. Choose folders</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 600">Next</span></div>
-        <div style="color: #4A5260">Add the folders and drives to upload from on the Folders tab: <strong>Watch</strong> for folders that keep getting new photos, <strong>Upload once</strong> for archives.</div>
-        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); align-self: flex-start">Open the Folders tab</button>
-      </div>
-    </section>
-
     <section aria-labelledby="s9" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
       <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #FFFFFF; color: #4A5260; border: 2px solid #CDD2DA; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 700">9</div>
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s9" style="margin: 0; font-size: 16px; font-weight: 600">9. Start at login</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 600">Optional</span></div>
-        <div style="color: #4A5260">Runs FlickrSync in the background, with no window and at low priority, each time you sign in. Turning it on doesn't start anything now: FlickrSync is already running, and it starts by itself at your next sign-in.</div>
-        <div style="color: #4A5260; font-size: 13px">Status: <strong>Off</strong></div>
-        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); align-self: center">Turn on</button><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); align-self: center">More on the Settings tab</button></div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s9" style="margin: 0; font-size: 16px; font-weight: 600">9. Choose folders</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 600">Next</span></div>
+        <div style="color: #4A5260">Add the folders and drives to upload from on the Folders tab: <strong>Watch</strong> for folders that keep getting new photos, <strong>Upload once</strong> for archives.</div>
+        <button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); align-self: flex-start">Open the Folders tab</button>
       </div>
     </section>
 
     <section aria-labelledby="s10" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
       <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #FFFFFF; color: #4A5260; border: 2px solid #CDD2DA; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 700">10</div>
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s10" style="margin: 0; font-size: 16px; font-weight: 600">10. Final check</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 600">Not run yet</span></div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s10" style="margin: 0; font-size: 16px; font-weight: 600">10. Start at login</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 600">Optional</span></div>
+        <div style="color: #4A5260">Runs FlickrSync in the background, with no window and at low priority, each time you sign in. Turning it on doesn't start anything now: FlickrSync is already running, and it starts by itself at your next sign-in.</div>
+        <div style="color: #4A5260; font-size: 13px">Status: <strong>Off</strong></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); align-self: center">Turn on</button><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #C3CAD5; background: #FFFFFF; color: #14171C; cursor: pointer; box-shadow: 0 1px 2px rgba(20,23,28,0.10); align-self: center">More on the Settings tab</button></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="s11" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
+      <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #FFFFFF; color: #4A5260; border: 2px solid #CDD2DA; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 700">11</div>
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s11" style="margin: 0; font-size: 16px; font-weight: 600">11. Final check</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 600">Not run yet</span></div>
         <div style="color: #4A5260">Checks everything together without uploading anything: safety allowlist, Flickr login, Flickr image server, shared folder, free memory for HEIC conversion, and a dry-run match of a few of your files against your library.</div>
         <div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; cursor: pointer">Run final check</button></div>
         <div style="border-top: 1px solid #EEF0F3; padding-top: 10px; display: flex; flex-direction: column; gap: 8px">
@@ -229,10 +244,10 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       </div>
     </section>
 
-    <section aria-labelledby="s11" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
-      <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #FFFFFF; color: #4A5260; border: 2px solid #CDD2DA; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 700">11</div>
+    <section aria-labelledby="s12" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; gap: 16px">
+      <div style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #FFFFFF; color: #4A5260; border: 2px solid #CDD2DA; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 700">12</div>
       <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s11" style="margin: 0; font-size: 16px; font-weight: 600">11. Start uploading</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 600">Waiting for earlier steps</span></div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 id="s12" style="margin: 0; font-size: 16px; font-weight: 600">12. Start uploading</h2><span style="padding: 2px 10px; border-radius: 999px; background: #EEF0F3; color: #3D4552; font-size: 12px; font-weight: 600">Waiting for earlier steps</span></div>
         <div style="color: #4A5260">Nothing is uploaded from this computer until you press this button. You only press it once. Until then, FlickrSync scans your folders and checks for duplicates, so you can look at Review and Skipped first.</div>
         <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><button type="button" disabled style="font: inherit; font-weight: 500; padding: 10px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #1F5BD8; background: #1F5BD8; color: #FFFFFF; opacity: 0.5">Start upload now</button><span style="color: #5B6472; font-size: 13px">Finish the required steps first (see Before uploads can start).</span></div>
         <div style="border-top: 1px solid #EEF0F3; padding-top: 10px; color: #5B6472; font-size: 12px">When the required steps pass, the button is enabled. After you press it, this step shows <strong>Done</strong> and &ldquo;Uploading started on [date and time]&rdquo;, with no button.</div>
@@ -246,15 +261,15 @@ a{color:#1F5BD8}a:hover{color:#163F99}
       <div style="font-size: 12px; font-weight: 600; color: #5B6472; text-transform: uppercase; letter-spacing: 0.04em">Install yourself</div>
       <ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13px">
         <li><strong>Python 3.14 or newer</strong> (step 1)</li>
-        <li><strong>Google Drive for desktop</strong> (step 3)</li>
+        <li><strong>Google Drive for desktop</strong> (step 4)</li>
         <li>A web browser, for this dashboard</li>
         <li>Ubuntu/Debian only: <code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 4px 8px; border-radius: 4px">python3-venv</code>, and <code style="font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; font-size: 12px; background: #EEF0F3; padding: 4px 8px; border-radius: 4px">python3-tk</code> for the Browse buttons</li>
       </ul>
       <div style="font-size: 12px; font-weight: 600; color: #5B6472; text-transform: uppercase; letter-spacing: 0.04em">Installed by Setup</div>
-      <ul style="margin: 0; padding-left: 20px; font-size: 13px"><li>HEIC support: pillow and pillow-heif (step 2)</li></ul>
+      <ul style="margin: 0; padding-left: 20px; font-size: 13px"><li>HEIC support: pillow and pillow-heif (step 2)</li><li>Video support: ffmpeg (step 3)</li></ul>
       <div style="font-size: 12px; font-weight: 600; color: #5B6472; text-transform: uppercase; letter-spacing: 0.04em">Accounts</div>
       <ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13px"><li>Your Flickr account (the same on every computer); creating the API key needs a paid (Pro) account</li><li>Your Google account (the same on every computer)</li></ul>
-      <div style="color: #5B6472; font-size: 12px; border-top: 1px solid #EEF0F3; padding-top: 10px">Nothing else: no Git, ffmpeg, ExifTool, compilers or separate HEIC libraries.</div>
+      <div style="color: #5B6472; font-size: 12px; border-top: 1px solid #EEF0F3; padding-top: 10px">Nothing else: no Git, ExifTool, compilers or separate HEIC libraries.</div>
     </div>
     <div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
       <h2 id="req" style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 16px; font-weight: 600">Before uploads can start</h2>
@@ -285,13 +300,14 @@ class Component extends DCLogic {
       ],
       required: [
         { ...ok, label: 'Python 3.14 or newer' },
+        { ...no, label: 'Video support (ffmpeg)' },
         { ...ok, label: 'Google Drive folders tested' },
         { ...ok, label: 'Flickr API key' },
         { ...ok, label: 'Flickr account connected' },
         { ...ok, label: 'This computer named' },
         { ...wait, label: 'Flickr library read (60%)' },
         { ...no, label: 'At least one folder (watched or upload once)' },
-        { ...no, label: 'Start upload now pressed (step 11)' }
+        { ...no, label: 'Start upload now pressed (step 12)' }
       ]
     };
   }

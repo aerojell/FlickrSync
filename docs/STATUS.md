@@ -9,9 +9,9 @@
 - **12 to 16 Dec:** first real uploads checked, Review rule and waiting status (#220 to #229), computer ID tag (#225), public repository (#230). Full text: `docs/archive/STATUS-history.md`.
 - **18 Dec:** picture check passed (#233); known-issue details moved (#235). Full text: `docs/archive/STATUS-history.md`.
 - **18 to 19 Dec, the external drive (decisions #239 to #249; full text in `docs/archive/STATUS-history.md`):** trial sections A to D passed on both computers; item 2 (a drive noticed offline and back, a folder following its drive to a new letter, **Full rescan**), item 7 (an interrupted upload's wait kept across restarts) and the watchdog logging are built and code reviewed; item 2 passed on the real drive. Section E and the eject-while-uploading check wait until after 1.0.0 (#247, #248).
-- **19 Dec (later; the real folder and the release work):** 331 files uploaded, 44 skipped, none twice; 9 videos and 21 files checked on Flickr (private, only the checksum and `b9bba3` tags, no names) (#256). The `match_notes` rows (#227) match the spec; the waiting status (#222) was seen at a real upload (#250, #254). Flickr's notice is a footer on every page (#251); the README, release steps (`docs/steps/RELEASE.md`) and what is left out of version 1 are recorded (#250, #252, #253); the local API questions are kept as built (#255). 2,010 quick tests pass.
-- **20 Dec (#261, #262):** the footer was seen in the real dashboard. A later review of the first limits is noted (#261). Video support is planned and measured on the real library (details in #262): `docs/plan/23-video-support.md`, ffmpeg **required**; not approved or built, rule 7 unchanged until it is. Decisions #178 to #184 moved to `docs/archive/`.
-- **19 Dec (release 1.0.0, #257 to #260):** the Drive space check on the real `G:` passed (#257); the slow tests passed; `VERSION`, `README.md` and `TASKS-NO-PHOTOS.md` say 1.0.0 (#259); Claude gives you delete commands, never deletes (#258); release notes written, committed and tagged, then published on GitHub (#260).
+- **19 Dec (later):** real folder and release work done (#250 to #256); full text moved word for word to `docs/archive/STATUS-history.md`.
+- **20 Dec (#261, #262):** the footer was seen in the real dashboard. A later review of the first limits is noted (#261). Video support is planned and measured on the real library (details in #262): `docs/plan/23-video-support.md`, ffmpeg **required**; not approved or built, rule 7 unchanged until it is. Decisions #178 to #184 moved to `docs/archive/`. **Mockup for video support drawn (#263 to #266):** the Review video card (first frame, **Play** and **Restart** at the bottom of the player window, **Close player** always at the top right, no retry button), the Setup step *Video support* (12 steps, a failed download shown) and the video player on the Style guide; the canvas is updated.
+- **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
 
 ## In progress
 
@@ -20,7 +20,7 @@
 
 ## Next
 
-**Pick up here:** nothing is required: 1.0.0 is out. If you want video support (#262), the next step is its **mockup** (Setup step *Video support* and the Review card's play control), then your look, then "go". Otherwise your choice from *Waiting on you* (the paused PNG, `NEXT-VERSION.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** nothing is required: 1.0.0 is out. If you want video support (#262), the mockup is drawn (see the 20 Dec line), so the next step is your look at the Setup step *Video support* (it has not been reviewed with you yet), then "go". The player's move into `DESIGN.md` needs a split first, and the plan edits to `02`, `06`, `09`, `18` and `21` follow your "go". Otherwise your choice from *Waiting on you* (the paused PNG, `NEXT-VERSION.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): every run to the 19 Dec wrap-up passed. The 20 Dec commits are not pushed yet; after the push, check that run.

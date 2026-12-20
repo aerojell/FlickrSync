@@ -610,3 +610,15 @@ In `docs/archive/DECISIONS-178-184.md`.
 - **Rule 7 changes only when this is built:** "Install for me" may also download that one build into the data folder. `CLAUDE.md` and `02-safety-guarantees.md` stay as they are until then. The comparison limit is sized from the whole library first.
 - **Not done yet:** the mockup, the plan edits to `06`, `09`, `02`, `18`, `21`, and any code.
 
+**263. A Restart button on the Review video player** (20 Dec 2026, local time; the user asked, and chose *play from the start* over retrying a failed conversion).
+- **Decision:** while the player is open in a video card, a **Restart** button (existing secondary button, no new component or colour) jumps to 0:00 and plays again. It never converts again. Changed: `Review.dc.html`, `MOCKUP.md`, `plan/23-video-support.md`. **Why:** replaying a short clip to compare it needs one click instead of dragging the seek bar.
+- **Not done:** the real dashboard (video support is not built, #262) and the published canvas copy.
+
+**264. Review video card: Play and Restart side by side, no play mark, no retry button** (20 Dec 2026, local time; the user asked).
+- **Decision:** the first frame is a plain picture; **Play** (then **Close player**, or **Cancel** while a copy is made) and **Restart** sit next to each other. Restart is hidden while converting and after a failure. **No Retry conversion button:** ffmpeg fails the same way on the same file, and the error offers **Open in File Explorer**; Play can still be pressed again. Changed: `Review.dc.html` (also a new idle example, IMG_2208), `MOCKUP.md`, `plan/23-video-support.md`; this replaces where #263 put the button.
+
+**265. Review video card: Play and Restart at the bottom of the player window; Close player stays top right** (20 Dec 2026, local time; the user corrected #264).
+- **Decision:** the buttons move from beside the text to a row under the player window (also under the first frame before it is opened). **Close player** (or **Cancel**, or **Open in File Explorer**) stays at the top right of the row. Everything else in #264 stands (plain first frame, no retry button). Changed: `Review.dc.html`, `MOCKUP.md`, `plan/23-video-support.md`.
+
+**266. Review video card: the top-right button is always there** (20 Dec 2026, local time; the user chose it over leaving it off).
+- **Decision:** before the player is opened, **Close player** shows greyed out (the existing disabled style, opacity 0.5), so the top-right position never changes. No new component or colour. Changed: `Review.dc.html` (IMG_2208), `MOCKUP.md`, `plan/23-video-support.md`.

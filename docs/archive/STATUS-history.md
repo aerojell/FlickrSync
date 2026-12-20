@@ -280,3 +280,9 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 - **Page footer with Flickr's notice (#251):** done: mockup, `DESIGN.md`, the plan, the dashboard and its tests. Seen in the real dashboard after a restart (20 Dec): the text matches `DESIGN.md`.
 - **12 to 16 Dec:** first real uploads checked, the Review rule and waiting status (#220 to #229), uploads tagged with the computer ID (#225), public repository (#230). Moved text: `docs/archive/STATUS-history.md`.
+
+## Moved from STATUS.md at the 20 Dec 2026 commit (one bullet, replaced there by a pointer)
+
+- **19 Dec (later; the real folder and the release work):** 331 files uploaded, 44 skipped, none twice; 9 videos and 21 files checked on Flickr (private, only the checksum and `b9bba3` tags, no names) (#256). The `match_notes` rows (#227) match the spec; the waiting status (#222) was seen at a real upload (#250, #254). Flickr's notice is a footer on every page (#251); the README, release steps (`docs/steps/RELEASE.md`) and what is left out of version 1 are recorded (#250, #252, #253); the local API questions are kept as built (#255). 2,010 quick tests pass.
+
+- **19 Dec (release 1.0.0, #257 to #260):** the Drive space check on the real `G:` passed (#257); the slow tests passed; `VERSION`, `README.md` and `TASKS-NO-PHOTOS.md` say 1.0.0 (#259); Claude gives you delete commands, never deletes (#258); release notes written, committed and tagged, then published on GitHub (#260).
