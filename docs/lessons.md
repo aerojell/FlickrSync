@@ -2,8 +2,6 @@
 
 At most 3 bullets per session, added by `/wrapup`, only when something slowed us down or worked well. Start each new bullet with its date (for example `18 Dec:`). **Never drop a bullet.** When the file nears its 6 KB limit, move the oldest bullets, word for word, to `docs/archive/` (the newest archive file is `LESSONS-to-18-Dec.md`) and tell the user first. Older lessons: `docs/archive/LESSONS-to-18-Dec.md`.
 
-- **Watch for:** a notice that a file changed on disk can show only some of its lines. I took the excerpt for the whole file and wrongly said step 6 was missing; read the file before saying a part is gone.
-- **Watch for:** a commit hash written in a steps file fails the document check. Name the commit by its message, and run `python tools/run_tests.py docs` before committing.
 - **Slowed us down:** a limit carried over from old code (6 size checks) was proposed without counting the real data; 663 groups were larger. Count first, with a buffer (now in `CLAUDE.md`).
 - **Watch for:** before suggesting a public project is safe to share, turn on GitHub's own secret scanning; it flagged a made-up test key that our search had passed over without mention.
 - **Watch for:** steps pointed to by number, or a "you should see" with no request to paste, lose results; write each step out and end it with a STOP naming what to paste (#232).
@@ -28,3 +26,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** 20 Dec: measuring on the real library before planning (read only, a few real API calls with the user's yes) overturned two of my ideas: Flickr gives no video duration, and the catalog's `server` of `0` for videos hides the real preview address. It also showed the preview is the first frame. Measure, then plan.
 - **Slowed us down:** 20 Dec: a new decision pushed `DECISIONS.md` 250 bytes over its limit and the commit had to wait for a split. Check `tools/check_docs.py` before saying "commit" and, near a limit, plan the move first.
 
+- **Slowed us down:** 20 Dec (second session): I said the Setup step mockup was still to do, but it was already drawn in uncommitted files from the first session. Run `git status` and `git diff --stat` before listing what is next.
+- **Slowed us down:** 20 Dec (second session): the permission check refused running a downloaded `ffmpeg.exe`. Ask the user to allow it before the download, and read the file's build text (read only) to learn what you can.
+- **Worked well:** 20 Dec (second session): one question with a recommended default for an unclear request ("Restart" on a video card), then mockup, docs and canvas changed together, kept each round to one reply.

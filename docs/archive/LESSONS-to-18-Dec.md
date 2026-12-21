@@ -25,3 +25,8 @@ Moved from `docs/lessons.md` on 18 Dec 2026 (decision #236), word for word and i
 - **Watch for:** making one step much slower (6 small requests to 100 downloads) breaks what assumed it was quick: claim timestamps, back-off, stop and pause.
 - **Worked well:** scoring made-up edits on the test account found the limit's weak side, no upload.
 - **Slowed us down:** asking for what can be read here, and two commands in one block (#233).
+
+## Moved from lessons.md at the 20 Dec 2026 wrap-up (second session; the two oldest bullets)
+
+- **Watch for:** a notice that a file changed on disk can show only some of its lines. I took the excerpt for the whole file and wrongly said step 6 was missing; read the file before saying a part is gone.
+- **Watch for:** a commit hash written in a steps file fails the document check. Name the commit by its message, and run `python tools/run_tests.py docs` before committing.
