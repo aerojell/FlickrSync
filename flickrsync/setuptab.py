@@ -14,12 +14,12 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from flickrsync import config, drivecheck, flickr, pickfolder, settingstab, setupcheck, setupflickr, takeover
+from flickrsync import config, drivecheck, ffmpegsetup, flickr, pickfolder, settingstab, setupcheck, setupflickr, takeover
 from flickrsync import shared as shared_mod
 from flickrsync.db import STATUS
 from flickrsync.setupcheck import ANOTHER, DONE, FIRST, START_STEP
 
-TOTAL_STEPS = 11
+TOTAL_STEPS = 12
 #: The pause reason (and the status bar) when only the press is left.
 READY_TO_START = "Ready: press Start upload now on Setup"
 PROGRESS_KEEP_S = 30  #: the tab bar's "7/10" is recomputed at most this often
@@ -29,10 +29,10 @@ HEAD_TRIES = 5  #: library photos the final check may ask the image server about
 LATER_STEPS: tuple = ()
 
 #: "Before uploads can start" (a side card): the required steps, in the words of the mockup.
-BEFORE = ((1, "Python 3.14 or newer"), (3, "Google Drive folders tested"), (4, "Flickr API key"),
-          (5, "Flickr account connected"), (6, "This computer named"), (7, "Flickr library read"),
-          (8, "At least one folder (watched or upload once)"),
-          (11, "Start upload now pressed (step 11)"))
+BEFORE = ((1, "Python 3.14 or newer"), (3, "Video support (ffmpeg) installed"), (4, "Google Drive folders tested"),
+          (5, "Flickr API key"), (6, "Flickr account connected"), (7, "This computer named"),
+          (8, "Flickr library read"), (9, "At least one folder (watched or upload once)"),
+          (12, "Start upload now pressed (step 12)"))
 
 
 class SetupError(ValueError):
@@ -44,6 +44,10 @@ class SetupError(ValueError):
 
 def _installer(services: Any) -> setupcheck.HeicInstaller:
     return services.heic_installer
+
+
+def _ffmpeg_installer(services: Any) -> Any:
+    return services.ffmpeg_installer
 
 
 def _note_earlier_uploads(services: Any) -> None:
@@ -63,9 +67,9 @@ def _facts(services: Any) -> setupcheck.Facts:
         data_dir=Path(services.data), settings=services.settings, login=login, state=services.setup, db=services.db,
         catalog=services.catalog, findings=services.findings, me=services.me,
         library_reading=services.client is not None and not services.catalog.ready,
-        installing=_installer(services).running)
+        installing=_installer(services).running, ffmpeg_installing=_ffmpeg_installer(services).running)
     facts = dataclasses.replace(facts, drive_test=_last_test(services))
-    # Step 9 is judged from the start-up entry itself, so its pill can't disagree with the status under it.
+    # Step 10 is judged from the start-up entry itself, so its pill can't disagree with the status under it.
     return dataclasses.replace(facts, start_at_login=settingstab._startup(services)["state"] == "on")
 
 
@@ -130,7 +134,7 @@ def _follow_echo(services: Any, test: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _drive(services: Any) -> Dict[str, Any]:
-    """Step 3: the chosen location, what is in it, the tick box and the last test."""
+    """Step 4: the chosen location, what is in it, the tick box and the last test."""
     loc = services.settings.get("drive_location")
     root = Path(loc) / setupcheck.FOLDER_NAME if loc else None
     exists = bool(root and root.is_dir())
@@ -187,6 +191,14 @@ def _heic(services: Any, facts: setupcheck.Facts) -> Dict[str, Any]:
             "installing": bool(status["running"]), "manual": setupcheck.manual_command()}
 
 
+def _ffmpeg(services: Any, facts: setupcheck.Facts) -> Dict[str, Any]:
+    status = _ffmpeg_installer(services).status()
+    return {"status": facts.ffmpeg, "installing": bool(status["running"]), "bytes": status["bytes"],
+            "size": status["size"], "failed": status["hint"] if status["ok"] is False else None,
+            "version": ffmpegsetup.VERSION_TEXT.replace("ffmpeg version ", "ffmpeg "),
+            "download_mb": round(ffmpegsetup.ZIP_SIZE / (1 << 20))}
+
+
 def page(services: Any, now: int) -> Dict[str, Any]:
     """Everything the Setup tab shows."""
     facts = _facts(services)
@@ -206,7 +218,7 @@ def page(services: Any, now: int) -> Dict[str, Any]:
         "path": state.path or FIRST, "path_chosen": state.path is not None,
         "steps": out_steps, "done": done, "total": TOTAL_STEPS, "complete": complete,
         "before": [{"n": n, "label": label, "done": by_n[n].state == DONE} for n, label in BEFORE],
-        "python": _python(facts, services), "heic": _heic(services, facts),
+        "python": _python(facts, services), "heic": _heic(services, facts), "video": _ffmpeg(services, facts),
         "name": {"value": name, "default": config.default_computer_name(), "clash": bool(facts.name_clash)},
         "folders": facts.folders,
         "known_drives": services.suggestions.drive_count(),
@@ -224,7 +236,7 @@ def page(services: Any, now: int) -> Dict[str, Any]:
 
 
 def start_uploading(services: Any, now: int) -> None:
-    """Step 11, **Start upload now**: remembered for good. Refused while another required step doesn't pass."""
+    """Step 12, **Start upload now**: remembered for good. Refused while another required step doesn't pass."""
     missing = [str(s.number) for s in steps(services)
                if s.required and s.number != START_STEP and s.state != DONE]
     if missing:
@@ -236,7 +248,7 @@ def start_uploading(services: Any, now: int) -> None:
 
 
 def restore_computer(services: Any, computer: Any, now: int) -> None:
-    """Step 7's **Restore and restart** (:mod:`flickrsync.takeover`)."""
+    """Step 8's **Restore and restart** (:mod:`flickrsync.takeover`)."""
     try:
         takeover.request(services, computer, now)
     except takeover.TakeoverError as exc:
@@ -244,7 +256,7 @@ def restore_computer(services: Any, computer: Any, now: int) -> None:
 
 
 def set_path(services: Any, path: Any) -> None:
-    """First computer / Adding another computer. After step 3 FlickrSync may correct it (9d-2)."""
+    """First computer / Adding another computer. After step 4 FlickrSync may correct it (9d-2)."""
     if path not in (FIRST, ANOTHER):
         raise SetupError("Choose First computer or Adding another computer.")
     with services.setup_lock:
@@ -386,8 +398,23 @@ def heic_status(services: Any, since: int = 0) -> Dict[str, Any]:
     return out
 
 
+def ffmpeg_download(services: Any) -> bool:
+    """"Download ffmpeg". Takes nothing from the request: it is always the one pinned download (safety rule 7).
+    Returns False if it is already running."""
+    started = _ffmpeg_installer(services).start()
+    _forget_progress(services)
+    return started
+
+
+def ffmpeg_status(services: Any, since: int = 0) -> Dict[str, Any]:
+    out = _ffmpeg_installer(services).status(max(0, int(since)))
+    if not out["running"]:
+        _forget_progress(services)
+    return out
+
+
 def final_check(services: Any, now: int) -> Dict[str, Any]:
-    """Step 10: uploads nothing and writes no claim. The Google Drive part writes and removes its own small test
+    """Step 11: uploads nothing and writes no claim. The Google Drive part writes and removes its own small test
     files, as the Drive test does. The result is kept in ``setup.json``."""
     state = services.setup
     client = services.client

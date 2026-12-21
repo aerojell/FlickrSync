@@ -32,6 +32,7 @@ LIMITS = {
     "docs/REAL-SERVICE-CHECKS.md": 6_000,
     "docs/session-log.md": 20_000,
     "docs/lessons.md": 6_000,
+    "docs/LIMITS.md": 60_000,
 }
 PLAN_FILE_LIMIT = 25_000  # each file in docs/plan/
 

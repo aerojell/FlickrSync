@@ -13,27 +13,38 @@ from test_backuptab import TabData
 from test_services import NOW
 from test_setupcheck import peer
 
-from flickrsync import drivecheck, pickfolder, settingstab, setupcheck, setuptab, views
+from flickrsync import drivecheck, ffmpegsetup, pickfolder, settingstab, setupcheck, setuptab, views
+
+
+_FFMPEG = mock.patch.object(setupcheck, "ffmpeg_ready", return_value=True)  # the real file is 134 MB
+
+
+def setUpModule():
+    _FFMPEG.start()
+
+
+def tearDownModule():
+    _FFMPEG.stop()
 
 
 class Page(TabData):
-    def test_the_eleven_steps_and_the_side_lists(self):
+    def test_the_twelve_steps_and_the_side_lists(self):
         d = setuptab.page(self.svc, NOW)
-        self.assertEqual([s["n"] for s in d["steps"]], list(range(1, 12)))
+        self.assertEqual([s["n"] for s in d["steps"]], list(range(1, 13)))
         self.assertEqual({s["n"] for s in d["steps"] if s["later"]}, set())
-        self.assertEqual((d["path"], d["path_chosen"], d["total"]), ("first", False, 11))
-        self.assertEqual([b["n"] for b in d["before"]], [1, 3, 4, 5, 6, 7, 8, 11])
+        self.assertEqual((d["path"], d["path_chosen"], d["total"]), ("first", False, 12))
+        self.assertEqual([b["n"] for b in d["before"]], [1, 3, 4, 5, 6, 7, 8, 9, 12])
         self.assertTrue(d["python"]["ok"])
         self.assertFalse(d["complete"])
         self.assertEqual(d["done"], sum(1 for s in d["steps"] if s["state"] == "done"))
-        for key in ("heic", "name", "folders", "startup", "final"):
+        for key in ("heic", "video", "name", "folders", "startup", "final"):
             self.assertIn(key, d)
 
     def test_the_route_and_the_tab_bar_number(self):
         status, d = self.call("GET", "/api/setup")
         self.assertEqual(status, 200)
         app = views.app_section(self.svc)
-        self.assertEqual(app["setup"], {"done": d["done"], "total": 11, "complete": d["complete"]})
+        self.assertEqual(app["setup"], {"done": d["done"], "total": 12, "complete": d["complete"]})
 
     def test_the_tab_bar_number_is_remembered_for_half_a_minute(self):
         first = setuptab.progress(self.svc, NOW)
@@ -174,7 +185,7 @@ class StartUploadNow(TabData):
 
     def test_only_the_press_left_is_said_plainly(self):
         from flickrsync import services as S
-        steps = self.others() + [setupcheck.Step(11, "start", "Start uploading", "needs_action")]
+        steps = self.others() + [setupcheck.Step(12, "start", "Start uploading", "needs_action")]
         self.svc._setup_gate = None
         with mock.patch.object(setuptab, "steps", return_value=steps), mock.patch.object(S, "REQUIRE_SETUP", True):
             self.svc._refresh_pauses()
@@ -340,7 +351,7 @@ class FinalCheck(TabData):
         self.assertEqual(saved["final_check"]["t"], r["t"])
         d = setuptab.page(self.svc, NOW)
         self.assertEqual(d["final"]["t"], r["t"])
-        self.assertEqual([s for s in d["steps"] if s["n"] == 10][0]["state"], "needs_action")
+        self.assertEqual([s for s in d["steps"] if s["n"] == 11][0]["state"], "needs_action")
 
     def test_the_other_computer_path_has_no_first_computer_note(self):
         self.call("POST", "/api/setup/path", {"path": "another"})
@@ -380,16 +391,79 @@ class ImageServer(TabData):
 
 
 class StartAtLogin(TabData):
-    def test_step_9_follows_the_start_up_entry_not_the_saved_setting(self):
+    def test_step_10_follows_the_start_up_entry_not_the_saved_setting(self):
         self.svc.settings.set("start_at_login", True, NOW)
         for state, want in (("out_of_date", "optional"), ("on", "done")):
             with mock.patch.object(settingstab, "_startup", return_value={"state": state}):
                 got = {s.number: s.state for s in setuptab.steps(self.svc)}
-            self.assertEqual(got[9], want, state)
+            self.assertEqual(got[10], want, state)
+
+
+class DownloadFfmpeg(TabData):
+    """Safety rule 7 (decision #268): the button takes nothing from the request and downloads the one pinned build."""
+
+    def fake_installer(self):
+        opened = []
+
+        class Src:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self, n=-1):
+                return b""
+
+        self.svc.ffmpeg_installer = ffmpegsetup.FfmpegInstaller(
+            Path(self.svc.data), opener=lambda url: opened.append(url) or Src(), version_runner=lambda a: "x")
+        return opened
+
+    def wait(self):
+        for _ in range(100):
+            if not self.svc.ffmpeg_installer.running:
+                return
+            time.sleep(0.05)
+        self.fail("the download did not finish")
+
+    def test_the_request_body_is_ignored_and_only_the_pinned_address_is_opened(self):
+        opened = self.fake_installer()
+        status, body = self.call("POST", "/api/setup/ffmpeg-download",
+                                 {"url": "https://evil.example/ffmpeg.zip", "path": "C:\\x", "argv": ["calc"]})
+        self.assertEqual((status, body["ok"]), (200, True))
+        self.wait()
+        self.assertEqual(opened, [ffmpegsetup.URL])
+
+    def test_the_route_needs_the_dashboard_header_like_every_post(self):
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("POST", "/api/setup/ffmpeg-download", body="{}", headers={"Host": f"127.0.0.1:{self.port}"})
+        self.assertNotEqual(c.getresponse().status, 200)
+        c.close()
+
+    def test_status_and_the_page_show_the_download(self):
+        self.fake_installer()
+        self.call("POST", "/api/setup/ffmpeg-download", {})
+        self.wait()
+        status, st = self.call("GET", "/api/setup/ffmpeg?since=0")
+        self.assertEqual(status, 200)
+        self.assertEqual((st["running"], st["ok"], st["step"]), (False, False, "check"))  # an empty answer is refused
+        video = setuptab.page(self.svc, NOW)["video"]
+        self.assertEqual(video["size"], ffmpegsetup.ZIP_SIZE)
+        self.assertIsNotNone(video["failed"])
+
+    def test_a_missing_ffmpeg_makes_step_3_block_the_start_and_is_listed(self):
+        with mock.patch.object(setupcheck, "ffmpeg_ready", return_value=False):
+            d = setuptab.page(self.svc, NOW)
+            self.assertEqual([s["state"] for s in d["steps"] if s["n"] == 3], ["needs_action"])
+            self.assertEqual({b["n"]: b["done"] for b in d["before"]}[3], False)
+            with self.assertRaises(setuptab.SetupError) as ctx:
+                setuptab.start_uploading(self.svc, NOW)
+            self.assertIn("3", str(ctx.exception))
 
 
 class Drive(TabData):
-    """Step 3: location, Create folders, the tick box, Test access."""
+    """Step 4: location, Create folders, the tick box, Test access."""
 
     def setUp(self):
         super().setUp()
@@ -400,7 +474,7 @@ class Drive(TabData):
         return self.call("POST", "/api/setup/drive/" + what, body or {})
 
     def step3(self):
-        return [s for s in setuptab.steps(self.svc) if s.number == 3][0].state
+        return [s for s in setuptab.steps(self.svc) if s.number == 4][0].state
 
     def create(self):
         self.assertEqual(self.post("location", {"location": str(self.where), "create": True})[0], 200)

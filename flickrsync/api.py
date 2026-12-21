@@ -354,6 +354,13 @@ def register(dash: server.Dashboard, services: Any) -> None:
     def setup_heic_status(query: Dict[str, str]) -> Reply:
         return 200, setuptab.heic_status(services, _query_int(query, "since") or 0)
 
+    def setup_ffmpeg_download(_body: Any) -> Reply:
+        # Nothing is taken from the request: the download is always the one pinned build (safety rule 7).
+        return 200, {"ok": True, "started": setuptab.ffmpeg_download(services)}
+
+    def setup_ffmpeg_status(query: Dict[str, str]) -> Reply:
+        return 200, setuptab.ffmpeg_status(services, _query_int(query, "since") or 0)
+
     def setup_final(_body: Any) -> Reply:
         return 200, setuptab.final_check(services, int(services.clock()))
 
@@ -421,6 +428,8 @@ def register(dash: server.Dashboard, services: Any) -> None:
     dash.post("/api/setup/drive/test", setup_drive_test)
     dash.post("/api/setup/heic-install", setup_heic_install)
     dash.get("/api/setup/heic", setup_heic_status)
+    dash.post("/api/setup/ffmpeg-download", setup_ffmpeg_download)
+    dash.get("/api/setup/ffmpeg", setup_ffmpeg_status)
     dash.post("/api/setup/final-check", setup_final)
     dash.post("/api/restart", end_app("restart"))
     dash.post("/api/identity", identity_answer)

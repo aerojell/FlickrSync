@@ -127,7 +127,7 @@ class StartToUpload(JobsBase):
     items = [listed(1)]
 
     def test_nothing_is_claimed_before_the_press_and_the_photo_is_uploaded_after_it(self):
-        with mock.patch.object(S, "REQUIRE_SETUP", True):
+        with mock.patch.object(S, "REQUIRE_SETUP", True), mock.patch.object(setupcheck, "ffmpeg_ready", return_value=True):
             s = self.build()
             self.add_folder()
             self.make("a.jpg")

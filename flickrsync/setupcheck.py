@@ -26,12 +26,13 @@ from flickrsync.db import MODE
 from flickrsync.drivecheck import (ANOTHER, BACKUPS_DIR, EXPORT_DIR, FAIL, FIRST, FOLDER_NAME, INDEX_DIR, OK,  # noqa: F401
                                    SHARED_DIR, SKIPPED, SUBFOLDERS, WAITING, WARN, Check, DriveTestResult, cloud_state,
                                    create_folders, drive_roots, process_running, run_drive_test)
+from flickrsync.ffmpegsetup import ffmpeg_ready
 from flickrsync.heicinstall import (HEIC_MODULES, HEIC_PACKAGES, HeicInstaller, InstallResult, Runner,  # noqa: F401
                                     heic_importable, heic_status, manual_command, run_command, venv_dir,
                                     venv_has_packages, venv_python)
 
 SETUP_FILE = "setup.json"
-START_STEP = 11  #: **Start upload now** (decision #143)
+START_STEP = 12  #: **Start upload now** (decision #143)
 MIN_PYTHON = (3, 14)
 HEALTH_EVERY_S = 86400
 ECHO_WAIT_S = 600  #: how long the "seen by another computer" check waits
@@ -40,7 +41,7 @@ MIN_FREE_MEMORY = 200 << 20  #: for HEIC conversion (final check)
 # A step's state.
 DONE, NEEDS, RUNNING, OPTIONAL, NOT_RUN = "done", "needs_action", "in_progress", "optional", "not_run"
 
-REQUIRED_STEPS = (1, 3, 4, 5, 6, 7, 8)
+REQUIRED_STEPS = (1, 3, 4, 5, 6, 7, 8, 9)
 
 
 # ------------------------------------------------------------------------------------------- setup.json
@@ -57,7 +58,7 @@ class SetupState:
     offline_ack: Optional[dict] = None  #: ``{"t": ..., "location": ...}``: the user said ``shared`` is Available offline
     uploads_started: Optional[dict] = None  #: ``{"t": ...}``: Start upload now was pressed (``t`` None: had uploaded)
     restored_as: Optional[dict] = None  #: ``{"t": ..., "name": ...}``: this install took over another computer
-    restore_failed: Optional[dict] = None  #: ``{"t": ..., "why": ...}``: the last try, shown in step 7
+    restore_failed: Optional[dict] = None  #: ``{"t": ..., "why": ...}``: the last try, shown in step 8
 
     @property
     def started(self) -> bool:
@@ -131,6 +132,8 @@ class Facts:
     python_path: str = ""
     heic: str = "missing"  #: ``ready``, ``restart`` (installed in the environment, not used by this process) or ``missing``
     installing: bool = False
+    ffmpeg: str = "ready"  #: ``ready`` or ``missing`` (the default keeps older tests simple; ``gather`` always sets it)
+    ffmpeg_installing: bool = False
     drive_location: Optional[str] = None
     drive_test: Optional[dict] = None
     drive_folder_exists: bool = False
@@ -160,7 +163,7 @@ def python_help(platform: Optional[str] = None) -> str:
 
 
 def evaluate(f: Facts) -> List[Step]:
-    """The eleven steps and their states."""
+    """The twelve steps and their states."""
     steps: List[Step] = []
 
     def add(n: int, key: str, title: str, state: str, detail: str = "", required: bool = True) -> None:
@@ -183,67 +186,75 @@ def evaluate(f: Facts) -> List[Step]:
         add(2, "heic", "HEIC support", OPTIONAL,
             "Not installed: HEIC files wait under Problems. Click Install for me.", required=False)
 
+    if f.ffmpeg_installing:
+        add(3, "video", "Video support", RUNNING, "Downloading ffmpeg…")
+    elif f.ffmpeg == "ready":
+        add(3, "video", "Video support", DONE, "ffmpeg is installed")
+    else:
+        add(3, "video", "Video support", NEEDS,
+            "ffmpeg isn't installed here: uploads wait until it is. Click Download ffmpeg.")
+
     test = f.drive_test or {}
     if not f.drive_location:
-        add(3, "drive", "Google Drive folders", NEEDS, "Choose a location in Google Drive.")
+        add(4, "drive", "Google Drive folders", NEEDS, "Choose a location in Google Drive.")
     elif not f.drive_folder_exists:
-        add(3, "drive", "Google Drive folders", NEEDS,
+        add(4, "drive", "Google Drive folders", NEEDS,
             "The FlickrSync folder isn't there yet: click Create folders" +
             (" (or wait for Google Drive to sync it)." if f.path == ANOTHER else "."))
     elif not test:
-        add(3, "drive", "Google Drive folders", NEEDS, "Click Test access.")
+        add(4, "drive", "Google Drive folders", NEEDS, "Click Test access.")
     elif test.get("state") == WAITING:
-        add(3, "drive", "Google Drive folders", RUNNING, test.get("detail", "Waiting for another computer to see this one…"))
+        add(4, "drive", "Google Drive folders", RUNNING, test.get("detail", "Waiting for another computer to see this one…"))
     elif test.get("ok"):
-        add(3, "drive", "Google Drive folders", DONE, test.get("detail", "Passed"))
+        add(4, "drive", "Google Drive folders", DONE, test.get("detail", "Passed"))
     else:
-        add(3, "drive", "Google Drive folders", NEEDS, test.get("detail", "The Google Drive test failed."))
+        add(4, "drive", "Google Drive folders", NEEDS, test.get("detail", "The Google Drive test failed."))
 
     if not f.api_key:
-        add(4, "api_key", "Flickr API key", NEEDS,
+        add(5, "api_key", "Flickr API key", NEEDS,
             "Create the app on Flickr (non-commercial key named FlickrSync) and paste the key and secret."
             if f.path != ANOTHER else "Copy the key and secret from Flickr's \"your apps\" page.")
     elif f.key_mismatch:
-        add(4, "api_key", "Flickr API key", NEEDS,
+        add(5, "api_key", "Flickr API key", NEEDS,
             "Different from the key on " + ", ".join(f.key_mismatch) + ". Use the same key on every computer.")
     else:
-        add(4, "api_key", "Flickr API key", DONE, "Saved")
+        add(5, "api_key", "Flickr API key", DONE, "Saved")
 
     if f.connected and f.account_nsid:
-        add(5, "connect", "Connect your Flickr account", DONE, "Connected with upload-only access")
+        add(6, "connect", "Connect your Flickr account", DONE, "Connected with upload-only access")
     else:
-        add(5, "connect", "Connect your Flickr account", NEEDS, "Connect FlickrSync to your Flickr account.")
+        add(6, "connect", "Connect your Flickr account", NEEDS, "Connect FlickrSync to your Flickr account.")
 
     if not f.name:
-        add(6, "name", "Name this computer", NEEDS, "Give this computer a name.")
+        add(7, "name", "Name this computer", NEEDS, "Give this computer a name.")
     elif f.name_clash:
-        add(6, "name", "Name this computer", NEEDS, f"Another computer is also called {f.name}. Pick a different name.")
+        add(7, "name", "Name this computer", NEEDS, f"Another computer is also called {f.name}. Pick a different name.")
     else:
-        add(6, "name", "Name this computer", DONE, f.name)
+        add(7, "name", "Name this computer", DONE, f.name)
 
     if f.library_ready:
-        add(7, "library", "Read your Flickr library", DONE, "The library list is ready")
+        add(8, "library", "Read your Flickr library", DONE, "The library list is ready")
     elif f.library_reading:
-        add(7, "library", "Read your Flickr library", RUNNING, "Reading your Flickr library…")
+        add(8, "library", "Read your Flickr library", RUNNING, "Reading your Flickr library…")
     else:
-        add(7, "library", "Read your Flickr library", NEEDS,
+        add(8, "library", "Read your Flickr library", NEEDS,
             "Read the whole library from Flickr." if f.path != ANOTHER else
             "Takes the library list from the shared folder, or reads Flickr, once your account is connected.")
 
     if f.folders > 0:
-        add(8, "folders", "Choose folders", DONE, f"{f.folders} folder{'s' if f.folders != 1 else ''}")
+        add(9, "folders", "Choose folders", DONE, f"{f.folders} folder{'s' if f.folders != 1 else ''}")
     else:
-        add(8, "folders", "Choose folders", NEEDS, "Add at least one folder on the Folders tab.")
+        add(9, "folders", "Choose folders", NEEDS, "Add at least one folder on the Folders tab.")
 
-    add(9, "autostart", "Start at login", DONE if f.start_at_login else OPTIONAL,
+    add(10, "autostart", "Start at login", DONE if f.start_at_login else OPTIONAL,
         "On" if f.start_at_login else "Off", required=False)
 
     if f.final_ok is True:
-        add(10, "final", "Final check", DONE, "Passed", required=False)
+        add(11, "final", "Final check", DONE, "Passed", required=False)
     elif f.final_ok is False:
-        add(10, "final", "Final check", NEEDS, "Something needs attention. See the result.", required=False)
+        add(11, "final", "Final check", NEEDS, "Something needs attention. See the result.", required=False)
     else:
-        add(10, "final", "Final check", NOT_RUN, "Recommended: a dry run that uploads nothing.", required=False)
+        add(11, "final", "Final check", NOT_RUN, "Recommended: a dry run that uploads nothing.", required=False)
 
     if f.started:
         add(START_STEP, "start", "Start uploading", DONE, "Uploading has started")
@@ -265,7 +276,7 @@ def header(steps: Sequence[Step]) -> str:
 
 def gather(*, data_dir: Path, settings: Any, login: Optional[config.Login], state: SetupState, db: Any = None,
            catalog: Any = None, findings: Any = None, me: str = "", library_reading: bool = False,
-           installing: bool = False, find_spec: Callable[[str], Any] = importlib.util.find_spec,
+           installing: bool = False, ffmpeg_installing: bool = False, find_spec: Callable[[str], Any] = importlib.util.find_spec,
            version_info: Sequence[int] = tuple(sys.version_info[:3]), executable: str = sys.executable) -> Facts:
     """Read the facts from the real objects. ``findings`` is what ``shared.Heartbeats.read`` returned."""
     loc = settings.get("drive_location")
@@ -278,6 +289,8 @@ def gather(*, data_dir: Path, settings: Any, login: Optional[config.Login], stat
         python_path=executable,
         heic=heic_status(data_dir, find_spec),
         installing=installing,
+        ffmpeg="ready" if ffmpeg_ready(data_dir) else "missing",
+        ffmpeg_installing=ffmpeg_installing,
         drive_location=str(loc) if loc else None,
         drive_test=state.drive_test,
         drive_folder_exists=folder_ok,
@@ -300,7 +313,7 @@ def gather(*, data_dir: Path, settings: Any, login: Optional[config.Login], stat
 
 
 def choose_path(state: SetupState, other_computers: int) -> Tuple[str, Optional[str]]:
-    """After step 3: other computers' heartbeats mean *Adding another computer*. None mean *First computer*, unless
+    """After step 4: other computers' heartbeats mean *Adding another computer*. None mean *First computer*, unless
     the user chose *Adding another computer*: Google Drive may simply not have brought their files over yet.
     Returns the path and a sentence to show when it differs from what was chosen (``None`` if it doesn't)."""
     path = ANOTHER if other_computers > 0 or state.path == ANOTHER else FIRST
@@ -333,9 +346,11 @@ def health_check(data_dir: Path, state: SetupState, now: int, *, drive_location:
     inside = Path(sys.prefix).resolve() == venv.resolve() if venv.is_dir() else False
     if broken or (inside and not heic_importable(find_spec)):
         failed.append(2)
+    if not ffmpeg_ready(data_dir):
+        failed.append(3)
     root = Path(drive_location) / FOLDER_NAME if drive_location else None
     if root is None or not all((root / s).is_dir() and os.access(root / s, os.W_OK) for s in SUBFOLDERS):
-        failed.append(3)
+        failed.append(4)
     state.health = {"t": int(now), "failed": failed}
     return failed
 
@@ -379,7 +394,7 @@ def final_check(now: int, *, first_computer: bool, login_check: Callable[[], str
                 drive_checks: Callable[[], Sequence[Check]], free_memory: Callable[[], Optional[int]],
                 dry_run: Callable[[], Sequence[Any]], waiting: Callable[[], Optional[int]] = lambda: None,
                 selftest: Callable[[], Tuple[bool, str]] = allowlist_selftest) -> FinalResult:
-    """Step 10. Uploads nothing and writes no claim. Each item is independent: one failing doesn't stop the rest."""
+    """Step 11. Uploads nothing and writes no claim. Each item is independent: one failing doesn't stop the rest."""
     checks: List[Check] = []
 
     def guard(key: str, title: str, fn: Callable[[], Tuple[str, str]]) -> None:
