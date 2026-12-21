@@ -291,3 +291,11 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 
 - **12 to 16 Dec:** first real uploads checked, Review rule and waiting status (#220 to #229), computer ID tag (#225), public repository (#230). Full text: `docs/archive/STATUS-history.md`.
 - **18 Dec:** picture check passed (#233); known-issue details moved (#235). Full text: `docs/archive/STATUS-history.md`.
+
+## Moved from STATUS.md at the 20 Dec 2026 wrap-up (third session; the 20 Dec bullet, the Pick up here paragraph and three checks, replaced there by updated lines)
+
+- **20 Dec (#261, #262):** the footer was seen in the real dashboard. A later review of the first limits is noted (#261). Video support is planned and measured on the real library (details in #262): `docs/plan/23-video-support.md`, ffmpeg **required**; approved (#267) and being built; the date rule is built, rule 7 unchanged until the download is. Decisions #178 to #184 moved to `docs/archive/`. **Mockup for video support drawn (#263 to #266):** the Review video card (first frame, **Play** and **Restart** at the bottom of the player window, **Close player** always at the top right, no retry button), the Setup step *Video support* (12 steps, a failed download shown) and the video player on the Style guide; the canvas is updated.
+**Pick up here:** 1.0.0 is out; video support (#262, #267, #268) is being built. Done: ffmpeg measured and run (34 videos), the download module (code reviewed), Setup step 3 *Video support* with **Download ffmpeg** (12 steps), rule 7 text. Next: the mockup still says 83 MB, ffmpeg 9.1, **Install for me** (pin: 170 MB, n8.1.3, **Download ffmpeg**), then the screen check, uploads waiting without ffmpeg, frame comparison, viewer. The player's move into `DESIGN.md` needs a split first. Otherwise *Waiting on you*. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+- **GitHub** (`gh run list --limit 3`): every run to the video-support mockup push passed. The #267 commit and the 20 Dec wrap-up are pushed (20 Dec); check that run first.
+- **Slow tests:** passed 19 Dec after the footer change (2,010 tests, skipped 2, 7½ minutes); not run since the video date rule (`flickrcommon/match.py`) changed; the quick tests pass (2,012).
+- **ffmpeg:** run on 20 Dec with a GPL build (`Documents\opt`); run the downloaded LGPL build once to confirm `libopenh264`.

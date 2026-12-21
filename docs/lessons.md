@@ -2,10 +2,6 @@
 
 At most 3 bullets per session, added by `/wrapup`, only when something slowed us down or worked well. Start each new bullet with its date (for example `18 Dec:`). **Never drop a bullet.** When the file nears its 6 KB limit, move the oldest bullets, word for word, to `docs/archive/` (the newest archive file is `LESSONS-to-18-Dec.md`) and tell the user first. Older lessons: `docs/archive/LESSONS-to-18-Dec.md`.
 
-- **Slowed us down:** a limit carried over from old code (6 size checks) was proposed without counting the real data; 663 groups were larger. Count first, with a buffer (now in `CLAUDE.md`).
-- **Watch for:** before suggesting a public project is safe to share, turn on GitHub's own secret scanning; it flagged a made-up test key that our search had passed over without mention.
-- **Watch for:** steps pointed to by number, or a "you should see" with no request to paste, lose results; write each step out and end it with a STOP naming what to paste (#232).
-- **Watch for:** the first date in a photo's EXIF is the wrong tag; read `DateTimeOriginal` before saying a photo is not on Flickr.
 - **Slowed us down:** a USB drive looked "Fixed" in Windows; the app checks the bus type too (`cedarwoodcommon/volumes.py`). Read the code first.
 - **Slowed us down:** a step that starts a timer (Resume uploads: 10 minutes' wait, then 5 of uploading) lost its eject test because the window was not said first. Put a bold **Quick:** line and the length of the window before the step.
 - **Worked well:** reading the second computer from the shared Google Drive folder (heartbeat, ledger, claims) and a one-line `curl.exe` of its dashboard state into a Drive folder replaced pasting by USB stick.
@@ -29,3 +25,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** 20 Dec (second session): I said the Setup step mockup was still to do, but it was already drawn in uncommitted files from the first session. Run `git status` and `git diff --stat` before listing what is next.
 - **Slowed us down:** 20 Dec (second session): the permission check refused running a downloaded `ffmpeg.exe`. Ask the user to allow it before the download, and read the file's build text (read only) to learn what you can.
 - **Worked well:** 20 Dec (second session): one question with a recommended default for an unclear request ("Restart" on a video card), then mockup, docs and canvas changed together, kept each round to one reply.
+- **Worked well:** 20 Dec (third session): the code reviewer found three real flaws in the ffmpeg download (a dropped connection killing the thread, a half-written exe on a full disk, a failed run check leaving a usable file) before it was wired in. Review new code that runs a downloaded file first.
+- **Slowed us down:** 20 Dec (third session): I shortened safety rule 7 to fit `CLAUDE.md`'s limit instead of asking. Near a limit, rewrite the whole file or move whole sections, never shorten a rule; and when a plan fact is measured, check the mockup text (83 MB, "ffmpeg 9.1") against it.

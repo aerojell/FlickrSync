@@ -9,7 +9,7 @@
 - **12 to 18 Dec:** first uploads, Review rule, public repository, picture check (#220 to #235): `docs/archive/STATUS-history.md`.
 - **18 to 19 Dec, the external drive (decisions #239 to #249; full text in `docs/archive/STATUS-history.md`):** trial sections A to D passed on both computers; item 2 (a drive noticed offline and back, a folder following its drive to a new letter, **Full rescan**), item 7 (an interrupted upload's wait kept across restarts) and the watchdog logging are built and code reviewed; item 2 passed on the real drive. Section E and the eject-while-uploading check wait until after 1.0.0 (#247, #248).
 - **19 Dec (later):** real folder and release work done (#250 to #256); full text moved word for word to `docs/archive/STATUS-history.md`.
-- **20 Dec (#261, #262):** the footer was seen in the real dashboard. A later review of the first limits is noted (#261). Video support is planned and measured on the real library (details in #262): `docs/plan/23-video-support.md`, ffmpeg **required**; approved (#267) and being built; the date rule is built, rule 7 unchanged until the download is. Decisions #178 to #184 moved to `docs/archive/`. **Mockup for video support drawn (#263 to #266):** the Review video card (first frame, **Play** and **Restart** at the bottom of the player window, **Close player** always at the top right, no retry button), the Setup step *Video support* (12 steps, a failed download shown) and the video player on the Style guide; the canvas is updated.
+- **20 Dec (#261 to #269):** video support is approved and being built (#267; details in #262 and `docs/plan/23-video-support.md`): the date rule, the **Download ffmpeg** module (code reviewed), Setup step 3 *Video support* (12 steps) and rule 7 with two fixed buttons (#268) are built and committed; the mockup was drawn earlier (#263 to #266). The limits review started: `docs/LIMITS.md` (#269). `CLAUDE.md` was rewritten as a whole. Decisions #178 to #184 moved to `docs/archive/`.
 - **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
 
 ## In progress
@@ -19,12 +19,12 @@
 
 ## Next
 
-**Pick up here:** 1.0.0 is out; video support (#262, #267, #268) is being built. Done: ffmpeg measured and run (34 videos), the download module (code reviewed), Setup step 3 *Video support* with **Download ffmpeg** (12 steps), rule 7 text. Next: the mockup still says 83 MB, ffmpeg 9.1, **Install for me** (pin: 170 MB, n8.1.3, **Download ffmpeg**), then the screen check, uploads waiting without ffmpeg, frame comparison, viewer. The player's move into `DESIGN.md` needs a split first. Otherwise *Waiting on you*. Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** 1.0.0 is out; video support is being built. ffmpeg was run on the real videos (34: 29 HEVC, 5 H.264; the downloaded LGPL build has `libopenh264`). Next: fix the Setup mockup text (it says 83 MB, ffmpeg 9.1, **Install for me**; the pin is 170 MB, n8.1.3, **Download ffmpeg**), the screen check of step 3, a review of the Setup wiring, then the frame comparison and the viewer. The player's move into `DESIGN.md` needs a split first. Also the limits review (step 2 of `docs/LIMITS.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): every run to the video-support mockup push passed. The #267 commit and the 20 Dec wrap-up are pushed (20 Dec); check that run first.
-- **Slow tests:** passed 19 Dec after the footer change (2,010 tests, skipped 2, 7½ minutes); not run since the video date rule (`flickrcommon/match.py`) changed; the quick tests pass (2,012).
-- **ffmpeg:** run on 20 Dec with a GPL build (`Documents\opt`); run the downloaded LGPL build once to confirm `libopenh264`.
+- **GitHub** (`gh run list --limit 3`): every run to the 20 Dec wrap-up passed. The video-support build commit and this wrap-up are committed; check the run for the last push first.
+- **Slow tests:** passed 19 Dec (2,010 tests); not run since the video date rule (`flickrcommon/match.py`) and the Setup change; the quick tests pass (2,040).
+- **Not seen or not run:** the new step 3 card on screen (light and dark); the Setup wiring was not code reviewed; a real download of ffmpeg from the Setup button; the restart during a download.
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the hint under the computer's name (#225). The footer was seen on 20 Dec.
@@ -53,10 +53,11 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
 - **Build-process task, Stage 4** waits for "apply".
+- **Limits review (#269):** the size budgets assumed 200,000 library items; the real library has 332,697. Raising them is recommended once the rest is measured.
 
 ## Tests
 
-- **2,010 quick tests pass on Python 3.14** (19 Dec; plain `python` here is 3.10, where four files fail on the version check: use `py -3.14`). The slow ones last passed on 19 Dec before the footer change. GitHub runs the quick tests and the document check on every push (#197).
+- **2,040 quick tests pass on Python 3.14** (20 Dec; plain `python` here is 3.10, where four files fail on the version check: use `py -3.14`). The slow ones last passed on 19 Dec before the footer change. GitHub runs the quick tests and the document check on every push (#197).
 
 ## Working notes
 
