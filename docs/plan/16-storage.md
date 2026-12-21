@@ -31,6 +31,8 @@ FlickrSync should take little disk space on each computer and in Google Drive, a
 | Write-ahead logs | ~0–10 MB | 64 MB each | `journal_size_limit`, truncated when idle |
 | Local backups | ~250 MB | 2 GB (setting) | Retention 8 recent / 7 daily / 4 weekly; library list only in the 2 newest daily; compressed; skipped when nothing changed |
 | Log files | ~10 MB | 25 MB | Rotated: 5 files of 5 MB. INFO by default, so a quiet day writes little; `--debug` or `FLICKRSYNC_DEBUG=1` turns on more (not a setting) |
+| Video support (`ffmpeg/ffmpeg.exe`, decision #267) | ~134 MB, plus the 171 MB download while it is being checked | 1 file | One pinned build, kept as `ffmpeg.exe` and its licence text only; the zip is removed after its checksum passes and a failed download is removed at once. A new build is a release with a new pin; the old file is replaced after the new one passes |
+| Playable copy of a video (`tmp/video-view/`) | at most 1 GB | 1 file | One H.264 copy made for the Review player (`23-video-support.md`); a new one replaces it; removed when the player closes, after 1 hour, and at start-up |
 | HEIC support (`venv`) | ~45 MB | (fixed) | Only `pillow` and `pillow-heif`; installed with `--no-cache-dir`, so pip keeps no download cache |
 | `damaged/` | usually 0 | (see below) | Damaged files set aside during recovery are removed after 30 days; the newest set is always kept |
 | Downloads | 0 when idle | (none kept) | Snapshots, drive file indexes and new-computer packages are read and then deleted; nothing is kept after it's imported |

@@ -196,6 +196,23 @@ class VideoRulesTest(unittest.TestCase):
         far = self.vitem(1, taken=ts("2023-07-02 21:00:00"))
         self.assertEqual(M.match(self.video(), [far]).how, M.REVIEW)  # name only: similar, not certain
 
+    def test_date_is_a_whole_quarter_hour_offset(self):
+        # the measured offsets (decision #262): 4 h, 4 h and 1 s, and 0 for an .MP4
+        for taken in ("2023-07-01 14:00:00", "2023-07-01 13:59:59", "2023-07-01 14:00:01", "2023-07-01 18:00:00"):
+            with self.subTest(taken=taken):
+                self.assertEqual(M.match(self.video(), [self.vitem(1, taken=ts(taken))]).how, M.VIDEO)
+        # 5 h 30 min (India) and 5 h 45 min (Nepal) are whole quarter-hours too
+        self.assertEqual(M.match(self.video(), [self.vitem(1, taken=ts("2023-07-01 12:30:00"))]).how, M.VIDEO)
+        self.assertEqual(M.match(self.video(), [self.vitem(1, taken=ts("2023-07-01 12:15:00"))]).how, M.VIDEO)
+        # 3 seconds off a whole step, and 7 minutes off one, are not (the file name alone only makes it similar)
+        for taken in ("2023-07-01 14:00:03", "2023-07-01 14:07:00"):
+            with self.subTest(taken=taken):
+                self.assertEqual(M.match(self.video(), [self.vitem(1, taken=ts(taken))]).how, M.REVIEW)
+
+    def test_a_whole_offset_just_over_26_hours_is_out(self):
+        self.assertTrue(M.video_dates_fit(ts("2023-07-02 20:00:00"), ts("2023-07-01 18:00:00")))  # exactly 26 h
+        self.assertFalse(M.video_dates_fit(ts("2023-07-02 20:15:00"), ts("2023-07-01 18:00:00")))
+
     def test_compatible_dimensions(self):
         self.assertEqual(M.match(self.video(), [self.vitem(1, width=1280, height=720)]).how, M.VIDEO)
         self.assertEqual(M.match(self.video(), [self.vitem(1, width=None, height=None)]).how, M.VIDEO)

@@ -1,6 +1,6 @@
 ## Video support (ffmpeg)
 
-**Status: proposed on 20 Dec 2026 (decision #262); not approved, not built, for a later version.** Nothing in this section is enforced yet. Today's rules (`03-duplicate-detection.md`, *Video*; safety rule 7) stay in force until it is built and the user says go.
+**Status: approved on 20 Dec 2026 ("go with the build"; decisions #262, #267); being built.** Built so far: the date rule (section 3). Safety rule 7 (`CLAUDE.md`, `02-safety-guarantees.md` and its test) changes in the same commit as the download, not before.
 
 **What it is for.** Videos are matched by file name, date within 26 hours and compatible dimensions, with exactly one candidate. There is no picture to compare, so a look-alike video goes to Review and has to be played by hand. This section adds a decoder (ffmpeg) for two things: comparing a frame, and playing a local video in Review.
 
@@ -17,7 +17,10 @@
 - **Setup gets a step, "Video support",** that must pass before uploads start, like the other required steps. Each computer downloads its own copy once. The Setup step list, its numbers and the mockup change together.
 - **At start-up** the app checks that ffmpeg is there and runs. If not, uploads wait and the dashboard says why, with a button to download again.
 - **A failed download** (offline, blocked, a changed link) leaves uploads paused until it works. This is the cost of *required*.
-- **The download:** one pinned build and version from one named place; its published checksum is in the code and is checked before the file is used; an **LGPL** build, not GPL; the licence text beside it, as fonts have. Windows only for version 1 (decision #191). A new version is a code change in a release, never an automatic download. It goes in FlickrSync's own data folder, never the code folder and never Google Drive.
+- **The download (decision #267):** one pinned build from one named place; its checksum is in the code and is checked before the file is used; an **LGPL** build, not GPL; the licence text beside it, as fonts have. Windows only for version 1 (decision #191). A new version is a code change in a release, never an automatic download. It goes in FlickrSync's own data folder, never the code folder and never Google Drive.
+  - **The pin:** BtbN FFmpeg-Builds, release `autobuild-2026-11-30-12-45` (a month-end build; BtbN keeps those for about two years and removes the daily ones after about two weeks), file `ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1.zip`, 171,076,505 bytes, SHA-256 `a38f0e8a61686838186ac51e7b81afe3e23a5950b5e9346b38114689da8e02bc` (the digest GitHub publishes for that file; the build step downloads it once and checks it matches before the pin goes into code). If that release is ever removed, the step fails until a release changes the pin; the cost is accepted (user's choice).
+  - **What is kept:** `ffmpeg.exe` only (about 134 MB) and `LICENSE.txt`, in `<data>/ffmpeg/`; the zip is removed once checked (*Storage*).
+  - **Playable copies need no GPL encoder.** This build has no libx264 (that is what LGPL means), but it has `libopenh264`, so the copy is H.264 made with `libopenh264`. Seen by reading the build's own configuration text, not by running it; the build step checks it by running it once (the user allows that run).
 - **Safety rule 7 changes when this is built** (and only then): *"Install for me" can only create FlickrSync's venv in its data folder, install `pillow` and `pillow-heif` into it, and download the one pinned ffmpeg build, checked against its checksum, into the same folder. It accepts no input.* `CLAUDE.md`, `02-safety-guarantees.md` and its test change in the same commit.
 - **ffmpeg only reads originals.** It is never given a path from outside the database, never writes next to a photo or video (rule 4), and runs with a time limit and no network.
 
@@ -28,13 +31,13 @@
 - **A video that still has several candidates** is compared by its first frame against each candidate's preview (fetched with `url_q`, held in memory, never saved; same rules as the photo comparison: at most 100 comparisons, 20 MB, one at a time, paced). Exactly one candidate under the limit, and every other candidate clearly above it, counts as a match and is skipped. Anything else stays in Review, ranked by score.
 - **The limit** (and the gap to "clearly above") is set from the whole library, not from 3 samples: the first build step measures all 34 videos and every same-day candidate pair, and the recommended value covers every same-video score found with a buffer (CLAUDE.md rule).
 - **Rule 8 holds:** an uncertain video match is never uploaded on its own; it goes to Review or is skipped under the *skip* setting.
-- **A new column** (or the catalog's use of an existing one) for the preview address's server, with its size and clean-up rule, goes into `06-database-design-and-footprint.md` before it is built (ENGINEERING.md, *Footprint*).
+- **No new column or table** (decision #267): the preview address is fetched on demand and held in memory (`06-database-design-and-footprint.md`).
 
 ### 4. The video viewer (Review)
 
 - **A play control** on each Review card whose local file is a video, using the browser's own `<video>` element. The dashboard's security rules stay: 127.0.0.1 only, Host check, custom header.
 - **The server** streams the file read only, with range requests so seeking works. It takes a **file ID, never a path**, and only for a file that is in Review.
-- **A video the browser can't play** (HEVC without the Windows extension) is converted by ffmpeg to an H.264 copy in a temporary file in FlickrSync's data folder (size and age limits to be set in the plan before it is built), removed after viewing and on start-up. If the conversion fails, the card says so and offers **Open in File Explorer**.
+- **A video the browser can't play** (HEVC without the Windows extension) is converted by ffmpeg (`libopenh264`) to an H.264 copy in `<data>/tmp/video-view/`: one copy at a time (a new one replaces it), at most **1 GB** (the limit is checked against the biggest video in the user's folders by the measuring step), removed when the player closes, after 1 hour, and at start-up. If the conversion fails, the card says so and offers **Open in File Explorer**.
 - **The Flickr side:** the preview image (`url_q`) and a link to the item on Flickr, as for photos.
 - **Drawn in the mockup (20 Dec 2026, not approved yet):** Setup step 3 *Video support* (later steps renumbered, 12 in all) on both Setup screens: not installed on *First computer*, a failed download on *Adding another computer*; three video cards on Review: playing, making a playable copy, and a copy that failed.
 - **The video player (a new component, for `DESIGN.md` once approved):** Review only. The browser's own `<video>` with its own controls, inside the local file's row, below its text: at most 480 wide and 480 high, keeping the video's shape, radius 8, `--soft` behind it while it loads, a 12 `--mute2` note under it, and a **Restart** button (the existing secondary button, decisions #263, #264) in a row of two buttons, **Play** and **Restart**, at the bottom of the player window (decisions #263, #264, #265). Before it is opened the window shows the first frame, with the same two buttons. **Close player** stays at the top right of the row, so the position never changes: greyed out (the existing disabled look) before the player is opened, and **Cancel** while a copy is being made. Restart opens the player if needed, jumps to 0:00 and plays, without converting again, so it also works on a temporary HEVC copy. The two buttons are not shown while a copy is being made or after a failure. The first frame is a plain picture, with no play mark on it. There is no retry button: a conversion that stopped with an error stops the same way again (ffmpeg reads the same file), and the error already offers **Open in File Explorer**. While a copy is being made it is replaced by a Progress bar and a note; if it can't be played, by an error Notice. No new colour. `DESIGN.md` is at its size limit, so adding it needs a split first.
@@ -50,8 +53,8 @@
 
 ### 6. Order of work
 
-1. Measure all 34 videos and every same-day pair (read only); size the limit.
-2. Mockup (Setup step and Review card); the user looks at it.
-3. Plan edits to `03`, `06`, `09`, `02`, `18` and `21`; rule 7 in `CLAUDE.md`.
-4. Build and review: the date rule; the download and Setup step; the frame comparison; the viewer.
+1. Measure all 34 videos and every same-day pair (read only, needs ffmpeg run once); size the limit. *(Waiting for ffmpeg: a first run was refused by the permission check on 20 Dec.)*
+2. Mockup (Setup step and Review card): done and committed.
+3. Plan edits to `03`, `06`, `09`, `16`, `18` and `21`: done 20 Dec (decision #267). Rule 7 in `CLAUDE.md` and `02`: with the download.
+4. Build and review, in this order: **the date rule (done, tested)**; the download and Setup step (with rule 7); the frame comparison; the viewer.
 5. Check on the real library with the K: drive connected.

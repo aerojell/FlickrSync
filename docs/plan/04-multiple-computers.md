@@ -3,7 +3,7 @@
 **Why not put the database on Google Drive.** SQLite relies on file locks that Google Drive doesn't share between computers. Simultaneous writes or mid-write syncs can corrupt it, and Drive creates "[Conflict]" copies the app would never read. Sync delay also means a shared database wouldn't prevent the same new photo being uploaded twice. Instead, each computer keeps its working database locally and shares only files that are safe to sync.
 
 **One FlickrSync folder in Google Drive, chosen by you.**
-- In Setup step 3 you choose **where in Google Drive** FlickrSync keeps its files, e.g. `My Drive` or `My Drive/Apps`. FlickrSync creates a base folder named **`FlickrSync`** there, with every subfolder it needs. You never create or name subfolders yourself.
+- In Setup step 4 you choose **where in Google Drive** FlickrSync keeps its files, e.g. `My Drive` or `My Drive/Apps`. FlickrSync creates a base folder named **`FlickrSync`** there, with every subfolder it needs. You never create or name subfolders yourself.
 - **Other computers** choose the same location (or the `FlickrSync` folder itself). FlickrSync finds the existing `FlickrSync` folder and uses it; it never creates a second one. If the chosen location has no `FlickrSync` folder while other computers' heartbeats are expected, Setup says so instead of creating an empty one.
 - The location is a **This computer** setting, because the Drive letter or mount path differs between computers (`G:\My Drive\…` on Windows, `~/Library/CloudStorage/GoogleDrive-…/My Drive/…` on macOS).
 - Subfolders are created when first needed, so a later version can add one without any setup step.

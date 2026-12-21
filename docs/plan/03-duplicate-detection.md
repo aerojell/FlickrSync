@@ -20,7 +20,7 @@
 | Strong (photo) | Date taken to the second + dimensions (either orientation) + format + filename, with exactly one candidate | Skip |
 | Verified (photo) | A size **another photo app recorded** for the original equals the local size (not for a name-only match with a different date, see 7). Flickr's image server is never asked for a size (see 7) | Skip |
 | HEIC | Date taken + dimensions with exactly one candidate (HEIC counts as JPG, because Flickr's copy of an iPhone upload is a converted JPEG) | Skip |
-| Video | Filename + date within ±26 h (handles time zones) + compatible dimensions, with exactly one candidate | Skip. A change with a frame comparison is proposed in `23-video-support.md` (not built) |
+| Video | Filename + a date at most 26 h apart and a whole number of quarter-hours (give or take 2 s; time zones) + compatible dimensions, with exactly one candidate (built, decision #267) | Skip. Several candidates: a first-frame comparison, see `23-video-support.md` (not built yet) |
 | Deleted on Flickr | Matches a **tombstone**: an item that was on Flickr and has since been deleted (see *Your other photo apps*), by the same rules as above | Skip, never re-uploaded unless you choose **Upload again** |
 | Uncertain | Similar candidates but no confirmation (bursts, edited copies, several candidates), including uncertain tombstone matches. Name-only matches with a different date follow 7 | Review tab, or skipped as **Possible match on Flickr** with the *skip* setting |
 | None | No candidate | Upload (after the claim step below) |

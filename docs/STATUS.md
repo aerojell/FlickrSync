@@ -20,7 +20,7 @@
 
 ## Next
 
-**Pick up here:** nothing is required: 1.0.0 is out. If you want video support (#262), the mockup is drawn (see the 20 Dec line), so the next step is your look at the Setup step *Video support* (it has not been reviewed with you yet), then "go". The player's move into `DESIGN.md` needs a split first, and the plan edits to `02`, `06`, `09`, `18` and `21` follow your "go". Otherwise your choice from *Waiting on you* (the paused PNG, `NEXT-VERSION.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** nothing is required: 1.0.0 is out. If you want video support (#262), you said go (#267): the date rule is built and the plan edited. Next: run ffmpeg once (needs your OK) to check its encoders and measure the 34 videos, then the download and Setup step with safety rule 7, the frame comparison, the viewer. The player's move into `DESIGN.md` needs a split first. Otherwise your choice from *Waiting on you* (the paused PNG, `NEXT-VERSION.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): every run to the 19 Dec wrap-up passed. The 20 Dec commits are not pushed yet; after the push, check that run.

@@ -65,11 +65,11 @@
 - **No package?** A new computer can always build itself from the shared folder, or read the library from Flickr.
 
 **API key and secret on a new computer.** Every computer should use the same key, so they share one API budget.
-- **Both always come from Flickr.** Setup step 4 links to Flickr's list of your apps (`https://www.flickr.com/services/apps/by/me`); choose the FlickrSync app there and copy the key and secret.
+- **Both always come from Flickr.** Setup step 5 links to Flickr's list of your apps (`https://www.flickr.com/services/apps/by/me`); choose the FlickrSync app there and copy the key and secret.
 - **FlickrSync never reveals them again** after they're saved. There's no "show" option anywhere, on this or any other computer.
 - **They're never written** to Google Drive, the shared folder, new-computer packages or backups copied off the computer.
 - **Mismatch check:** each heartbeat carries a short fingerprint of the key (a hash, from which the key can't be recovered). Setup warns if a computer's key doesn't match the others'.
-- The new computer still connects to Flickr itself in step 5.
+- The new computer still connects to Flickr itself in step 6.
 
 **One shared snapshot.** Only one fresh library snapshot is needed for all computers.
 - A computer writes `snapshots/<its-id>-latest.fsdb.gz` (compressed, ~10 MB instead of ~25 MB) only if no snapshot in the folder is newer than 7 days **and** its library has changed since the newest one. A quiet library causes no rewrite. **Weekly, not daily (decision #77):** Google Drive keeps replaced versions and deleted files for up to 30 days, so a daily snapshot would leave about a month of 6 to 10 MB copies behind. A computer that joins later only needs the items newer than the snapshot's watermark, which it fetches itself (a few API calls).

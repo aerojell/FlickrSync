@@ -13,8 +13,9 @@ Rules, in order:
 * **heic**: a HEIC photo with date taken and dimensions, exactly one
   candidate. HEIC counts as JPG, because Flickr's copy of an iPhone upload
   is a converted JPEG.
-* **video**: filename, date within 26 hours (time zones), compatible
-  dimensions, exactly one candidate.
+* **video**: filename, a date at most 26 hours apart and a whole number of
+  quarter-hours (time zones) give or take 2 seconds, compatible dimensions,
+  exactly one candidate.
 * **size**: among similar candidates, exactly one whose recorded original size
   equals the local file's size.
 * otherwise **review** if anything is similar (bursts, edited copies, several
@@ -48,6 +49,8 @@ CERTAIN = (EXACT, STRONG, SIZE, HEIC, VIDEO)
 
 #: Videos: the local date is the container's UTC time; Flickr's is wall-clock.
 VIDEO_WINDOW = 26 * 3600
+VIDEO_STEP = 15 * 60  #: time zones are whole quarter-hours (decision #262)
+VIDEO_STEP_SLACK = 2  #: seconds a video's two dates may be off a whole step (one real .MOV was 1 s off)
 #: Most pictures compared for one file (decision #228). The largest group of one name and pixel size seen in a real
 #: library was 59. A candidate beyond the limit goes to review.
 MAX_COMPARES = 100
@@ -170,8 +173,18 @@ def _same_date(a: Local, c: Candidate) -> bool:
     return a.taken is not None and a.taken in _dates(c)
 
 
+def video_dates_fit(mine: int, theirs: int) -> bool:
+    """Could these two dates be the same video, one in UTC and one in local time? They must be at most 26 hours
+    apart and differ by a whole number of quarter-hours (time zones), give or take 2 seconds."""
+    gap = abs(mine - theirs)
+    if gap > VIDEO_WINDOW:
+        return False
+    rest = gap % VIDEO_STEP
+    return min(rest, VIDEO_STEP - rest) <= VIDEO_STEP_SLACK
+
+
 def _near_date(a: Local, c: Candidate) -> bool:
-    return a.taken is not None and any(abs(a.taken - d) <= VIDEO_WINDOW for d in _dates(c))
+    return a.taken is not None and any(video_dates_fit(a.taken, d) for d in _dates(c))
 
 
 def _same_name(a: Local, c: Candidate) -> bool:

@@ -59,7 +59,7 @@ Not backed up because they already live elsewhere:
 **Recovering on a new or rebuilt computer**
 - Setup offers **"Restore this computer from a backup"** and lists the computers whose backups are in the `FlickrSync/backups` folder. Only the chosen backup is downloaded.
 - Taking over a computer's identity is allowed only if that computer's heartbeat has been silent for at least 24 hours, and you confirm it. This avoids two live computers sharing one ID (see *Clone protection*).
-- **Where and when** (decision #166): in Setup step 7, only before **Start upload now** has been pressed here. FlickrSync restarts to carry it out, keeps this computer's Google Drive location, key and login, and removes the heartbeat this new install wrote, so no extra computer is left.
+- **Where and when** (decision #166): in Setup step 8, only before **Start upload now** has been pressed here. FlickrSync restarts to carry it out, keeps this computer's Google Drive location, key and login, and removes the heartbeat this new install wrote, so no extra computer is left.
 - **How** (decision #173, `takeover.py`):
   - The box lists each other computer with a copy. A heartbeat that is there but can't be read counts as just seen.
   - **Restore and restart** downloads the newest copy that passes its checks to `takeover.zip` in the data folder, so a bad one is reported on the page. The file is removed at the next start, used or not.
