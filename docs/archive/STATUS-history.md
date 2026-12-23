@@ -299,3 +299,9 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **GitHub** (`gh run list --limit 3`): every run to the video-support mockup push passed. The #267 commit and the 20 Dec wrap-up are pushed (20 Dec); check that run first.
 - **Slow tests:** passed 19 Dec after the footer change (2,010 tests, skipped 2, 7½ minutes); not run since the video date rule (`flickrcommon/match.py`) changed; the quick tests pass (2,012).
 - **ffmpeg:** run on 20 Dec with a GPL build (`Documents\opt`); run the downloaded LGPL build once to confirm `libopenh264`.
+
+## Replaced in the 23 Dec wrap-up (word for word)
+
+**As of 20 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done (one PNG left, #256); **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
+**Pick up here:** 1.0.0 is out; video support is being built. ffmpeg was run on the real videos (34: 29 HEVC, 5 H.264; the downloaded LGPL build has `libopenh264`). Next: fix the Setup mockup text (it says 83 MB, ffmpeg 9.1, **Install for me**; the pin is 170 MB, n8.1.3, **Download ffmpeg**), the screen check of step 3, a review of the Setup wiring, then the frame comparison and the viewer. The player's move into `DESIGN.md` needs a split first. Also the limits review (step 2 of `docs/LIMITS.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+- **GitHub** (`gh run list --limit 3`): every run to the 20 Dec wrap-up passed. The video-support build commit and this wrap-up are committed; check the run for the last push first.

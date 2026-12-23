@@ -1,6 +1,6 @@
 # Status
 
-**As of 20 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done (one PNG left, #256); **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
+**As of 23 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done (one PNG left, #256); **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -19,12 +19,12 @@
 
 ## Next
 
-**Pick up here:** 1.0.0 is out; video support is being built. ffmpeg was run on the real videos (34: 29 HEVC, 5 H.264; the downloaded LGPL build has `libopenh264`). Next: fix the Setup mockup text (it says 83 MB, ffmpeg 9.1, **Install for me**; the pin is 170 MB, n8.1.3, **Download ffmpeg**), the screen check of step 3, a review of the Setup wiring, then the frame comparison and the viewer. The player's move into `DESIGN.md` needs a split first. Also the limits review (step 2 of `docs/LIMITS.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** 1.0.0 is out; video support is being built. The Setup mockup text is fixed (170 MB, n8.1.3, **Download ffmpeg**; #270; `Setup`, `SetupFirst`, `MOCKUP.md`, canvas updated, 22 Dec). Next: you look at step 3 in the busy demo in light and dark (not yet seen), a review of the Setup wiring, then the frame comparison and the viewer. The player's move into `DESIGN.md` needs a split first. Also the limits review (step 2 of `docs/LIMITS.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): every run to the 20 Dec wrap-up passed. The video-support build commit and this wrap-up are committed; check the run for the last push first.
+- **GitHub** (`gh run list --limit 3`): every run to the 20 Dec wrap-up passed. The 22 Dec mockup fix and this wrap-up are committed; check the run for the last push first.
 - **Slow tests:** passed 19 Dec (2,010 tests); not run since the video date rule (`flickrcommon/match.py`) and the Setup change; the quick tests pass (2,040).
-- **Not seen or not run:** the new step 3 card on screen (light and dark); the Setup wiring was not code reviewed; a real download of ffmpeg from the Setup button; the restart during a download.
+- **Not seen or not run:** the new step 3 card on screen (light and dark; `py -3.14 docs/mockup/drafts/run_busy_demo.py`, Setup tab, do not press Download ffmpeg); the Setup wiring was not code reviewed; a real download of ffmpeg from the Setup button; the restart during a download.
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the hint under the computer's name (#225). The footer was seen on 20 Dec.
