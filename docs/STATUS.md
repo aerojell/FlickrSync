@@ -18,16 +18,16 @@
 
 - **Release 1.0.0:** `docs/steps/RELEASE.md` (#252): all 11 steps are done (the tag's run passed). Left out of version 1: items 6, 5, 3, 4 and the rest (#250), Drive's old versions, start at login, the screen checks (#253).
 - **The external drive trial is finished** (19 and 20 Dec): the real folder has 332 uploaded and 44 skipped as already on Flickr, 0 in Review, 0 Problems. `IMG_9163.PNG` uploaded on 20 Dec (#273).
-- **Branch `fix-pause-and-retries` (#273, #274):** the pause is kept over restarts, and one file is no longer retried for ever. Not merged into `main`, so not released.
+- **Branch `release-1.0.1`:** the pause is kept over restarts, one file is no longer retried for ever (#273, #274), and a file is sent only if its bytes match its fingerprint (#277). Not on `main`, so not released.
 
 ## Next
 
-**Pick up here:** the pause and retry fix (#273, #274) is committed on `fix-pause-and-retries`, not pushed or merged. You chose to work on other known issues before releasing 1.0.1, each on its own branch (#275). Waiting for your yes: put the #275 rule on `main`, archive older decisions (`DECISIONS.md` is nearly full), then plan an item (proposed: sent bytes not checked against the fingerprint). Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** branch `release-1.0.1` (#278) holds both finished fixes: the kept pause and retry limits (#273, #274) and the check of the sent bytes (#277). It is on this computer only: not pushed, `main` is still 1.0.0. Next: the code review of the two together, a try in the running app, then more known issues (each on its own branch, #275) or the release. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): the last pushes to `main` passed (23 Dec); the fix branch is not pushed, so it has no run. Check the run for the last push.
-- **Slow tests:** passed 24 Dec on the fix branch (2,033 tests with the quick ones, skipped 2).
-- **Not seen or not run:** the kept pause in a running app or a test copy; the fixes made after the code review (not reviewed again); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
+- **GitHub** (`gh run list --limit 3`): the last pushes to `main` passed (23 Dec). Two commits on `main` (#275, #276) and the release branch are not on GitHub.
+- **Slow tests:** passed 24 Dec on each fix branch; on `release-1.0.1`: see the session log.
+- **Not seen or not run:** the kept pause and the sent-bytes check in a running app or a test copy; #277's type and date check against your real photos (needs drive `K:`); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the hint under the computer's name (#225). The footer was seen on 20 Dec.
@@ -51,7 +51,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 ## Waiting on you
 
 - **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, all done (#252, #253, #260).
-- **Release 1.0.1:** held until other items are done (your choice, 24 Dec). Until then, on `main` a restart still ends the pause: press **Pause uploads** again after one.
+- **Release 1.0.1:** when you say "release". Until then, on `main` a restart still ends the pause: press **Pause uploads** again after one.
 - **Steps files** that say a restart ends the pause (`EXTERNAL-DRIVE.md`, `PICTURE-CHECK.md`, `DRIVE-FIXES-TRIAL.md`): change them on your yes.
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.

@@ -5,5 +5,5 @@
 - EXIF orientation is reset so the image isn't rotated twice.
 - EXIF and the color profile are kept, so Flickr shows the correct date taken. With people tags being removed, names are also taken out of the EXIF `XPKeywords` of the converted JPEG.
 - The title is the original filename stem.
-- The fingerprint tag uses the SHA-1 of the original HEIC.
+- The fingerprint tag uses the SHA-1 of the original HEIC. The file is read into memory once, checked against that fingerprint, and converted from those bytes (decision #277).
 

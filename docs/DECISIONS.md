@@ -557,3 +557,14 @@ In `docs/archive/DECISIONS-185-216.md`.
 
 **276. Decisions 185 to 216 archived** (24 Dec 2026, local time; the user said "go").
 - **Decision:** moved word for word to `docs/archive/DECISIONS-185-216.md`, with an index here and in `tools/check_docs.py`. `DECISIONS.md` was about to pass its 90,000-byte limit.
+
+**277. The bytes sent are checked against the fingerprint** (24 Dec 2026, local time; the user said "build the fix").
+- **Found (safety review, 12 Dec):** the fingerprint is taken before the claim wait, and the last check before the upload looked only at size and time in whole seconds. Other content under the same size and time went out with the old `flickrsync:sha1` tag, which rule 1 means can't be corrected. A wrong fingerprint from another app did the same.
+- **Decision:** the original's bytes are fingerprinted as they are sent, and the last piece (up to 64 KB) goes out only if they match; otherwise the connection is closed, so Flickr never has a complete upload. A HEIC is read once into memory (the largest here is 5.9 MB), checked, then converted from those bytes. The type, date and dimensions are read again just before and compared with those the duplicate check used.
+- **On a mismatch:** a "failed" history line if one was started, the claim let go, and the file checked again from the beginning, without another app's fingerprint. After 3 in a row it is a Problem.
+- **The limit of 3 has no data behind it:** no mismatch has been recorded. The user wants it looked at again for a later version (`NEXT-VERSION.md`). The count is in memory, so a restart starts it again.
+- **Rejected:** fingerprinting the file once more before sending (a third full read, and a gap would remain).
+
+**278. Finished fixes are collected on a release branch** (24 Dec 2026, local time; the user said "go").
+- **Decision:** `release-1.0.1`, made from `main`, takes each finished fix branch by a merge. The full tests, the code review and the try in the running app are done there. `main` gets it only at the release (#271 stays), and the version number changes then.
+- **Why:** the fixes are tested together, and there is one current status page. #275 stays: each fix still has its own branch first.

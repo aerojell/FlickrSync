@@ -24,7 +24,7 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 
 ## Safety review, 12 Dec 2026 (before the first real upload)
 - **A missing heartbeat counts as silent for 24 hours,** so a running computer whose file has not synced yet could be offered for take-over; your confirmation is the only guard.
-- **The bytes sent are not checked against the earlier fingerprint and type.** A file changed just before upload, keeping its size and time, is sent under the old `flickrsync:sha1` tag.
+- **The bytes sent are not checked against the earlier fingerprint and type.** *Fixed 24 Dec (#277).* Detail: `KNOWN-ISSUES-DETAIL.md`, *Bytes sent*.
 - **Other apps' requests follow links and junctions** and have no excluded folders (data, code, Google Drive). Only photos and videos are accepted.
 - **The dashboard's routes trust any local process,** including another Windows account on the same PC: it could add a folder or approve a pairing. Web pages are stopped.
 - **A paired app can tell whether a file exists** from the reason it gets back.

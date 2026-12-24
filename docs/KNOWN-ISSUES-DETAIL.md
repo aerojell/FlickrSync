@@ -93,3 +93,8 @@ Moved word for word from `KNOWN-ISSUES.md`:
 
 - **What happened to the PNG:** FlickrSync was closed on 19 Dec and started on 20 Dec at 01:45. That start ended the pause; at 02:14 the file was sent a fifth time and Flickr answered. The library list shows one copy. The "Handling" above is as it was on 19 Dec.
 - **The note above that a restart ends the pause** is no longer true.
+
+## Bytes sent (safety review, 12 Dec 2026)
+- **The bytes sent are not checked against the earlier fingerprint and type.** A file changed just before upload, keeping its size and time, is sent under the old `flickrsync:sha1` tag.
+- **Fixed 24 Dec (decision #277),** on the branch `fix-sent-bytes-check`; not released yet.
+- **What is left:** a change made before the first check of the file can't be seen, and needs none: that content is what is checked and sent.

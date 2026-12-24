@@ -156,6 +156,8 @@ Every numeric limit, cap, wait and threshold in the code, found by reading the s
 | `RECOVER_WAIT_S` | `30 * 60` | uploader.py:66 | an interrupted upload not yet in the library list may still be on its way to appearing | |
 | `RECOVER_GIVE_UP_S` | `6 * 3600` | uploader.py:67 | ... and one that can't be confirmed after this long goes to Problems | |
 | `HASH_CHUNK` | `1 << 20` | uploader.py:68 | not recorded | |
+| `MISMATCH_TRIES` | `3` | uploader.py | times in a row a file's content isn't what was fingerprinted before it is a Problem (decision #277) | no data: look again later |
+| `MISMATCH_MAX` | `500` | uploader.py | files remembered for that; the oldest go first | |
 | `MATCH_HASH_MAX` | `200 << 20` | uploader.py:69 | a matched file over this size is not fingerprinted afterwards (decision #211) | |
 | `MESSAGE_MAX` | `200` | uploader.py:71 | not recorded | |
 | `MAX_CODE_TRIES` | `6` | uploader.py:84 | not recorded | |
