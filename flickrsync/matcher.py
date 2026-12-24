@@ -610,15 +610,17 @@ class Matcher:
             _LOG.warning("picture downloads held for %s s after: %s", self._hold_until - now, exc)
 
     def _local_twin(self, local: Local, fid: int) -> Optional[Tuple[int, int, bool]]:
-        """An earlier file that is the same shot (HEIC and its exported JPG) and is already on its way to Flickr."""
+        """An earlier file that is the same shot (HEIC and its exported JPG) and is already on its way to Flickr, or
+        may have got there: an interrupted upload waiting for the user (decision #274)."""
         if local.kind != "photo" or local.taken is None or match.norm_format(local.format) not in ("heic", "jpg"):
             return None
         con = self.db.con
-        for status in _STATUS_TWINS:
+        for status in (*_STATUS_TWINS, STATUS.PROBLEM):
+            only = f"AND reason = {int(REASON.INTERRUPTED)} " if status == STATUS.PROBLEM else ""
             for other, fmt, w, h, name in con.execute(
                     f"SELECT id, fmt, width, height, name FROM files WHERE "
                     f"{f'status <= {WORKING_MAX} AND ' if status <= WORKING_MAX else ''}status = {int(status)} "
-                    "AND taken = ? AND id != ?",
+                    f"{only}AND taken = ? AND id != ?",
                     (local.taken, fid)):
                 theirs = Local(kind="photo", name=name, format=_FORMAT_NAME.get(fmt), width=w, height=h,
                                taken=local.taken)

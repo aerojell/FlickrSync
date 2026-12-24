@@ -83,3 +83,13 @@ Seen in the external drive trial, section G (read from the database, the log and
 - **The file looks normal:** one `sRGB` chunk, 250 bytes of `eXIf`, a 931-byte `iTXt` chunk, 43 `IDAT` chunks. The other 331 uploads, including 9 videos up to 85 MB, got their answers. The user checked Flickr at 12:55: the file was not there. Cause unknown; one error came from this computer's side, so a security program or the network may be involved.
 - **Handling:** the user paused uploads before a fifth try and chose to leave the file (19 Dec 2026). It stays *Uploading* with its lost answer pending. If it is uploaded by hand on Flickr, FlickrSync should find it as already on Flickr at the next library read (to check).
 - **Ideas, not built:** a limit on how often one file is retried; a Problem after the third lost answer, with the **It's on Flickr** and **Upload again** buttons. Left for a later version (decision #256).
+
+## Retries and the pause (fixed 24 Dec 2026, #273, #274)
+
+Moved word for word from `KNOWN-ISSUES.md`:
+
+- **A file whose size and time can't be read after its claim** is tried every 5 minutes for ever, and keeps its claim, so no other computer takes it.
+- **A PNG Flickr never answers (19 Dec, #256):** `KNOWN-ISSUES-DETAIL.md`, *A PNG whose answer Flickr never sends*.
+
+- **What happened to the PNG:** FlickrSync was closed on 19 Dec and started on 20 Dec at 01:45. That start ended the pause; at 02:14 the file was sent a fifth time and Flickr answered. The library list shows one copy. The "Handling" above is as it was on 19 Dec.
+- **The note above that a restart ends the pause** is no longer true.

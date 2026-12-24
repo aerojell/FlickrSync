@@ -651,6 +651,17 @@ In `docs/archive/DECISIONS-178-184.md`.
 - **Rejected:** GPL-3.0 (requires shared changed versions to stay open), and no license (others get no clear right to use the code).
 - **Note:** if FlickrSync is ever shipped as an installer that includes `pillow-heif` or ffmpeg, check their licenses first, because `pillow-heif`'s ready-made packages are GPLv2.
 
+**273. The user's pause is kept over restarts** (24 Dec 2026, local time).
+- **Found:** the pause was held in memory, so any restart resumed. On 20 Dec a restart ended it and `IMG_9163.PNG` was sent and uploaded.
+- **Decision:** `pause.json` in the data folder, removed only by **Resume uploads**; if it is there but can't be read, uploads stay paused. It is in no backup, so a restore leaves it, and the database format doesn't change.
+- **Rejected:** the `state` table (a restored backup would bring back an old pause or lose the current one).
+
+**274. One file is not retried for ever** (24 Dec 2026, local time; #256 had left this for later).
+- **Decision:** size and time unreadable after the claim, drive present: a Problem after 12 tries in a row (about an hour), claim released. Sends never confirmed: after 6, an interrupted Problem with **It's on Flickr** and **Upload again**, only after the library check finds nothing. Such a Problem counts as a copy, so a second identical file (or HEIC/JPG twin) isn't sent.
+- **Why 6:** of 364 files in the upload history only one lost answers, four times, then succeeded. **12** has no data behind it: none was seen.
+- **Counts** are in the `state` table, so they survive a restart. Another computer counts for itself after the 24-hour hold; changing that would change the shared format.
+- **Rejected:** a limit of 3 (would have stopped the one file that then succeeded).
+
 **275. One branch for each known issue** (23 Dec 2026, local time; the user asked).
 - **Decision:** a fix for an item in the known-issues lists gets its own branch from `main`, one item per branch.
 - **Why:** each fix can then be reviewed, released or held back on its own.

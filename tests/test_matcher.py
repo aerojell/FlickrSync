@@ -428,6 +428,15 @@ class KindsTest(Base):
         jpg_row, heic_row = self.row("IMG_0042.JPG"), self.row("IMG_0042.HEIC")
         self.assertEqual((jpg_row[0], heic_row[0], heic_row[1], heic_row[9]), (ST.UPLOADED, ST.SKIPPED, RE.LOCAL_COPY, jpg_row[10]))
 
+    def test_a_jpg_whose_upload_was_never_confirmed_still_counts_as_a_twin(self):
+        self.make("IMG_0042.JPG", photo())
+        self.check()
+        self.con.execute("UPDATE files SET status = ?, reason = ?", (ST.PROBLEM, RE.INTERRUPTED))
+        self.make("IMG_0042.HEIC", heic(exif=tiff(original=SHOT)))
+        self.check()
+        heic_row = self.row("IMG_0042.HEIC")
+        self.assertEqual((heic_row[0], heic_row[1]), (ST.SKIPPED, RE.LOCAL_COPY))
+
     def test_uploaded_twin_lookup_uses_its_own_index(self):
         plan = " ".join(r[3] for r in self.con.execute(
             f"EXPLAIN QUERY PLAN SELECT id, fmt, width, height, name FROM files WHERE status = {ST.UPLOADED} "

@@ -9,10 +9,9 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **A misleading *Finish about* date (18 Dec):** a computer that is mostly idle showed *Finish about Dec 21* for 2 files that uploaded in seconds. Detail: `KNOWN-ISSUES-DETAIL.md`, *A misleading Finish about date*.
 - **Two display slips after a Review decision (19 Dec):** `KNOWN-ISSUES-DETAIL.md`, *Display slips*.
 - **A flaky test (9 Dec):** `KNOWN-ISSUES-DETAIL.md`, *A flaky test*.
-- **A PNG Flickr never answers (19 Dec, #256):** `KNOWN-ISSUES-DETAIL.md`, *A PNG whose answer Flickr never sends*.
+- **Fixed 24 Dec (#273, #274):** a restart ended the pause; an unreadable file and a lost answer were retried for ever. Detail: `KNOWN-ISSUES-DETAIL.md`, *Retries and the pause*.
 - **Local API lookups (9e-1):** a path differing only in capitals, or a folder named from `..`, is answered `unknown` (safe). Detail: `KNOWN-ISSUES-DETAIL.md`, *Local API lookups*.
 - **The Drive space check forgets the next copy's size,** so *Almost full* can be missed. Detail: `KNOWN-ISSUES-DETAIL.md`, *The Drive space check*.
-- **A file whose size and time can't be read after its claim** is tried every 5 minutes for ever, and keeps its claim, so no other computer takes it.
 - **With more than 500 unreadable files** a folder can go unchecked for about an hour before the counting moves on.
 - **On Linux and macOS a stale mount** can leave the folder there while reads fail, so its files can become Problems (**Retry all** brings them back).
 - **An interrupted upload waits for 30 minutes.** *Fixed 18 Dec (#244):* the first look is kept on disk, so restarts no longer start the wait again. (Before: the time was kept in memory, so a computer that never ran that long left the file *Uploading*. Nothing was ever uploaded twice.)

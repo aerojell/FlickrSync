@@ -20,7 +20,7 @@ _ROWS: List[Tuple[str, "re.Pattern[str]"]] = [
     ("catalog.db", re.compile(r"^catalog\.db$")),
     ("Write-ahead logs", re.compile(r"^(state|catalog)\.db-(wal|shm|journal)$")),
     ("Settings and identity", re.compile(r"^(settings|settings\.last-good|identity|login)\.json$|^flickrsync\.lock$")),
-    ("Recovery, memory and Drive-space notes", re.compile(r"^(recovery|memory-restarts|drive-space)\.json$")),
+    ("Recovery, memory and Drive-space notes", re.compile(r"^(recovery|memory-restarts|drive-space|pause)\.json$")),
     ("Local backups", re.compile(r"^backups$")),
     ("Log files", re.compile(r"^flickrsync\.log(\.\d+)?$")),
     ("HEIC support (venv)", re.compile(r"^venv$")),

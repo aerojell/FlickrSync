@@ -314,3 +314,10 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **Slow tests:** passed 19 Dec (2,010 tests); not run since the video date rule (`flickrcommon/match.py`) and the Setup change; the quick tests pass (2,040).
 - **Not seen or not run:** the new step 3 card on screen (light and dark; `py -3.14 docs/mockup/drafts/run_busy_demo.py`, Setup tab, do not press Download ffmpeg); the Setup wiring was not code reviewed; a real download of ffmpeg from the Setup button; the restart during a download.
 - **2,040 quick tests pass on Python 3.14** (20 Dec; plain `python` here is 3.10, where four files fail on the version check: use `py -3.14`). The slow ones last passed on 19 Dec before the footer change. GitHub runs the quick tests and the document check on every push (#197).
+
+## Replaced on 24 Dec, the pause and retry fix (word for word)
+
+**As of 23 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done (one PNG left, #256); **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
+- **The external drive trial is finished except one file** (19 Dec): the real folder `K:\<your iPhone folder>\2026-10` (Upload once, 339 files) has 331 uploaded, 44 skipped as already on Flickr, 0 in Review, 0 Problems, no file uploaded twice. The 9 videos and 21 files before them were checked on Flickr: private, only the `flickrsync:sha1` and `flickrsync:by=b9bba3` tags, no names. **`IMG_9163.PNG` lost Flickr's answer four times** and is left (#256); uploads are **paused** so it isn't tried again. Section E and C.4 wait until after 1.0.0 (#248).
+- **`IMG_9163.PNG` never gets Flickr's answer** (4 tries, 19 Dec, #256); left alone, uploads paused.
+- **The paused PNG (#256):** uploads stay paused so `IMG_9163.PNG` isn't tried a fifth time; press **Resume uploads** whenever you want it tried. The people-data gap is deferred with a README and Flickr-notice line (agreed).

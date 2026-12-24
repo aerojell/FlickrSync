@@ -82,6 +82,15 @@ _SECURE = {95}  #: "SSL is required"
 #: only ``MAX_CODE_TRIES`` times, then it is a Problem (a file Flickr keeps failing on must not wait forever).
 _TRANSIENT = {0, 3, 14, 105, 106, fc.UNKNOWN_CODE}
 MAX_CODE_TRIES = 6
+#: One file is not retried for ever (decision #274). Tries in a row, ``DEFERRED_S`` apart, with its size and time
+#: unreadable while its drive is there, before it is a Problem.
+STAT_TRIES = 12
+#: Sends with no answer from Flickr, and not found in the library list, before the file waits for the user.
+LOST_TRIES = 6
+#: App state: JSON {file id: [count, what the file was]}. ``COUNTS_MAX`` entries at most (under 50 KB).
+STAT_COUNT_KEY = "retry_unreadable"
+LOST_COUNT_KEY = "retry_lost"
+COUNTS_MAX = 500
 #: After this many failed tries for a reason on our side or the line (not Flickr's error codes, not a 429), the claim
 #: is released and the file waits ``GIVE_WAY_S`` before we claim it again, so another computer can take it.
 GIVE_WAY_TRIES = 6
@@ -292,6 +301,40 @@ class Uploader:
                         (status, now, *cols.values(), file_id))
             if status != STATUS.REVIEW:
                 con.execute("DELETE FROM review WHERE file_id = ?", (file_id,))
+
+    # ------------------------------------------------------------- counts kept over restarts
+
+    def _counts(self, key: str) -> Dict[int, Tuple[int, str]]:
+        try:
+            raw = json.loads(self.db.get_state(key) or "{}")
+            return {int(k): (int(v[0]), str(v[1])) for k, v in raw.items()}
+        except (ValueError, TypeError, AttributeError, IndexError, KeyError):
+            return {}
+
+    def _save_counts(self, key: str, counts: Dict[int, Tuple[int, str]]) -> None:
+        """Entries of files that have since uploaded, been skipped or gone are dropped."""
+        ids = list(counts)
+        live = {r[0] for r in self.db.con.execute(
+            f"SELECT id FROM files WHERE id IN ({','.join('?' * len(ids))}) AND status NOT IN (?, ?)",
+            (*ids, STATUS.UPLOADED, STATUS.SKIPPED))} if ids else set()
+        kept = [(i, counts[i]) for i in ids if i in live][-COUNTS_MAX:]
+        self.db.set_state(key, json.dumps({i: list(v) for i, v in kept}))
+
+    def _count(self, key: str, file_id: int, was: str) -> int:
+        """One more for this file, and the total. A count made for a file that has changed since isn't used."""
+        with self._lock:
+            counts = self._counts(key)
+            n, before = counts.pop(file_id, (0, was))
+            n = n + 1 if before == was else 1
+            counts[file_id] = (n, was)  # newest last
+            self._save_counts(key, counts)
+        return n
+
+    def _forget_count(self, key: str, file_id: int) -> None:
+        with self._lock:
+            counts = self._counts(key)
+            if counts.pop(file_id, None) is not None:
+                self._save_counts(key, counts)
 
     def _check_unchanged(self, row: _Row, now: int, errors: Optional[List[OSError]] = None) -> Optional[str]:
         """``None`` if the file is as recorded; otherwise what happened to it (and the row is dealt with):
@@ -718,6 +761,7 @@ class Uploader:
                 else:  # changed or gone: whatever is there next starts with a clean count
                     self.matcher.unread.forget(row.id)
                 continue
+            self._forget_count(STAT_COUNT_KEY, row.id)  # read well: tries are counted in a row
             sha1 = row.sha1
             hash_ms = None
             if sha1 is None:
@@ -737,8 +781,9 @@ class Uploader:
                     con.execute("UPDATE files SET sha1 = ? WHERE id = ?", (sha1, row.id))
             self.matcher.unread.forget(row.id)
             twin = self.db.con.execute(
-                "SELECT id FROM files WHERE sha1 = ? AND id != ? AND status IN (?,?,?) ORDER BY id LIMIT 1",
-                (sha1, row.id, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED)).fetchone()
+                "SELECT id FROM files WHERE sha1 = ? AND id != ? AND (status IN (?,?,?) OR (status = ? AND reason = ?)) "
+                "ORDER BY id LIMIT 1", (sha1, row.id, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED,
+                                        STATUS.PROBLEM, REASON.INTERRUPTED)).fetchone()
             if twin is not None:
                 self._set(row.id, now, STATUS.SKIPPED, reason=REASON.LOCAL_COPY, dup_id=twin[0])
                 stats.record(self.db, now, row.kind, row.size, stats.OTHER_SKIP, hash_ms=hash_ms,
@@ -747,6 +792,8 @@ class Uploader:
                 continue
             t0 = self._clock()
             new_status = self.matcher.recheck(row.id, sha1, now, stop)
+            if new_status not in (None, WAIT):
+                self._forget_count(LOST_COUNT_KEY, row.id)
             check_ms = int((self._clock() - t0) * 1000)
             if new_status == WAIT:  # left waiting to upload, for a later look
                 waiting.add(row.id)
@@ -964,9 +1011,16 @@ class Uploader:
 
     def _upload(self, row: _Row, now: int, on_progress: Optional[Callable[[int], None]]) -> UploadResult:
         fid = row.id
-        problem = self._check_unchanged(row, now)
-        if problem is not None:
+        errors: List[OSError] = []
+        problem = self._check_unchanged(row, now, errors)
+        if problem is None:
+            self._forget_count(STAT_COUNT_KEY, fid)
+        else:
             if problem == "deferred":
+                if errors and os.path.isdir(row.root):  # the file's fault, not a drive that is away
+                    if self._count(STAT_COUNT_KEY, fid, f"{row.size} {row.mtime}") >= STAT_TRIES:
+                        return self._problem(row, now, "This file's size and date can't be read: "
+                                                       f"{errors[0].strerror or errors[0]}")
                 self._retry_in(fid, now, 1, DEFERRED_S)
                 self._put_back(fid)
             return UploadResult(problem, size=row.size)
@@ -980,6 +1034,7 @@ class Uploader:
             self._wait_for_picture(fid, now)
             return UploadResult("deferred", size=row.size)
         if status is not None:
+            self._forget_count(LOST_COUNT_KEY, fid)
             return UploadResult("skipped", size=row.size, hash_ms=hash_ms, check_ms=check_ms,
                                 message="found to be on Flickr or decided elsewhere")
         wait = self._budget_wait(now)
@@ -1090,6 +1145,7 @@ class Uploader:
         self._set(fid, done_t, STATUS.UPLOADED, flickr_id=flickr_id, reason=None, how=None, peer=None)
         self._write_ledger(self._line("done", row, done_t, id=flickr_id, conv="heic-jpeg" if is_heic else None))
         self._retry.pop(fid, None)
+        self._forget_count(LOST_COUNT_KEY, fid)
         sent = sent_at[0] if sent_at[0] is not None else ended
         return UploadResult("uploaded", flickr_id=flickr_id, size=row.size, media=row.kind,
                             upload_ms=int((sent - started) * 1000), wait_ms=int((ended - sent) * 1000),
@@ -1170,6 +1226,9 @@ class Uploader:
         with self._lock:
             self._retry.pop(row.id, None)
         self.matcher.unread.forget(row.id)
+        self._forget_count(STAT_COUNT_KEY, row.id)  # "Retry all" starts afresh
+        if reason != REASON.INTERRUPTED:
+            self._forget_count(LOST_COUNT_KEY, row.id)
         return UploadResult("problem", size=row.size, message=_short(message))
 
     # ------------------------------------------------------------- after a crash
@@ -1285,13 +1344,27 @@ class Uploader:
                     self._finish_recovered(r, now, hit[0], write_line=True)
                 else:
                     self._set(r.id, now, STATUS.SKIPPED, reason=REASON.ON_FLICKR, flickr_id=hit[0])
+                    self._forget_count(LOST_COUNT_KEY, r.id)
                 result.found += 1
             elif result.refreshed and now - self._lost.get(r.id, (now, 0))[0] >= wait_s:
-                self._set(r.id, now, STATUS.QUEUED)
-                self._write_ledger(self._line("fail", r, now, err="interrupted"))
                 with self._lock:
                     self._lost.pop(r.id, None)
-                result.requeued += 1
+                # one transaction, so a crash can't count a send and leave it to be counted again (the uploader's
+                # lock first, as everywhere)
+                with self._lock, self.db.transaction():
+                    sends = self._count(LOST_COUNT_KEY, r.id, r.sha1.hex())
+                    stop_it = sends >= LOST_TRIES  # not sent again by itself: "It's on Flickr" or "Upload again"
+                    if stop_it:
+                        self._problem(r, now, f"Sent {sends} times and never confirmed by Flickr, and it isn't in "
+                                              "your library list, so FlickrSync stopped sending it",
+                                      reason=REASON.INTERRUPTED)
+                    else:
+                        self._set(r.id, now, STATUS.QUEUED)
+                if stop_it:
+                    result.problems += 1
+                else:
+                    self._write_ledger(self._line("fail", r, now, err="interrupted"))
+                    result.requeued += 1
             elif not result.refreshed and age >= give_up_s:
                 self._problem(r, now, UNCONFIRMED,
                               reason=REASON.INTERRUPTED)
@@ -1304,6 +1377,7 @@ class Uploader:
 
     def _finish_recovered(self, row: _Row, now: int, flickr_id: int, *, write_line: bool) -> None:
         self._set(row.id, now, STATUS.UPLOADED, flickr_id=flickr_id, reason=None, how=None, peer=None)
+        self._forget_count(LOST_COUNT_KEY, row.id)
         if write_line:
             self._write_ledger(self._line("done", row, now, id=flickr_id,
                                           conv="heic-jpeg" if row.fmt == FORMAT.heic else None))
@@ -1315,6 +1389,7 @@ class Uploader:
             return False
         if on_flickr:
             self._set(file_id, now, STATUS.SKIPPED, reason=REASON.ON_FLICKR)
+            self._forget_count(LOST_COUNT_KEY, file_id)
         else:
             self._set(file_id, now, STATUS.QUEUED, reason=None)
         return True
