@@ -76,7 +76,7 @@ class StepsTest(unittest.TestCase):
 
     def test_everything_done(self):
         steps = SC.evaluate(ready_facts())
-        self.assertEqual([s.state for s in steps], [DONE] * 12)
+        self.assertEqual([s.state for s in steps], [DONE] * 11)
         self.assertTrue(SC.setup_complete(steps))
         self.assertEqual(SC.header(steps), "Setup finished")
 
@@ -84,19 +84,18 @@ class StepsTest(unittest.TestCase):
         fresh = Facts(python=(3, 14, 0), python_path="py", heic="missing")
         steps = SC.evaluate(fresh)
         got = {s.number: s.state for s in steps}
-        # the default for ffmpeg in Facts is "ready"; a fresh computer without it needs step 3
-        self.assertEqual(got, {1: DONE, 2: OPTIONAL, 3: DONE, 4: NEEDS, 5: NEEDS, 6: NEEDS, 7: NEEDS, 8: NEEDS,
-                               9: NEEDS, 10: OPTIONAL, 11: NOT_RUN, 12: NOT_RUN})
+        self.assertEqual(got, {1: DONE, 2: OPTIONAL, 3: NEEDS, 4: NEEDS, 5: NEEDS, 6: NEEDS, 7: NEEDS, 8: NEEDS,
+                               9: OPTIONAL, 10: NOT_RUN, 11: NOT_RUN})
         self.assertFalse(SC.setup_complete(steps))
         self.assertEqual(SC.header(steps), "Setup not finished")
         optional_only = ready_facts(heic="missing", start_at_login=False, final_ok=None)
-        self.assertTrue(SC.setup_complete(SC.evaluate(optional_only)))  # steps 2, 10 and 11 never block
+        self.assertTrue(SC.setup_complete(SC.evaluate(optional_only)))  # steps 2, 9 and 10 never block
 
     def test_each_required_step_blocks_when_not_done(self):
-        for kw, step in ((dict(python=(3, 9, 0)), 1), (dict(ffmpeg="missing"), 3), (dict(drive_location=None), 4),
-                         (dict(drive_test=None), 4), (dict(drive_folder_exists=False), 4), (dict(api_key=False), 5),
-                         (dict(key_mismatch=["bbbbbb"]), 5), (dict(connected=False), 6), (dict(name=None), 7),
-                         (dict(name_clash=True), 7), (dict(library_ready=False), 8), (dict(folders=0), 9)):
+        for kw, step in ((dict(python=(3, 9, 0)), 1), (dict(drive_location=None), 3), (dict(drive_test=None), 3),
+                         (dict(drive_folder_exists=False), 3), (dict(api_key=False), 4),
+                         (dict(key_mismatch=["bbbbbb"]), 4), (dict(connected=False), 5), (dict(name=None), 6),
+                         (dict(name_clash=True), 6), (dict(library_ready=False), 7), (dict(folders=0), 8)):
             with self.subTest(step=step, kw=kw):
                 steps = SC.evaluate(ready_facts(**kw))
                 self.assertNotEqual(steps[step - 1].state, DONE)
@@ -104,22 +103,13 @@ class StepsTest(unittest.TestCase):
 
     def test_in_progress_states(self):
         self.assertEqual(self.states(installing=True)[2], RUNNING)
-        self.assertEqual(self.states(library_ready=False, library_reading=True)[8], RUNNING)
-        self.assertEqual(self.states(drive_test={"state": WAITING, "ok": False, "detail": "waiting"})[4], RUNNING)
-        self.assertEqual(self.states(ffmpeg="missing", ffmpeg_installing=True)[3], RUNNING)
-
-    def test_video_support_is_step_3_and_required(self):
-        steps = SC.evaluate(ready_facts(ffmpeg="missing"))
-        self.assertEqual((steps[2].number, steps[2].key, steps[2].state, steps[2].required), (3, "video", NEEDS, True))
-        self.assertIn("Download ffmpeg", steps[2].detail)
-        self.assertFalse(SC.setup_complete(steps))
-        done = SC.evaluate(ready_facts())
-        self.assertEqual((done[2].state, SC.START_STEP, done[11].key), (DONE, 12, "start"))
+        self.assertEqual(self.states(library_ready=False, library_reading=True)[7], RUNNING)
+        self.assertEqual(self.states(drive_test={"state": WAITING, "ok": False, "detail": "waiting"})[3], RUNNING)
 
     def test_a_failed_drive_test_shows_why(self):
         steps = SC.evaluate(ready_facts(drive_test={"ok": False, "state": FAIL, "detail": "Same Flickr account: differs"}))
-        self.assertEqual(steps[3].state, NEEDS)
-        self.assertIn("differs", steps[3].detail)
+        self.assertEqual(steps[2].state, NEEDS)
+        self.assertIn("differs", steps[2].detail)
 
     def test_heic_installed_but_not_in_use_asks_for_a_restart(self):
         steps = SC.evaluate(ready_facts(heic="restart"))
@@ -130,10 +120,10 @@ class StepsTest(unittest.TestCase):
     def test_wording_follows_the_path(self):
         first = SC.evaluate(ready_facts(path=FIRST, api_key=False, library_ready=False))
         another = SC.evaluate(ready_facts(path=ANOTHER, api_key=False, library_ready=False))
-        self.assertIn("Create the app", first[4].detail)
-        self.assertIn("Copy the key", another[4].detail)
-        self.assertIn("whole library", first[7].detail)
-        self.assertIn("shared folder", another[7].detail)
+        self.assertIn("Create the app", first[3].detail)
+        self.assertIn("Copy the key", another[3].detail)
+        self.assertIn("whole library", first[6].detail)
+        self.assertIn("shared folder", another[6].detail)
 
     def test_python_help_for_each_system(self):
         self.assertIn("winget", SC.python_help("win32"))
@@ -599,17 +589,6 @@ class EchoRoundTripTest(DriveTestBase):
 
 
 class HealthTest(DriveTestBase):
-    def setUp(self):
-        super().setUp()
-        p = mock.patch.object(SC, "ffmpeg_ready", return_value=True)  # the real file is 134 MB
-        p.start()
-        self.addCleanup(p.stop)
-
-    def test_a_missing_ffmpeg_reopens_step_3(self):
-        with mock.patch.object(SC, "ffmpeg_ready", return_value=False):
-            self.assertEqual(SC.health_check(self.data, SetupState(), NOW, drive_location=str(self.loc),
-                                             find_spec=lambda n: object()), [3])
-
     def test_due_once_a_day(self):
         st = SetupState()
         self.assertTrue(SC.health_due(st, NOW))
@@ -628,10 +607,10 @@ class HealthTest(DriveTestBase):
         before = sorted(str(p) for p in self.loc.rglob("*"))
         st = SetupState()
         failed = SC.health_check(self.data, st, NOW, drive_location=str(self.loc / "gone"), version_info=(3, 9, 7))
-        self.assertEqual(failed, [1, 4])
+        self.assertEqual(failed, [1, 3])
         (self.loc / "FlickrSync" / "export").rmdir()
-        self.assertEqual(SC.health_check(self.data, st, NOW, drive_location=str(self.loc)), [4])
-        self.assertEqual(SC.health_check(self.data, st, NOW, drive_location=None), [4])
+        self.assertEqual(SC.health_check(self.data, st, NOW, drive_location=str(self.loc)), [3])
+        self.assertEqual(SC.health_check(self.data, st, NOW, drive_location=None), [3])
         (self.loc / "FlickrSync" / "export").mkdir()
         self.assertEqual(sorted(str(p) for p in self.loc.rglob("*")), before)
 

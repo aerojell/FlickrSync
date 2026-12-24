@@ -30,7 +30,7 @@ from flickrcommon import exchange, match
 from flickrsync import budget, config, flickr, log, people, scanner, setupcheck, stats, transfer
 from flickrsync import backup as backup_mod
 from flickrsync import catalog as catalog_mod
-from flickrsync import drivebackup, drives, drivespace, engine as engine_mod, ffmpegsetup, jobs as jobs_mod
+from flickrsync import drivebackup, drives, drivespace, engine as engine_mod, jobs as jobs_mod
 from flickrsync import matcher as matcher_mod
 from flickrsync import api, localapi, otherapps, parallel, pickfolder, server as server_mod, shared as shared_mod, snapshots, suggestions, views
 from flickrsync import uploader as uploader_mod
@@ -178,7 +178,6 @@ class RealServices(Services):
         #: The Setup tab (decision #127): what it remembers (``setup.json``) and "Install for me".
         self.setup = setupcheck.SetupState.load(self.data)
         self.heic_installer = setupcheck.HeicInstaller(self.data)
-        self.ffmpeg_installer = ffmpegsetup.FfmpegInstaller(self.data)
         self.setup_login: Optional[dict] = None  # a login half done (Setup step 5); never saved
         self.setup_list_in_way = False  # the last login was refused only because of the library list
 

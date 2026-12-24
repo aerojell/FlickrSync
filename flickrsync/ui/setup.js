@@ -1,23 +1,20 @@
 // ---- Setup (decision #127, part 9d-1): Python, HEIC install, name, folders, start at login, final check.
-// Steps 4, 5, 6 and 8 are shown with their state; their buttons come in 9d-2 to 9d-4.
+// Steps 3, 4, 5 and 7 are shown with their state; their buttons come in 9d-2 to 9d-4.
 const STEP_STATE = { done: ["Done", "good"], needs_action: ["Needs action", "warn"], in_progress: ["In progress", "info"], optional: ["Optional", ""], not_run: ["Not run yet", ""] };
 const CHECK_MARK = { ok: ["✓", "okmk"], warn: ["!", "warnmk"], fail: ["✕", "badmk"], skipped: ["–", ""], waiting: ["…", "warnmk"] };
 function mountSetup(panel) {
   let data = null, nameDraft = null, heicLines = [], heicPoll = false, heicNote = "", finalBusy = false, msg = "", busy = false, loadedAt = 0;
   let heicSeen = 0, helpOpen = false, drawn = "";
-  let videoPoll = false, videoNote = "", videoProg = null;   // step 3: the ffmpeg download
-
   let msgAt = null;   // the step whose card shows msg, so a refusal appears beside the button that was pressed
   let driveAsk = null;   // a change of location waiting for the user to confirm it
-  let keyDraft = "", secretDraft = "", codeDraft = "", replacing = false, flickrBusy = "", mismatch = null, forgetAsk = false, disconnectAsk = false;   // steps 5, 6 and 8
+  let keyDraft = "", secretDraft = "", codeDraft = "", replacing = false, flickrBusy = "", mismatch = null, forgetAsk = false, disconnectAsk = false;   // steps 4, 5 and 7
   let driveChosen = null, driveBusy = "";   // the folder Browse picked and not yet saved; what is running
-  let restorePick = null, restoreAsk = false, restoreBusy = false;   // step 8: carry on as another computer
+  let restorePick = null, restoreAsk = false, restoreBusy = false;   // step 7: carry on as another computer
   const body = h("div", { class: "page" });
   panel.append(body);
   async function load() {
     try { data = await getJSON("/api/setup"); } catch (e) { return; }
     loadedAt = Date.now();
-    if (data.video.installing && !videoPoll) pollVideo();
     if (data.heic.installing && !heicPoll) pollHeic();
     else if (!heicPoll && !heicSeen) {   // an install that ran while another tab was open: show what it said
       try { addHeic(await getJSON("/api/setup/heic?since=0")); } catch (e) { /* the next load asks again */ }
@@ -40,19 +37,6 @@ function mountSetup(panel) {
     if (!r.ok) { msg = r.body.error || "That didn't work (" + r.status + ")"; draw(); }
     return r;
   }
-  async function pollVideo() {
-    videoPoll = true;
-    while (body.isConnected) {
-      let s;
-      try { s = await getJSON("/api/setup/ffmpeg?since=0"); } catch (e) { break; }
-      videoProg = s.running ? { bytes: s.bytes, size: s.size } : null;
-      videoNote = s.ok === false ? (s.hint || "The download failed.") : "";
-      if (!s.running) { videoPoll = false; await load(); return; }
-      draw();
-      await new Promise(r => setTimeout(r, 1000));
-    }
-    videoPoll = false;
-  }
   async function pollHeic() {
     heicPoll = true;
     while (body.isConnected) {
@@ -69,17 +53,17 @@ function mountSetup(panel) {
   }
   const stepCard = (s, ...kids) => {
     const lib7 = data.flickr.library;
-    if (s.n === 8 && lib7.state === "failed") s = { ...s, state: "needs_action" };
-    if (s.n === 6 && data.flickr.other) s = { ...s, state: "needs_action" };   // connected, but not to the account in use
+    if (s.n === 7 && lib7.state === "failed") s = { ...s, state: "needs_action" };
+    if (s.n === 5 && data.flickr.other) s = { ...s, state: "needs_action" };   // connected, but not to the account in use
     let [label, kind] = STEP_STATE[s.state] || ["", ""];
     const lib = data.flickr.library;
-    if (s.n === 8 && lib.state === "waiting") label = "Next";
-    if (s.n === 12 && s.state !== "done") label = s.state === "needs_action" ? "Ready" : "Waiting for earlier steps";
-    if (s.n === 8 && lib.state === "reading") label = "Reading\u2026" + (lib.total ? " " + Math.floor(lib.done * 100 / lib.total) + "%" : "");
+    if (s.n === 7 && lib.state === "waiting") label = "Next";
+    if (s.n === 11 && s.state !== "done") label = s.state === "needs_action" ? "Ready" : "Waiting for earlier steps";
+    if (s.n === 7 && lib.state === "reading") label = "Reading\u2026" + (lib.total ? " " + Math.floor(lib.done * 100 / lib.total) + "%" : "");
     return h("div", { class: "card step" },
       h("div", { class: "no " + s.state, "aria-hidden": "true" }, s.state === "done" ? icon("check", 16) : String(s.n)),
       h("div", { class: "sbody" }, h("div", { class: "iline" }, h("h2", {}, s.n + ". " + s.title), pill(label, kind)), ...kids,
-        s.n === 8 ? restoreBox() : "",
+        s.n === 7 ? restoreBox() : "",
         msg && msgAt === s.n ? h("div", { class: "banner bad", style: "margin:0", role: "alert" }, msg) : ""));
   };
   async function flickrDo(what, path, payload, at, then) {
@@ -101,7 +85,7 @@ function mountSetup(panel) {
     const save = () => flickrDo("key", "/api/setup/key", { key: keyDraft, secret: secretDraft }, 4, () => { keyDraft = ""; secretDraft = ""; replacing = false; });
     return stepCard(s,
       !tail ? [h("p", {}, "Uploading needs an app key from Flickr, made just for this app. You create it once and use it on every computer."),
-        h("p", {}, h("strong", {}, "Creating a key needs a paid (Pro) account on Flickr."), " The account you connect in step 6 can be a different one."),
+        h("p", {}, h("strong", {}, "Creating a key needs a paid (Pro) account on Flickr."), " The account you connect in step 5 can be a different one."),
         h("ol", { class: "small" },
           h("li", {}, "Open ", data.path === "first"
             ? outLink(data.flickr.create_url, "Create an App") : outLink(data.flickr.apps_url, "your Flickr apps"),
@@ -111,7 +95,7 @@ function mountSetup(panel) {
       tail && !replacing ? [s.state === "done" ? "" : h("p", {}, s.detail),
         h("p", {}, "Key ending ", h("strong", {}, tail), " is saved on this computer. The secret is never shown again."),
         h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", onclick: () => { replacing = true; msg = ""; draw(); } }, "Replace key"))] : "",
-      tail && replacing ? h("div", { class: "banner warn", style: "margin:0" }, "A new key means connecting your Flickr account again (step 6).") : "",
+      tail && replacing ? h("div", { class: "banner warn", style: "margin:0" }, "A new key means connecting your Flickr account again (step 5).") : "",
       form ? [field("Key", "setup_key", "text", keyDraft, v => keyDraft = v), field("Secret", "setup_secret", "password", secretDraft, v => secretDraft = v),
         h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: !!flickrBusy, onclick: save }, flickrBusy === "key" ? "Checking\u2026" : "Save key"),
           tail ? h("button", { class: "act", type: "button", onclick: () => { replacing = false; keyDraft = ""; secretDraft = ""; msg = ""; draw(); } }, "Back") : ""),
@@ -121,7 +105,7 @@ function mountSetup(panel) {
     const f = data.flickr;
     if (f.connected && disconnectAsk) return stepCard(s,
       h("div", { class: "banner warn", style: "margin:0", role: "alert" }, h("strong", {}, "Disconnect from Flickr?"), " Uploads stop until you connect again. Nothing on Flickr and none of your files change."),
-      h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("disconnect", "/api/settings/disconnect", {}, 6) }, "Disconnect"),
+      h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("disconnect", "/api/settings/disconnect", {}, 5) }, "Disconnect"),
         h("button", { class: "act", type: "button", onclick: () => { disconnectAsk = false; draw(); } }, "Back")));
     if (f.connected) return stepCard(s,
       f.other ? h("div", { class: "banner bad", style: "margin:0", role: "alert" }, h("strong", {}, f.other.name), " uses a different Flickr account (", accountLink(f.other.nsid),
@@ -141,7 +125,7 @@ function mountSetup(panel) {
       field("Code from Flickr", "setup_code", "text", codeDraft, v => codeDraft = v),
       h("div", { class: "toolbar" },
         h("button", { class: "act primary", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("finish", "/api/setup/connect/finish", { code: codeDraft }, 5, () => codeDraft = "") }, flickrBusy === "finish" ? "Connecting\u2026" : "Finish connecting"),
-        h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("cancel", "/api/setup/connect/cancel", {}, 6) }, "Cancel")),
+        h("button", { class: "act", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("cancel", "/api/setup/connect/cancel", {}, 5) }, "Cancel")),
       hint());
     const m = mismatch && mismatch.mismatch;
     if (m && forgetAsk) return stepCard(s,
@@ -149,7 +133,7 @@ function mountSetup(panel) {
         " and reads the new account's list from the start. Nothing on Flickr and none of your files change. Files this computer has already dealt with are not uploaded to the new account.",
         h("div", {}, "You'll press Start upload now again afterwards, and any upload that was cut off is listed under Problems.")),
       h("div", { class: "toolbar" },
-        h("button", { class: "act primary", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("forget", "/api/setup/library/forget", {}, 6) }, "Forget list"),
+        h("button", { class: "act primary", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("forget", "/api/setup/library/forget", {}, 5) }, "Forget list"),
         h("button", { class: "act", type: "button", onclick: () => { forgetAsk = false; draw(); } }, "Back")));
     // two cases that must not look alike: other computers settle which account it is (red), or only the list is in the way (amber)
     const box = (kind, title, ...kids) => h("div", { class: "banner " + kind, style: "margin:0", role: "alert" }, h("h3", {}, title), ...kids);
@@ -185,7 +169,7 @@ function mountSetup(panel) {
         : "In use: seen " + ago(c.seen_t) + ". A computer can be taken over only after 24 hours of silence.")));
     const go = async () => {
       restoreBusy = true; draw();
-      const res = await run("/api/setup/restore", { computer: pick.id }, 8);
+      const res = await run("/api/setup/restore", { computer: pick.id }, 7);
       if (!res.ok) { restoreBusy = false; restoreAsk = false; await load(); draw(); return; }
       ending.kind = "restart"; ending.since = Date.now(); ending.epoch = state.epoch;   // as Restart: reload when it is back
       endingNote(); poll();
@@ -206,7 +190,7 @@ function mountSetup(panel) {
         : h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", disabled: !pick, onclick: () => { restoreAsk = true; msg = ""; draw(); } }, "Restore\u2026"))));
   }
   const LIBRARY_FAILED = { connection: "The connection to Flickr failed. Another try happens by itself within an hour.",
-    login: "Flickr no longer accepts this computer's login. Press Disconnect on Settings, then connect again in step 6.",
+    login: "Flickr no longer accepts this computer's login. Press Disconnect on Settings, then connect again in step 5.",
     other: "The library couldn't be read. The log says why. Another try happens by itself within an hour." };
   function libraryCard(s) {
     const l = data.flickr.library;
@@ -217,10 +201,10 @@ function mountSetup(panel) {
       return stepCard(s, h("p", {}, l.count.toLocaleString() + " items listed" + from + "."),
         data.path === "another" ? h("p", { class: "small mute2" }, "Settings and Review decisions come from your other computers and stay the same on all of them.") : "");
     }
-    if (l.state === "waiting") return stepCard(s, h("p", {}, "Starts by itself once your account is connected (step 6)."));
+    if (l.state === "waiting") return stepCard(s, h("p", {}, "Starts by itself once your account is connected (step 5)."));
     if (l.state === "failed") return stepCard(s,
       h("div", { class: "banner bad", style: "margin:0" }, LIBRARY_FAILED[l.why] || LIBRARY_FAILED.other),
-      h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("retry", "/api/setup/library/retry", {}, 8) }, "Try again now")));
+      h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: !!flickrBusy, onclick: () => flickrDo("retry", "/api/setup/library/retry", {}, 7) }, "Try again now")));
     return stepCard(s,
       h("p", {}, "Reading the list of everything already on Flickr, so nothing gets uploaded twice. No uploads start until it finishes."),
       l.total ? [h("div", { class: "iline" }, h("span", { class: "small mute2" }, l.done.toLocaleString() + " of about " + l.total.toLocaleString() + " items"),
@@ -255,21 +239,6 @@ function mountSetup(panel) {
       help);
   }
 
-  function videoCard(s) {
-    const x = data.video, running = x.installing || videoPoll, ok = x.status === "ready", mb = n => Math.round(n / 1048576);
-    const prog = running && videoProg ? videoProg : null;
-    const failed = videoNote || x.failed;
-    return stepCard(s,
-      h("p", {}, "FlickrSync uses ffmpeg to compare a video with the ones already on Flickr, and to play videos in Review. It's required: uploads don't start until it's installed. Each computer downloads its own copy, once."),
-      h("div", { class: "chk small" }, h("span", { class: "mk " + (ok ? "okmk" : "badmk") }, ok ? "✓" : "✕"), h("span", {}, h("strong", {}, "ffmpeg"), ok ? " installed" : " not installed")),
-      prog ? h("div", {}, bar(prog.size ? prog.bytes * 100 / prog.size : 0), h("span", { class: "small mute2" }, "Downloading " + mb(prog.bytes) + " of " + mb(prog.size) + " MB")) : "",
-      h("div", { class: "toolbar" },
-        h("button", { class: "act primary", type: "button", disabled: running || ok, onclick: async () => { videoNote = ""; const r = await run("/api/setup/ffmpeg-download", {}, 3); if (r.ok) { data.video.installing = true; pollVideo(); } } }, running ? "Downloading\u2026" : "Download ffmpeg"),
-        h("button", { class: "act", type: "button", disabled: running, onclick: () => load() }, "Check again")),
-      failed && !running ? h("div", { class: "banner bad", style: "margin:0", role: "alert" }, failed + " Uploads from this computer wait until ffmpeg is installed.") : "",
-      h("p", { class: "small mute2" }, "Downloads " + x.version + ", the LGPL build for Windows (64-bit), about " + x.download_mb + " MB, from github.com/BtbN/FFmpeg-Builds (one pinned release). It is checked against a checksum built into FlickrSync before it is used, and kept in FlickrSync's own data folder with its licence text. Nothing else on the computer changes."));
-  }
-
   function heicCard(s) {
     const x = data.heic, running = x.installing || heicPoll;
     const line = (ok, name) => h("div", { class: "chk small" }, h("span", { class: "mk " + (ok ? "okmk" : "badmk") }, ok ? "✓" : "✕"), h("span", {}, h("strong", {}, name), ok ? " installed" : " not installed"));
@@ -286,7 +255,7 @@ function mountSetup(panel) {
   }
 
   async function driveDo(label, steps) {   // one or more requests in turn, stopping at the first that fails
-    driveAsk = null; driveBusy = label; msg = ""; msgAt = 4; draw();
+    driveAsk = null; driveBusy = label; msg = ""; msgAt = 3; draw();
     let ok = true;
     for (const [path, payload] of steps) {
       const r = await send(path, payload);
@@ -300,7 +269,7 @@ function mountSetup(panel) {
   function driveCard(s) {
     const d = data.drive, first = data.path === "first", shown = driveChosen || d.location, unsaved = !!driveChosen && driveChosen !== d.location;
     const browse = h("button", { class: "act", type: "button", disabled: !!driveBusy || !data.python.picker.available, onclick: async () => {
-      driveAsk = null; driveBusy = "browse"; msg = ""; msgAt = 4; draw();
+      driveAsk = null; driveBusy = "browse"; msg = ""; msgAt = 3; draw();
       const r = await send("/api/folders/browse");
       driveBusy = "";
       if (r.ok && r.body.path) driveChosen = r.body.path; else if (!r.ok) msg = r.body.error || "The folder window couldn't be opened.";
@@ -358,7 +327,7 @@ function mountSetup(panel) {
       h("div", { class: "fld" }, h("label", { for: "setup_name" }, "Computer name"),
         h("input", { id: "setup_name", type: "text", value: val, maxlength: "64", oninput: ev => { nameDraft = ev.target.value; } })),
       h("div", { class: "toolbar" }, h("button", { class: "act", type: "button", disabled: busy, onclick: async () => {
-        const r = await run("/api/settings/save", { values: { name: (nameDraft !== null ? nameDraft : val).trim() } }, 7);
+        const r = await run("/api/settings/save", { values: { name: (nameDraft !== null ? nameDraft : val).trim() } }, 6);
         if (r.ok) { nameDraft = null; await load(); } } }, "Save name")));
   }
 
@@ -377,7 +346,7 @@ function mountSetup(panel) {
       h("p", { class: "small" }, "Status: ", h("strong", {}, on ? "On" : st.state === "out_of_date" ? "Out of date" : "Off")),
       h("div", { class: "toolbar" },
         h("button", { class: "act", type: "button", disabled: busy, onclick: async () => {
-          const r = await run("/api/settings/save", { values: { start_at_login: !on } }, 10);
+          const r = await run("/api/settings/save", { values: { start_at_login: !on } }, 9);
           if (r.ok) { await load(); if ((r.body.problems || []).length) { msg = r.body.problems.join(" "); draw(); } } } }, on ? "Turn off" : "Turn on"),
         h("button", { class: "act", type: "button", onclick: () => setTab("Settings") }, "More on the Settings tab")));
   }
@@ -416,17 +385,17 @@ function mountSetup(panel) {
     return stepCard(s,
       h("p", {}, "Nothing is uploaded from this computer until you press this button. You only press it once. Until then, FlickrSync scans your folders and checks for duplicates, so you can look at Review and Skipped first."),
       done ? h("p", {}, h("strong", {}, at ? "Uploading started on " + when(at) + "." : "Uploading had already started on this computer."))
-        : h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: !ready || busy, onclick: async () => { const r = await run("/api/setup/start", {}, 12); if (r.ok) await load(); } }, "Start upload now"),
+        : h("div", { class: "toolbar" }, h("button", { class: "act primary", type: "button", disabled: !ready || busy, onclick: async () => { const r = await run("/api/setup/start", {}, 11); if (r.ok) await load(); } }, "Start upload now"),
             ready ? "" : h("span", { class: "small mute2" }, "Finish the required steps first (see Before uploads can start).")));
   }
 
   const needCard = () => h("div", { class: "card" }, h("h2", {}, "What you need"),
     h("h3", {}, "Install yourself"),
-    h("ul", { class: "small" }, h("li", {}, "Python 3.14 or newer (step 1)"), h("li", {}, data.drive.linux ? "A sync tool you provide that keeps a folder in step with Google Drive (step 4)" : "Google Drive for desktop (step 4)"), h("li", {}, "A web browser, for this dashboard"),
+    h("ul", { class: "small" }, h("li", {}, "Python 3.14 or newer (step 1)"), h("li", {}, data.drive.linux ? "A sync tool you provide that keeps a folder in step with Google Drive (step 3)" : "Google Drive for desktop (step 3)"), h("li", {}, "A web browser, for this dashboard"),
       h("li", {}, "Ubuntu or Debian only: ", h("code", {}, "python3-venv"), ", and ", h("code", {}, "python3-tk"), " for the Browse buttons")),
-    h("h3", {}, "Installed by Setup"), h("ul", { class: "small" }, h("li", {}, "HEIC support: pillow and pillow-heif (step 2)"), h("li", {}, "Video support: ffmpeg (step 3)")),
+    h("h3", {}, "Installed by Setup"), h("ul", { class: "small" }, h("li", {}, "HEIC support: pillow and pillow-heif (step 2)")),
     h("h3", {}, "Accounts"), h("ul", { class: "small" }, h("li", {}, "Your Flickr account (the same on every computer); creating the API key needs a paid (Pro) account"), h("li", {}, "Your Google account (the same on every computer)")),
-    h("p", { class: "small mute2" }, "Nothing else: no Git, ExifTool, compilers or separate HEIC libraries."));
+    h("p", { class: "small mute2" }, "Nothing else: no Git, ffmpeg, ExifTool, compilers or separate HEIC libraries."));
   const beforeCard = () => h("div", { class: "card" }, h("h2", {}, "Before uploads can start"),
     h("ul", { class: "small plain" }, ...data.before.map(b => h("li", { class: "chk" }, h("span", { class: "mk " + (b.done ? "okmk" : "warnmk") }, b.done ? "✓" : "…"), h("span", {}, b.label)))),
     h("p", { class: "small mute2" }, "HEIC support, the folder picker, start at login and the final check are recommended but don't block uploads."));
@@ -434,7 +403,7 @@ function mountSetup(panel) {
   function draw() {
     if (!data) return;
     // Redraw only when something shown has changed, and put the reader's place back afterwards.
-    const now = JSON.stringify([data, heicLines, heicSeen, heicNote, heicPoll, videoPoll, videoProg, videoNote, finalBusy, driveChosen, driveBusy, driveAsk, replacing, flickrBusy, mismatch, forgetAsk, disconnectAsk, restorePick, restoreAsk, restoreBusy, msg, msgAt]);
+    const now = JSON.stringify([data, heicLines, heicSeen, heicNote, heicPoll, finalBusy, driveChosen, driveBusy, driveAsk, replacing, flickrBusy, mismatch, forgetAsk, disconnectAsk, restorePick, restoreAsk, restoreBusy, msg, msgAt]);
     if (now === drawn) return;
     drawn = now;
     const focusable = () => Array.from(body.querySelectorAll("button, input, summary"));
@@ -444,13 +413,13 @@ function mountSetup(panel) {
     const follow = !old || old.scrollTop + old.clientHeight >= old.scrollHeight - 4, top = old ? old.scrollTop : 0;
     const first = data.path === "first";
     const chip = (label, key) => h("button", { class: "chip", type: "button", "aria-pressed": String(data.path === key), onclick: async () => { const r = await run("/api/setup/path", { path: key }); if (r.ok) await load(); } }, label);
-    const cards = { 1: pythonCard, 2: heicCard, 3: videoCard, 4: driveCard, 5: keyCard, 6: connectCard, 7: nameCard, 8: libraryCard, 9: foldersCard, 10: startupCard, 11: finalCard, 12: startCard };
+    const cards = { 1: pythonCard, 2: heicCard, 3: driveCard, 4: keyCard, 5: connectCard, 6: nameCard, 7: libraryCard, 8: foldersCard, 9: startupCard, 10: finalCard, 11: startCard };
     body.replaceChildren(
       pageHead("Set up this computer", first
-        ? "For the very first computer running FlickrSync: create the Google Drive folders and the Flickr app, and read your Flickr library. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press Start upload now in step 12."
-        : "For a second or later computer: reuse the Google Drive folders and Flickr app, and take your library list from the other computers instead of re-reading Flickr. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press Start upload now in step 12."),
+        ? "For the very first computer running FlickrSync: create the Google Drive folders and the Flickr app, and read your Flickr library. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press Start upload now in step 11."
+        : "For a second or later computer: reuse the Google Drive folders and Flickr app, and take your library list from the other computers instead of re-reading Flickr. FlickrSync checks each step itself. Nothing is uploaded until the required ones are done and you press Start upload now in step 11."),
       h("div", { class: "iline" }, h("div", { class: "chips", role: "group", "aria-label": "Setup path" }, chip("First computer", "first"), chip("Adding another computer", "another")),
-        h("span", { class: "small mute2" }, "Chosen at the start. After step 4, FlickrSync switches automatically if it finds other computers in the shared folder.")),
+        h("span", { class: "small mute2" }, "Chosen at the start. After step 3, FlickrSync switches automatically if it finds other computers in the shared folder.")),
       msg && msgAt === null ? h("div", { class: "banner bad", style: "margin:0" }, msg) : "",
       h("div", { class: "iline" }, bar(data.done * 100 / data.total), h("span", { class: "small mute2" }, data.done + " of " + data.total + " done")),
       h("div", { class: "set2" },
@@ -464,7 +433,7 @@ function mountSetup(panel) {
   }
   load();
   const update = () => {
-    if (document.hidden || busy || heicPoll || videoPoll || finalBusy || driveBusy || driveAsk || flickrBusy || restoreAsk || restoreBusy || Date.now() - loadedAt < (data && data.flickr.library.state === "reading" ? 3000 : 10000)) return;
+    if (document.hidden || busy || heicPoll || finalBusy || driveBusy || driveAsk || flickrBusy || restoreAsk || restoreBusy || Date.now() - loadedAt < (data && data.flickr.library.state === "reading" ? 3000 : 10000)) return;
     const a = document.activeElement;
     if (a && body.contains(a) && a.tagName === "INPUT") return;   // never redraw under someone typing
     load();
