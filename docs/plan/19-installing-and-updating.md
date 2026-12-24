@@ -10,6 +10,8 @@ The one folder holds every app and the shared packages (`cedarwoodcommon`, `flic
 
 **Code and data are kept apart.** The code lives in the cloned folder. Settings, databases, backups and logs live in the per-user data folder (`%APPDATA%\FlickrSync`, `~/Library/Application Support/FlickrSync`, `~/.config/flickrsync`). Updating or deleting the code folder never touches the data.
 
+**Released code only:** `main` is what users update from, so its code is always a released version; unreleased work is on a branch (decision #271).
+
 **Update.**
 1. Pause uploads (or close FlickrSync).
 2. `git pull` in the folder (or unpack a newer zip over it).

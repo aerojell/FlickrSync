@@ -58,3 +58,12 @@
 3. Plan edits to `03`, `06`, `09`, `16`, `18` and `21`: done 20 Dec (decision #267). Rule 7 in `CLAUDE.md` and `02`: with the download.
 4. Build and review, in this order: **the date rule (done, tested)**; the download and Setup step (with rule 7); the frame comparison; the viewer.
 5. Check on the real library with the K: drive connected.
+
+### 7. Before release (code review of 23 Dec 2026; the code is on `video-support`, #271)
+
+- **Photos must upload without ffmpeg** (`tests/test_e2e.py`); step 3 as a required step pauses everything. Say what happens off Windows, where there is no download.
+- **Wrong card for errors:** `ui/setup.js` still passes the old numbers for **Save key**, connect, **Finish connecting** and **Run final check**; take the number from the step.
+- **Old step numbers** in messages (`setupflickr.py`, `drivecheck.py`, `__main__.py`, `ui/settings.js`), `plan/09` (also lists ffmpeg under *Not needed*), `plan/21`, `mockup/STATES.md`, `tools/realcheck_flickr.py`, and, with the user's yes, two steps files.
+- **While downloading:** step 3 doesn't show as running; a failure shows *Needs action*, not the mockup's **Download failed**; the page redraws every second (the caret can jump in the secret box) and other progress stops refreshing.
+- **Tests:** `Facts.ffmpeg` defaults to `ready` (make it `missing`); add a started computer pausing and resuming.
+- **Already so before:** nothing calls `health_check`.

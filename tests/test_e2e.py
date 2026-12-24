@@ -2,14 +2,16 @@
 upload nothing twice. Real engine threads; the clock runs 600 times faster than the wall clock, so the 2-minute
 claim wait takes a fifth of a second."""
 import argparse
+import dataclasses
 import os
 import time
 import unittest
+from unittest import mock
 
 import support  # noqa: F401  (makes the repository importable)
 from flickrcommon import exchange
 from flickrsync import __main__ as M
-from flickrsync import backup, config, db, scanner
+from flickrsync import backup, config, db, scanner, setupcheck, setuptab
 from flickrsync import services as S
 from flickrsync.db import STATUS
 from test_jobs import Library, item
@@ -18,6 +20,9 @@ from test_services import NSID
 
 SPEED = 600
 T0 = 1_800_000_000
+
+#: The Setup steps of 1.0.0, by key. The test below marks these done; a step added later is left to its real check.
+RELEASED_STEPS = ("python", "heic", "drive", "api_key", "connect", "name", "library", "folders", "autostart", "final")
 
 
 class Computer:
@@ -99,6 +104,27 @@ class EndToEnd(unittest.TestCase):
         self.bump = getattr(self, "bump", 0) + 1  # a quick rescan compares the folder's time: make each change visible
         os.utime(self.photos, (OLD + self.bump, OLD + self.bump))
         return p
+
+    def test_photos_upload_on_a_computer_without_ffmpeg(self):
+        """Decision #271: updating must not stop a computer that was already uploading."""
+        unfinished = {"drive"}
+        real = setuptab.steps
+
+        def steps(svc, *args, **kw):
+            return [dataclasses.replace(s, state=setupcheck.NEEDS if s.key in unfinished else setupcheck.DONE)
+                    if s.key in RELEASED_STEPS else s for s in real(svc, *args, **kw)]
+
+        self.make("a.jpg", b"first" * 40)
+        with mock.patch.object(S, "REQUIRE_SETUP", True), mock.patch.object(setuptab, "steps", steps):
+            c = self.start()
+            c.svc.setup.uploads_started = {"t": None}
+            scanner.add_folder(c.database, str(self.photos), db.MODE.WATCHED, T0)
+            self.assertFalse(c.wait(lambda: self.lib.uploads, seconds=2), "a missing required step holds uploads")
+            self.assertFalse((self.data / "ffmpeg").exists())
+            unfinished.clear()
+            c.svc._setup_gate = None
+            c.svc._refresh_pauses()
+            self.assertTrue(c.wait(lambda: c.status("a.jpg") == STATUS.UPLOADED), c.svc.engine.pause_reason())
 
     def test_start_upload_shut_down_start_again_and_nothing_is_uploaded_twice(self):
         self.make("a.jpg", b"first" * 40)

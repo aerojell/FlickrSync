@@ -637,3 +637,10 @@ In `docs/archive/DECISIONS-178-184.md`.
 - **First finding:** `catalog.db` is 45.6 MB on the real library; the size-budget test allows 35 MB.
 
 **270. Setup step 3 mockup text matches the pin** (22 Dec 2026, local time; a correction, not a new choice). The mockup (`Setup`, `SetupFirst`, `MOCKUP.md`, published canvas) said 83 MB, ffmpeg 9.1 and **Install for me**; the pinned build is 170 MB, n8.1.3, with the button **Download ffmpeg** (#268). Step 2's **Install for me** (pillow) is unchanged. The step 3 screen check in light and dark is still to be done by the user.
+
+**271. `main` holds only released code; video support moves to a branch** (23 Dec 2026, local time; the user chose this over pausing only videos).
+- **Why:** the README has users install and update from `main`. The unreleased Setup step 3 was a required step, so a computer without ffmpeg stopped uploading everything, photos too. Nothing on `main` used ffmpeg yet, and 1.0.0 uploads videos without it.
+- **Decision:** one new commit puts `flickrsync/`, `flickrcommon/` and `tests/` back to 1.0.0 (history is not rewritten); the video code is on `video-support`. The video plan and mockup stay on `main`. A test checks that photos upload on a computer without ffmpeg, and `CLAUDE.md` gets the rule.
+- **A copy that had updated:** `git pull` and restart. The database format never changed; a downloaded `ffmpeg` folder is ignored.
+- **Merging back:** the branch records the removing commit as already merged (`ours`), so a later merge into `main` brings the video code back.
+- **Rejected:** keeping it on `main` and holding only videos without ffmpeg (unfinished code would still reach users, and videos would still be worse off than in 1.0.0).
