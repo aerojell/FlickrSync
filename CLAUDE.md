@@ -23,6 +23,7 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
 - **To have the user check specific photos on Flickr, give a link for each:** read the photo ID from `files.flickr_id` in `state.db` (read only) and give `https://www.flickr.com/photo.gne?id=<ID>` (no account number needed) with the file name beside it. A steps file does the same.
 - **Never delete files or folders myself,** not even test data, clean-up items or my own scratch files in the project. Give the user the exact commands (PowerShell, one per code block, each path in full, no wildcards). I may list or measure what would go (read only) first.
 - **Users `git pull` `main`: its code is only ever a released version** (#271). Unreleased code goes on a branch.
+- **Fix each known issue on its own branch** from `main`, one issue per branch (#275).
 - **Stop immediately** when asked to pause, and report what's done and what isn't.
 - **Ask about real decisions,** with a recommended default for each so the user can say "go". Don't skip step 9f's screen-by-screen check against the mockup.
 - **Size a limit from real data.** Before recommending or keeping a limit, threshold or cap (including one already in the code or plan), measure what it has to cover and recommend a value that covers every case found, with a buffer. If measuring costs too much (time, downloads, memory, disk, API calls), say what it costs and what a lower value would miss, and let the user choose.

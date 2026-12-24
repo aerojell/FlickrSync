@@ -650,3 +650,7 @@ In `docs/archive/DECISIONS-178-184.md`.
 - **Why:** anyone may use, change and share the code, with the user's copyright notice kept and no warranty.
 - **Rejected:** GPL-3.0 (requires shared changed versions to stay open), and no license (others get no clear right to use the code).
 - **Note:** if FlickrSync is ever shipped as an installer that includes `pillow-heif` or ffmpeg, check their licenses first, because `pillow-heif`'s ready-made packages are GPLv2.
+
+**275. One branch for each known issue** (23 Dec 2026, local time; the user asked).
+- **Decision:** a fix for an item in the known-issues lists gets its own branch from `main`, one item per branch.
+- **Why:** each fix can then be reviewed, released or held back on its own.
