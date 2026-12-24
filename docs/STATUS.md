@@ -22,11 +22,11 @@
 
 ## Next
 
-**Pick up here:** branch `release-1.0.1` (#278) holds both finished fixes: the kept pause and retry limits (#273, #274) and the check of the sent bytes (#277). It is on this computer only: not pushed, `main` is still 1.0.0. Next: the code review of the two together, a try in the running app, then more known issues (each on its own branch, #275) or the release. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** branch `release-1.0.1` (#278) holds both finished fixes: the kept pause and retry limits (#273, #274) and the check of the sent bytes (#277), code reviewed together and fixed (#279; those fixes not reviewed again). It is on this computer only: not pushed, `main` is still 1.0.0. Next: a try in the running app, then more known issues (each on its own branch, #275) or the release. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): the last pushes to `main` passed (23 Dec). Two commits on `main` (#275, #276) and the release branch are not on GitHub.
-- **Slow tests:** passed 24 Dec on each fix branch; on `release-1.0.1`: see the session log.
+- **Slow tests:** passed 24 Dec on `release-1.0.1`, with the review fixes.
 - **Not seen or not run:** the kept pause and the sent-bytes check in a running app or a test copy; #277's type and date check against your real photos (needs drive `K:`); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.

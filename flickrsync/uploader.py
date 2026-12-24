@@ -363,8 +363,12 @@ class Uploader:
         return None
 
     def _start_over(self, row: _Row, now: int, size: int, mtime: int) -> None:
-        """Forget all that was read from the file, so it is checked again from the beginning."""
+        """Forget all that was read from the file, so it is checked again from the beginning. It was never sent as
+        it was recorded, so files skipped as its copies are checked again too."""
         with self.db.transaction() as con:
+            con.execute("UPDATE files SET status = ? WHERE id = ? AND status = ?",
+                        (STATUS.CLAIMED, row.id, STATUS.UPLOADING))
+            scanner.free_copies(con, "f.id = ?", (row.id,), now)
             con.execute("UPDATE files SET size = ?, mtime = ?, fmt = NULL, taken = NULL, width = NULL, "
                         "height = NULL, sha1 = NULL, status = ?, status_t = ?, reason = NULL, how = NULL, "
                         "flickr_id = NULL, peer = NULL, dup_id = NULL WHERE id = ?",
@@ -395,7 +399,10 @@ class Uploader:
                     self._mismatch.pop(next(iter(self._mismatch)))
                 self._mismatch[row.id] = (tries, row.size, row.mtime)  # also: another app's fingerprint isn't used for it again
             self._retry.pop(row.id, None)
-        if tries >= MISMATCH_TRIES:
+        if tries >= MISMATCH_TRIES:  # the wrong fingerprint and details go, so Retry reads the file afresh
+            with self.db.transaction():
+                self._start_over(row, now, row.size, row.mtime)
+                self._set(row.id, now, STATUS.PROBLEM)
             return self._problem(row, now, MISMATCHED)
         if started:
             self._ledger_fail(row, now, "content changed")
@@ -1173,6 +1180,7 @@ class Uploader:
         except FileNotFoundError:
             self._ledger_fail(row, now, "file gone")
             with self.db.transaction() as con:
+                con.execute("UPDATE files SET status = ? WHERE id = ?", (STATUS.CLAIMED, fid))  # nothing was sent
                 scanner.retire(con, "f.id = ?", (fid,), now)
             return UploadResult("vanished", size=row.size)
         except fc.RateLimited as exc:
@@ -1290,6 +1298,7 @@ class Uploader:
             self._ledger_fail(row, now, message)
         with self._lock:
             self._retry.pop(row.id, None)
+            self._mismatch.pop(row.id, None)
         self.matcher.unread.forget(row.id)
         self._forget_count(STAT_COUNT_KEY, row.id)  # "Retry all" starts afresh
         if reason != REASON.INTERRUPTED:

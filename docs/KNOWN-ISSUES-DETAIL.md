@@ -98,3 +98,8 @@ Moved word for word from `KNOWN-ISSUES.md`:
 - **The bytes sent are not checked against the earlier fingerprint and type.** A file changed just before upload, keeping its size and time, is sent under the old `flickrsync:sha1` tag.
 - **Fixed 24 Dec (decision #277),** on the branch `fix-sent-bytes-check`; not released yet.
 - **What is left:** a change made before the first check of the file can't be seen, and needs none: that content is what is checked and sent.
+
+## Copies of a file that is a Problem (review, 24 Dec 2026)
+- **What happens:** a file skipped as a local copy stays skipped while the other file is an ordinary Problem (for example Flickr refused it, or HEIC support isn't installed), also after **Upload again** ends that way.
+- **Way forward:** **Retry** the other file, or delete or edit it: the copy is then checked again (decision #279).
+- **Why it isn't tried by itself:** it could send a JPG in place of its HEIC, and each copy would become a Problem too.

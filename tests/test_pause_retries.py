@@ -6,7 +6,7 @@ from unittest import mock
 
 import support  # noqa: F401  (makes the repository importable)
 
-from flickrsync import footprint
+from flickrsync import api, footprint
 from flickrsync import services as S
 from flickrsync import uploader as U
 from test_services import Base
@@ -53,6 +53,28 @@ class PauseSurvivesARestart(Base):
             with self.assertRaises(OSError):
                 svc.set_user_pause(True)
         self.assertTrue(svc.user_paused)
+
+    def test_a_resume_that_cannot_remove_the_file_stays_paused(self):
+        svc = self.build()
+        svc.set_user_pause(True)
+        with mock.patch.object(type(self.data), "unlink", side_effect=OSError(13, "Access is denied")):
+            with self.assertRaises(OSError):
+                svc.set_user_pause(False)
+        self.assertTrue(svc.user_paused)
+        self.assertEqual(svc.engine.pause_reason(), "You paused uploads.")
+        self.assertTrue(self.restart().user_paused)
+
+    def test_the_dashboard_says_what_went_wrong(self):
+        svc = self.build()
+        dash = mock.Mock()
+        api.register(dash, svc)
+        pause = next(c.args[1] for c in dash.post.call_args_list if c.args[0] == "/api/pause")
+        with mock.patch.object(svc, "set_user_pause", side_effect=OSError(28, "No space left")):
+            for on, words in ((True, "a restart will resume them"), (False, "still paused")):
+                status, reply = pause({"on": on})
+                self.assertEqual(status, 500)
+                self.assertIn(words, reply["error"])
+                self.assertIn("No space left", reply["error"])
 
     def test_the_storage_table_knows_the_file(self):
         self.assertTrue(any(rx.search("pause.json") for _row, rx in footprint._ROWS))

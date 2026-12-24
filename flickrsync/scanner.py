@@ -35,7 +35,7 @@ from typing import Callable, Deque, Dict, List, Optional, Sequence, Tuple
 from cedarwoodcommon import volumes
 
 from . import config
-from .db import KIND, MODE, REASON, STATUS, Database
+from .db import EVENT, KIND, LEVEL, MODE, REASON, STATUS, Database
 
 TAGS_NEWS_DAYS = 7  #: how long a tag change made on another computer stays marked (decision #112)
 MOVED_DAYS = 7  #: how long *Moved from J: to K:* stays on a folder's row (decision #239)
@@ -279,6 +279,37 @@ def remove_folder(database: Database, folder_id: int, now: int) -> None:
         con.execute("DELETE FROM folders WHERE id = ?", (folder_id,))
 
 
+def free_copies(con: sqlite3.Connection, where: str, args: Sequence, now: int) -> None:
+    """The files matching ``where`` (alias ``f``) are about to go, or to be read afresh. A file skipped as a
+    copy of one of them would otherwise stay skipped although its content never reached Flickr (decision #279).
+
+    A copy of a file that was still to be sent is checked again from the beginning. If the file was sent and Flickr
+    never answered, its content may be there: the copy becomes the same kind of Problem, for the user to
+    decide (safety rule 8). Copies of an uploaded file stay skipped."""
+    for of, status, reason in (
+            (f"(f.status = {STATUS.UPLOADING} OR (f.status = {STATUS.PROBLEM} AND f.reason = {REASON.INTERRUPTED}))",
+             STATUS.PROBLEM, REASON.INTERRUPTED),
+            (f"(f.status IN ({STATUS.QUEUED}, {STATUS.CLAIMED}, {STATUS.REVIEW}) "
+             f"OR (f.status = {STATUS.PROBLEM} AND f.reason IS NOT {REASON.INTERRUPTED}) "
+             f"OR (f.status = {STATUS.SKIPPED} AND f.reason = {REASON.LOCAL_COPY}))", STATUS.PENDING, None)):
+        originals = f"SELECT f.id FROM files f WHERE ({where}) AND {of}"
+        if con.execute(originals + " LIMIT 1", args).fetchone() is None:
+            continue
+        # literals, so the files_skipped index is used: only local copies are looked through
+        copies = f"status = {STATUS.SKIPPED} AND reason = {REASON.LOCAL_COPY} AND dup_id IN ({originals})"
+        if status == STATUS.PROBLEM:
+            con.execute(
+                "INSERT INTO events (t, level, code, file_id, detail) SELECT ?, ?, ?, c.id, "
+                "substr(CASE WHEN d.path = '' THEN c.name ELSE d.path || '/' || c.name END || ?, 1, 200) "
+                f"FROM files c JOIN dirs d ON d.id = c.dir_id WHERE c.id IN (SELECT id FROM files WHERE {copies})",
+                (now, LEVEL.ERROR, EVENT.UPLOAD_PROBLEM, COPY_OF_INTERRUPTED, *args))
+        con.execute(f"UPDATE files SET status = ?, status_t = ?, reason = ?, dup_id = NULL WHERE {copies}",
+                    (status, now, reason, *args))
+
+
+COPY_OF_INTERRUPTED = ": an identical file was sent and Flickr never confirmed it, and that file has changed or gone"
+
+
 def _retire(con: sqlite3.Connection, where: str, args: Sequence, now: int) -> int:
     """Remove file rows matching ``where`` (alias ``f``). Skipped ones go to ``skip_archive``
     first, so the skip log stays permanent. Returns the number removed."""
@@ -288,6 +319,7 @@ def _retire(con: sqlite3.Connection, where: str, args: Sequence, now: int) -> in
         "f.size, f.reason, f.how, f.flickr_id, f.peer, ? "
         f"FROM files f JOIN dirs d ON d.id = f.dir_id WHERE f.status = ? AND f.reason IS NOT NULL AND ({where})",
         (now, STATUS.SKIPPED, *args))
+    free_copies(con, where, args, now)  # after the archive: a copy that goes too keeps its entry
     ids = f"SELECT f.id FROM files f WHERE {where}"
     con.execute(f"DELETE FROM review WHERE file_id IN ({ids})", args)
     return con.execute(f"DELETE FROM files WHERE id IN ({ids})", args).rowcount
@@ -430,6 +462,7 @@ class _Scan:
                         "VALUES (?,?,?,?,?,?,?,?)", (dir_id, name, size, mtime, kind, status, self.now, reason))
                     self.result.new += 1
                 elif (old[1], old[2]) != (size, mtime) and old[3] != STATUS.UPLOADING:
+                    free_copies(con, "f.id = ?", (old[0],), self.now)
                     con.execute(
                         "UPDATE files SET size=?, mtime=?, kind=?, fmt=NULL, taken=NULL, width=NULL, height=NULL, "
                         "sha1=NULL, status=?, status_t=?, reason=?, how=NULL, flickr_id=NULL, peer=NULL, "

@@ -2,6 +2,7 @@
 import hashlib
 import io
 import os
+import time
 import unittest
 from unittest import mock
 
@@ -14,7 +15,7 @@ from test_heic import HAVE as HAVE_HEIC, make_heic
 from test_matcher import NOW, OLD, photo
 from test_metadata import jpeg, tiff, video
 from test_strip import KEEP, REGIONS, make_png, xmp
-from test_uploader import ST, WAIT, FakeClient, UploaderBase
+from test_uploader import RE, ST, WAIT, FakeClient, UploaderBase
 
 BIG = 200_000  # several 64 KB pieces
 
@@ -150,6 +151,123 @@ class OtherContent(SentBase):
         self.assertEqual(self.again(NOW + 2 * WAIT).kind, "uploaded")
 
 
+    def test_emptied_just_before_it_is_opened(self):
+        p = self.ready("a.jpg", photo())
+        real = strip.open_for_upload
+
+        def emptied(*a, **k):
+            p.write_bytes(b"")
+            return real(*a, **k)
+        with mock.patch.object(strip, "open_for_upload", emptied):
+            self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "changed")
+        self.assertEqual(self.client.calls, [])
+
+    def test_a_header_that_reads_differently_a_second_time(self):
+        """The rewritten header comes from its own read; the fingerprint only covers a later one."""
+        for name, data, plan in (("a.jpg", tagged(b"1" * 99), "_plan"),
+                                 ("b.png", make_png(self.tmp / "x.png").read_bytes(), "_plan_png")):
+            with self.subTest(name):
+                p = self.tmp / name
+                p.write_bytes(data)
+                real, seen = getattr(strip, plan), []
+
+                def flips(f, *a):
+                    seen.append(1)
+                    return real(f, *a) if len(seen) > 1 else (b"other", 9)
+                sha1 = hashlib.sha1(data).digest()
+                with mock.patch.object(strip, plan, flips), self.assertRaises(strip.ContentChanged):
+                    strip.open_for_upload(p, True, (), sha1)
+                strip.open_for_upload(p, True, (), sha1).close()
+
+
+class Copies(SentBase):
+    """A file skipped as a copy is looked at again when the other one is not sent after all (decision #279)."""
+
+    def pair(self):
+        data = photo(scan=b"1" * 99)
+        a = self.add("a.jpg", data=data)
+        self.add("b.jpg", data=data)
+        self.run_to_ready()
+        self.assertEqual((self.status("a.jpg"), self.state("b.jpg")), (ST.CLAIMED, (ST.SKIPPED, RE.LOCAL_COPY)))
+        return a, data
+
+    def state(self, name):
+        return self.row(name)[:2]
+
+    def test_the_other_ones_content_changed(self):
+        a, data = self.pair()
+        self.swap(a, photo(scan=b"2" * 99, taken="2019:01:01 10:00:00"))
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "changed")
+        self.assertEqual(self.state("b.jpg"), (ST.PENDING, None))
+        self.again(NOW + 2 * WAIT)
+        self.up.upload_next(NOW + 3 * WAIT)
+        self.assertEqual({hashlib.sha1(c["data"]).digest() for c in self.client.calls},
+                         {hashlib.sha1(data).digest(), hashlib.sha1(a.read_bytes()).digest()})
+
+    def test_the_other_one_is_deleted_before_it_is_sent(self):
+        a, _ = self.pair()
+        a.unlink()
+        self.scan()
+        self.assertEqual(self.state("b.jpg"), (ST.PENDING, None))
+
+    def test_the_other_one_is_edited_before_it_is_sent(self):
+        a, _ = self.pair()
+        a.write_bytes(photo(scan=b"3" * 500))
+        os.utime(a, (OLD, OLD))
+        self.scan()
+        self.assertEqual(self.state("b.jpg"), (ST.PENDING, None))
+
+    def test_deleted_as_it_is_opened(self):
+        a, _ = self.pair()
+        with mock.patch.object(strip, "open_for_upload", side_effect=FileNotFoundError()):
+            self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "vanished")
+        self.assertEqual(self.state("b.jpg"), (ST.PENDING, None))
+
+    def test_a_copy_of_an_uploaded_file_stays_skipped(self):
+        a, _ = self.pair()
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded")
+        a.unlink()
+        self.scan()
+        self.assertEqual(self.state("b.jpg"), (ST.SKIPPED, RE.LOCAL_COPY))
+
+    def test_a_copy_of_a_file_flickr_never_confirmed_is_for_the_user_to_decide(self):
+        a, _ = self.pair()
+        self.up._problem(self.up._row(1), NOW, "never confirmed", reason=RE.INTERRUPTED)
+        self.assertEqual(self.state("b.jpg"), (ST.SKIPPED, RE.LOCAL_COPY))
+        a.unlink()
+        self.scan()
+        self.assertEqual(self.state("b.jpg"), (ST.PROBLEM, RE.INTERRUPTED))
+        fid, detail = self.con.execute("SELECT file_id, detail FROM events ORDER BY id DESC").fetchone()
+        self.assertEqual(fid, self.con.execute("SELECT id FROM files WHERE name = 'b.jpg'").fetchone()[0])
+        self.assertIn("never confirmed", detail)
+        self.m.check_pending(NOW)
+        self.up.claim_next(NOW)
+        self.assertEqual((self.state("b.jpg"), self.client.calls), ((ST.PROBLEM, RE.INTERRUPTED), []))
+        self.assertTrue(self.up.resolve_interrupted(fid, False, NOW))  # "Upload again"
+        self.assertEqual(self.again(NOW + 2 * WAIT).kind, "uploaded")
+
+    def test_a_copy_that_goes_too_keeps_its_place_in_the_skip_log(self):
+        self.pair()
+        self.add("c.jpg")  # an empty folder would count as an unplugged drive
+        for name in ("a.jpg", "b.jpg"):
+            (self.root / name).unlink()
+        self.scan()
+        self.assertEqual(self.con.execute("SELECT path, reason FROM skip_archive").fetchall(),
+                         [("b.jpg", RE.LOCAL_COPY)])
+
+    def test_the_look_for_copies_uses_an_index(self):
+        self.pair()
+        seen = []
+        self.con.set_trace_callback(seen.append)
+        self.up._start_over(self.up._row(1), NOW, 1, 1)
+        self.con.set_trace_callback(None)
+        update = [s for s in seen if s.startswith("UPDATE files") and "dup_id IN" in s]
+        self.assertEqual(len(set(update)), 1)  # the triggers list it again
+        plan = " ".join(r[3] for r in self.con.execute("EXPLAIN QUERY PLAN " + update[0]))
+        self.assertIn("files_skipped", plan)
+        self.assertNotIn("SCAN files", plan)
+
+
 class OtherDetails(SentBase):
     def test_changed_between_the_check_and_the_claim(self):
         """The fingerprint is the new content's, but the duplicate check used the old date."""
@@ -188,6 +306,20 @@ class Repeated(SentBase):
         self.assertEqual((self.status("a.jpg"), self.client.calls), (ST.PROBLEM, []))
         self.assertIn(U.MISMATCHED, self.con.execute("SELECT detail FROM events ORDER BY id DESC").fetchone()[0])
         self.assertEqual(self.up._mismatch, {})  # Retry starts a new count
+        self.assertEqual(self.ledger_lines()[-1]["e"], "fail")
+        # Retry, once the file is left alone: the fingerprint known to be wrong isn't used again
+        self.assertIsNone(self.sha1("a.jpg"))
+        self.con.execute("UPDATE files SET status = ?", (ST.PENDING,))  # what "Retry" does
+        self.assertEqual(self.again(t).kind, "uploaded")
+        self.assertIn(tag(p.read_bytes()), self.client.calls[0]["params"]["tags"])
+
+    def test_another_problem_clears_the_count(self):
+        p = self.ready("a.jpg", photo(scan=b"1" * 99))
+        self.swap(p, photo(scan=b"2" * 99))
+        self.up.upload_next(NOW + WAIT)
+        self.assertEqual(len(self.up._mismatch), 1)
+        self.up._problem(self.up._row(next(iter(self.up._mismatch))), NOW, "Flickr refused it")
+        self.assertEqual(self.up._mismatch, {})
 
     def test_a_new_size_or_time_starts_a_new_count(self):
         p = self.ready("a.jpg", photo(scan=b"1" * 99))
@@ -234,11 +366,13 @@ class OnTheWire(ClientTestBase):
         data = photo(scan=b"1" * BIG)
         with self.assertRaises(strip.ContentChanged):
             self.send(b"\x01" * 20, data)
-        self.srv.shutdown()
-        self.srv.server_close()
-        for r in self.srv.requests:  # the server may or may not have noticed yet
-            self.assertLess(len(r["body"]), int(r["headers"]["Content-Length"]))
-            self.assertNotIn(data[-60_000:], r["body"])
+        end = time.monotonic() + 10
+        while not self.srv.requests and time.monotonic() < end:  # until the server has seen the connection close
+            time.sleep(0.01)
+        self.assertEqual(len(self.srv.requests), 1)
+        r = self.srv.requests[0]
+        self.assertLess(len(r["body"]), int(r["headers"]["Content-Length"]))
+        self.assertNotIn(data[-60_000:], r["body"])
 
     def test_a_match_arrives_whole(self):
         data = photo(scan=b"1" * BIG)

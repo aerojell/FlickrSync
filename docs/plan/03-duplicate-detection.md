@@ -25,7 +25,7 @@
 | Uncertain | Similar candidates but no confirmation (bursts, edited copies, several candidates), including uncertain tombstone matches. Name-only matches with a different date follow 7 | Review tab, or skipped as **Possible match on Flickr** with the *skip* setting |
 | None | No candidate | Upload (after the claim step below) |
 
-**4. Local copies.** The same content in two folders or drives is caught by SHA-1 before upload. A HEIC and its exported JPG twin match each other through date + dimensions, including a twin that has already uploaded but isn't in the library list yet.
+**4. Local copies.** The same content in two folders or drives is caught by SHA-1 before upload. A HEIC and its exported JPG twin match each other through date + dimensions, including a twin that has already uploaded but isn't in the library list yet. If the file it was skipped for is edited, deleted or found to have other content before it is sent, the copy is checked again; if that file was sent and never confirmed, the copy becomes a Problem for the user to decide (decision #279).
 
 **Match aliases.** When a re-read or refresh finds that an item's date taken or title changed on Flickr (for example, an organizer app fixed a date), the catalog keeps the **first values it saw** as aliases, and matching tries both. Fixing a date or title on Flickr therefore never makes FlickrSync think the local file is new. **Aliases survive deletion:** a tombstone is also found by its item's earlier dates and titles, so a photo that was edited and then deleted is still "Deleted on Flickr", not uploaded again.
 

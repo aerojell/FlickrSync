@@ -568,3 +568,9 @@ In `docs/archive/DECISIONS-185-216.md`.
 **278. Finished fixes are collected on a release branch** (24 Dec 2026, local time; the user said "go").
 - **Decision:** `release-1.0.1`, made from `main`, takes each finished fix branch by a merge. The full tests, the code review and the try in the running app are done there. `main` gets it only at the release (#271 stays), and the version number changes then.
 - **Why:** the fixes are tested together, and there is one current status page. #275 stays: each fix still has its own branch first.
+
+**279. Fixes from the review of #273, #274 and #277** (24 Dec 2026, local time; the user said "fix what the reviewers find").
+- **Copies left behind:** a file skipped as a local copy was never looked at again if the other file was then edited, deleted or found to have other content before it was sent, so that photo never reached Flickr. Now the copy is checked again from the beginning. If the other file had been sent and Flickr never confirmed it, the copy becomes the same kind of Problem (**It's on Flickr**, **Upload again**), because sending it by itself could make a duplicate (rule 8). A copy of an uploaded file stays skipped.
+- **Retry after a third mismatch** reads the file afresh: the fingerprint and details known to be wrong are cleared. Any Problem clears the count of mismatches.
+- **A file emptied just before it is opened** counts as a mismatch. The header to be rewritten is read twice and must come out the same, because the fingerprint doesn't cover the read it is worked out from.
+- **Not changed:** a copy isn't tried because the other file became an ordinary Problem; that could send a JPG in place of its HEIC. It is a known issue.

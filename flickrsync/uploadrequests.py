@@ -192,6 +192,7 @@ class UploadRequests:
                     continue
                 else:  # the file has changed since FlickrSync last looked: read it again, like a scan does
                     file_id = int(row[0])
+                    scanner.free_copies(con, "f.id = ?", (file_id,), now)
                     con.execute("UPDATE files SET size=?, mtime=?, kind=?, fmt=NULL, taken=NULL, width=NULL, height=NULL, "
                                 "sha1=NULL, status=?, status_t=?, reason=NULL, how=NULL, flickr_id=NULL, peer=NULL, "
                                 "dup_id=NULL WHERE id=?", (size, mtime, kind, STATUS.PENDING, now, file_id))

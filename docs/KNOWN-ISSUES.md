@@ -20,6 +20,7 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **IPTC keywords (#89):** a person named only in IPTC, a PNG's iptc text, or data after the image end is not blanked. Detail: `KNOWN-ISSUES-DETAIL.md`, *IPTC keywords*.
 - **Names to remove, limits (#217):** a name stays in a file name, title, caption or video; an older computer ignores the list. Detail: `KNOWN-ISSUES-DETAIL.md`, *Names to remove*.
 - **Flickr code 9, *duplicate detected* (#88, #95):** a Problem for now; may be better treated as "already on Flickr". Detail: `KNOWN-ISSUES-DETAIL.md`, *Flickr code 9*.
+- **A copy waits while the other file is a Problem.** Detail: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*.
 
 
 ## Safety review, 12 Dec 2026 (before the first real upload)

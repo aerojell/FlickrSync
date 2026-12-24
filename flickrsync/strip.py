@@ -723,17 +723,27 @@ def open_for_upload(path: "os.PathLike[str] | str", remove_people: bool = True,
     """Open a file for uploading, with people tags removed from a JPEG, PNG or TIFF when asked.
 
     ``names`` are the user's names to remove, already normalized. The file is only read. Raises ``StripError`` for a file of those types whose structure can't be read.
-    With ``sha1`` (the original's fingerprint), the last piece is only given if the bytes read match it.
+    With ``sha1`` (the original's fingerprint), the last piece is only given if the bytes read match it. Raises
+    ``ContentChanged`` at once for a file that is empty now, or whose header reads differently a second time.
     """
+    def twice(plan):
+        """What to change is worked out from its own read of the file, which the fingerprint doesn't cover."""
+        first = plan()
+        if sha1 is not None and plan() != first:
+            raise ContentChanged("the file changed while its header was read")
+        return first
+
     f = open(os.fspath(path), "rb")
     try:
         total = os.fstat(f.fileno()).st_size
+        if sha1 is not None and total == 0:  # nothing would be read, so nothing would be checked
+            raise ContentChanged("the file is empty now")
         magic = f.read(8) if remove_people else b""
         if magic[:4] in _TIFF_MAGIC or magic == PNG_SIG:
-            patches = (_plan_png if magic == PNG_SIG else _plan_tiff)(f, total, set(names))
+            patches = twice(lambda: (_plan_png if magic == PNG_SIG else _plan_tiff)(f, total, set(names)))
             f.seek(0)
             return UploadFile(f, total, changed=bool(patches), patches=patches, sha1=sha1)
-        plan = _plan(f, set(names)) if remove_people else None
+        plan = twice(lambda: _plan(f, set(names))) if remove_people else None
         if plan is None:
             f.seek(0)
             return UploadFile(f, total, sha1=sha1)
