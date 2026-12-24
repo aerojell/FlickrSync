@@ -25,7 +25,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, FrozenSet, List, Optional, Sequence
 
-from cedarwoodcommon import apps, memory, power, volumes
+from cedarwoodcommon import apps, files, memory, power, volumes
 from flickrcommon import exchange, match
 from flickrsync import budget, config, flickr, log, people, scanner, setupcheck, stats, transfer
 from flickrsync import backup as backup_mod
@@ -59,6 +59,8 @@ STALE_CHECK_S = 60  #: how often the library list is looked at for a shared fold
 STALE = ("{name} has uploaded to Flickr, but its files aren\u2019t reaching this computer. Check that Google "
          "Drive is syncing on both. If {name} is gone for good, forget it in Settings.")
 USER_PAUSE = "You paused uploads."
+#: While this file is in the data folder the user has uploads paused (decision #273). Not part of any backup.
+PAUSE_FILE = "pause.json"
 MOVED = ("This FlickrSync data folder was made on a different computer. Say which this is at the top of the "
          "page.")
 OTHER_ACCOUNT = ("{name} uses a different Flickr account ({nsid}). Connect both computers to the same one, "
@@ -145,6 +147,7 @@ class RealServices(Services):
         self._counter_lock = threading.Lock()
         self.peers: List[budget.Peer] = []  # the other computers' last heartbeats (the shared job keeps it fresh)
         self.user_paused = False
+        self._user_pause_lock = threading.Lock()
         self.lists: Any = None  # the dashboard's cached lists (views.lists_cache)
         self.picker = pickfolder.Picker()  # the Browse button's folder window (decision #104)
         self.peer_info: List[Any] = []  # the other computers' (and our own) last heartbeats, for the Computers card
@@ -171,6 +174,9 @@ class RealServices(Services):
                                         upload_step=self.upload_step, on_power=on_power,
                                         on_restart=lambda: _LOG.info("memory use stayed high: ready to restart"))
         self.restart_ready: threading.Event = self.engine.restart_ready
+        if os.path.lexists(self.data / PAUSE_FILE):  # there at all means paused, readable or not
+            self.user_paused = True
+            self.engine.set_pause("user", USER_PAUSE)
         #: The Restart and Quit buttons (decision #125): the same orderly close as a memory restart, never a kill.
         #: ``quit_ready`` ends FlickrSync for good (``__main__`` does not start a new copy); ``ending`` names which was asked.
         self.quit_ready: threading.Event = threading.Event()
@@ -556,9 +562,16 @@ class RealServices(Services):
     # ------------------------------------------------------------------------------- what the dashboard asks for
 
     def set_user_pause(self, on: bool) -> None:
-        """"Pause uploads" / "Resume". Kept only while FlickrSync runs: a restart resumes."""
-        self.user_paused = bool(on)
-        self.engine.set_pause("user", USER_PAUSE if on else None)
+        """"Pause uploads" / "Resume". The pause is kept over every kind of restart; only Resume ends it (decision
+        #273). ``OSError`` if it can't be saved (still paused now) or removed (still paused)."""
+        path = self.data / PAUSE_FILE
+        with self._user_pause_lock:  # two tabs can't leave the file and the running state disagreeing
+            if not on:
+                path.unlink(missing_ok=True)  # first: a pause that can't be removed stays
+            self.user_paused = bool(on)
+            self.engine.set_pause("user", USER_PAUSE if on else None)
+            if on:
+                files.atomic_write_json(path, {"v": 1, "t": int(self.clock())})
         if not on and self.jobs is not None:
             self.jobs.recheck_drives()  # a drive that came back while paused is noticed at once
 

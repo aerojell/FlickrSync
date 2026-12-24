@@ -44,7 +44,14 @@ def register(dash: server.Dashboard, services: Any) -> None:
     def pause(body: Any) -> Reply:
         if not isinstance(body, dict) or not isinstance(body.get("on"), bool):
             return 400, {"error": "Say whether to pause (on: true or false)"}
-        services.set_user_pause(body["on"])
+        try:
+            services.set_user_pause(body["on"])
+        except OSError as exc:
+            why = exc.strerror or str(exc)
+            if body["on"]:
+                return 500, {"error": "Uploads are paused now, but the pause couldn't be saved, so a restart will "
+                                      f"resume them: {why}"}
+            return 500, {"error": f"Uploads are still paused: the saved pause couldn't be removed: {why}"}
         return 200, {"ok": True}
 
     def scan_now(_body: Any) -> Reply:

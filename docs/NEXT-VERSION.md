@@ -127,6 +127,8 @@ Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repos
 
 ## Uploading
 
+- **Retries of one file that still have no limit** (listed 24 Dec 2026): a network or server error before the last byte (hourly for ever if the file reads fine); a same-named picture that can't be downloaded for a reason other than a server error; the six tries for Flickr's temporary codes start again after a restart. "Too many requests" and a drive that doesn't answer are unlimited on purpose.
+- **Built 24 Dec (#274), with 6 rather than 3:**
 - **A limit on retries of one file whose answer keeps getting lost** (found 19 Dec 2026, decision #256): a PNG lost Flickr's answer four times in six hours, each time followed by a 30-minute wait and another try. Idea: after the third lost answer make it a Problem with **It's on Flickr** and **Upload again**. Catch: the recovery rule is never to guess, so a change needs a plan section and a test. Detail: `KNOWN-ISSUES-DETAIL.md`.
 
 ## Limits

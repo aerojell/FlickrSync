@@ -2,12 +2,6 @@
 
 At most 3 bullets per session, added by `/wrapup`, only when something slowed us down or worked well. Start each new bullet with its date (for example `18 Dec:`). **Never drop a bullet.** When the file nears its 6 KB limit, move the oldest bullets, word for word, to `docs/archive/` (the newest archive file is `LESSONS-to-18-Dec.md`) and tell the user first. Older lessons: `docs/archive/LESSONS-to-18-Dec.md`.
 
-- **Worked well:** reading the second computer from the shared Google Drive folder (heartbeat, ledger, claims) and a one-line `curl.exe` of its dashboard state into a Drive folder replaced pasting by USB stick.
-- **Watch for:** a step that says "wait a minute" can wait for ever when nothing looks (an upload-once folder's drive, a scan that stuck). Read the state first and ask for a restart, not more waiting.
-- **Slowed us down:** "vertically centred with the text" for a button was ambiguous (inline at the end, or beside the text); I guessed once and had to redo it. For a layout request with two readings, say which one the mockup shows and change only that.
-- **Worked well:** going through every known issue against a one-line scope ("upload one folder from an external drive") cut six planned fixes to three and showed two entries (the picture check, `Finish about`) were out of date or narrower than written. Do it before building.
-- **Slowed us down:** a code review found real races each time (a sleeping drive woken every minute; a saved wait with no lock and no identity). Reading the review's pack first for threads and shared state would save a round.
-
 - **Worked well:** reading the app's state myself (`/api/state`, the log, `state.db` read only) at each step of the drive trial turned most STOPs into "say done" and caught a count that differed (37 files, not 33) before it was blamed on the app. Do it before asking for a paste.
 - **Slowed us down:** I asked for a result the steps file never asked for, and wrote as if it had been left out; the user rightly objected (rule in `CLAUDE.md`). Photos to check on Flickr also need a link each (same file).
 - **Slowed us down:** the first batch after **Resume uploads** only starts after the 10-minute claim wait, and the first 21 files were the smallest, so a time estimate from them would have been far too short. Say the wait in the Quick line, and size an estimate from the remaining files' sizes, not from the files done.
@@ -26,3 +20,7 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** 20 Dec (third session): the code reviewer found three real flaws in the ffmpeg download (a dropped connection killing the thread, a half-written exe on a full disk, a failed run check leaving a usable file) before it was wired in. Review new code that runs a downloaded file first.
 - **Slowed us down:** 20 Dec (third session): I shortened safety rule 7 to fit `CLAUDE.md`'s limit instead of asking. Near a limit, rewrite the whole file or move whole sections, never shorten a rule; and when a plan fact is measured, check the mockup text (83 MB, "ffmpeg 9.1") against it.
 - **Slowed us down:** 22 Dec: plain `python` here is 3.10, so the busy demo failed to seed. Use `py -3.14` for every project script, and I have no browser, so a screen check is the user's: say so before starting the demo.
+
+- **Slowed us down:** 23 Dec: I repeated from the docs that a PNG was held by the pause; the database showed a restart had ended it and the file had uploaded three days earlier. Read the app's real state before saying what it is doing.
+- **Slowed us down:** 23 Dec: unreleased work on `main`, the branch users update from, would have paused every upload for anyone who pulled. Unreleased code goes on a branch (#271).
+- **Worked well:** 23 to 24 Dec: breaking each fix on purpose and rerunning showed that one new test passed without the code it was meant to guard.

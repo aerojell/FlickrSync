@@ -1,6 +1,6 @@
 # Status
 
-**As of 23 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done (one PNG left, #256); **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
+**As of 24 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done; **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -17,16 +17,17 @@
 ## In progress
 
 - **Release 1.0.0:** `docs/steps/RELEASE.md` (#252): all 11 steps are done (the tag's run passed). Left out of version 1: items 6, 5, 3, 4 and the rest (#250), Drive's old versions, start at login, the screen checks (#253).
-- **The external drive trial is finished except one file** (19 Dec): the real folder `K:\<your iPhone folder>\2026-10` (Upload once, 339 files) has 331 uploaded, 44 skipped as already on Flickr, 0 in Review, 0 Problems, no file uploaded twice. The 9 videos and 21 files before them were checked on Flickr: private, only the `flickrsync:sha1` and `flickrsync:by=b9bba3` tags, no names. **`IMG_9163.PNG` lost Flickr's answer four times** and is left (#256); uploads are **paused** so it isn't tried again. Section E and C.4 wait until after 1.0.0 (#248).
+- **The external drive trial is finished** (19 and 20 Dec): the real folder has 332 uploaded and 44 skipped as already on Flickr, 0 in Review, 0 Problems. `IMG_9163.PNG` uploaded on 20 Dec (#273).
+- **Branch `fix-pause-and-retries` (#273, #274):** the pause is kept over restarts, and one file is no longer retried for ever. Not merged into `main`, so not released.
 
 ## Next
 
-**Pick up here:** `main` is what users update from, so its code is the released 1.0.0; video work goes on the `video-support` branch (local until you ask for a push). Before video is released: photos must upload without ffmpeg (`tests/test_e2e.py` fails there until then), and the Setup review findings need fixing (`docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** the pause and retry fix (#273, #274) is committed on `fix-pause-and-retries`, not pushed or merged. You chose to work on other known issues before releasing 1.0.1, each on its own branch (#275). Waiting for your yes: put the #275 rule on `main`, archive older decisions (`DECISIONS.md` is nearly full), then plan an item (proposed: sent bytes not checked against the fingerprint). Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push.
-- **Slow tests:** passed 23 Dec on the 1.0.0 code with the new test (2,011 tests with the quick ones, skipped 2).
-- **Video, not run:** a real download of ffmpeg from the Setup button; the restart during a download. You saw the step 3 card (23 Dec, good).
+- **GitHub** (`gh run list --limit 3`): the last pushes to `main` passed (23 Dec); the fix branch is not pushed, so it has no run. Check the run for the last push.
+- **Slow tests:** passed 24 Dec on the fix branch (2,033 tests with the quick ones, skipped 2).
+- **Not seen or not run:** the kept pause in a running app or a test copy; the fixes made after the code review (not reviewed again); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the hint under the computer's name (#225). The footer was seen on 20 Dec.
@@ -35,13 +36,12 @@ The order for version 1 (*Build order*):
 
 1. **The screen check:** done, apart from 5+ computers and dark theme (#198).
 2. **Real-service checks:** Drive space on the real Drive only; the rest are left out of version 1 (#253).
-3. **Trial on your two computers:** done (the external drive trial is finished except `IMG_9163.PNG`, #256).
+3. **Trial on your two computers:** done (the external drive trial is finished).
 4. **Release (step 10):** done, 19 Dec (`RELEASE.md`).
 
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The ones that matter now:
-- **`IMG_9163.PNG` never gets Flickr's answer** (4 tries, 19 Dec, #256); left alone, uploads paused.
 - **Two short display slips** after a Review decision (*idle* status, stale Review line; #254).
 - **A first scan can stick** until FlickrSync restarts (18 Dec, unexplained; logging added, #243).
 - **A *Finish about* date days away** for a few files on an idle computer.
@@ -51,7 +51,8 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 ## Waiting on you
 
 - **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, all done (#252, #253, #260).
-- **The paused PNG (#256):** uploads stay paused so `IMG_9163.PNG` isn't tried a fifth time; press **Resume uploads** whenever you want it tried. The people-data gap is deferred with a README and Flickr-notice line (agreed).
+- **Release 1.0.1:** held until other items are done (your choice, 24 Dec). Until then, on `main` a restart still ends the pause: press **Pause uploads** again after one.
+- **Steps files** that say a restart ends the pause (`EXTERNAL-DRIVE.md`, `PICTURE-CHECK.md`, `DRIVE-FIXES-TRIAL.md`): change them on your yes.
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
 - **Build-process task, Stage 4** waits for "apply".
