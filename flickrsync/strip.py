@@ -40,6 +40,7 @@ Rules:
 
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import struct
@@ -112,6 +113,11 @@ for _p, _u in _PREFIXES.items():
 
 class StripError(Exception):
     """The JPEG's header can't be read, so people tags can't be removed safely."""
+
+
+class ContentChanged(Exception):
+    """The file's bytes are not the ones that were fingerprinted (decision #277). Deliberately not an
+    ``OSError``, which the client would report as a network failure."""
 
 
 class XmpUnsafe(Exception):
@@ -649,11 +655,18 @@ class UploadFile:
 
     ``size`` is the exact number of bytes ``read`` will give. ``changed`` says
     whether people data was removed. Use it as a context manager or call ``close``.
+
+    With ``sha1``, the original's bytes are fingerprinted as they are read (``hasher`` already holds those
+    before the current position). If they don't match, ``read`` raises :class:`ContentChanged` instead of
+    giving the last piece, so the receiver never gets a complete file.
     """
 
     def __init__(self, f: IO[bytes], size: int, head: bytes = b"", changed: bool = False,
-                 patches: Optional[List[Patch]] = None):
+                 patches: Optional[List[Patch]] = None, sha1: Optional[bytes] = None, hasher=None):
         self._f = f
+        self._sha1 = sha1
+        self._hasher = hasher if hasher is not None else hashlib.sha1()
+        self._given = 0
         self.size = size
         self.changed = changed
         self._head = head
@@ -680,7 +693,12 @@ class UploadFile:
         if n > 0:
             start = self._f.tell()
             chunk = self._f.read(n)
+            if self._sha1 is not None:
+                self._hasher.update(chunk)
             out += self._patched(start, chunk) if self._patches and chunk else chunk
+        self._given += len(out)
+        if self._sha1 is not None and self._given >= self.size and self._hasher.digest() != self._sha1:
+            raise ContentChanged("the file's content is not what was fingerprinted")
         return out
 
     def close(self) -> None:
@@ -701,10 +719,11 @@ def strip_jpeg(data: bytes, names: Iterable[str] = ()) -> bytes:
 
 
 def open_for_upload(path: "os.PathLike[str] | str", remove_people: bool = True,
-                    names: Iterable[str] = ()) -> UploadFile:
+                    names: Iterable[str] = (), sha1: Optional[bytes] = None) -> UploadFile:
     """Open a file for uploading, with people tags removed from a JPEG, PNG or TIFF when asked.
 
     ``names`` are the user's names to remove, already normalized. The file is only read. Raises ``StripError`` for a file of those types whose structure can't be read.
+    With ``sha1`` (the original's fingerprint), the last piece is only given if the bytes read match it.
     """
     f = open(os.fspath(path), "rb")
     try:
@@ -713,14 +732,24 @@ def open_for_upload(path: "os.PathLike[str] | str", remove_people: bool = True,
         if magic[:4] in _TIFF_MAGIC or magic == PNG_SIG:
             patches = (_plan_png if magic == PNG_SIG else _plan_tiff)(f, total, set(names))
             f.seek(0)
-            return UploadFile(f, total, changed=bool(patches), patches=patches)
+            return UploadFile(f, total, changed=bool(patches), patches=patches, sha1=sha1)
         plan = _plan(f, set(names)) if remove_people else None
         if plan is None:
             f.seek(0)
-            return UploadFile(f, total)
+            return UploadFile(f, total, sha1=sha1)
         head, offset = plan
+        hasher = hashlib.sha1()
+        if sha1 is not None:  # the original's header isn't sent as it is, but it is part of the fingerprint
+            f.seek(0)
+            left = offset
+            while left > 0:
+                piece = f.read(min(left, 1 << 20))
+                if not piece:
+                    break
+                hasher.update(piece)
+                left -= len(piece)
         f.seek(offset)
-        return UploadFile(f, len(head) + total - offset, head, True)
+        return UploadFile(f, len(head) + total - offset, head, True, sha1=sha1, hasher=hasher)
     except BaseException:
         f.close()
         raise

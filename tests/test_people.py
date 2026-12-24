@@ -233,7 +233,8 @@ class Uploading(UploaderBase):
         conv = heic.Converted(io.BytesIO(jpg), len(jpg), "a.jpg", 64, 48, xmp(KEEP + REGIONS))
         self.ready(self.photo())
         self.db.con.execute("UPDATE files SET fmt = ?", (U.FORMAT.heic,))
-        with mock.patch.object(heic, "convert_to_jpeg", return_value=conv):
+        with mock.patch.object(heic, "convert_to_jpeg", return_value=conv), \
+                mock.patch.object(self.up, "_same_details", return_value=True):  # it is a JPEG called a HEIC
             self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded")
         self.assertNotIn(utf16(ALICE), self.client.calls[0]["data"])
         self.assertIn(utf16("zoo"), self.client.calls[0]["data"])

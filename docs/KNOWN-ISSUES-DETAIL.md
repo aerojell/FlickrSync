@@ -83,3 +83,8 @@ Seen in the external drive trial, section G (read from the database, the log and
 - **The file looks normal:** one `sRGB` chunk, 250 bytes of `eXIf`, a 931-byte `iTXt` chunk, 43 `IDAT` chunks. The other 331 uploads, including 9 videos up to 85 MB, got their answers. The user checked Flickr at 12:55: the file was not there. Cause unknown; one error came from this computer's side, so a security program or the network may be involved.
 - **Handling:** the user paused uploads before a fifth try and chose to leave the file (19 Dec 2026). It stays *Uploading* with its lost answer pending. If it is uploaded by hand on Flickr, FlickrSync should find it as already on Flickr at the next library read (to check).
 - **Ideas, not built:** a limit on how often one file is retried; a Problem after the third lost answer, with the **It's on Flickr** and **Upload again** buttons. Left for a later version (decision #256).
+
+## Bytes sent (safety review, 12 Dec 2026)
+- **The bytes sent are not checked against the earlier fingerprint and type.** A file changed just before upload, keeping its size and time, is sent under the old `flickrsync:sha1` tag.
+- **Fixed 24 Dec (decision #277),** on the branch `fix-sent-bytes-check`; not released yet.
+- **What is left:** a change made before the first check of the file can't be seen, and needs none: that content is what is checked and sent.

@@ -14,7 +14,8 @@ This module has no threads. The engine (step 5d) calls three methods on its own 
   removes people tags or converts HEIC in memory, uploads, then writes "upload finished".
 
 The order matters: the claim's key is the file's SHA-1, so a file is fingerprinted before it is
-claimed (and not again before the upload; its size and modified time must still match).
+claimed. Before the upload its size, modified time, type and date must still match, and the bytes are
+fingerprinted again as they are sent: the last piece only goes out if they match (decision #277).
 
 Nothing here changes a local file or calls Flickr except the upload itself (safety rules 1, 4).
 Everything held in memory has a fixed size: at most ``READY_MAX`` files ready, ``RETRY_MAX`` retry
@@ -35,13 +36,14 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple
 
 from cedarwoodcommon import files as cfiles
+from cedarwoodcommon import metadata
 from flickrcommon import exchange
 from flickrcommon import flickrclient as fc
 from flickrcommon.match import Local
 from flickrsync import flickr, heic, people, scanner, stats, strip
 from flickrsync import log as _log
 from flickrsync.db import EVENT, FORMAT, HOW, KIND, LEVEL, MODE, REASON, STATUS, WORKING_MAX, Database
-from flickrsync.matcher import WAIT, Matcher, cant_read_message
+from flickrsync.matcher import _FORMAT_CODE, WAIT, Matcher, _kind_code, cant_read_message
 from flickrsync.parallel import Job, Parallelism, SpeedLimiter, Throttled
 from flickrsync.shared import Claims, plain_name
 
@@ -66,6 +68,8 @@ LOST_KEY = "recover_lost"  #: app state: JSON {file id: first recovery look}, on
 RECOVER_WAIT_S = 30 * 60  #: an interrupted upload not yet in the library list may still be on its way to appearing
 RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this long goes to Problems
 HASH_CHUNK = 1 << 20
+MISMATCH_TRIES = 3  #: a file whose content isn't what was fingerprinted this often in a row is a Problem (decision #277)
+MISMATCH_MAX = 500  #: files remembered for that; the oldest go first
 MATCH_HASH_MAX = 200 << 20  #: a matched file over this size is not fingerprinted afterwards (decision #211)
 MATCH_HASH_HOWS = ("strong", "size", "heic", "video")  #: the rules whose matches get a fingerprint afterwards
 MESSAGE_MAX = 200
@@ -170,6 +174,7 @@ _SELECT = ("SELECT f.id, f.name, f.size, f.mtime, f.kind, f.fmt, f.sha1, f.statu
            "o.tags FROM files f JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id ")
 
 
+MISMATCHED = "This file's content keeps changing or can't be read reliably"
 UNCONFIRMED = "Upload was interrupted and couldn't be confirmed on Flickr"
 
 
@@ -233,6 +238,7 @@ class Uploader:
         self._ready: List[int] = []
         self._retry: Dict[int, Tuple[int, int]] = {}  # file id -> (not before, tries)
         self._picture_wait: Dict[int, int] = {}  # file id -> not before, after a failed picture download (``PICTURE_WAIT_MAX``)
+        self._mismatch: Dict[int, Tuple[int, int, int]] = {}  # file id -> (times in a row its content wasn't what was fingerprinted, size, mtime) (``MISMATCH_MAX``)
         self._claim_hold = 0  # no claiming until then: the image server keeps failing
         self._backlog: List[exchange.LedgerLine] = []  # lines waiting to be written (batched, or the folder was busy)
         self._ledger_t = clock()  # when the ledger was last written
@@ -309,14 +315,51 @@ class Uploader:
                 errors.append(exc)
             return "deferred"
         if st.st_size != row.size or int(st.st_mtime) != row.mtime:
-            with self.db.transaction() as con:
-                con.execute("UPDATE files SET size = ?, mtime = ?, fmt = NULL, taken = NULL, width = NULL, "
-                            "height = NULL, sha1 = NULL, status = ?, status_t = ?, reason = NULL, how = NULL, "
-                            "flickr_id = NULL, peer = NULL, dup_id = NULL WHERE id = ?",
-                            (st.st_size, int(st.st_mtime), STATUS.PENDING, now, row.id))
-                con.execute("DELETE FROM review WHERE file_id = ?", (row.id,))
+            self._start_over(row, now, st.st_size, int(st.st_mtime))
             return "changed"
         return None
+
+    def _start_over(self, row: _Row, now: int, size: int, mtime: int) -> None:
+        """Forget all that was read from the file, so it is checked again from the beginning."""
+        with self.db.transaction() as con:
+            con.execute("UPDATE files SET size = ?, mtime = ?, fmt = NULL, taken = NULL, width = NULL, "
+                        "height = NULL, sha1 = NULL, status = ?, status_t = ?, reason = NULL, how = NULL, "
+                        "flickr_id = NULL, peer = NULL, dup_id = NULL WHERE id = ?",
+                        (size, mtime, STATUS.PENDING, now, row.id))
+            con.execute("DELETE FROM review WHERE file_id = ?", (row.id,))
+
+    def _same_details(self, row: _Row) -> bool:
+        """The type, date and dimensions are still those the duplicate check used. Reads only the header."""
+        try:
+            info = metadata.read_media(row.path)
+        except OSError:
+            return True  # opening it for the upload meets the same error, and deals with it
+        if info is None:
+            return False
+        was = self.db.con.execute("SELECT kind, fmt, taken, width, height FROM files WHERE id = ?",
+                                  (row.id,)).fetchone()
+        return was == (_kind_code(info.kind), _FORMAT_CODE.get(info.format), info.taken, *info.display_size)
+
+    def _content_changed(self, row: _Row, now: int, *, started: bool) -> UploadResult:
+        """Same size and time, other content (decision #277). Nothing complete was sent, so the file goes back to
+        be checked as a new one; after ``MISMATCH_TRIES`` in a row it is a Problem. ``started``: the history has
+        a "started" line, which needs its "failed"."""
+        with self._lock:
+            before = self._mismatch.pop(row.id, None)
+            tries = 1 + (before[0] if before is not None and before[1:] == (row.size, row.mtime) else 0)
+            if tries < MISMATCH_TRIES:
+                while len(self._mismatch) >= MISMATCH_MAX:
+                    self._mismatch.pop(next(iter(self._mismatch)))
+                self._mismatch[row.id] = (tries, row.size, row.mtime)  # also: another app's fingerprint isn't used for it again
+            self._retry.pop(row.id, None)
+        if tries >= MISMATCH_TRIES:
+            return self._problem(row, now, MISMATCHED)
+        if started:
+            self._ledger_fail(row, now, "content changed")
+        self._event(now, LEVEL.WARNING, row.id,
+                    f"{row.rel_path}: its content isn't what was fingerprinted; checking it again")
+        self._start_over(row, now, row.size, row.mtime)  # keep_claims releases the claim
+        return UploadResult("changed", size=row.size)
 
     def _line(self, event: str, row: _Row, now: int, **kw: Any) -> exchange.LedgerLine:
         return exchange.LedgerLine(
@@ -421,6 +464,9 @@ class Uploader:
         """A fingerprint another app already worked out. It saves reading the file; it can never cause an upload."""
         if self._fingerprint is None:
             return None
+        with self._lock:
+            if self._mismatch.get(row.id, ())[1:] == (row.size, row.mtime):  # it may have been the wrong one: read the file ourselves
+                return None
         try:
             sha1 = self._fingerprint(row)
         except Exception as exc:  # any trouble just means "hash it ourselves"
@@ -1003,6 +1049,8 @@ class Uploader:
         if winner is not None:
             self._set(fid, now, STATUS.SKIPPED, reason=REASON.CLAIMED_BY_OTHER, peer=winner)
             return UploadResult("skipped", size=row.size, message="another computer claimed it first")
+        if not self._same_details(row):
+            return self._content_changed(row, now, started=False)
         is_heic = row.fmt == FORMAT.heic
         remove_people = bool(self.setting("strip_people"))
         try:
@@ -1026,14 +1074,19 @@ class Uploader:
         stream = None
         try:
             if is_heic:
-                conv = heic.convert_to_jpeg(row.path)
+                with open(row.path, "rb") as f:
+                    original = f.read()
+                if hashlib.sha1(original).digest() != row.sha1:
+                    return self._content_changed(row, now, started=True)
+                conv = heic.convert_to_jpeg(row.path, data=original)
+                del original
                 fileobj, size, filename, ctype = conv.data, conv.size, conv.filename, "image/jpeg"
                 if remove_people:
                     data = strip.strip_jpeg(fileobj.getvalue(), names | strip.xmp_names(conv.xmp))
                     fileobj, size = io.BytesIO(data), len(data)
                 title = os.path.splitext(row.name)[0]
             else:
-                stream = strip.open_for_upload(row.path, remove_people, names)
+                stream = strip.open_for_upload(row.path, remove_people, names, row.sha1)
                 fileobj, size, filename, title = stream, stream.size, row.name, None
                 ctype = _CONTENT_TYPE.get(_FORMAT_NAME.get(row.fmt, ""), "application/octet-stream")
             params = flickr.upload_params(privacy=self.setting("privacy"), tags=scanner.folder_tags(row.tags),
@@ -1048,9 +1101,19 @@ class Uploader:
                     on_progress(sent)
             flickr_id = flickr.upload(client, fileobj, size, filename, params, content_type=ctype,
                                       on_progress=progress)
+        except strip.ContentChanged:
+            return self._content_changed(row, now, started=True)
         except heic.HeicUnavailable:
             return self._problem(row, now, "HEIC support isn't installed")
-        except (heic.HeicError, strip.StripError) as exc:
+        except strip.StripError as exc:
+            try:
+                same = sha1_of(row.path) == row.sha1
+            except OSError:
+                same = True
+            if not same:  # damaged because it is being rewritten: not this content's fault
+                return self._content_changed(row, now, started=True)
+            return self._problem(row, now, str(exc))
+        except heic.HeicError as exc:
             return self._problem(row, now, str(exc))
         except FileNotFoundError:
             self._ledger_fail(row, now, "file gone")
@@ -1089,7 +1152,9 @@ class Uploader:
         done_t = int(now + (ended - started))
         self._set(fid, done_t, STATUS.UPLOADED, flickr_id=flickr_id, reason=None, how=None, peer=None)
         self._write_ledger(self._line("done", row, done_t, id=flickr_id, conv="heic-jpeg" if is_heic else None))
-        self._retry.pop(fid, None)
+        with self._lock:
+            self._retry.pop(fid, None)
+            self._mismatch.pop(fid, None)
         sent = sent_at[0] if sent_at[0] is not None else ended
         return UploadResult("uploaded", flickr_id=flickr_id, size=row.size, media=row.kind,
                             upload_ms=int((sent - started) * 1000), wait_ms=int((ended - sent) * 1000),

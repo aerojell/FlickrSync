@@ -132,6 +132,8 @@ Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repos
 ## Limits
 
 - **Revisit the first set of limits now that there is real data** (asked 20 Dec 2026). The thresholds, caps and defaults in the code and plan were set before any real use (for example parallel uploads, claim wait, retry waits, backup cap, API budget, size and age limits). Go through them, measure each against what the real trial showed (two computers, the external drive, 331 files uploaded, the real Drive), and keep, raise or lower each one. Follow the CLAUDE.md rule *Size a limit from real data*: recommend a value that covers every case found, with some buffer, and say what a cheaper value would miss. Start by listing every limit with where it lives (code and `docs/plan/`) and why it was set. The safety limits stay as they are: the API budget under 2,500 calls/hour (rule 6) and the 7-day new-computer package (rule 10) change only with the explicit confirmation CLAUDE.md asks for.
+- **Look again at the limit of 3 content mismatches** (`MISMATCH_TRIES`, decision #277; asked by the user, 24 Dec 2026). A file whose content isn't what was fingerprinted 3 times in a row becomes a Problem.
+  - Catch: no mismatch has been recorded, so 3 has no data behind it. Each one now leaves a warning in the activity log (*its content isn't what was fingerprinted*): count those first.
 
 ## Upgrading old databases
 

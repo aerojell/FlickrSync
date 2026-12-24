@@ -110,13 +110,15 @@ def _upright(img):
     return turned if turned is not None else img
 
 
-def convert_to_jpeg(path: "os.PathLike[str] | str", *, quality: int = QUALITY) -> Converted:
+def convert_to_jpeg(path: "os.PathLike[str] | str", *, quality: int = QUALITY,
+                    data: Optional[bytes] = None) -> Converted:
     """Decode a HEIC and return a quality-95 JPEG in memory, keeping EXIF (date taken)
     and the colour profile. The title is the original stem (set by the caller from
-    ``filename``). Raises HeicUnavailable or HeicError."""
+    ``filename``). ``data`` is the file's content if it has already been read (and checked against its
+    fingerprint); the file is then not opened. Raises HeicUnavailable or HeicError."""
     Image = _load()
     path = os.fspath(path)
-    img = _open(Image, path)
+    img = _open(Image, path if data is None else io.BytesIO(data))
     try:
         exif = _upright_exif(img)
         icc = img.info.get("icc_profile")
