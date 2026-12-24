@@ -644,3 +644,9 @@ In `docs/archive/DECISIONS-178-184.md`.
 - **A copy that had updated:** `git pull` and restart. The database format never changed; a downloaded `ffmpeg` folder is ignored.
 - **Merging back:** the branch records the removing commit as already merged (`ours`), so a later merge into `main` brings the video code back.
 - **Rejected:** keeping it on `main` and holding only videos without ffmpeg (unfinished code would still reach users, and videos would still be worse off than in 1.0.0).
+
+**272. MIT license** (23 Dec 2026, local time; the user's choice).
+- **Decision:** `LICENSE` (MIT) covers FlickrSync's own code; README says what it doesn't cover. The bundled fonts stay under the SIL Open Font License.
+- **Why:** anyone may use, change and share the code, with the user's copyright notice kept and no warranty.
+- **Rejected:** GPL-3.0 (requires shared changed versions to stay open), and no license (others get no clear right to use the code).
+- **Note:** if FlickrSync is ever shipped as an installer that includes `pillow-heif` or ffmpeg, check their licenses first, because `pillow-heif`'s ready-made packages are GPLv2.

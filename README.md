@@ -121,3 +121,7 @@ Run the tests with `python tools/run_tests.py`. They never call the real Flickr 
 ## Flickr
 
 This product uses the Flickr API but is not endorsed or certified by SmugMug, Inc.
+
+## License
+
+FlickrSync's own code is under the [MIT License](LICENSE). The bundled fonts (Inter, Space Grotesk, JetBrains Mono) keep their own license, the SIL Open Font License; the texts are in `flickrsync/fonts`. `pillow` and `pillow-heif`, which Setup can install, aren't part of this repository and have their own licenses. The license doesn't cover Flickr's API: you use your own API key, under Flickr's terms.
