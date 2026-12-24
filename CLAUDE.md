@@ -6,7 +6,7 @@ FlickrSync is a background app that uploads photos and videos from local folders
 
 1. `docs/STATUS.md`: where the project stands and what comes next (one page).
 2. `docs/PLAN.md`: an **index** of the specification, the **source of truth**, with one file per section in `docs/plan/`. Open only the section you need ("PLAN.md -> *Storage*" means the section of that name).
-3. `docs/DECISIONS.md`: why each choice was made and what was rejected (185 onwards; 1 to 184 are in `docs/archive/`, indexed at its top). Check it before proposing something already considered.
+3. `docs/DECISIONS.md`: why each choice was made and what was rejected (217 onwards; 1 to 216 are in `docs/archive/`, indexed at its top). Check it before proposing something already considered.
 4. `docs/FOR-OTHER-APPS.md`: the **v1.11 data-exchange spec and local API** shared with the user's other photo apps (FlickrOrganizer, a local photo app); sections 11 to 13 are in `docs/FOR-OTHER-APPS-LOCAL.md`. Shared files must match it exactly; change it only by its *Versions* rules.
 5. `docs/mockup/MOCKUP.md`: the dashboard design (ten screens, including the Style guide).
 6. `docs/DESIGN.md`: the design system (colours, type, spacing, components), approved in decision #116 and enforced by `tests/test_design.py`. A UI change goes into the mockup (and its **Style guide**, if it is a new colour or component) and `DESIGN.md` first, then the app. Never add a one-off colour, font size, radius or shadow to `flickrsync/dashboard.html` or `flickrsync/ui/`; if something doesn't fit a listed component, raise it as a design question.
