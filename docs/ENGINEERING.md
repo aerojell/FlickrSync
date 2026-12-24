@@ -25,5 +25,9 @@ Imported by `CLAUDE.md`, and just as binding.
 - **Tests never call the real Flickr API or download ffmpeg.** Use the fake Flickr client and the fake download. Multi-computer behaviour is tested with simulated computers sharing a temp folder.
 - The safety allowlist test and the database size-budget tests must always pass.
 - **Check that a test can fail.** Also assert the case where the code does act, patch the module that looks a name up (not one that re-exports it), check that a promised function has a caller, and stop the real engine in a test that sets what it reads.
-- **Check the GitHub run of the last push at the start of the next session,** without waiting for it after the push (decision #177). Results differ by system (file order, no screen, folders the running app also makes), so before relying on a cross-platform claim, run it there, on a throwaway branch if need be.
+- **Check the GitHub run of the last push at the start of the next session,** without waiting for it after the push (decision #177). Results differ by system (file order, no screen, folders the running app also makes), so before relying on a cross-platform claim, run it there, on a throwaway branch if need be (the user deletes it afterwards; Claude can't, #280).
 - **To look at the dashboard with data in every state,** run `python docs/mockup/drafts/run_busy_demo.py` (fake data, never the real folder). Check a UI change there, in light and dark, before saying it is done.
+
+## Before any commit: nothing private goes to GitHub
+
+The repository is public (decision #230). Before every commit, check changed and new files for keys and tokens, data files (logs, databases, login files, reports, photos) and personal details (email addresses, account IDs, real names, photo names or places, screenshots of real data). Never print a secret. Say what you found, or that you found nothing; ask about personal details. `.githooks/pre-commit` (`tools/check_secrets.py`) blocks known shapes; never skip it with `--no-verify`. Once per clone: `git config core.hooksPath .githooks`.

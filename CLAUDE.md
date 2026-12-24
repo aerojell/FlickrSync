@@ -36,9 +36,11 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
 
 @docs/STEPS-RULES.md
 
-## Before any commit: nothing private goes to GitHub
+## Blocked commands
 
-The repository is public (decision #230). Before every commit, check changed and new files for keys and tokens, data files (logs, databases, login files, reports, photos) and personal details (email addresses, account IDs, real names, photo names or places, screenshots of real data). Never print a secret. Say what you found, or that you found nothing; ask about personal details. `.githooks/pre-commit` (`tools/check_secrets.py`) blocks known shapes; never skip it with `--no-verify`. Once per clone: `git config core.hooksPath .githooks`.
+`.claude/settings.json` and `tools/hook_never.py` refuse these (#280): deleting files or folders; force push or deleting a remote branch; `reset --hard`, discarding changes, dropping a stash; `--no-verify` or changing `core.hooksPath`. **When one is refused, don't get it done another way:** give me the command to run myself. The hook catches mistakes, not everything, so these rules hold where it can't see (inside a script).
+
+The commit checks for private data are in *Before any commit* (`docs/ENGINEERING.md`, imported below).
 
 ## Non-negotiable safety rules
 

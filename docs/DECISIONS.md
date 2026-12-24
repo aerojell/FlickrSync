@@ -546,3 +546,9 @@ In `docs/archive/DECISIONS-185-216.md`.
 
 **276. Decisions 185 to 216 archived** (24 Dec 2026, local time; the user said "go").
 - **Decision:** moved word for word to `docs/archive/DECISIONS-185-216.md`, with an index here and in `tools/check_docs.py`. `DECISIONS.md` was about to pass its 90,000-byte limit.
+
+**280. Claude's "never" commands are enforced, not only written down** (24 Dec 2026, local time; the user asked).
+- **Decision:** `.claude/settings.json` gets deny rules and a PreToolUse hook (`tools/hook_never.py`, run with `py -3.14`, blocking if it fails) for Bash, PowerShell and Monitor. It refuses deleting files or folders (anywhere, scratch files too), force push and deleting on the remote, discarding work or rewriting history, and skipping or changing the commit check (also moving, renaming or `chmod` on anything in `.githooks`; editing it or `tools/check_secrets.py` asks first); the refusal says why and hands the command to the user. Editing the settings or the hook asks first. `commit --amend` and `rebase` stay allowed. The *Before any commit* section moved word for word from `CLAUDE.md` to `docs/ENGINEERING.md` to make room.
+- **Why:** `CLAUDE.md` is only guidance. Deny rules match the usual form of a command only, so the hook reads command positions; a message that merely mentions a command passes.
+- **Limits:** not a security boundary: deletes inside scripts, commands built from variables, Git aliases, overwriting a file and MCP tools get through. Branches without these files aren't protected until `main` is merged into them.
+- **Rejected:** deny rules alone (easy to get round, and they can't say why); searching the whole command text (it blocks commit messages).
