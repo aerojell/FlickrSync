@@ -356,3 +356,15 @@ Two more lines:
 
 - **Branch `fix-pause-and-retries` (#273, #274):** the pause is kept over restarts, and one file is no longer retried for ever. Not merged into `main`, so not released.
 - **Release 1.0.1:** held until other items are done (your choice, 24 Dec). Until then, on `main` a restart still ends the pause: press **Pause uploads** again after one.
+
+## Replaced in STATUS.md on 24 Dec 2026, at the wrap-up
+
+- **Branch `release-1.0.1`:** the pause is kept over restarts, one file is no longer retried for ever (#273, #274), and a file is sent only if its bytes match its fingerprint (#277). Not on `main`, so not released.
+
+**Pick up here:** branch `release-1.0.1` (#278) holds both finished fixes: the kept pause and retry limits (#273, #274) and the check of the sent bytes (#277), code reviewed together and fixed (#279; those fixes not reviewed again). It is on this computer only: not pushed, `main` is still 1.0.0. Next: a try in the running app, then more known issues (each on its own branch, #275) or the release. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+
+- **GitHub** (`gh run list --limit 3`): the last pushes to `main` passed (23 Dec). Two commits on `main` (#275, #276) and the release branch are not on GitHub.
+
+- **Slow tests:** passed 24 Dec on `release-1.0.1`, with the review fixes.
+
+- **Release 1.0.1:** when you say "release". Until then, on `main` a restart still ends the pause: press **Pause uploads** again after one.

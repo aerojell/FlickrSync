@@ -24,3 +24,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** 23 Dec: I repeated from the docs that a PNG was held by the pause; the database showed a restart had ended it and the file had uploaded three days earlier. Read the app's real state before saying what it is doing.
 - **Slowed us down:** 23 Dec: unreleased work on `main`, the branch users update from, would have paused every upload for anyone who pulled. Unreleased code goes on a branch (#271).
 - **Worked well:** 23 to 24 Dec: breaking each fix on purpose and rerunning showed that one new test passed without the code it was meant to guard.
+
+- **Worked well:** 24 Dec: a second review, of the review fixes only, found that the copy fix could itself release a copy wrongly. Review the fixes again when they change what gets uploaded.
+- **Slowed us down:** 24 Dec: a full slow run takes about 9 minutes because `test_footprint` and `test_soak` each hold two long tests in one process. Try running those tests separately.
