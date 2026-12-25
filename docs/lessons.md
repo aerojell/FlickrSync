@@ -2,7 +2,7 @@
 
 At most 3 bullets per session, added by `/wrapup`, only when something slowed us down or worked well. Start each new bullet with its date (for example `18 Dec:`). **Never drop a bullet.** When the file nears its 6 KB limit, move the oldest bullets, word for word, to `docs/archive/` (the newest archive file is `LESSONS-to-18-Dec.md`) and tell the user first. Older lessons: `docs/archive/LESSONS-to-18-Dec.md`.
 
-- **Worked well:** reading the app's state myself (`/api/state`, the log, `state.db` read only) at each step of the drive trial turned most STOPs into "say done" and caught a count that differed (37 files, not 33) before it was blamed on the app. Do it before asking for a paste.
+
 - **Slowed us down:** I asked for a result the steps file never asked for, and wrote as if it had been left out; the user rightly objected (rule in `CLAUDE.md`). Photos to check on Flickr also need a link each (same file).
 - **Slowed us down:** the first batch after **Resume uploads** only starts after the 10-minute claim wait, and the first 21 files were the smallest, so a time estimate from them would have been far too short. Say the wait in the Quick line, and size an estimate from the remaining files' sizes, not from the files done.
 
@@ -27,3 +27,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 
 - **Worked well:** 24 Dec: a second review, of the review fixes only, found that the copy fix could itself release a copy wrongly. Review the fixes again when they change what gets uploaded.
 - **Slowed us down:** 24 Dec: a full slow run takes about 9 minutes because `test_footprint` and `test_soak` each hold two long tests in one process. Try running those tests separately.
+- **Slowed us down:** 24 Dec: "ask Claude to run it" tested nothing when the new session declined unasked. Give the exact prompt that forces the attempt, and what a pass shows.
+- **Slowed us down:** 24 Dec: GitHub kept only the last line of a test's error, so a flaky test's cause had to be inferred. When a run fails, read its annotations and full log first, and record the cause as inferred if the failing line is missing.
+- **Worked well:** 24 Dec: screenshots for GitHub settings pages showed the ticked boxes, which pasted text loses. A steps file that checks ticks should ask for a screenshot.

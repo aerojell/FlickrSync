@@ -368,3 +368,48 @@ Two more lines:
 - **Slow tests:** passed 24 Dec on `release-1.0.1`, with the review fixes.
 
 - **Release 1.0.1:** when you say "release". Until then, on `main` a restart still ends the pause: press **Pause uploads** again after one.
+
+## Moved from STATUS.md on 24 Dec 2026 (wrap-up on protect-main), word for word
+
+**As of 24 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done (one PNG left, #256); **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
+- **Release 1.0.0:** `docs/steps/RELEASE.md` (#252): all 11 steps are done (the tag's run passed). Left out of version 1: items 6, 5, 3, 4 and the rest (#250), Drive's old versions, start at login, the screen checks (#253).
+- **The external drive trial is finished except one file** (19 Dec): the real folder `K:\<your iPhone folder>\2026-10` (Upload once, 339 files) has 331 uploaded, 44 skipped as already on Flickr, 0 in Review, 0 Problems, no file uploaded twice. The 9 videos and 21 files before them were checked on Flickr: private, only the `flickrsync:sha1` and `flickrsync:by=b9bba3` tags, no names. **`IMG_9163.PNG` lost Flickr's answer four times** and is left (#256); uploads are **paused** so it isn't tried again. Section E and C.4 wait until after 1.0.0 (#248).
+**Pick up here:** `main` is what users update from, so its code is the released 1.0.0; video work goes on the `video-support` branch (local until you ask for a push). Before video is released: photos must upload without ffmpeg (`tests/test_e2e.py` fails there until then), and the Setup review findings need fixing (`docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push.
+- **Slow tests:** passed 23 Dec on the 1.0.0 code with the new test (2,011 tests with the quick ones, skipped 2).
+- **Video, not run:** a real download of ffmpeg from the Setup button; the restart during a download. You saw the step 3 card (23 Dec, good).
+3. **Trial on your two computers:** done (the external drive trial is finished except `IMG_9163.PNG`, #256).
+- **`IMG_9163.PNG` never gets Flickr's answer** (4 tries, 19 Dec, #256); left alone, uploads paused.
+- **The paused PNG (#256):** uploads stay paused so `IMG_9163.PNG` isn't tried a fifth time; press **Resume uploads** whenever you want it tried. The people-data gap is deferred with a README and Flickr-notice line (agreed).
+
+## Replaced in STATUS.md on 24 Dec 2026, when `main` was merged into `release-1.0.1`
+
+**As of 24 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done; **version 1.0.0 is released** (tag `v1.0.0`, notes in `docs/RELEASE-NOTES-1.0.0.md`). **Version 1 is Windows only** (decision #191).
+
+- **Branch `release-1.0.1`** (this computer only, not pushed, not ready to release): its own `STATUS.md` is newer on the release work and on `IMG_9163.PNG` (uploaded 20 Dec). Two faults in the fix for copies (#279) are open there. It needs `main` merged in (#280 to #282).
+
+## Next
+
+**Pick up here:** `release-1.0.1`. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+
+**Check these first in a new session (not run or not seen):**
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The #282 push's run was still going when this was written. The #282 cause is inferred, so passing runs don't prove it.
+- **Slow tests:** not run on `main` since the hook tests were added (last passed 23 Dec; 24 Dec on `release-1.0.1`).
+- **Not seen or not run:** on `release-1.0.1`, the kept pause and sent-bytes check in a running app, and #277 against real photos (drive `K:`); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+- **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).
+
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last three on `main` passed (23 Dec). Two commits on `main` (#275, #276) and the release branch are not on GitHub, so they have no run.
+
+- **Slow tests:** passed 24 Dec on `release-1.0.1` (2,064 tests with the quick ones, skipped 2). Run them again after the copy fixes.
+
+## Moved from STATUS.md on 24 Dec 2026 to make room, word for word
+
+- **18 to 19 Dec, the external drive (decisions #239 to #249; full text in `docs/archive/STATUS-history.md`):** trial sections A to D passed on both computers; item 2 (a drive noticed offline and back, a folder following its drive to a new letter, **Full rescan**), item 7 (an interrupted upload's wait kept across restarts) and the watchdog logging are built and code reviewed; item 2 passed on the real drive. Section E and the eject-while-uploading check wait until after 1.0.0 (#247, #248).
+- **Release 1.0.0:** `docs/steps/RELEASE.md` (#252): all 11 steps are done (the tag's run passed). Left out of version 1: items 6, 5, 3, 4 and the rest (#250), Drive's old versions, start at login, the screen checks (#253).
+- **The external drive trial is finished** (19 and 20 Dec): the real folder has 332 uploaded and 44 skipped as already on Flickr, 0 in Review, 0 Problems. `IMG_9163.PNG` uploaded on 20 Dec (#273).
+- **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, all done (#252, #253, #260).
+The order for version 1 (*Build order*):
+1. **The screen check:** done, apart from 5+ computers and dark theme (#198).
+2. **Real-service checks:** Drive space on the real Drive only; the rest are left out of version 1 (#253).
+3. **Trial on your two computers:** done (the external drive trial is finished).
+4. **Release (step 10):** done, 19 Dec (`RELEASE.md`).

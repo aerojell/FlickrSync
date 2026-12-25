@@ -574,3 +574,18 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Retry after a third mismatch** reads the file afresh: the fingerprint and details known to be wrong are cleared. Any Problem clears the count of mismatches.
 - **A file emptied just before it is opened** counts as a mismatch. The header to be rewritten is read twice and must come out the same, because the fingerprint doesn't cover the read it is worked out from.
 - **Not changed:** a copy isn't tried because the other file became an ordinary Problem; that could send a JPG in place of its HEIC. It is a known issue.
+**280. Claude's "never" commands are enforced, not only written down** (24 Dec 2026, local time; the user asked).
+- **Decision:** `.claude/settings.json` gets deny rules and a PreToolUse hook (`tools/hook_never.py`, run with `py -3.14`, blocking if it fails) for Bash, PowerShell and Monitor. It refuses deleting files or folders (anywhere, scratch files too), force push and deleting on the remote, discarding work or rewriting history, and skipping or changing the commit check (also moving, renaming or `chmod` on anything in `.githooks`; editing it or `tools/check_secrets.py` asks first); the refusal says why and hands the command to the user. Editing the settings or the hook asks first. `commit --amend` and `rebase` stay allowed. The *Before any commit* section moved word for word from `CLAUDE.md` to `docs/ENGINEERING.md` to make room.
+- **Why:** `CLAUDE.md` is only guidance. Deny rules match the usual form of a command only, so the hook reads command positions; a message that merely mentions a command passes.
+- **Limits:** not a security boundary: deletes inside scripts, commands built from variables, Git aliases, overwriting a file and MCP tools get through. Branches without these files aren't protected until `main` is merged into them.
+- **Rejected:** deny rules alone (easy to get round, and they can't say why); searching the whole command text (it blocks commit messages).
+
+**281. `main` is protected on GitHub** (24 Dec 2026, local time; the user created it).
+- **Decision:** the ruleset **Protect main**: active, on the default branch, empty bypass list, blocking deletion and force pushes. Read back with `gh api`; no test force push or deletion.
+- **Why:** #280 stops Claude on this computer only, and not through every route; GitHub refuses them from any computer or tool.
+- **Rejected:** requiring a pull request or passing checks (releases and fixes are pushed directly to `main`).
+
+**282. The adopted-list test stops the engine** (24 Dec 2026, local time; the user said "yes").
+- **Decision:** `tests/test_people.py` stops the engine before it replaces `adopt` and reads `settings.json`. No app code changed.
+- **Why:** the engine runs the same job, so it could rewrite the file during the read; Windows then raises `PermissionError`.
+- **Rejected:** retrying the read (it would leave two writers in the test).
