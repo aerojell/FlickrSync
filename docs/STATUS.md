@@ -22,13 +22,13 @@
 
 ## Next
 
-**Pick up here:** branch `release-1.0.1` (#278). `main` is merged in, and the two faults in the fix for copies are fixed and reviewed (#283; the two small fixes made after the review were not reviewed again). Next: a try in the running app, then more known issues (each on its own branch, #275) or the release. Smaller reported cases are open: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*. The branch is on this computer only, not pushed. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** step 13 of `docs/steps/RELEASE-1.0.1-TRIAL.md` (the 1.0.1 trial in `Testing\20261224`; steps 1 to 12 passed: the kept pause and the sent-bytes check work in the running app). Then more known issues (each on its own branch, #275) or the release (#278). Smaller reported copy cases are open: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*. The branch is on this computer only, not pushed. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (24 Dec). The release branch is not on GitHub, so it has no run.
 - **Slow tests:** passed 24 Dec on `release-1.0.1` with #283.
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first). The #282 cause is inferred, so passing runs don't prove it.
-- **Not seen or not run:** the kept pause and the sent-bytes check in a running app or a test copy; #277's type and date check against your real photos (needs drive `K:`); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
+- **Not seen or not run:** trial steps 13 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the hint under the computer's name (#225). The footer was seen on 20 Dec.
