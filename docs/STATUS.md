@@ -15,6 +15,7 @@
 - **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
 - **24 Dec (#280):** settings and a hook (`tools/hook_never.py`) stop Claude deleting files, force pushing, discarding work or skipping the commit check. If every command is refused, the hook is broken: run `py -3.14 tools/run_tests.py hook_never`.
 - **24 Dec (#281):** GitHub refuses force pushes to `main` and its deletion (ruleset **Protect main**, read back with `gh api`).
+- **24 Dec (#282):** the `test_people` test that failed on the #280 push now stops the engine first.
 
 ## In progress
 
@@ -22,10 +23,10 @@
 
 ## Next
 
-**Pick up here:** fix the failed test below on its own branch (#275), then `release-1.0.1`. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** `release-1.0.1`. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): the #280 push **failed**: one `test_people` test got `PermissionError` on its temporary `settings.json` (a list adopted from another computer); not rerun, cause not confirmed. Check the run for the last push.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The #282 cause is inferred, so passing runs don't prove it.
 - **Slow tests:** not run on `main` since the hook tests were added (last passed 23 Dec; 24 Dec on `release-1.0.1`).
 - **Not seen or not run:** on `release-1.0.1`, the kept pause and sent-bytes check in a running app, and #277 against real photos (drive `K:`); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).
@@ -43,7 +44,6 @@ The order for version 1 (*Build order*):
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The ones that matter now:
-- **A `test_people` test failed once on GitHub** (24 Dec, above); not yet in `KNOWN-ISSUES.md`.
 - **Two short display slips** after a Review decision (*idle* status, stale Review line; #254).
 - **A first scan can stick** until FlickrSync restarts (18 Dec, unexplained; logging added, #243).
 - **A *Finish about* date days away** for a few files on an idle computer.

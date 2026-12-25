@@ -557,3 +557,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Decision:** the ruleset **Protect main**: active, on the default branch, empty bypass list, blocking deletion and force pushes. Read back with `gh api`; no test force push or deletion.
 - **Why:** #280 stops Claude on this computer only, and not through every route; GitHub refuses them from any computer or tool.
 - **Rejected:** requiring a pull request or passing checks (releases and fixes are pushed directly to `main`).
+
+**282. The adopted-list test stops the engine** (24 Dec 2026, local time; the user said "yes").
+- **Decision:** `tests/test_people.py` stops the engine before it replaces `adopt` and reads `settings.json`. No app code changed.
+- **Why:** the engine runs the same job, so it could rewrite the file during the read; Windows then raises `PermissionError`.
+- **Rejected:** retrying the read (it would leave two writers in the test).

@@ -278,6 +278,8 @@ class Saving(SettingsData):
         def adopt(settings):
             settings.set("remove_names", people.seal([NAME], "another secret"), NOW)
             return ["remove_names"]
+        # the engine runs this job too: it would rewrite settings.json while the test reads it (PermissionError on Windows)
+        self.assertTrue(self.svc.engine.stop(5))
         with mock.patch.object(self.svc.settings_sync, "adopt", side_effect=adopt):
             self.svc.jobs.shared_settings(NOW)
         self.assertEqual(self.svc.engine.pause_reason() is not None, True)

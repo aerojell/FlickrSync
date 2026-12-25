@@ -74,6 +74,7 @@ Seen on the real folder after deciding 6 videos in Review (**Not a duplicate, up
 Moved word for word from `KNOWN-ISSUES.md` on 19 Dec 2026 (decision #256), to keep that file under its 6,000-byte limit.
 
 - **A flaky test:** `test_backuptab` `test_check_now_measures_and_returns_the_card` failed once in a full quick run (the background space check had not finished within its 10 s join) and passed alone and on a rerun (9 Dec).
+- **Fixed 24 Dec (#282):** `test_people` `test_a_list_adopted_from_another_computer_is_saved_and_pauses_uploads` failed once on GitHub with `PermissionError` on its temporary `settings.json`. Likely cause (only the error's last line was kept): the running engine's shared-settings job rewrote the file while the test read it. The test now stops the engine first.
 
 ## A PNG whose answer Flickr never sends (19 Dec 2026)
 
