@@ -18,15 +18,15 @@
 
 ## In progress
 
-- **Branch `release-1.0.1`, not ready to release:** the pause is kept over restarts, one file is no longer retried for ever (#273, #274), and a file is sent only if its bytes match its fingerprint (#277). The fix for copies (#279) has faults, listed below. Not on `main`, so not released.
+- **Branch `release-1.0.1`, not ready to release:** the pause is kept over restarts, one file is no longer retried for ever (#273, #274), and a file is sent only if its bytes match its fingerprint (#277). Two faults in the fix for copies (#279) are fixed (#283). Not on `main`, so not released.
 
 ## Next
 
-**Pick up here:** branch `release-1.0.1` (#278). A second review of #279 found two real faults in the fix for copies, both confirmed in the code, plus smaller ones: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*. Nothing is fixed yet. On your go: a failing test for each, then the fix, then the full tests. After that a try in the running app, then more known issues (each on its own branch, #275) or the release. The branch is on this computer only, not pushed. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** branch `release-1.0.1` (#278). `main` is merged in, and the two faults in the fix for copies are fixed and reviewed (#283; the two small fixes made after the review were not reviewed again). Next: a try in the running app, then more known issues (each on its own branch, #275) or the release. Smaller reported cases are open: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*. The branch is on this computer only, not pushed. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (24 Dec). The release branch is not on GitHub, so it has no run.
-- **Slow tests:** passed 24 Dec on `main` (2,027 tests with the quick ones, skipped 2) and on this branch before #280 to #282 came in (2,064). Run them again after the copy fixes.
+- **Slow tests:** passed 24 Dec on `release-1.0.1` with #283.
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first). The #282 cause is inferred, so passing runs don't prove it.
 - **Not seen or not run:** the kept pause and the sent-bytes check in a running app or a test copy; #277's type and date check against your real photos (needs drive `K:`); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
@@ -44,8 +44,8 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
-- **Fix the review findings** on `release-1.0.1`: recommended, all of them, before any release. Keep uploads paused if you run that branch before then.
-- **Release 1.0.1:** after those fixes, when you say "release". Until then, on `main` a restart still ends the pause: press **Pause uploads** again after one.
+- **The smaller copy cases** (reported, not checked): recommended to check them before the release. Keep uploads paused if you run the branch before it is tried.
+- **Release 1.0.1:** when you say "release". Until then, on `main` a restart still ends the pause: press **Pause uploads** again after one.
 - **Steps files** that say a restart ends the pause (`EXTERNAL-DRIVE.md`, `PICTURE-CHECK.md`, `DRIVE-FIXES-TRIAL.md`): change them on your yes.
 - **Tag protection and Dependabot alerts:** yes or no (recommended: both).
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.

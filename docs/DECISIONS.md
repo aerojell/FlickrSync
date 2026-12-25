@@ -589,3 +589,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Decision:** `tests/test_people.py` stops the engine before it replaces `adopt` and reads `settings.json`. No app code changed.
 - **Why:** the engine runs the same job, so it could rewrite the file during the read; Windows then raises `PermissionError`.
 - **Rejected:** retrying the read (it would leave two writers in the test).
+
+**283. Two faults in the fix for copies** (24 Dec 2026, local time; the user said "yes").
+- **Found (second review of #279):** a copy kept its link to a file whose content was already on Flickr, so two later changes to that file released the copy to be sent; and a file waiting to be checked (what **Retry** makes it) was left out, so its copy could stay skipped for good.
+- **Decision:** the link is removed when a file whose content is on Flickr changes or goes, and the copy stays skipped; a file waiting to be checked counts as never sent. After the review, a copy that has lost its link counts as on Flickr itself, so its own copies are not released.
+- **Rejected:** removing the link at upload time (the Skipped tab would stop naming the other file while it is still the same).

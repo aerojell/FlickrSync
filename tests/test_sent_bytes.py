@@ -8,7 +8,7 @@ from unittest import mock
 
 import support  # noqa: F401
 from flickrcommon import flickrclient as fc
-from flickrsync import heic, strip
+from flickrsync import heic, scanner, strip
 from flickrsync import uploader as U
 from test_flickrclient import ClientTestBase
 from test_heic import HAVE as HAVE_HEIC, make_heic
@@ -246,6 +246,77 @@ class Copies(SentBase):
         self.assertTrue(self.up.resolve_interrupted(fid, False, NOW))  # "Upload again"
         self.assertEqual(self.again(NOW + 2 * WAIT).kind, "uploaded")
 
+    def edit(self, path, scan):
+        path.write_bytes(photo(scan=scan))
+        os.utime(path, (OLD, OLD))
+        self.scan()
+
+    def test_a_copy_stays_skipped_however_often_an_uploaded_file_changes(self):
+        for then in ("edited", "deleted"):
+            with self.subTest(then):
+                self.setUp()
+                a, _ = self.pair()
+                self.add("c.jpg")  # an empty folder would count as an unplugged drive
+                self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded")
+                self.edit(a, b"3" * 500)
+                self.m.check_pending(NOW + 2 * WAIT)  # the new version waits to be sent
+                self.assertEqual(self.status("a.jpg"), ST.QUEUED)
+                if then == "edited":
+                    self.edit(a, b"4" * 700)
+                else:
+                    a.unlink()
+                    self.scan()
+                self.assertEqual(self.state("b.jpg"), (ST.SKIPPED, RE.LOCAL_COPY))
+
+    def test_a_copy_stays_skipped_when_the_other_one_was_found_on_flickr(self):
+        a, _ = self.pair()
+        self.up._problem(self.up._row(1), NOW, "never confirmed", reason=RE.INTERRUPTED)
+        self.assertTrue(self.up.resolve_interrupted(1, True, NOW))  # "It's on Flickr"
+        self.edit(a, b"3" * 500)
+        self.m.check_pending(NOW)
+        self.edit(a, b"4" * 700)
+        self.assertEqual(self.state("b.jpg"), (ST.SKIPPED, RE.LOCAL_COPY))
+
+    def test_the_other_one_goes_while_it_waits_to_be_checked_again(self):
+        for then in ("edited", "deleted"):
+            with self.subTest(then):
+                self.setUp()
+                a, _ = self.pair()
+                self.add("c.jpg")
+                self.up._problem(self.up._row(1), NOW, "refused")
+                self.con.execute("UPDATE files SET status = ?, reason = NULL WHERE id = 1", (ST.PENDING,))  # Retry
+                if then == "edited":
+                    self.edit(a, b"3" * 500)
+                else:
+                    a.unlink()
+                    self.scan()
+                self.assertEqual(self.state("b.jpg"), (ST.PENDING, None))
+
+    def link(self, name):
+        return self.con.execute("SELECT dup_id FROM files WHERE name = ?", (name,)).fetchone()[0]
+
+    def test_a_copy_of_a_copy_of_an_uploaded_file_stays_skipped(self):
+        a, data = self.pair()
+        self.add("c.jpg", data=data)
+        self.run_to_ready()
+        self.con.execute("UPDATE files SET dup_id = (SELECT id FROM files WHERE name = 'b.jpg') WHERE name = 'c.jpg'")
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "uploaded")
+        self.edit(a, b"3" * 500)
+        self.edit(self.root / "b.jpg", b"4" * 700)
+        self.assertEqual(self.state("c.jpg"), (ST.SKIPPED, RE.LOCAL_COPY))
+
+    def test_the_link_goes_for_every_way_of_being_on_flickr(self):
+        for reason in (RE.ON_FLICKR, RE.BY_OTHER, RE.DELETED, RE.MARKED_SAME):
+            with self.subTest(reason):
+                self.setUp()
+                a, _ = self.pair()
+                self.add("c.jpg")  # an empty folder would count as an unplugged drive
+                self.con.execute("UPDATE files SET status = ?, reason = ? WHERE name = 'a.jpg'", (ST.SKIPPED, reason))
+                self.assertIsNotNone(self.link("b.jpg"))
+                a.unlink()
+                self.scan()
+                self.assertEqual((self.state("b.jpg"), self.link("b.jpg")), ((ST.SKIPPED, RE.LOCAL_COPY), None))
+
     def test_a_copy_that_goes_too_keeps_its_place_in_the_skip_log(self):
         self.pair()
         self.add("c.jpg")  # an empty folder would count as an unplugged drive
@@ -257,15 +328,23 @@ class Copies(SentBase):
 
     def test_the_look_for_copies_uses_an_index(self):
         self.pair()
+        self.add("c.jpg")
+        self.scan()
         seen = []
         self.con.set_trace_callback(seen.append)
-        self.up._start_over(self.up._row(1), NOW, 1, 1)
+        self.up._start_over(self.up._row(1), NOW, 1, 1)  # releases the copy
+        released = {s for s in seen if s.startswith("UPDATE files") and "dup_id IN" in s}  # the triggers list them again
+        self.assertEqual(len(released), 1)  # nothing on Flickr, so no links are looked for
+        self.con.execute("UPDATE files SET status = ? WHERE id = 1", (ST.UPLOADED,))
+        seen.clear()
+        scanner.retire(self.con, "f.id = ?", (1,), NOW)
+        unlinked = {s for s in seen if s.startswith("UPDATE files") and "dup_id IN" in s}
         self.con.set_trace_callback(None)
-        update = [s for s in seen if s.startswith("UPDATE files") and "dup_id IN" in s]
-        self.assertEqual(len(set(update)), 1)  # the triggers list it again
-        plan = " ".join(r[3] for r in self.con.execute("EXPLAIN QUERY PLAN " + update[0]))
-        self.assertIn("files_skipped", plan)
-        self.assertNotIn("SCAN files", plan)
+        self.assertEqual(len(unlinked), 1)
+        for update in released | unlinked:
+            plan = " ".join(r[3] for r in self.con.execute("EXPLAIN QUERY PLAN " + update))
+            self.assertIn("files_skipped", plan)
+            self.assertNotIn("SCAN files", plan)
 
 
 class OtherDetails(SentBase):

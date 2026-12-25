@@ -413,3 +413,9 @@ The order for version 1 (*Build order*):
 2. **Real-service checks:** Drive space on the real Drive only; the rest are left out of version 1 (#253).
 3. **Trial on your two computers:** done (the external drive trial is finished).
 4. **Release (step 10):** done, 19 Dec (`RELEASE.md`).
+
+## Replaced in KNOWN-ISSUES-DETAIL.md on 24 Dec 2026, when the two copy faults were fixed (#283), word for word
+
+- **Faults in the #279 fix (second review, 24 Dec; on `release-1.0.1` only, none fixed yet).** `free_copies` is in `scanner.py`; A is the other file, B its copy.
+  - **Confirmed in the code, B can be uploaded wrongly:** when A's content is on Flickr, B keeps its link to A's row. If A is edited, then edited again or deleted before the new version is sent, B is released as never sent. The library list usually stops it, but not if it is out of date, or if you had answered **It's on Flickr** for A. Fix: remove the link once A's content is on Flickr, and keep B skipped (the Skipped tab shows A's name through that link).
+  - **Confirmed in the code, B can stay skipped for good:** the fix leaves out A *waiting to be checked* (PENDING), which is what **Retry** makes it. If A is then edited or deleted, B is never checked again. Until fixed, the way forward above is unsafe after a **Retry**.

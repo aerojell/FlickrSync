@@ -285,13 +285,23 @@ def free_copies(con: sqlite3.Connection, where: str, args: Sequence, now: int) -
 
     A copy of a file that was still to be sent is checked again from the beginning. If the file was sent and Flickr
     never answered, its content may be there: the copy becomes the same kind of Problem, for the user to
-    decide (safety rule 8). Copies of an uploaded file stay skipped."""
+    decide (safety rule 8). A copy of a file whose content is on Flickr stays skipped, and its link to that file
+    is removed, so that a later change to the file can't release it. A copy without a link therefore counts as
+    on Flickr itself."""
+    there = (f"(f.status = {STATUS.UPLOADED} OR (f.status = {STATUS.SKIPPED} AND f.reason IN "
+             f"({REASON.ON_FLICKR}, {REASON.BY_OTHER}, {REASON.DELETED}, {REASON.MARKED_SAME})) "
+             f"OR (f.status = {STATUS.SKIPPED} AND f.reason = {REASON.LOCAL_COPY} AND f.dup_id IS NULL))")
+    on_flickr = f"SELECT f.id FROM files f WHERE ({where}) AND {there}"
+    if con.execute(on_flickr + " LIMIT 1", args).fetchone() is not None:
+        con.execute(f"UPDATE files SET dup_id = NULL WHERE status = {STATUS.SKIPPED} AND reason = {REASON.LOCAL_COPY} "
+                    f"AND dup_id IN ({on_flickr})", args)
     for of, status, reason in (
             (f"(f.status = {STATUS.UPLOADING} OR (f.status = {STATUS.PROBLEM} AND f.reason = {REASON.INTERRUPTED}))",
              STATUS.PROBLEM, REASON.INTERRUPTED),
-            (f"(f.status IN ({STATUS.QUEUED}, {STATUS.CLAIMED}, {STATUS.REVIEW}) "
+            (f"(f.status IN ({STATUS.PENDING}, {STATUS.QUEUED}, {STATUS.CLAIMED}, {STATUS.REVIEW}) "
              f"OR (f.status = {STATUS.PROBLEM} AND f.reason IS NOT {REASON.INTERRUPTED}) "
-             f"OR (f.status = {STATUS.SKIPPED} AND f.reason = {REASON.LOCAL_COPY}))", STATUS.PENDING, None)):
+             f"OR (f.status = {STATUS.SKIPPED} AND f.reason = {REASON.LOCAL_COPY} AND f.dup_id IS NOT NULL))",
+             STATUS.PENDING, None)):
         originals = f"SELECT f.id FROM files f WHERE ({where}) AND {of}"
         if con.execute(originals + " LIMIT 1", args).fetchone() is None:
             continue
