@@ -2,9 +2,6 @@
 
 At most 3 bullets per session, added by `/wrapup`, only when something slowed us down or worked well. Start each new bullet with its date (for example `18 Dec:`). **Never drop a bullet.** When the file nears its 6 KB limit, move the oldest bullets, word for word, to `docs/archive/` (the newest archive file is `LESSONS-to-18-Dec.md`) and tell the user first. Older lessons: `docs/archive/LESSONS-to-18-Dec.md`.
 
-- **Worked well:** reading the second computer from the shared Google Drive folder (heartbeat, ledger, claims) and a one-line `curl.exe` of its dashboard state into a Drive folder replaced pasting by USB stick.
-- **Watch for:** a step that says "wait a minute" can wait for ever when nothing looks (an upload-once folder's drive, a scan that stuck). Read the state first and ask for a restart, not more waiting.
-- **Slowed us down:** "vertically centred with the text" for a button was ambiguous (inline at the end, or beside the text); I guessed once and had to redo it. For a layout request with two readings, say which one the mockup shows and change only that.
 - **Worked well:** going through every known issue against a one-line scope ("upload one folder from an external drive") cut six planned fixes to three and showed two entries (the picture check, `Finish about`) were out of date or narrower than written. Do it before building.
 - **Slowed us down:** a code review found real races each time (a sleeping drive woken every minute; a saved wait with no lock and no identity). Reading the review's pack first for threads and shared state would save a round.
 
@@ -27,3 +24,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** 20 Dec (third session): I shortened safety rule 7 to fit `CLAUDE.md`'s limit instead of asking. Near a limit, rewrite the whole file or move whole sections, never shorten a rule; and when a plan fact is measured, check the mockup text (83 MB, "ffmpeg 9.1") against it.
 - **Slowed us down:** 22 Dec: plain `python` here is 3.10, so the busy demo failed to seed. Use `py -3.14` for every project script, and I have no browser, so a screen check is the user's: say so before starting the demo.
 - **Slowed us down:** 24 Dec: "ask Claude to run it" tested nothing when the new session declined unasked. Give the exact prompt that forces the attempt, and what a pass shows.
+- **Slowed us down:** 24 Dec: GitHub kept only the last line of a test's error, so a flaky test's cause had to be inferred. When a run fails, read its annotations and full log first, and record the cause as inferred if the failing line is missing.
+- **Worked well:** 24 Dec: screenshots for GitHub settings pages showed the ticked boxes, which pasted text loses. A steps file that checks ticks should ask for a screenshot.
