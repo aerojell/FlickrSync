@@ -327,3 +327,11 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 3. **Trial on your two computers:** done (the external drive trial is finished except `IMG_9163.PNG`, #256).
 - **`IMG_9163.PNG` never gets Flickr's answer** (4 tries, 19 Dec, #256); left alone, uploads paused.
 - **The paused PNG (#256):** uploads stay paused so `IMG_9163.PNG` isn't tried a fifth time; press **Resume uploads** whenever you want it tried. The people-data gap is deferred with a README and Flickr-notice line (agreed).
+
+## Replaced in STATUS.md at the 24 Dec wrap-up (the 1.0.1 trial), word for word
+
+- **Branch `release-1.0.1`** (this computer only, not pushed, not ready to release): its own `STATUS.md` is newer on the release work and on `IMG_9163.PNG` (uploaded 20 Dec). Two faults in the fix for copies (#279) are open there. It needs `main` merged in (#280 to #282).
+**Pick up here:** `release-1.0.1`. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The #282 push's run was still going when this was written. The #282 cause is inferred, so passing runs don't prove it.
+- **Slow tests:** not run on `main` since the hook tests were added (last passed 23 Dec; 24 Dec on `release-1.0.1`).
+- **Not seen or not run:** on `release-1.0.1`, the kept pause and sent-bytes check in a running app, and #277 against real photos (drive `K:`); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
