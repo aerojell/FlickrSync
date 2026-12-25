@@ -552,3 +552,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Why:** `CLAUDE.md` is only guidance. Deny rules match the usual form of a command only, so the hook reads command positions; a message that merely mentions a command passes.
 - **Limits:** not a security boundary: deletes inside scripts, commands built from variables, Git aliases, overwriting a file and MCP tools get through. Branches without these files aren't protected until `main` is merged into them.
 - **Rejected:** deny rules alone (easy to get round, and they can't say why); searching the whole command text (it blocks commit messages).
+
+**281. `main` is protected on GitHub** (24 Dec 2026, local time; the user created it).
+- **Decision:** the ruleset **Protect main**: active, on the default branch, empty bypass list, blocking deletion and force pushes. Read back with `gh api`; no test force push or deletion.
+- **Why:** #280 stops Claude on this computer only, and not through every route; GitHub refuses them from any computer or tool.
+- **Rejected:** requiring a pull request or passing checks (releases and fixes are pushed directly to `main`).

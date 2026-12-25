@@ -15,6 +15,8 @@ The repository is public (decision #230). This also works as a checklist for ano
 3. Next to **Push protection**, click **Enable**. Check it: it can stay off after step 2.
 4. Open the repository's secret scanning alerts and deal with each one. A real key: revoke it first. A made-up test value: **Close as → Used in tests**.
 
+5. **Settings → Rules → Rulesets:** a branch ruleset on the default branch, **Active**, with an empty bypass list and only **Restrict deletions** and **Block force pushes** (decision #281). Click-by-click: `docs/steps/PROTECT-MAIN.md`.
+
 **For your account**
 1. **Settings → Emails:** tick **Keep my email addresses private** and **Block command line pushes that expose my email**.
 2. In each clone, set the commit email to the `users.noreply.github.com` address shown on that page: `git config user.email <address>`.

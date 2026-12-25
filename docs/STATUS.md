@@ -14,15 +14,15 @@
 - **23 Dec (#271):** `main` runs the 1.0.0 code again: with ffmpeg missing, the unreleased Setup step 3 paused every upload, photos included.
 - **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
 - **24 Dec (#280):** settings and a hook (`tools/hook_never.py`) stop Claude deleting files, force pushing, discarding work or skipping the commit check. If every command is refused, the hook is broken: run `py -3.14 tools/run_tests.py hook_never`.
+- **24 Dec (#281):** GitHub refuses force pushes to `main` and its deletion (ruleset **Protect main**, read back with `gh api`).
 
 ## In progress
 
-- **Protect `main` on GitHub** (branch `protect-main`): follow `docs/steps/PROTECT-MAIN.md`; **paused at step 5**. After it: confirm with `gh api`, add it to `docs/PUBLIC-REPOSITORY.md`, write decision #281.
 - **Branch `release-1.0.1`** (this computer only, not pushed, not ready to release): its own `STATUS.md` is newer on the release work and on `IMG_9163.PNG` (uploaded 20 Dec). Two faults in the fix for copies (#279) are open there.
 
 ## Next
 
-**Pick up here:** finish `PROTECT-MAIN.md`, then fix the failed test below on its own branch (#275), then `release-1.0.1`. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** fix the failed test below on its own branch (#275), then `release-1.0.1`. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): the #280 push **failed**: one `test_people` test got `PermissionError` on its temporary `settings.json` (a list adopted from another computer); not rerun, cause not confirmed. Check the run for the last push.
