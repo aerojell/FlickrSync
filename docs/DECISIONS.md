@@ -562,3 +562,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Decision:** `tests/test_people.py` stops the engine before it replaces `adopt` and reads `settings.json`. No app code changed.
 - **Why:** the engine runs the same job, so it could rewrite the file during the read; Windows then raises `PermissionError`.
 - **Rejected:** retrying the read (it would leave two writers in the test).
+
+**284. Claude reads the screen itself when it can** (24 Dec 2026, local time; the user asked for it in `CLAUDE.md`).
+- **Decision:** before a STOP, Claude reads the running app's status and cards with GET requests only, besides the folder, log and database; the STOP then only asks the user to say done. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** pasting what Claude can read is wasted work.
+- **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).

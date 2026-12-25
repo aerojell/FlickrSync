@@ -6,7 +6,7 @@ Imported by `CLAUDE.md`, and just as binding. Moved word for word from `CLAUDE.m
 - When I ask for such steps: read STATUS.md and the file, tell me which step I'm on, then copy the steps word for word. Don't reword, reorder, merge, skip or add steps, and don't fill gaps from memory.
 - **Every step that needs something from me ends with a STOP** that says exactly what to paste (the text on screen or command output, never my summary). Once a STOP is reached I paste it and you answer before the next step; never run on to the next step, and never ask me for a result a step did not ask for. A step I must look at ("you should see...") is not enough: it names the screen and asks me to paste it. A new steps file is written this way from the start.
 - **One command per code block,** run in order, the next only after the last finished with no error.
-- **Before a STOP, read what you can yourself** (folder, log, database, read only). Ask me to paste only what only I see.
+- **Before a STOP, read what you can yourself** (folder, log, database, and the screen: the running app's status and cards, with GET requests only, read only). Ask me to paste only what only I see; where you read it, the STOP just asks me to say done.
 - Each message that gives me steps repeats them in full, including the STOP and the paths, commands and names; never "as before" or "see above".
 - Check them against the code and other docs. List any difference (command, flag, button name, shell) with its file; don't fix it in your answer.
 - No file yet: write one first (numbered steps, exact commands, which shell, what I should see, a STOP where a result can differ), show it, and save it after my yes.
