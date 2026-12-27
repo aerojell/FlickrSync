@@ -572,3 +572,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Decision:** a step that needs mains power gets a bold **Plug in:** line, in the message before it and in its own. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
 - **Why:** in trial step 13 the computer was on battery, so the copies were not checked. The trial file's "Keep the computer plugged in" line at the top was easy to miss.
 - **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).
+
+**286. Claude keeps the time in steps** (26 Dec 2026, local time; the user asked for it to be documented).
+- **Decision:** a step with a wait says what to press, then stops for "pressed"; Claude runs a background timer, checks the result and says when the wait is over. Older steps files are reworded (the 1.0.1 trial's steps 17, 19, 20, 21 and 23). Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** so the user doesn't have to watch the clock.
+- **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).
