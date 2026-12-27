@@ -97,9 +97,9 @@ The dashboard should open. If it doesn't, open the address the window prints.
 
 **18.** Press **Pause uploads**. **STOP:** say "paused". I change the uploaded file. Wait for my "changed".
 
-**19.** Press **Full rescan** on `copies2` and wait 2 minutes. **STOP:** say "rescanned". I change the same file again. Wait for my "changed".
+**19.** Wait 2 minutes after my "changed", then press **Full rescan** on `copies2` and wait 2 minutes. **STOP:** say "rescanned". I change the same file again. Wait for my "changed".
 
-**20.** Press **Full rescan** on `copies2` again and wait 1 minute.
+**20.** Wait 2 minutes after my "changed", then press **Full rescan** on `copies2` again and wait 1 minute.
 **STOP:** say "done". Pass: the copy is still skipped as **Duplicate of a local file**, and its detail no longer names the other file.
 
 **21.** Press **Resume uploads**. The changed file uploads after about 5 minutes.
