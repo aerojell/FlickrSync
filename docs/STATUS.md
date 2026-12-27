@@ -19,6 +19,7 @@
 - **24 Dec (#284):** in steps, Claude reads the running app's screen itself instead of asking for a paste (`docs/STEPS-RULES.md`).
 - **26 Dec (#285):** steps highlight when the computer must be plugged in (`docs/STEPS-RULES.md`).
 - **26 Dec (#286):** in steps with a wait, Claude keeps the time once you say "pressed" (`docs/STEPS-RULES.md`).
+- **26 Dec (#287):** while a step's timer runs, Claude says the time left every 30 seconds (`docs/STEPS-RULES.md`).
 
 ## In progress
 

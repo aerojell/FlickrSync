@@ -577,3 +577,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Decision:** a step with a wait says what to press, then stops for "pressed"; Claude runs a background timer, checks the result and says when the wait is over. Older steps files are reworded (the 1.0.1 trial's steps 17, 19, 20, 21 and 23). Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
 - **Why:** so the user doesn't have to watch the clock.
 - **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).
+
+**287. A running timer gives updates every 30 seconds** (26 Dec 2026, local time; the user asked for it to be documented).
+- **Decision:** while Claude keeps the time for a step, it says how long is left every 30 seconds. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** the user wants to see that the timer is running and how long is left.
+- **Cost:** each update is one more turn of the session (about 24 in a 12-minute wait).
