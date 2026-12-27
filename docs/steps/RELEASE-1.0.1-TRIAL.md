@@ -8,7 +8,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Uses:** your **test** Flickr account, the test Google Drive on `H:`, and `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224`. Keep the computer plugged in.
 
-**Where you are (24 Dec 2026):** steps 1 to 12 passed; step 13 is next. If the test copy is closed, start it with the command in step 3. If it shows **Paused**, press **Resume uploads** before step 13. The claim wait is set to 5 minutes.
+**Where you are (26 Dec 2026):** steps 1 to 16 passed; step 17 is next. If the test copy is closed, start it with the command in step 3. If it shows **Paused** before step 17, press **Resume uploads**. The claim wait is set to 5 minutes.
 
 **Stop for any of these:** a result that differs from what's written, anything uploaded from your real app, or you are unsure. Paste what the screen says.
 
@@ -92,25 +92,27 @@ The dashboard should open. If it doesn't, open the address the window prints.
 
 **16.** I make `Testing\20261224\copies2`, holding identical `d1.jpg` and `d2.jpg`. **STOP:** say "at step 16", and wait for my "ready".
 
-**17.** Add `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\copies2` as **Upload once**. Wait 12 minutes.
-**STOP:** say "done". Pass: 1 uploaded, 1 skipped.
+**17.** Add `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\copies2` as **Upload once**.
+**STOP:** say "pressed". I keep the time (12 minutes), then check it myself. Pass: 1 uploaded, 1 skipped.
 
 **18.** Press **Pause uploads**. **STOP:** say "paused". I change the uploaded file. Wait for my "changed".
 
-**19.** Wait 2 minutes after my "changed", then press **Full rescan** on `copies2` and wait 2 minutes. **STOP:** say "rescanned". I change the same file again. Wait for my "changed".
+**19.** Wait for my "now" (2 minutes after my "changed"), then press **Full rescan** on `copies2`.
+**STOP:** say "pressed". After 2 minutes I check it, change the same file again and tell you "changed".
 
-**20.** Wait 2 minutes after my "changed", then press **Full rescan** on `copies2` again and wait 1 minute.
-**STOP:** say "done". Pass: the copy is still skipped as **Duplicate of a local file**, and its detail no longer names the other file.
+**20.** Wait for my "now" (2 minutes after my "changed"), then press **Full rescan** on `copies2` again.
+**STOP:** say "pressed". After 1 minute I check it. Pass: the copy is still skipped as **Duplicate of a local file**, and its detail no longer names the other file.
 
-**21.** Press **Resume uploads**. The changed file uploads after about 5 minutes.
+**21.** Press **Resume uploads**.
+**STOP:** say "pressed". I keep the time and tell you when the changed file has uploaded (about 5 minutes).
 
 ## E. Real photos
 
 **22.** Copy 6 of your own photos that are **not** on the test account into `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\real`: 2 HEIC, 2 JPG (one with people tagged) and 2 PNG. Copy, don't move.
 **STOP:** say "copied". I list the folder and check the types.
 
-**23.** Add that folder as **Upload once** and wait 12 minutes.
-**STOP:** say "done". Pass: 6 uploaded, and no new "isn't what was fingerprinted" line.
+**23.** Add that folder as **Upload once**.
+**STOP:** say "pressed". I keep the time (12 minutes), then check it myself. Pass: 6 uploaded, and no new "isn't what was fingerprinted" line.
 
 ## F. Finish
 
