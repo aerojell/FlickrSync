@@ -567,3 +567,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Decision:** before a STOP, Claude reads the running app's status and cards with GET requests only, besides the folder, log and database; the STOP then only asks the user to say done. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
 - **Why:** pasting what Claude can read is wasted work.
 - **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).
+
+**285. Steps highlight when the computer must be plugged in** (26 Dec 2026, local time; the user asked for it in `CLAUDE.md`).
+- **Decision:** a step that needs mains power gets a bold **Plug in:** line, in the message before it and in its own. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** in trial step 13 the computer was on battery, so the copies were not checked. The trial file's "Keep the computer plugged in" line at the top was easy to miss.
+- **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).

@@ -13,3 +13,4 @@ Imported by `CLAUDE.md`, and just as binding. Moved word for word from `CLAUDE.m
 - A step changes only in its file, after my yes. Commit it and tell me what changed.
 - A one-off answer (a quick how-to) needs no file.
 - **Say what needs me quickly, before I start.** A step that starts a timer (for example **Resume uploads**, then a 10-minute wait and a few minutes of uploading) gets a bold **Quick:** line saying how long the window is and what I must do in it, in the message that gives the step before it, not after.
+- **Highlight when the computer must be plugged in.** A step that needs mains power (on battery the app holds back checking files and other heavy work) gets a bold **Plug in:** line, in the message that gives the step before it and in the step's own message.
