@@ -92,26 +92,26 @@ The dashboard should open. If it doesn't, open the address the window prints.
 
 **16.** I make `Testing\20261224\copies2`, holding identical `d1.jpg` and `d2.jpg`. **STOP:** say "at step 16", and wait for my "ready".
 
-**17.** Add `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\copies2` as **Upload once**.
+**17.** Open the **Folders** tab. Press **Browse…** and pick `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\copies2`. Under **How**, choose **Upload once**, then press **Add folder**.
 **STOP:** say "pressed". I keep the time (12 minutes), then check it myself. Pass: 1 uploaded, 1 skipped.
 
-**18.** Press **Pause uploads**. **STOP:** say "paused". I change the uploaded file. Wait for my "changed".
+**18.** Press **Pause uploads** (top of the page). **STOP:** say "paused". I change the uploaded file. Wait for my "changed".
 
-**19.** Wait for my "now" (2 minutes after my "changed"), then press **Full rescan** on `copies2`.
+**19.** Wait for my "now" (2 minutes after my "changed"), then on the **Folders** tab press **Full rescan** on the `copies2` row.
 **STOP:** say "pressed". After 2 minutes I check it, change the same file again and tell you "changed".
 
-**20.** Wait for my "now" (2 minutes after my "changed"), then press **Full rescan** on `copies2` again.
+**20.** Wait for my "now" (2 minutes after my "changed"), then on the **Folders** tab press **Full rescan** on the `copies2` row again.
 **STOP:** say "pressed". After 1 minute I check it. Pass: the copy is still skipped as **Duplicate of a local file**, and its detail no longer names the other file.
 
-**21.** Press **Resume uploads**.
+**21.** Press **Resume uploads** (top of the page).
 **STOP:** say "pressed". I keep the time and tell you when the changed file has uploaded (about 5 minutes).
 
 ## E. Real photos
 
-**22.** Copy 6 of your own photos that are **not** on the test account into `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\real`: 2 HEIC, 2 JPG (one with people tagged) and 2 PNG. Copy, don't move.
+**22.** In File Explorer, make the folder `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\real` and copy 6 of your own photos that are **not** on the test account into it: 2 HEIC, 2 JPG (one with people tagged) and 2 PNG. Copy, don't move.
 **STOP:** say "copied". I list the folder and check the types.
 
-**23.** Add that folder as **Upload once**.
+**23.** Open the **Folders** tab. Press **Browse…** and pick `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\real`. Under **How**, choose **Upload once**, then press **Add folder**.
 **STOP:** say "pressed". I keep the time (12 minutes), then check it myself. Pass: 6 uploaded, and no new "isn't what was fingerprinted" line.
 
 ## F. Finish
