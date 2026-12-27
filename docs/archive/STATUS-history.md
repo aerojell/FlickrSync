@@ -335,3 +335,18 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The #282 push's run was still going when this was written. The #282 cause is inferred, so passing runs don't prove it.
 - **Slow tests:** not run on `main` since the hook tests were added (last passed 23 Dec; 24 Dec on `release-1.0.1`).
 - **Not seen or not run:** on `release-1.0.1`, the kept pause and sent-bytes check in a running app, and #277 against real photos (drive `K:`); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+
+## Moved from STATUS.md on 27 Dec 2026
+
+- **24 Dec (#280):** settings and a hook (`tools/hook_never.py`) stop Claude deleting files, force pushing, discarding work or skipping the commit check. If every command is refused, the hook is broken: run `py -3.14 tools/run_tests.py hook_never`.
+- **24 Dec (#281):** GitHub refuses force pushes to `main` and its deletion (ruleset **Protect main**, read back with `gh api`).
+- **24 Dec (#282):** the `test_people` test that failed on the #280 push now stops the engine first.
+- **24 Dec (#284):** in steps, Claude reads the running app's screen itself instead of asking for a paste (`docs/STEPS-RULES.md`).
+- **26 Dec (#285):** steps highlight when the computer must be plugged in (`docs/STEPS-RULES.md`).
+- **26 Dec (#286):** in steps with a wait, Claude keeps the time once you say "pressed" (`docs/STEPS-RULES.md`).
+- **26 Dec (#287):** while a step's timer runs, Claude says the time left every 30 seconds (`docs/STEPS-RULES.md`).
+- **1.0.1 trial** (test copy in `Testing\20261224`, test account): steps 1 to 16 passed; step 17 is next (26 Dec). The kept pause (#273) and the sent-bytes check (#277) work in the running app. Steps 19 and 20 now wait 2 minutes before the rescan.
+**Pick up here:** step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, a file on `release-1.0.1` (copy: `Testing\20261224\app`). Then the release, or more known issues (#275). Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last three on `main` passed (24 Dec). The release branch is not on GitHub, so it has no run.
+- **Not seen or not run:** trial steps 17 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+- **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, all done (#252, #253, #260).

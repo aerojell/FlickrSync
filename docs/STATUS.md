@@ -13,25 +13,19 @@
 - **23 Dec (#272):** the repository has an MIT `LICENSE`.
 - **23 Dec (#271):** `main` runs the 1.0.0 code again: with ffmpeg missing, the unreleased Setup step 3 paused every upload, photos included.
 - **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
-- **24 Dec (#280):** settings and a hook (`tools/hook_never.py`) stop Claude deleting files, force pushing, discarding work or skipping the commit check. If every command is refused, the hook is broken: run `py -3.14 tools/run_tests.py hook_never`.
-- **24 Dec (#281):** GitHub refuses force pushes to `main` and its deletion (ruleset **Protect main**, read back with `gh api`).
-- **24 Dec (#282):** the `test_people` test that failed on the #280 push now stops the engine first.
-- **24 Dec (#284):** in steps, Claude reads the running app's screen itself instead of asking for a paste (`docs/STEPS-RULES.md`).
-- **26 Dec (#285):** steps highlight when the computer must be plugged in (`docs/STEPS-RULES.md`).
-- **26 Dec (#286):** in steps with a wait, Claude keeps the time once you say "pressed" (`docs/STEPS-RULES.md`).
-- **26 Dec (#287):** while a step's timer runs, Claude says the time left every 30 seconds (`docs/STEPS-RULES.md`).
+- **24 to 26 Dec (#280 to #282, #284 to #287):** delete and force-push blocks, protected `main`, a test fix and the rules for steps (`docs/STEPS-RULES.md`). Text in `docs/archive/STATUS-history.md`.
 
 ## In progress
 
 - **Branch `release-1.0.1`** (this computer only, not pushed, not released): `main` is merged in and the two faults in the fix for copies are fixed and reviewed (#283). Its own `STATUS.md` has the detail.
-- **1.0.1 trial** (test copy in `Testing\20261224`, test account): steps 1 to 16 passed; step 17 is next (26 Dec). The kept pause (#273) and the sent-bytes check (#277) work in the running app. Steps 19 and 20 now wait 2 minutes before the rescan.
+- **1.0.1 trial** (test copy in `Testing\20261224`, test account, closed): steps 1 to 16 passed. Step 17 not passed: `d2.jpg` was skipped as a copy, but Flickr's answer for `d1.jpg` was lost twice (26 and 27 Dec); it checks and retries when the copy is started again. The kept pause (#273) and the sent-bytes check (#277) work in the running app.
 
 ## Next
 
-**Pick up here:** step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, a file on `release-1.0.1` (copy: `Testing\20261224\app`). Then the release, or more known issues (#275). Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, a file on `release-1.0.1` (start the test copy with its step 3 command and check `d1.jpg`). Then the release, or more known issues (#275). Your app playbook lessons go on `main`, then `main` is merged into the branches. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7: none of it done). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last three on `main` passed (24 Dec). The release branch is not on GitHub, so it has no run.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last three runs on `main` passed (24 Dec); the commits of 26 and 27 Dec had not been pushed or run. The release branch is not on GitHub, so it has no run.
 - **Slow tests:** passed 24 Dec on `release-1.0.1` with #283, and on `main` before the trial.
 - **Not seen or not run:** trial steps 17 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).
@@ -50,6 +44,7 @@ The order for version 1 (*Build order*):
 
 All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The ones that matter now:
 - **Two short display slips** after a Review decision (*idle* status, stale Review line; #254).
+- **A small test photo lost Flickr's answer twice** (26 and 27 Dec, trial step 17; cause unknown, nothing logged; like #256).
 - **A first scan can stick** until FlickrSync restarts (18 Dec, unexplained; logging added, #243).
 - **A *Finish about* date days away** for a few files on an idle computer.
 - **The top banner says Ready** while files are still unchecked (`NEXT-VERSION.md`).
@@ -57,7 +52,6 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
-- **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, all done (#252, #253, #260).
 - **Tag protection and Dependabot alerts:** yes or no (recommended: both).
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.

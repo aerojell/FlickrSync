@@ -27,3 +27,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** 24 Dec: reading the test copy's state (database, history, the screen) turned most STOPs into "done" and showed at once that **Resume uploads** had not yet been pressed.
 - **Slowed us down:** 24 Dec: a new test for a copy fault passed before the fix, because it never reached the state that fails. Run each new test against the old code and check why it fails.
 - **Slowed us down:** 24 Dec: trial steps were followed while unsaved, so each change lived only in the chat. Save a steps file before step 1.
+
+- **Slowed us down:** 26 Dec: trial steps left out the tab, the 2-minute wait for a changed file and mains power. Check each step against the code's waits and screens first.
+- **Worked well:** 26 Dec: Claude kept the time and read `state.db`, so the user only said "pressed", and a lost upload showed at once.
