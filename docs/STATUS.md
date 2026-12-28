@@ -16,7 +16,7 @@
 - **24 to 26 Dec (#280 to #282, #284 to #287):** delete and force-push blocks, protected `main`, a test fix and the rules for steps (`docs/STEPS-RULES.md`). Text in `docs/archive/STATUS-history.md`.
 - **27 Dec (#288):** `/start-step`, `/fix-bug` and `/pickup` now spell out the checks (branch, already built or decided, test proof, code review).
 - **27 Dec (#289):** `docs/steps/RELEASE.md` now covers any version.
-- **27 Dec (#290):** code and screen rules moved to `.claude/rules/`, so less loads in every session.
+- **27 Dec (#290):** code rules (and the font and demo rules) moved to `.claude/rules/`, so less loads in every session.
 
 ## In progress
 
