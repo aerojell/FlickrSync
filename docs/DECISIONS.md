@@ -589,3 +589,9 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **A step with no code change** skips the test proof and the reviewer.
 - **Why:** so the checks happen every time.
 - **Rejected:** adding them to `CLAUDE.md` (it is at its size limit). `/add-feature` is unchanged.
+
+**289. The release steps work for every version** (27 Dec 2026, local time; the user said "yes" to the draft).
+- **Decision:** `docs/steps/RELEASE.md` is the steps for any version, with the version and folders filled in once at the top. Checks come first: scope and known issues, what writes, reads and calls each change, the trial, the database format and restarts. The release branch passes on GitHub before `main` moves to that same commit, from a separate release folder. It also covers the other computer, the other branches and going back.
+- **The 1.0.0 steps** moved word for word to `docs/archive/RELEASE-STEPS-1.0.0.md`; step numbers in #257 and #260 mean that file.
+- **Why:** people update from `main`, so a push there is live before its run finishes.
+- **Rejected:** pushing `main` first and then waiting for the run; doing the release work in the real app's code folder.
