@@ -602,3 +602,9 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Why:** an `@` import loads every time, so the #236 split saved nothing.
 - **Risk:** searching or a shell edit doesn't load a rule, and summarizing can drop it; `CLAUDE.md` says to read the rule before planning.
 - **Rejected:** a plain pointer for the steps rules (relies on Claude following it); skills for the moved rules (they apply without one).
+
+**291. Release tags are protected and Dependabot alerts are on** (28 Dec 2026, local time; the user said yes on 27 Dec and did the steps).
+- **Decision:** a tag ruleset `Protect release tags` on `v*`: active, empty bypass list, no updates, deletions or force pushes; creating a tag stays allowed. Dependency graph and Dependabot alerts are on; security and version updates are off. Read back from GitHub the same day: no alerts.
+- **Why:** a released version's tag can't be moved or removed, and a known flaw in something the repository lists is reported.
+- **Limit:** GitHub lists only the two actions in the test workflow. It doesn't see `pillow`, `pillow-heif` or ffmpeg.
+- **Rejected:** automatic update pull requests (changes are reviewed and released by hand).

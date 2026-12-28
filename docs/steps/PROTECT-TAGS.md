@@ -24,7 +24,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 8. Leave **Bypass list** empty. Don't click **Add bypass**.
 
-9. Under **Target tags**, click **Add a target**.
+9. Under **Target tags**, click **Add target**.
 
 10. Click **Include by pattern**, type `v*`, and click the button that adds it.
     **STOP:** paste the text of the **Target tags** section. If the labels differ, paste what you see instead.
@@ -42,7 +42,7 @@ Follow these as written. If a step has to change, this file is changed first and
 14. Look at **Dependency graph** and the **Dependabot** entries. Change nothing yet.
     **STOP:** attach a screenshot of those entries.
 
-15. Next to **Dependabot alerts**, click **Enable**. If it asks for the dependency graph too, accept, or click **Enable** next to **Dependency graph** first.
+15. Turn on the switch next to **Dependabot alerts**. If it asks for the dependency graph too, accept, or turn on the switch next to **Dependency graph** first.
 
 16. Leave **Dependabot security updates** and **Dependabot version updates** off.
     **STOP:** attach a screenshot of the same entries.

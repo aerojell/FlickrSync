@@ -84,3 +84,10 @@ Seen in the external drive trial, section G (read from the database, the log and
 - **The file looks normal:** one `sRGB` chunk, 250 bytes of `eXIf`, a 931-byte `iTXt` chunk, 43 `IDAT` chunks. The other 331 uploads, including 9 videos up to 85 MB, got their answers. The user checked Flickr at 12:55: the file was not there. Cause unknown; one error came from this computer's side, so a security program or the network may be involved.
 - **Handling:** the user paused uploads before a fifth try and chose to leave the file (19 Dec 2026). It stays *Uploading* with its lost answer pending. If it is uploaded by hand on Flickr, FlickrSync should find it as already on Flickr at the next library read (to check).
 - **Ideas, not built:** a limit on how often one file is retried; a Problem after the third lost answer, with the **It's on Flickr** and **Upload again** buttons. Left for a later version (decision #256).
+
+## Two fixed gaps
+
+Moved word for word from `KNOWN-ISSUES.md` on 28 Dec 2026 to make room.
+
+- **An interrupted upload waits for 30 minutes.** *Fixed 18 Dec (#244):* the first look is kept on disk, so restarts no longer start the wait again. (Before: the time was kept in memory, so a computer that never ran that long left the file *Uploading*. Nothing was ever uploaded twice.)
+- **A folder doesn't follow its drive to a new letter:** it shows Offline; remove it and add it again. **Fixed 18 Dec (#239, reverses #196); real drive passed 19 Dec (#249).** Detail: `KNOWN-ISSUES-DETAIL.md`, *A folder doesn't follow its drive*.
