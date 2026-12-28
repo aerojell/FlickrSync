@@ -14,21 +14,20 @@
 - **23 Dec (#271):** `main` runs the 1.0.0 code again: with ffmpeg missing, the unreleased Setup step 3 paused every upload, photos included.
 - **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
 - **24 to 26 Dec (#280 to #282, #284 to #287):** delete and force-push blocks, protected `main`, a test fix and the rules for steps (`docs/STEPS-RULES.md`). Text in `docs/archive/STATUS-history.md`.
-- **27 Dec (#288):** `/start-step`, `/fix-bug` and `/pickup` now spell out the checks (branch, already built or decided, test proof, code review).
-- **27 Dec (#289):** `docs/steps/RELEASE.md` now covers any version.
-- **27 Dec (#290):** code rules (and the font and demo rules) moved to `.claude/rules/`, so less loads in every session.
+- **27 Dec (#288 to #290):** clearer skills, release steps for any version (`docs/steps/RELEASE.md`), and code rules in `.claude/rules/` so less loads in every session. Text in `docs/archive/STATUS-history.md`.
 
 ## In progress
 
 - **Branch `release-1.0.1`** (this computer only, not pushed, not released): `main` is merged in and the two faults in the fix for copies are fixed and reviewed (#283). Its own `STATUS.md` has the detail.
 - **1.0.1 trial** (test copy in `Testing\20261224`, test account, closed): steps 1 to 16 passed. Step 17 not passed: `d2.jpg` was skipped as a copy, but Flickr's answer for `d1.jpg` was lost twice (26 and 27 Dec); it checks and retries when the copy is started again. The kept pause (#273) and the sent-bytes check (#277) work in the running app.
+- **Tag protection and Dependabot alerts** (you said yes, 27 Dec): the steps are saved in `docs/steps/PROTECT-TAGS.md`; none reported done. Branch `protect-tags`.
 
 ## Next
 
-**Pick up here:** step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, a file on `release-1.0.1` (start the test copy with its step 3 command and check `d1.jpg`). Then the release, or more known issues (#275). Your app playbook lessons go on `main`, then `main` is merged into the branches. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7: none of it done). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** step 1 of `docs/steps/PROTECT-TAGS.md`; then read both settings back, check `RELEASE.md` steps 15 and 16 still work (first real proof: the 1.0.1 tag), go through any alerts, say what Dependabot can't see (`pillow`, `pillow-heif`, ffmpeg), and add both to `docs/PUBLIC-REPOSITORY.md` and `DECISIONS.md`. After that, step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, on `release-1.0.1` (start the test copy with its step 3 command and check `d1.jpg`), then the release or more known issues (#275). Your app playbook lessons go on `main`, then `main` is merged into the branches. Video work is on `video-support` (#271). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (27 Dec). The release branch is not on GitHub, so it has no run.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (27 Dec, #290). The release branch is not on GitHub, so it has no run.
 - **Slow tests:** passed 24 Dec on `release-1.0.1` with #283, and on `main` before the trial.
 - **Not seen or not run:** trial steps 17 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).
@@ -55,7 +54,6 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
-- **Tag protection and Dependabot alerts:** yes or no (recommended: both).
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
 - **Build-process task, Stage 4** waits for "apply".
