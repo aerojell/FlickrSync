@@ -15,7 +15,7 @@
 - **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
 - **24 to 26 Dec (#280 to #282, #284 to #287):** delete and force-push blocks, protected `main`, a test fix and the rules for steps (`docs/STEPS-RULES.md`). Text in `docs/archive/STATUS-history.md`.
 - **27 Dec (#288):** `/start-step`, `/fix-bug` and `/pickup` now spell out the checks (branch, already built or decided, test proof, code review).
-- **27 Dec (#289):** `docs/steps/RELEASE.md` now covers any version (on the branch `release-steps` until merged into `main`).
+- **27 Dec (#289):** `docs/steps/RELEASE.md` now covers any version.
 
 ## In progress
 
