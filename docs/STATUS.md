@@ -1,6 +1,6 @@
 # Status
 
-**As of 26 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done; **version 1.0.0 is released** (tag `v1.0.0`, notes in `docs/RELEASE-NOTES-1.0.0.md`). **Version 1 is Windows only** (decision #191).
+**As of 27 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done; **version 1.0.0 is released** (tag `v1.0.0`, notes in `docs/RELEASE-NOTES-1.0.0.md`). **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -14,6 +14,7 @@
 - **23 Dec (#271):** `main` runs the 1.0.0 code again: with ffmpeg missing, the unreleased Setup step 3 paused every upload, photos included.
 - **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
 - **24 to 26 Dec (#280 to #282, #284 to #287):** delete and force-push blocks, protected `main`, a test fix and the rules for steps (`docs/STEPS-RULES.md`). Text in `docs/archive/STATUS-history.md`.
+- **27 Dec (#288):** `/start-step`, `/fix-bug` and `/pickup` now spell out the checks (branch, already built or decided, test proof, code review).
 
 ## In progress
 

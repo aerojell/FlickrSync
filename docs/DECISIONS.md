@@ -582,3 +582,10 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Decision:** while Claude keeps the time for a step, it says how long is left every 30 seconds. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
 - **Why:** the user wants to see that the timer is running and how long is left.
 - **Cost:** each update is one more turn of the session (about 24 in a 12-minute wait).
+
+**288. The checks we rely on are written into the skills** (27 Dec 2026, local time; the user approved the wording).
+- **Decision:** `/start-step` and `/fix-bug` start from a clean `git status`, check that the item isn't already built or decided, list what relied on a changed rule, prove each new test can fail, run the code reviewer and show its findings before fixing, and show the diff before asking to commit. `/fix-bug` also reproduces the bug first and reads the app's real state. `/pickup` names unmerged branches, reads the real state and checks its proposed next action.
+- **One branch per item** now covers every step and bug, not only known issues (extends #275). Work already started stays on its branch, and a bug only in unreleased code is fixed on a branch from that code's branch.
+- **A step with no code change** skips the test proof and the reviewer.
+- **Why:** so the checks happen every time.
+- **Rejected:** adding them to `CLAUDE.md` (it is at its size limit). `/add-feature` is unchanged.
