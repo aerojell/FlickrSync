@@ -30,3 +30,5 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Slowed us down:** 27 Dec: a rule in `.claude/rules/` loads only when a file is read, written or edited; a screen question only searched, so it never loaded, pointer or not. Keep what applies before a file is opened in `CLAUDE.md`, and test it in a new session.
 - **Slowed us down:** 27 Dec: a stray `cat > /dev/null` before a heredoc waited for input and hung a command for 10 minutes. Read a command once for anything that reads standard input.
 - **Worked well:** 27 Dec: reading the test session's log showed exactly which rule files loaded, so a failed test was proved, not guessed.
+
+- **Worked well:** 28 Dec: a STOP with a screenshot caught an unticked rule before **Create**, and `gh api` read the finished setting back. Check GitHub settings both ways.

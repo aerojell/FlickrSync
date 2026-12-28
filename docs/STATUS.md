@@ -27,7 +27,7 @@
 **Pick up here:** step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, on `release-1.0.1` (start the test copy with its step 3 command and check `d1.jpg`), then the release or more known issues (#275). Your app playbook lessons go on `main`, then `main` is merged into the branches. Video work is on `video-support` (#271). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (27 Dec, #290). The release branch is not on GitHub, so it has no run.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (28 Dec, #291). The release branch is not on GitHub, so it has no run.
 - **Slow tests:** passed 24 Dec on `release-1.0.1` with #283, and on `main` before the trial.
 - **Not seen or not run:** trial steps 17 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).

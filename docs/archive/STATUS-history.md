@@ -359,3 +359,7 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 **Pick up here:** step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, a file on `release-1.0.1` (start the test copy with its step 3 command and check `d1.jpg`). Then the release, or more known issues (#275). Your app playbook lessons go on `main`, then `main` is merged into the branches. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7: none of it done). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (27 Dec). The release branch is not on GitHub, so it has no run.
 - **Tag protection and Dependabot alerts:** yes or no (recommended: both).
+
+## Replaced in STATUS.md on 28 Dec 2026
+
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (27 Dec, #290). The release branch is not on GitHub, so it has no run.
