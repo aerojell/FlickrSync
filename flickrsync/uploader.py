@@ -1203,10 +1203,10 @@ class Uploader:
             return self._problem(row, now, exc.message or str(exc))
         except fc.HttpError as exc:
             if exc.status >= 500 or exc.status in (408, 425):
-                return self._after_error(row, now, str(exc), sent_at[0] is not None)
+                return self._after_error(row, now, exc, sent_at[0] is not None, self._clock() - started)
             return self._problem(row, now, str(exc))
         except (fc.FlickrClientError, OSError) as exc:
-            return self._after_error(row, now, str(exc), sent_at[0] is not None)
+            return self._after_error(row, now, exc, sent_at[0] is not None, self._clock() - started)
         finally:
             if stream is not None:
                 stream.close()
@@ -1243,18 +1243,33 @@ class Uploader:
     def _ledger_fail(self, row: _Row, now: int, err: str) -> None:
         self._write_ledger(self._line("fail", row, now, err=_short(err)))
 
-    def _after_error(self, row: _Row, now: int, err: str, all_sent: bool) -> UploadResult:
+    def _after_error(self, row: _Row, now: int, exc: Exception, all_sent: bool, took_s: float) -> UploadResult:
         """A network or server error. Before the last byte went, the upload can't have arrived, so it is
         tried again. After it, Flickr may well have it (the reply was lost or late): the file stays
         *Uploading* with its "started" line, and crash recovery settles it from the library list instead
         of risking a duplicate."""
+        err = str(exc)
         if not all_sent:
             return self._retry_result(row, now, err)
         self._event(now, LEVEL.WARNING, row.id,
                     f"{row.rel_path}: sent, but Flickr's answer was lost ({_short(err)}); checking the library "
                     "before trying again")
+        self._log_lost(row, exc, took_s)
         self._retry.pop(row.id, None)
         return UploadResult("uncertain", size=row.size, message=_short(err))
+
+    def _log_lost(self, row: _Row, exc: Exception, took_s: float) -> None:
+        """One line for finding why answers get lost (decision #292): no file name, path, message or key."""
+        cause = exc.__cause__ or exc
+        if not hasattr(cause, "idle_s"):
+            conn = "connection unknown"
+        elif cause.idle_s is None:
+            conn = "new connection"
+        else:
+            conn = f"connection reused, idle {cause.idle_s:.0f} s"
+        sends = self._counts(LOST_COUNT_KEY).get(row.id, (0, ""))[0] + 1
+        log.warning("upload got no answer: file %d, %d bytes, try %d, %s, %.1f s after start, %s",
+                    row.id, row.size, sends, type(cause).__name__, took_s, conn)
 
     def _retry_result(self, row: _Row, now: int, err: str, *, after: Optional[int] = None,
                       throttled: bool = False) -> UploadResult:

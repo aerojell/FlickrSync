@@ -280,6 +280,24 @@ class PoolTest(ClientTestBase):
         self.srv.reply(200, b"fine")
         self.assertEqual(pool.request("GET", self.srv.base + "/ok", {}).body, b"fine")
 
+    def test_a_failed_request_says_whether_its_connection_was_idle(self):
+        pool = C.HttpPool()
+        self.addCleanup(pool.close)
+
+        def body():  # not replayable, like an upload
+            yield b"xx"
+
+        def failure():
+            self.srv.reply(200, b"x" * 100)
+            with self.assertRaises(C.ReplyTooLarge) as caught:
+                pool.request("POST", self.srv.base + "/a", {"Content-Length": "2"}, body(), max_bytes=50)
+            return caught.exception.idle_s
+
+        self.assertIsNone(failure())  # a new connection
+        self.srv.reply(200, b"fine")
+        pool.request("GET", self.srv.base + "/ok", {})
+        self.assertGreaterEqual(failure(), 0.0)
+
     def test_only_http(self):
         with self.assertRaises(ValueError):
             C.HttpPool().request("GET", "file:///etc/passwd", {})

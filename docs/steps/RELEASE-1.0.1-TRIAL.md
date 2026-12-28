@@ -8,7 +8,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Uses:** your **test** Flickr account, the test Google Drive on `H:`, and `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224`. Keep the computer plugged in.
 
-**Where you are (26 Dec 2026):** steps 1 to 16 passed; step 17 is next. If the test copy is closed, start it with the command in step 3. If it shows **Paused** before step 17, press **Resume uploads**. The claim wait is set to 5 minutes.
+**Where you are (28 Dec 2026):** steps 1 to 16 passed; step 17 is next. If it shows **Paused** before step 17, press **Resume uploads**. The claim wait is set to 5 minutes.
 
 **Stop for any of these:** a result that differs from what's written, anything uploaded from your real app, or you are unsure. Paste what the screen says.
 
@@ -92,8 +92,8 @@ The dashboard should open. If it doesn't, open the address the window prints.
 
 **16.** I make `Testing\20261224\copies2`, holding identical `d1.jpg` and `d2.jpg`. **STOP:** say "at step 16", and wait for my "ready".
 
-**17.** Open the **Folders** tab. Press **Browse…** and pick `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\copies2`. Under **How**, choose **Upload once**, then press **Add folder**.
-**STOP:** say "pressed". I keep the time (12 minutes), then check it myself. Pass: 1 uploaded, 1 skipped.
+**17.** In PowerShell, start the test copy with the command in step 3 (`copies2` is already added).
+**STOP:** say "started". I keep the time (12 minutes), then check it myself. Pass: 1 uploaded, 1 skipped. If the answer is lost again, stop.
 
 **18.** Press **Pause uploads** (top of the page). **STOP:** say "paused". I change the uploaded file. Wait for my "changed".
 

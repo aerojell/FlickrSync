@@ -185,6 +185,7 @@ class HttpPool:
         with self._lock:
             idle = self._idle.setdefault(key, [])
             if len(idle) < self.per_host:
+                conn.idle_since = time.monotonic()  # for ``idle_s`` on a failed request
                 idle.append(conn)
                 return
         conn.close()
@@ -214,6 +215,7 @@ class HttpPool:
         replayable = body is None or isinstance(body, (bytes, bytearray))
         for attempt in (0, 1):
             conn, reused = self._take(key)
+            idle_s = time.monotonic() - conn.idle_since if reused else None
             try:
                 conn.request(method, target, body=body, headers=dict(headers))
                 resp = conn.getresponse()
@@ -222,12 +224,14 @@ class HttpPool:
                 except BaseException:
                     resp.close()
                     raise
-            except _RECONNECT_ERRORS:
+            except _RECONNECT_ERRORS as exc:
+                exc.idle_s = idle_s  # None: a new connection
                 conn.close()
                 if reused and replayable and attempt == 0:
                     continue
                 raise
-            except BaseException:
+            except BaseException as exc:
+                exc.idle_s = idle_s
                 conn.close()
                 raise
             if resp.will_close:

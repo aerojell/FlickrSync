@@ -787,6 +787,21 @@ class Failures(UploaderBase):
         self.assertEqual(r.requeued, 1)
         self.assertEqual(self.status("a.jpg"), ST.QUEUED)
 
+    def test_a_lost_answer_is_logged_without_names_paths_or_messages(self):
+        self.ready()
+        self.client.report_sent = True
+        for idle_s, said in ((None, "new connection"), (738.2, "connection reused, idle 738 s")):
+            cause = ConnectionAbortedError("secret words")
+            cause.idle_s = idle_s
+            error = fc.TransientError("secret words")
+            error.__cause__ = cause
+            row = self.up._row(self.db.con.execute("SELECT id FROM files").fetchone()[0])
+            with self.assertLogs("flickrsync.uploader", "WARNING") as logged:
+                self.up._after_error(row, NOW, error, True, 0.4)
+            self.assertEqual(logged.output, [
+                f"WARNING:flickrsync.uploader:upload got no answer: file {row.id}, {row.size} bytes, try 1, "
+                f"ConnectionAbortedError, 0.4 s after start, {said}"])
+
     def test_a_server_error_after_the_last_byte_is_also_uncertain(self):
         self.ready()
         self.client.report_sent = True

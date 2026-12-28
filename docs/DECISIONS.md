@@ -594,3 +594,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Found (second review of #279):** a copy kept its link to a file whose content was already on Flickr, so two later changes to that file released the copy to be sent; and a file waiting to be checked (what **Retry** makes it) was left out, so its copy could stay skipped for good.
 - **Decision:** the link is removed when a file whose content is on Flickr changes or goes, and the copy stays skipped; a file waiting to be checked counts as never sent. After the review, a copy that has lost its link counts as on Flickr itself, so its own copies are not released.
 - **Rejected:** removing the link at upload time (the Skipped tab would stop naming the other file while it is still the same).
+
+**292. A lost answer says what connection it was on** (28 Dec 2026, local time; the user said "yes").
+- **Found (1.0.1 trial):** one test photo lost Flickr's answer twice, and nothing recorded could say why. A reused idle connection that had been closed is the likely cause, not proven.
+- **Decision:** one warning in `flickrsync.log` for each lost answer (PLAN.md -> *Uploading*), with no file name, path, error text or key.
+- **Rejected:** changing how connections are reused before the cause is seen; logging the error's message.
