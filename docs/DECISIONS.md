@@ -595,3 +595,10 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **The 1.0.0 steps** moved word for word to `docs/archive/RELEASE-STEPS-1.0.0.md`; step numbers in #257 and #260 mean that file.
 - **Why:** people update from `main`, so a push there is live before its run finishes.
 - **Rejected:** pushing `main` first and then waiting for the run; doing the release work in the real app's code folder.
+
+**290. Less loads in every session** (27 Dec 2026, local time; the user said "yes" to the plan).
+- **Decision:** `docs/ENGINEERING.md` is no longer imported. Its private-data check and the GitHub run check are in `CLAUDE.md`; the rest is in `.claude/rules/code.md`, and the screen rules (from it and from `CLAUDE.md`) in `.claude/rules/ui.md`. Both load only when a matching file is read, written or edited. Text moved word for word, apart from two sentences that named the import. `docs/STEPS-RULES.md` stays imported, so it applies to steps asked for in chat.
+- **Check:** `tools/check_docs.py` counts imports, and any rule file with no paths, towards `CLAUDE.md`'s limit, now 15,500; `code.md` 4,000, `ui.md` 2,000.
+- **Why:** an `@` import loads every time, so the #236 split saved nothing.
+- **Risk:** searching or a shell edit doesn't load a rule, and summarizing can drop it; `CLAUDE.md` says to read the rule before planning.
+- **Rejected:** a plain pointer for the steps rules (relies on Claude following it); skills for the moved rules (they apply without one).

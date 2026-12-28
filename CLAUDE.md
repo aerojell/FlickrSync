@@ -9,14 +9,13 @@ FlickrSync is a background app that uploads photos and videos from local folders
 3. `docs/DECISIONS.md`: why each choice was made and what was rejected (217 onwards; 1 to 216 are in `docs/archive/`, indexed at its top). Check it before proposing something already considered.
 4. `docs/FOR-OTHER-APPS.md`: the **v1.11 data-exchange spec and local API** shared with the user's other photo apps (FlickrOrganizer, a local photo app); sections 11 to 13 are in `docs/FOR-OTHER-APPS-LOCAL.md`. Shared files must match it exactly; change it only by its *Versions* rules.
 5. `docs/mockup/MOCKUP.md`: the dashboard design (ten screens, including the Style guide).
-6. `docs/DESIGN.md`: the design system (colours, type, spacing, components), approved in decision #116 and enforced by `tests/test_design.py`. A UI change goes into the mockup (and its **Style guide**, if it is a new colour or component) and `DESIGN.md` first, then the app. Never add a one-off colour, font size, radius or shadow to `flickrsync/dashboard.html` or `flickrsync/ui/`; if something doesn't fit a listed component, raise it as a design question.
+6. `docs/DESIGN.md`: the design system (colours, type, spacing, components), approved in decision #116 and enforced by `tests/test_design.py`.
 
 Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/` (history; read only when asked).
 
 ## How this user likes to work
 
 - **Plan before code.** For a new feature or significant change, first propose the plan-section changes (and the mockup, if the UI changes) and wait for approval. No code until the user says to go ahead.
-- **The user reviews the UI closely** and often asks for small changes (a button, a text box, wording). Show the mockup (open the published canvas) when asked and after changes. Change the mockup and its docs first; build the screen only after "go". Apply a UI change everywhere it applies (for example every path box) and say which screens changed. If a change leaves a case with no way forward (for example no folder picker on Linux), raise it with a recommended default.
 - **Keep sessions cheap.** Search first (Grep, the plan index), then read only the lines or section you need (`offset`, `limit`). Read a whole file only to change most of it or when asked. Send long test and command output to a file and read the tail.
 - **Dates and times are the user's local time,** never UTC. Take today's date from the computer (`date`), not from a tool result, GitHub run or artifact timestamp (UTC, possibly a day ahead in the evening). This covers every date in the docs, decisions, status and session log.
 - **Never blame the user for something they weren't asked to do.** Don't say they "didn't give" or "didn't tell" me a result the step never asked for, and don't add a request the steps file doesn't have. If I can read it myself (the API, the log, the database), I do; if only the user can see it, the steps file asks for it first.
@@ -31,6 +30,7 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
 - **Keep the docs in step.** After any agreed change: one `DECISIONS.md` entry (date and reason), the affected plan section in `docs/plan/`, and `STATUS.md`. The only other record is the end-of-session `/wrapup` (a line in `docs/session-log.md`, up to 3 bullets in `docs/lessons.md`). No commit hashes in any document (`tools/check_docs.py` fails on them).
   - **Write `STATUS.md` as it will read after the commit and commit it with the work,** so it is never stale once the user says "commit". Say "done" or "committed", never "not committed" or "waiting to be pushed". Keep "Waiting on you" to real decisions, and the file to one page.
   - Before committing, re-read `STATUS.md`'s top section and fix anything the commit makes untrue.
+- **Check the GitHub run of the last push at the start of the next session,** without waiting for it after the push (decision #177). Results differ by system (file order, no screen, folders the running app also makes), so before relying on a cross-platform claim, run it there, on a throwaway branch if need be (the user deletes it afterwards; Claude can't, #280).
 
 ## Steps I carry out myself
 
@@ -40,7 +40,11 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
 
 `.claude/settings.json` and `tools/hook_never.py` refuse these (#280): deleting files or folders; force push or deleting a remote branch; `reset --hard`, discarding changes, dropping a stash; `--no-verify` or changing `core.hooksPath`. **When one is refused, don't get it done another way:** give me the command to run myself. The hook catches mistakes, not everything, so these rules hold where it can't see (inside a script).
 
-The commit checks for private data are in *Before any commit* (`docs/ENGINEERING.md`, imported below).
+The commit checks for private data are in *Before any commit*.
+
+## Before any commit: nothing private goes to GitHub
+
+The repository is public (decision #230). Before every commit, check changed and new files for keys and tokens, data files (logs, databases, login files, reports, photos) and personal details (email addresses, account IDs, real names, photo names or places, screenshots of real data). Never print a secret. Say what you found, or that you found nothing; ask about personal details. `.githooks/pre-commit` (`tools/check_secrets.py`) blocks known shapes; never skip it with `--no-verify`. Once per clone: `git config core.hooksPath .githooks`.
 
 ## Non-negotiable safety rules
 
@@ -63,6 +67,6 @@ Enforced in code and covered by tests. Never weaken them, even if asked casually
 13. **People data never leaves the computer through FlickrSync.** With "Remove people tags from uploads" on (default), face regions and person names are stripped from the uploaded copy in memory. Nothing from the local exchange (`CedarwoodApps-local/`) is ever written to Google Drive, except (decision #217) the user's own **Names to remove** list, shared only locked with the Flickr API secret, which never goes there. Original files are never modified.
 14. **The local API can only ask, never act.** Upload requests are accepted only from a paired app with the `upload` permission and still pass every normal check. No endpoint may delete, edit, change settings or call Flickr directly. Tokens are stored only as hashes. Keep the custom-header, Host and localhost checks on every API call.
 
-## Install, versions, constraints and testing
+## Rules for code and screens
 
-@docs/ENGINEERING.md
+Before planning a change to code, tests or screens, read the matching file in `.claude/rules/`.

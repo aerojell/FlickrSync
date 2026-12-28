@@ -13,7 +13,7 @@ Then summarise where the project stands in a few lines and propose how you'll do
 
 After my go:
 1. Work on one branch for this item, made from `main` (#275). Work already started stays on its branch.
-2. Write the code and tests, and run the tests (docs/ENGINEERING.md, Testing).
+2. Write the code and tests, and run the tests (.claude/rules/code.md, Testing).
 3. Prove each new test can fail: break the code it guards, one edit at a time, see it fail, and undo that edit by editing it back (`git restore` is blocked). Then run the tests again.
 4. Update the docs as CLAUDE.md says.
 5. Build the review pack and run the code-reviewer agent (.claude/agents/code-reviewer.md says how). If part of this item is already committed, compare with the commit it started from. Show me the findings and wait before fixing any; after fixes, repeat 2 and 3 for what changed.
