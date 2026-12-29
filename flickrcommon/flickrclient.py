@@ -170,10 +170,10 @@ class HttpPool:
         self._lock = threading.Lock()
         self.opened = 0  #: connections made so far (tests check reuse)
 
-    def _take(self, key) -> Tuple[http.client.HTTPConnection, bool]:
+    def _take(self, key, reuse: bool = True) -> Tuple[http.client.HTTPConnection, bool]:
         with self._lock:
             idle = self._idle.get(key)
-            if idle:
+            if reuse and idle:
                 return idle.pop(), True
         scheme, host, port = key
         cls = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
@@ -201,8 +201,9 @@ class HttpPool:
                 max_bytes: int = MAX_API_REPLY) -> Reply:
         """Send one request and read the whole (decompressed) reply, up to ``max_bytes``.
 
-        A stale keep-alive connection is retried once on a fresh one, but only
-        for a body that can be sent again (``None`` or ``bytes``).
+        A stale keep-alive connection is retried once on a fresh one. A body
+        that can't be sent again (not ``None`` or ``bytes``: an upload) can't
+        be retried, so it always gets a new connection, closed afterwards.
         """
         parts = urllib.parse.urlsplit(url)
         scheme = parts.scheme.lower()
@@ -214,7 +215,7 @@ class HttpPool:
             target += "?" + parts.query
         replayable = body is None or isinstance(body, (bytes, bytearray))
         for attempt in (0, 1):
-            conn, reused = self._take(key)
+            conn, reused = self._take(key, reuse=replayable)
             idle_s = time.monotonic() - conn.idle_since if reused else None
             try:
                 conn.request(method, target, body=body, headers=dict(headers))
@@ -227,14 +228,14 @@ class HttpPool:
             except _RECONNECT_ERRORS as exc:
                 exc.idle_s = idle_s  # None: a new connection
                 conn.close()
-                if reused and replayable and attempt == 0:
+                if reused and attempt == 0:
                     continue
                 raise
             except BaseException as exc:
                 exc.idle_s = idle_s
                 conn.close()
                 raise
-            if resp.will_close:
+            if resp.will_close or not replayable:
                 conn.close()
             else:
                 self._give_back(key, conn)

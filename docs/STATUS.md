@@ -22,13 +22,13 @@
 
 ## Next
 
-**Pick up here:** step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md` (the 1.0.1 trial in `Testing\20261224`; steps 1 to 16 passed). One test photo lost Flickr's answer twice; a lost answer is now logged (#292). Then more known issues (each on its own branch, #275) or the release (#278). Smaller reported copy cases are open: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*. The branch is on this computer only, not pushed. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** step 21 of `docs/steps/RELEASE-1.0.1-TRIAL.md` (the 1.0.1 trial in `Testing\20261224`; steps 1 to 20 passed). One test photo lost Flickr's answer twice; a lost answer is now logged (#292). Step 21 lost it again: the upload went over an idle connection; fixed (#293), so step 21 is to be run again. Then more known issues (each on its own branch, #275) or the release (#278). Smaller reported copy cases are open: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*. The branch is on this computer only, not pushed. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (24 Dec). The release branch is not on GitHub, so it has no run.
 - **Slow tests:** passed 24 Dec on `release-1.0.1` with #283.
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first). The #282 cause is inferred, so passing runs don't prove it.
-- **Not seen or not run:** trial steps 17 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
+- **Not seen or not run:** trial steps 21 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the hint under the computer's name (#225). The footer was seen on 20 Dec.

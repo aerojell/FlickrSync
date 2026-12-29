@@ -284,19 +284,35 @@ class PoolTest(ClientTestBase):
         pool = C.HttpPool()
         self.addCleanup(pool.close)
 
-        def body():  # not replayable, like an upload
-            yield b"xx"
-
         def failure():
             self.srv.reply(200, b"x" * 100)
             with self.assertRaises(C.ReplyTooLarge) as caught:
-                pool.request("POST", self.srv.base + "/a", {"Content-Length": "2"}, body(), max_bytes=50)
+                pool.request("POST", self.srv.base + "/a", {}, b"xx", max_bytes=50)
             return caught.exception.idle_s
 
         self.assertIsNone(failure())  # a new connection
         self.srv.reply(200, b"fine")
         pool.request("GET", self.srv.base + "/ok", {})
         self.assertGreaterEqual(failure(), 0.0)
+
+    def test_a_body_that_cannot_be_sent_again_never_goes_on_an_idle_connection(self):
+        pool = C.HttpPool()
+        self.addCleanup(pool.close)
+
+        def upload():
+            pool.request("POST", self.srv.base + "/up", {"Content-Length": "2"}, iter([b"xx"]))
+
+        def get():
+            pool.request("GET", self.srv.base + "/api", {})
+
+        get()
+        upload()  # not on the connection the GET left idle
+        upload()  # ... and doesn't leave one of its own behind
+        get()     # other requests still reuse theirs
+        ports = [r["client"][1] for r in self.srv.requests]
+        self.assertEqual(ports[0], ports[3])
+        self.assertEqual(len({ports[0], ports[1], ports[2]}), 3)
+        self.assertEqual([len(v) for v in pool._idle.values()], [1])
 
     def test_only_http(self):
         with self.assertRaises(ValueError):

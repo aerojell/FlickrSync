@@ -599,3 +599,9 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Found (1.0.1 trial):** one test photo lost Flickr's answer twice, and nothing recorded could say why. A reused idle connection that had been closed is the likely cause, not proven.
 - **Decision:** one warning in `flickrsync.log` for each lost answer (PLAN.md -> *Uploading*), with no file name, path, error text or key.
 - **Rejected:** changing how connections are reused before the cause is seen; logging the error's message.
+
+**293. Uploads never go over an idle connection** (28 Dec 2026, local time; the user said "yes").
+- **Found (1.0.1 trial, step 21):** the log line of #292 showed an upload sent on a connection idle for 1,280 s and failing at once. FlickrSync took it for a lost answer, because every byte had been handed over. Two earlier losses in the trial very likely had the same cause.
+- **Decision:** a request whose body can't be sent again (an upload) always opens a new connection and closes it afterwards. Other requests still reuse theirs.
+- **Cost:** one connection setup per upload, not measured.
+- **Rejected:** reusing only a connection idle for a short time (how long Flickr keeps one open isn't known, so the limit would be a guess); sending a failed upload again at once (it could upload twice).
