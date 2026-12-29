@@ -363,3 +363,17 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 ## Replaced in STATUS.md on 28 Dec 2026
 
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (27 Dec, #290). The release branch is not on GitHub, so it has no run.
+
+## Replaced in STATUS.md on 28 Dec 2026 (later wrap-up)
+
+- **Branch `release-1.0.1`** (this computer only, not pushed, not released): `main` is merged in and the two faults in the fix for copies are fixed and reviewed (#283). Its own `STATUS.md` has the detail.
+- **1.0.1 trial** (test copy in `Testing\20261224`, test account, closed): steps 1 to 16 passed. Step 17 not passed: `d2.jpg` was skipped as a copy, but Flickr's answer for `d1.jpg` was lost twice (26 and 27 Dec); it checks and retries when the copy is started again. The kept pause (#273) and the sent-bytes check (#277) work in the running app.
+**Pick up here:** step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, on `release-1.0.1` (start the test copy with its step 3 command and check `d1.jpg`), then the release or more known issues (#275). Your app playbook lessons go on `main`, then `main` is merged into the branches. Video work is on `video-support` (#271). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (28 Dec, #291). The release branch is not on GitHub, so it has no run.
+- **Slow tests:** passed 24 Dec on `release-1.0.1` with #283, and on `main` before the trial.
+- **Not seen or not run:** trial steps 17 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+- **A small test photo lost Flickr's answer twice** (26 and 27 Dec, trial step 17; cause unknown, nothing logged; like #256).
+- **19 Dec (later):** real folder and release work done (#250 to #256); full text moved word for word to `docs/archive/STATUS-history.md`.
+- **20 to 22 Dec (#261 to #270):** video support approved (#267) and partly built (now on the `video-support` branch, #271); mockup, limits inventory (`docs/LIMITS.md`), `CLAUDE.md` rewrite. Text in `docs/archive/STATUS-history.md`.
+- **23 Dec (#272):** the repository has an MIT `LICENSE`.
+- **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
