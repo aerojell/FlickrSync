@@ -8,7 +8,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Uses:** your **test** Flickr account, the test Google Drive on `H:`, and `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224`. Keep the computer plugged in.
 
-**Where you are (28 Dec 2026):** steps 1 to 20 passed; step 21 lost Flickr's answer, was fixed (#293) and is to be run again. The claim wait is set to 5 minutes.
+**Where you are (28 Dec 2026):** steps 1 to 21 passed (21 on its second run, after the #293 fix). Steps 22 and 23 are to be run again with newer photos in `real2`: most of the first ones were already on the test account. The claim wait is set to 5 minutes.
 
 **Stop for any of these:** a result that differs from what's written, anything uploaded from your real app, or you are unsure. Paste what the screen says.
 
@@ -108,10 +108,10 @@ The dashboard should open. If it doesn't, open the address the window prints.
 
 ## E. Real photos
 
-**22.** In File Explorer, make the folder `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\real` and copy 6 of your own photos that are **not** on the test account into it: 2 HEIC, 2 JPG (one with people tagged) and 2 PNG. Copy, don't move.
-**STOP:** say "copied". I list the folder and check the types.
+**22.** In File Explorer, make the folder `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\real2` and copy into it 6 of your own photos **taken since 18 December**: 2 HEIC, 2 JPG and 2 PNG (new screenshots will do). Copy, don't move.
+**STOP:** say "copied". I check the types and that none is on the test account, add a made-up face tag to one JPG, and wait 2 minutes before telling you to go on.
 
-**23.** Wait for my "now" (20 minutes after the step 21 upload), then open the **Folders** tab. Press **Browse…** and pick `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\real`. Under **How**, choose **Upload once**, then press **Add folder**.
+**23.** Wait for my "now", then open the **Folders** tab. Press **Browse…** and pick `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224\real2`. Under **How**, choose **Upload once**, then press **Add folder**.
 **STOP:** say "pressed". I keep the time (12 minutes), then check it myself. Pass: 6 uploaded, no new "isn't what was fingerprinted" line and no "upload got no answer" line.
 
 ## F. Finish
