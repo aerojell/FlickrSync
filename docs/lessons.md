@@ -2,11 +2,6 @@
 
 At most 3 bullets per session, added by `/wrapup`, only when something slowed us down or worked well. Start each new bullet with its date (for example `18 Dec:`). **Never drop a bullet.** When the file nears its 6 KB limit, move the oldest bullets, word for word, to `docs/archive/` (the newest archive file is `LESSONS-from-19-Dec.md`) and tell the user first. Older lessons: `docs/archive/LESSONS-to-18-Dec.md` and `LESSONS-from-19-Dec.md`.
 
-
-
-- **Slowed us down:** 20 Dec (second session): the permission check refused running a downloaded `ffmpeg.exe`. Ask the user to allow it before the download, and read the file's build text (read only) to learn what you can.
-- **Worked well:** 20 Dec (second session): one question with a recommended default for an unclear request ("Restart" on a video card), then mockup, docs and canvas changed together, kept each round to one reply.
-- **Worked well:** 20 Dec (third session): the code reviewer found three real flaws in the ffmpeg download (a dropped connection killing the thread, a half-written exe on a full disk, a failed run check leaving a usable file) before it was wired in. Review new code that runs a downloaded file first.
 - **Slowed us down:** 20 Dec (third session): I shortened safety rule 7 to fit `CLAUDE.md`'s limit instead of asking. Near a limit, rewrite the whole file or move whole sections, never shorten a rule; and when a plan fact is measured, check the mockup text (83 MB, "ffmpeg 9.1") against it.
 - **Slowed us down:** 22 Dec: plain `python` here is 3.10, so the busy demo failed to seed. Use `py -3.14` for every project script, and I have no browser, so a screen check is the user's: say so before starting the demo.
 
@@ -40,3 +35,7 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** 30 Dec: a reviewer that had not seen the code found that the fix's own test passed while the real match was missing. Assert what must be found, not only how many.
 - **Slowed us down:** 30 Dec: a STOP asked for "quit", which closed Claude Code. Never ask for a word it reads as a command (#294).
 - **Worked well:** 30 Dec: subagents measured the limits while the trial ran, one first to see the cost; rechecking their key numbers in the code took minutes.
+
+- **Worked well:** 31 Dec: the cap fix was tried in the running app with made-up library rows, a local folder in place of Google Drive and uploads paused, so nothing could reach Flickr.
+- **Slowed us down:** 31 Dec: each merge between `main` and the release branch hit the same document conflicts and size limits. Merge `main` in before editing documents on a branch.
+- **Slowed us down:** 31 Dec: results written in the release folder weren't visible to the user, who looked in the main one. Give the full path of any file outside the main folder.
