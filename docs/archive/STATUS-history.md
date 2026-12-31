@@ -388,3 +388,9 @@ All are in `docs/KNOWN-ISSUES.md`. The ones that matter now:
 - **Seen, not looked into:** the test copy's log has `heartbeat not written: [Errno 28] No space left on device` (25 Dec, 09:45).
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
 - **Limits review (#269):** the size budgets assumed 200,000 library items; the real library has 332,697. Raising them is recommended once the rest is measured.
+
+## Replaced at the 30 Dec 2026 wrap-up (moved word for word)
+
+- **Branch `release-1.0.1`** (this computer only, not released): the pause, copy, sent-bytes and lost-answer fixes (#283, #292, #293; #292 and #293 **not reviewed**).
+- **Slow tests:** **not run since #292 and #293** on `release-1.0.1`; run them before the release. They passed on `fix-match-cap` (30 Dec).
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen on `main` passed (28 Dec, #291). The release branch is not on GitHub, so it has no run.

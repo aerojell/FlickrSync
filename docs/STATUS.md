@@ -16,7 +16,7 @@
 
 ## In progress
 
-- **Branch `release-1.0.1`** (this computer only, not released): the pause, copy, sent-bytes and lost-answer fixes (#283, #292, #293; #292 and #293 **not reviewed**).
+- **Branch `release-1.0.1`** (this computer only, not released): the pause, copy, sent-bytes and lost-answer fixes (#283, #292, #293; #292 and #293 **not reviewed**). The trial passed. Checked out in `Testing\20261230\release`.
 - **Branch `fix-match-cap`** (this computer only, from `main`): the 40-match cap (#295), reviewed, fixed and committed; not merged. Its folder is `Testing\20261230\fix-cap`.
 - **Limits review:** all groups have verdicts in `docs/LIMITS.md` (30 Dec); no limit changed except on `fix-match-cap`.
 
@@ -25,8 +25,8 @@
 **Pick up here:** list what is left before 1.0.1, with `fix-match-cap` to merge in. The 1.0.1 trial passed every step (30 Dec). That list covers the smaller copy cases in `KNOWN-ISSUES-DETAIL.md` too; the release waits for your word. Also: your app playbook lessons go on `main`, then `main` is merged into the branches; video work is on `video-support` (#271); `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen on `main` passed (28 Dec, #291). The release branch is not on GitHub, so it has no run.
-- **Slow tests:** **not run since #292 and #293** on `release-1.0.1`; run them before the release. They passed on `fix-match-cap` (30 Dec).
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen on `main` passed (28 Dec); the 30 Dec commits were pushed at the wrap-up, so check that run. The branches are not on GitHub, so they have no runs.
+- **Slow tests:** **not run since #292 and #293** on `release-1.0.1`; run them before the release. On `fix-match-cap` they passed before its last change (the Review wording), quick tests after it.
 - **Not seen or not run:** a code review of #292 and #293; your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
 - **Seen, not looked into:** the test copy's log has `heartbeat not written: [Errno 28] No space left on device` (25 Dec 09:45, 29 Dec 17:42).
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).
