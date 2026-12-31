@@ -2,7 +2,7 @@
 
 FlickrSync is a background app for Windows that uploads the photos and videos in your folders and external drives to one Flickr account. It skips what is already on Flickr, can run on several computers at once without uploading anything twice, and shows what it is doing in a dashboard in your browser.
 
-> **Version 1.0.0.** The app has been tried on real photos on two Windows computers. Version 1 is for Windows only.
+> **Version 1.0.1.** The app has been tried on real photos on two Windows computers. Version 1 is for Windows only.
 
 ## Safety first
 
@@ -50,6 +50,8 @@ The computers share what they have uploaded through Google Drive, so the same fi
 3. Run `Start FlickrSync.cmd` again.
 
 If a new version changes the database, FlickrSync backs it up first.
+
+If you go back from 1.0.1 to 1.0.0, press **Pause uploads** as soon as it starts: 1.0.0 doesn't keep the pause, and it checks the files waiting in Review again with a rule that could upload a duplicate.
 
 **Go back:** check out the earlier version with `git checkout` and start it. If the newer version had changed the database, the older one won't open it and offers the backup made before the change.
 

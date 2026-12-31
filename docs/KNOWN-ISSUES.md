@@ -3,7 +3,7 @@
 Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed or a new one is found.
 
 ## Known gaps in finished work
-- **40-match cap (1.0.0):** fixed (#295), not released.
+- **Fixed in 1.0.1:** the 40-match cap (#295), the kept pause and retry limits (#273, #274), the bytes check (#277) and lost answers (#292, #293). Detail: `KNOWN-ISSUES-DETAIL.md`, *Fixed in 1.0.1*.
 - **An installed `pillow` or `pillow-heif` is never upgraded (28 Dec, #291):** **Install for me** and `--install-heic` take the version current that day, and nothing updates it later, so a security fix doesn't reach an installed copy; Dependabot can't see either package. Found by reading `flickrsync/heicinstall.py`; no fix designed (safety rule 7 covers what the button runs).
 - **Flickr gives no true original size,** so a name-only match is compared by picture (#228); measured on JPG, HEIC, PNG and TIFF (#231). Detail: `KNOWN-ISSUES-DETAIL.md`, *Picture check*.
 - **A first scan got stuck (18 Dec, not explained):** a new folder said *Scanning* with 0 files for 12 minutes; **Restart** cleared it. Diagnostics added 18 Dec (#243): the log now says what is running; not fixed. Detail: `KNOWN-ISSUES-DETAIL.md`, *A first scan got stuck*.
@@ -11,7 +11,6 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **A misleading *Finish about* date (18 Dec):** a computer that is mostly idle showed *Finish about Dec 21* for 2 files that uploaded in seconds. Detail: `KNOWN-ISSUES-DETAIL.md`, *A misleading Finish about date*.
 - **Two display slips after a Review decision (19 Dec):** `KNOWN-ISSUES-DETAIL.md`, *Display slips*.
 - **A flaky test (9 Dec; another 24 Dec, fixed):** `KNOWN-ISSUES-DETAIL.md`, *A flaky test*.
-- **Fixed 24 Dec (#273, #274):** a restart ended the pause; an unreadable file and a lost answer were retried for ever. Detail: `KNOWN-ISSUES-DETAIL.md`, *Retries and the pause*.
 - **Local API lookups (9e-1):** a path differing only in capitals, or a folder named from `..`, is answered `unknown` (safe). Detail: `KNOWN-ISSUES-DETAIL.md`, *Local API lookups*.
 - **The Drive space check forgets the next copy's size,** so *Almost full* can be missed. Detail: `KNOWN-ISSUES-DETAIL.md`, *The Drive space check*.
 - **With more than 500 unreadable files** a folder can go unchecked for about an hour before the counting moves on.
@@ -21,12 +20,11 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **IPTC keywords (#89):** a person named only in IPTC, a PNG's iptc text, or data after the image end is not blanked. Detail: `KNOWN-ISSUES-DETAIL.md`, *IPTC keywords*.
 - **Names to remove, limits (#217):** a name stays in a file name, title, caption or video; an older computer ignores the list. Detail: `KNOWN-ISSUES-DETAIL.md`, *Names to remove*.
 - **Flickr code 9, *duplicate detected* (#88, #95):** a Problem for now; may be better treated as "already on Flickr". Detail: `KNOWN-ISSUES-DETAIL.md`, *Flickr code 9*.
-- **A copy waits while the other file is a Problem.** Detail: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*.
+- **Local copies:** one waits while the other file is a Problem; after a database restore one could be uploaded (#296). Detail: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*.
 
 
 ## Safety review, 12 Dec 2026 (before the first real upload)
 - **A missing heartbeat counts as silent for 24 hours,** so a running computer whose file has not synced yet could be offered for take-over; your confirmation is the only guard.
-- **The bytes sent are not checked against the earlier fingerprint and type.** *Fixed 24 Dec (#277).* Detail: `KNOWN-ISSUES-DETAIL.md`, *Bytes sent*.
 - **Other apps' requests follow links and junctions** and have no excluded folders (data, code, Google Drive). Only photos and videos are accepted.
 - **The dashboard's routes trust any local process,** including another Windows account on the same PC: it could add a folder or approve a pairing. Web pages are stopped.
 - **A paired app can tell whether a file exists** from the reason it gets back.
@@ -39,7 +37,6 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 Rebuilt in decisions #160 and #161. What is left:
 - **A stopped Google Drive sync is noticed only after the other computer finishes an upload,** so a few files can be sent by both before the pause. *Safety net* lists them.
 - **A computer that dies before its history syncs** can pause the other for 24 hours, unless it is forgotten in Settings.
-- **Not yet seen with real Google Drive and two real computers.**
 
 ## Environment and test gaps
 - **Node.js is installed** (`C:\Program Files\nodejs\node.exe`): `node --check` can syntax-check the dashboard scripts. Nothing in the app needs it.

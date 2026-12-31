@@ -684,3 +684,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 
 - **Decision:** 1.0.1 is released with the retry limits (#274) covered by tests only; trying them in a running app is listed in `NEXT-VERSION.md`.
 - **Why:** the user's choice.
+
+## 300. Version 1.0.1 (31 Dec 2026)
+
+- **Decision:** release 1.0.1 with the fixes of #273, #274, #277, #279, #283, #292, #293 and #295; the other known issues are deferred or are known limits (`docs/releases/1.0.1.md`, step 2).
+- **Why:** they close a possible duplicate upload and endless retries found after 1.0.0.

@@ -18,7 +18,7 @@ Follow these as written. If a step has to change, this file is changed first and
    **STOP:** say where the drive is. If Windows says the drive is in use, paste the message text.
 2. Plug the drive into PC 1.
 3. On PC 1 open **Settings → Restart**.
-   **Quick:** a restart ends the pause. As soon as the dashboard is back, press **Pause uploads** (next step).
+   The pause is kept over a restart (from 1.0.1). If uploads aren't paused when the dashboard is back, press **Pause uploads** (next step).
 4. Press **Pause uploads**.
    **STOP:** say "done". I read the status bar; it should say **Paused**.
 5. Look at the `FlickrSyncDriveTest` row on **Folders**.

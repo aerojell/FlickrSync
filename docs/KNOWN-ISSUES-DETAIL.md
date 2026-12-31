@@ -123,3 +123,18 @@ Moved word for word from `KNOWN-ISSUES.md` on 28 Dec 2026 to make room.
 ## The 40-match cap (30 Dec 2026)
 
 `catalog.CANDIDATE_LIMIT` was 40. `find_candidates` puts fingerprint hits first, then name hits, then date hits, and keeps that many, so 40 items sharing a name pushed out every other hit. Reproduced: with 40 other items of the same name, the real match was not looked at and the file was queued to upload. The real library has a name group of 68. Found by the limits review. Fixed by #295; not released.
+
+## Fixed in 1.0.1 (31 Dec 2026)
+
+Released in 1.0.1: #273, #274, #277, #279, #283, #292, #293 and #295. Where a section above says "not released" or "on `release-1.0.1`", that was before the release.
+
+- **Lost answers:** an upload went over a connection that had been idle and failed at once; uploads now open a new one (#293), and each lost answer is logged (#292). Very likely the cause of the PNG case (#256).
+- **Two real computers:** the trials used two computers with real Google Drive, so the last line below is out of date.
+
+Lines replaced in `KNOWN-ISSUES.md`, word for word:
+
+- **40-match cap (1.0.0):** fixed (#295), not released.
+- **Fixed 24 Dec (#273, #274):** a restart ended the pause; an unreadable file and a lost answer were retried for ever. Detail: `KNOWN-ISSUES-DETAIL.md`, *Retries and the pause*.
+- **A copy waits while the other file is a Problem.** Detail: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*.
+- **The bytes sent are not checked against the earlier fingerprint and type.** *Fixed 24 Dec (#277).* Detail: `KNOWN-ISSUES-DETAIL.md`, *Bytes sent*.
+- **Not yet seen with real Google Drive and two real computers.**
