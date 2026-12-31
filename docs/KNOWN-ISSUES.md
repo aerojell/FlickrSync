@@ -3,6 +3,7 @@
 Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed or a new one is found.
 
 ## Known gaps in finished work
+- **40-match cap (1.0.0):** may upload a duplicate; DETAIL, *The 40-match cap*.
 - **An installed `pillow` or `pillow-heif` is never upgraded (28 Dec, #291):** **Install for me** and `--install-heic` take the version current that day, and nothing updates it later, so a security fix doesn't reach an installed copy; Dependabot can't see either package. Found by reading `flickrsync/heicinstall.py`; no fix designed (safety rule 7 covers what the button runs).
 - **Flickr gives no true original size,** so a name-only match is compared by picture (#228); measured on JPG, HEIC, PNG and TIFF (#231). Detail: `KNOWN-ISSUES-DETAIL.md`, *Picture check*.
 - **A first scan got stuck (18 Dec, not explained):** a new folder said *Scanning* with 0 files for 12 minutes; **Restart** cleared it. Diagnostics added 18 Dec (#243): the log now says what is running; not fixed. Detail: `KNOWN-ISSUES-DETAIL.md`, *A first scan got stuck*.

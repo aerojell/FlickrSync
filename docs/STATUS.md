@@ -1,6 +1,6 @@
 # Status
 
-**As of 28 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done; **version 1.0.0 is released** (tag `v1.0.0`, notes in `docs/RELEASE-NOTES-1.0.0.md`). **Version 1 is Windows only** (decision #191).
+**As of 30 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done; **version 1.0.0 is released** (tag `v1.0.0`, notes in `docs/RELEASE-NOTES-1.0.0.md`). **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -16,20 +16,21 @@
 
 ## In progress
 
-- **Branch `release-1.0.1`** (this computer only, not pushed, not released): `main` is merged in, the two faults in the fix for copies are fixed and reviewed (#283), and the cause of the lost answers is fixed (#292, #293; **not reviewed**). Its own `STATUS.md` has the detail.
-- **1.0.1 trial** (test copy in `Testing\20261224`, test account): steps 1 to 21 passed. Step 21 lost Flickr's answer once; the new log line showed an idle connection had been reused, and after the fix it passed. Steps 22 and 23 are to be run again with newer photos in `real2`, then step 24.
+- **Branch `release-1.0.1`** (this computer only, not released): the pause, copy, sent-bytes and lost-answer fixes (#283, #292, #293; #292 and #293 **not reviewed**).
+- **Branch `fix-match-cap`** (this computer only, from `main`): the 40-match cap (#295), written and tested; code review and commit to come. Its folder is `Testing\20261230\fix-cap`.
+- **Limits review:** all groups have verdicts in `docs/LIMITS.md` (30 Dec); no limit changed except on `fix-match-cap`.
 
 ## Next
 
-**Pick up here:** step 22 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, on `release-1.0.1` (if the test copy is closed, start it with its step 3 command). When the trial is finished, Claude lists what is left before the release, including the smaller copy cases in `KNOWN-ISSUES-DETAIL.md`, with a recommendation for each; the release waits for your word. Also: your app playbook lessons go on `main`, then `main` is merged into the branches; video work is on `video-support` (#271); the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
+**Pick up here:** the code review of `fix-match-cap`, then its commit. The 1.0.1 trial passed every step (30 Dec). Then: list what is left before the release (including the smaller copy cases in `KNOWN-ISSUES-DETAIL.md`); the release waits for your word. Also: your app playbook lessons go on `main`, then `main` is merged into the branches; video work is on `video-support` (#271); `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen on `main` passed (28 Dec, #291). The release branch is not on GitHub, so it has no run.
-- **Slow tests:** **not run since #292 and #293** on `release-1.0.1`; run them before the release. Its quick tests passed after both (2,088, skipped 3).
-- **Not seen or not run:** trial steps 22 to 24 (#277's type and date check, and uploads after a long idle spell, on real photos); a code review of #292 and #293; your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
-- **Seen, not looked into:** the test copy's log has `heartbeat not written: [Errno 28] No space left on device` (25 Dec, 09:45).
+- **Slow tests:** **not run since #292 and #293** on `release-1.0.1`; run them before the release. They passed on `fix-match-cap` (30 Dec).
+- **Not seen or not run:** a code review of #292 and #293; your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+- **Seen, not looked into:** the test copy's log has `heartbeat not written: [Errno 28] No space left on device` (25 Dec 09:45, 29 Dec 17:42).
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).
-- **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
+- **Limits review (#261, #269):** many verdicts are modelled, not measured; recheck a figure before changing its limit.
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the hint under the computer's name (#225). The footer was seen on 20 Dec.
 
@@ -43,6 +44,7 @@ The order for version 1 (*Build order*):
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The ones that matter now:
+- **The 40-match cap** could upload a duplicate (30 Dec, in 1.0.0); fix on `fix-match-cap`.
 - **An installed `pillow` is never upgraded** (#291).
 - **Two short display slips** after a Review decision (*idle* status, stale Review line; #254).
 - **Flickr's answer lost on an upload** (26 to 28 Dec): an idle connection was reused. Fixed on `release-1.0.1` (#293), **not released**; the PNG case (#256) is likely the same cause. Update `KNOWN-ISSUES.md` with the release.
@@ -56,7 +58,7 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
 - **Build-process task, Stage 4** waits for "apply".
-- **Limits review (#269):** the size budgets assumed 200,000 library items; the real library has 332,697. Raising them is recommended once the rest is measured.
+- **Limits (#269):** say which raises to make (`docs/LIMITS.md`, *Findings so far*); recommended after 1.0.1.
 
 ## Tests
 
