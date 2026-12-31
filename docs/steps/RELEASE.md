@@ -69,7 +69,7 @@ git -C "C:\Users\acapi\Documents\personal\Cedarwood\Testing\<DATE>\release" push
 I wait for the GitHub run. It must pass.
 
 **11.** Quit your real FlickrSync (**Settings → Quit FlickrSync**).
-**STOP:** say "quit".
+**STOP:** say "closed".
 
 **12. (me)**
 
@@ -133,7 +133,7 @@ Then double-click `<SECOND>\Start FlickrSync.cmd`.
 No force push, and a pushed tag is never moved. Uploads already made stay on Flickr.
 
 **21.** Quit FlickrSync on every computer that updated. Don't just pause: an older version may not keep the pause.
-**STOP:** say "quit".
+**STOP:** say "closed".
 
 **22. (me)** Say whether a small fix forward or going back is safer. If the database was upgraded, say which backup each computer would restore.
 **STOP:** say "fix" or "go back".

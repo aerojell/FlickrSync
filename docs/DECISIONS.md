@@ -608,3 +608,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Why:** a released version's tag can't be moved or removed, and a known flaw in something the repository lists is reported.
 - **Limit:** GitHub lists only the two actions in the test workflow. It doesn't see `pillow`, `pillow-heif` or ffmpeg.
 - **Rejected:** automatic update pull requests (changes are reviewed and released by hand).
+
+## 294. A STOP never asks for a word Claude Code reads as a command (30 Dec 2026)
+
+- **Decision:** a step asks for "closed" or "done", never `quit`, `exit` or another command word; `RELEASE.md` steps 11 and 21 now ask for "closed".
+- **Why:** typing "quit" as asked closed Claude Code.
