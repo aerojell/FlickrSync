@@ -4,7 +4,6 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 
 
 
-- **Slowed us down:** 20 Dec (second session): I said the Setup step mockup was still to do, but it was already drawn in uncommitted files from the first session. Run `git status` and `git diff --stat` before listing what is next.
 - **Slowed us down:** 20 Dec (second session): the permission check refused running a downloaded `ffmpeg.exe`. Ask the user to allow it before the download, and read the file's build text (read only) to learn what you can.
 - **Worked well:** 20 Dec (second session): one question with a recommended default for an unclear request ("Restart" on a video card), then mockup, docs and canvas changed together, kept each round to one reply.
 - **Worked well:** 20 Dec (third session): the code reviewer found three real flaws in the ffmpeg download (a dropped connection killing the thread, a half-written exe on a full disk, a failed run check leaving a usable file) before it was wired in. Review new code that runs a downloaded file first.
@@ -37,3 +36,7 @@ At most 3 bullets per session, added by `/wrapup`, only when something slowed us
 - **Worked well:** 28 Dec: one log line saying whether the connection was reused, and how long it had been idle, showed the cause of the lost answers the first time it happened again.
 - **Slowed us down:** 28 Dec: photos for a step that needs ones not on the account were added without checking the account's list first. Check them before the user adds the folder.
 - **Slowed us down:** 28 Dec: Claude changed a test photo and the folder was added about 90 seconds later, so the scan left it out (2-minute rule). After changing a file, wait 2 minutes before giving the next step.
+
+- **Worked well:** 30 Dec: a reviewer that had not seen the code found that the fix's own test passed while the real match was missing. Assert what must be found, not only how many.
+- **Slowed us down:** 30 Dec: a STOP asked for "quit", which closed Claude Code. Never ask for a word it reads as a command (#294).
+- **Worked well:** 30 Dec: subagents measured the limits while the trial ran, one first to see the cost; rechecking their key numbers in the code took minutes.

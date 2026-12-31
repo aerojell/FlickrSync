@@ -499,3 +499,38 @@ The order for version 1 (*Build order*):
 - **Release 1.0.1:** when you say "release". Until then, on `main` a restart still ends the pause: press **Pause uploads** again after one.
 - **Steps files** that say a restart ends the pause (`EXTERNAL-DRIVE.md`, `PICTURE-CHECK.md`, `DRIVE-FIXES-TRIAL.md`): change them on your yes.
 - **Tag protection and Dependabot alerts:** yes or no (recommended: both).
+
+## Replaced on 30 Dec 2026 (moved word for word)
+
+- **Branch `release-1.0.1`** (this computer only, not pushed, not released): `main` is merged in, the two faults in the fix for copies are fixed and reviewed (#283), and the cause of the lost answers is fixed (#292, #293; **not reviewed**). Its own `STATUS.md` has the detail.
+- **1.0.1 trial** (test copy in `Testing\20261224`, test account): steps 1 to 21 passed. Step 21 lost Flickr's answer once; the new log line showed an idle connection had been reused, and after the fix it passed. Steps 22 and 23 are to be run again with newer photos in `real2`, then step 24.
+**Pick up here:** step 22 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, on `release-1.0.1` (if the test copy is closed, start it with its step 3 command). When the trial is finished, Claude lists what is left before the release, including the smaller copy cases in `KNOWN-ISSUES-DETAIL.md`, with a recommendation for each; the release waits for your word. Also: your app playbook lessons go on `main`, then `main` is merged into the branches; video work is on `video-support` (#271); the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
+- **Slow tests:** **not run since #292 and #293** on `release-1.0.1`; run them before the release. Its quick tests passed after both (2,088, skipped 3).
+- **Not seen or not run:** trial steps 22 to 24 (#277's type and date check, and uploads after a long idle spell, on real photos); a code review of #292 and #293; your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+- **Seen, not looked into:** the test copy's log has `heartbeat not written: [Errno 28] No space left on device` (25 Dec, 09:45).
+- **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
+- **Limits review (#269):** the size budgets assumed 200,000 library items; the real library has 332,697. Raising them is recommended once the rest is measured.
+
+## Replaced at the 30 Dec 2026 wrap-up (moved word for word)
+
+- **Branch `release-1.0.1`** (this computer only, not released): the pause, copy, sent-bytes and lost-answer fixes (#283, #292, #293; #292 and #293 **not reviewed**).
+- **Slow tests:** **not run since #292 and #293** on `release-1.0.1`; run them before the release. They passed on `fix-match-cap` (30 Dec).
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen on `main` passed (28 Dec, #291). The release branch is not on GitHub, so it has no run.
+
+## `main`'s STATUS.md lines replaced when `main` was merged for release 1.0.1 (31 Dec 2026), word for word
+
+**As of 30 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done; **version 1.0.0 is released** (tag `v1.0.0`, notes in `docs/RELEASE-NOTES-1.0.0.md`). **Version 1 is Windows only** (decision #191).
+
+- **Branch `release-1.0.1`** (this computer only, not released): the pause, copy, sent-bytes and lost-answer fixes (#283, #292, #293; #292 and #293 **not reviewed**). The trial passed. Checked out in `Testing\20261230\release`.
+- **Branch `fix-match-cap`** (this computer only, from `main`): the 40-match cap (#295), reviewed, fixed and committed; not merged. Its folder is `Testing\20261230\fix-cap`.
+- **Limits review:** all groups have verdicts in `docs/LIMITS.md` (30 Dec); no limit changed except on `fix-match-cap`.
+
+## Next
+
+**Pick up here:** list what is left before 1.0.1, with `fix-match-cap` to merge in. The 1.0.1 trial passed every step (30 Dec). That list covers the smaller copy cases in `KNOWN-ISSUES-DETAIL.md` too; the release waits for your word. Also: your app playbook lessons go on `main`, then `main` is merged into the branches; video work is on `video-support` (#271); `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
+
+**Check these first in a new session (not run or not seen):**
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen on `main` passed (28 Dec); the 30 Dec commits were pushed at the wrap-up, so check that run. The branches are not on GitHub, so they have no runs.
+- **Slow tests:** **not run since #292 and #293** on `release-1.0.1`; run them before the release. On `fix-match-cap` they passed before its last change (the Review wording), quick tests after it.
+- **Not seen or not run:** a code review of #292 and #293; your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+- **Seen, not looked into:** the test copy's log has `heartbeat not written: [Errno 28] No space left on device` (25 Dec 09:45, 29 Dec 17:42).
