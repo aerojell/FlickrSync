@@ -17,12 +17,12 @@
 ## In progress
 
 - **Branch `release-1.0.1`** (this computer only, not released): the pause, copy, sent-bytes and lost-answer fixes (#283, #292, #293; #292 and #293 **not reviewed**).
-- **Branch `fix-match-cap`** (this computer only, from `main`): the 40-match cap (#295), written and tested; code review and commit to come. Its folder is `Testing\20261230\fix-cap`.
+- **Branch `fix-match-cap`** (this computer only, from `main`): the 40-match cap (#295), written, tested and committed; code review to come. Its folder is `Testing\20261230\fix-cap`.
 - **Limits review:** all groups have verdicts in `docs/LIMITS.md` (30 Dec); no limit changed except on `fix-match-cap`.
 
 ## Next
 
-**Pick up here:** the code review of `fix-match-cap`, then its commit. The 1.0.1 trial passed every step (30 Dec). Then: list what is left before the release (including the smaller copy cases in `KNOWN-ISSUES-DETAIL.md`); the release waits for your word. Also: your app playbook lessons go on `main`, then `main` is merged into the branches; video work is on `video-support` (#271); `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
+**Pick up here:** the code review of `fix-match-cap`. The 1.0.1 trial passed every step (30 Dec). Then: list what is left before the release (including the smaller copy cases in `KNOWN-ISSUES-DETAIL.md`); the release waits for your word. Also: your app playbook lessons go on `main`, then `main` is merged into the branches; video work is on `video-support` (#271); `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen on `main` passed (28 Dec, #291). The release branch is not on GitHub, so it has no run.
