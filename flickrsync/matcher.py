@@ -56,7 +56,8 @@ HOLD_S = 5 * 60
 BAD_PICTURE_TRIES = 5  #: a picture the server keeps failing on (5xx) is then "can't be compared"
 BAD_PICTURES_MAX = 500
 WAIT = -1  #: from ``recheck``: a download failed, so the file isn't to be sent yet
-REVIEW_RULE = 228  #: the matching change after which files already in Review are checked once more
+CUT_SHOWN = 10  #: candidates a Review card shows when a lookup was cut and none of them looked similar
+REVIEW_RULE = 295  #: the matching change after which files already in Review are checked once more
 
 _FORMAT_CODE = {name: code for name, code in FORMAT}
 _FORMAT_NAME = {code: name for name, code in FORMAT}
@@ -452,6 +453,8 @@ class Matcher:
             if looks is None:
                 return None
             res = match.match(local, cands, looks)
+        if res.how == match.NONE and cands.cut:  # items were not looked at, so "not on Flickr" isn't known
+            res = match.Result(match.REVIEW, similar=tuple(c.id for c in cands[:CUT_SHOWN]), ruled=res.ruled)
 
         if res.certain:
             if res.deleted:
@@ -536,7 +539,9 @@ class Matcher:
     def _uncertain_outcome(self, res: match.Result, cands: Sequence, result: CheckResult) -> Tuple[int, dict]:
         live = {c.id for c in cands if not c.deleted}
         similar = res.similar
-        if not any(i in live for i in similar):
+        if getattr(cands, "cut", False):  # whatever else is true, not everything was looked at (decision #295)
+            why = WHY.TOO_MANY
+        elif not any(i in live for i in similar):
             why = WHY.TOMBSTONE
         elif len(similar) > 1:
             why = WHY.SEVERAL
@@ -610,15 +615,17 @@ class Matcher:
             _LOG.warning("picture downloads held for %s s after: %s", self._hold_until - now, exc)
 
     def _local_twin(self, local: Local, fid: int) -> Optional[Tuple[int, int, bool]]:
-        """An earlier file that is the same shot (HEIC and its exported JPG) and is already on its way to Flickr."""
+        """An earlier file that is the same shot (HEIC and its exported JPG) and is already on its way to Flickr, or
+        may have got there: an interrupted upload waiting for the user (decision #274)."""
         if local.kind != "photo" or local.taken is None or match.norm_format(local.format) not in ("heic", "jpg"):
             return None
         con = self.db.con
-        for status in _STATUS_TWINS:
+        for status in (*_STATUS_TWINS, STATUS.PROBLEM):
+            only = f"AND reason = {int(REASON.INTERRUPTED)} " if status == STATUS.PROBLEM else ""
             for other, fmt, w, h, name in con.execute(
                     f"SELECT id, fmt, width, height, name FROM files WHERE "
                     f"{f'status <= {WORKING_MAX} AND ' if status <= WORKING_MAX else ''}status = {int(status)} "
-                    "AND taken = ? AND id != ?",
+                    f"{only}AND taken = ? AND id != ?",
                     (local.taken, fid)):
                 theirs = Local(kind="photo", name=name, format=_FORMAT_NAME.get(fmt), width=w, height=h,
                                taken=local.taken)

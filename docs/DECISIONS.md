@@ -233,153 +233,42 @@ In `docs/archive/DECISIONS-178-184.md`.
 - #183 9e-2b as built
 - #184 Fixes from the code review of 9e-2b
 
-**185. 9f part 1: HTTP end-to-end test** (9 Dec 2026; "go"). `tests/test_e2e_http.py` runs one computer (real engine, dashboard, local API, fake Flickr) and does everything over HTTP: a folder added and uploaded once, an app paired, lookup, an upload request, and the closed doors. No app bug found; it fails when the header check is turned round. A flaky `test_backuptab` test is in `KNOWN-ISSUES.md`.
+## Index of archived decisions (185 to 216)
 
-**186. Overview paths in Inter** (9 Dec 2026; 9f screen check). The mockup draws Overview paths in Inter; the built page used mono. Overview only now (`.ptext`; `DESIGN.md` Type and rules updated); other screens are checked one at a time.
+In `docs/archive/DECISIONS-185-216.md`.
 
-**187. Notes on recent uploads** (9 Dec 2026; the user said "add both"). Recent uploads show the path on its own line below the name, and a note beside the name: `converted to JPEG` for `.heic`/`.heif` (HEIC is always converted, so the name says it) and `Live Photo clip` for a `.mov` with a still of the same name in the same folder (a guess; a plain video sharing a photo's name is wrongly labelled). Worked out in `views.py` when the list is read; nothing stored.
-
-**188. Decisions 112 to 125 archived** (9 Dec 2026; the user said "apply"). `DECISIONS.md` passed its 90 KB limit, so #112 to #125 moved unchanged to `docs/archive/DECISIONS-112-125.md` (listed in `check_docs.py`), with an index here. Every original line was checked to be in one file or the other.
-
-**189. Header resources, the synced time and the Drive-space link** (9 Dec 2026; the user's answers in the 9f Overview check: tick green, Problems cards kept, header shows all four, Computers card as the mockup).
-- **Header (every screen):** `computer · version · Memory N MB · CPU N%`. Memory is `memory.used_bytes` in whole MB; CPU is FlickrSync's own `time.process_time` as a whole percent of the whole computer, averaged over at least 5 seconds (`views.ProcessLoad`). A new small `resources` section carries both, so the page redraws only its header when that is all that changed. Nothing is stored.
-- **Computers card:** the pill shows "synced" from `peers_read_t` (the last heartbeat write and read); the Drive-space link comes from the last check through the lists cache (every 15 s) and shows only when the level is not OK.
-- **Mockup:** every board with a header now has the computer name and version; the Overview's Problems card is drawn as built (red cards with path and Retry, and the lost-answer card with its two buttons). **Tick:** green, as the mockup draws it (`.ok .ico` had overridden the colour).
-
-**190. Rule 9 names the shared spec file** (10 Dec 2026; the user: "accept it for now"). `CLAUDE.md` rule 9 now lists `shared/FOR-OTHER-APPS.md` as a second exception (#184), because every computer shares that one file. To be resolved later (`NEXT-VERSION.md`).
-
-**191. Version 1 is Windows only** (10 Dec 2026; the user: "let's postpone the macOS and Linux version to a later version", then "yes" to the changes).
-- **Why:** the first version is taking longer than expected, and the user's computers run Windows.
-- **Postponed, not removed:** the code and the *Linux with no screen* board stay, unsupported, with no new work. What is untested or broken there is in `NEXT-VERSION.md`.
-- **GitHub** runs the tests on Windows only (Python 3.10 and 3.14); this replaces the matrix of #165. The Linux failure of the 9e-2b push is recorded there, not fixed.
-- **Remaining work** is listed in *Build order*. The local API ships as built; the Python 3.10 soak failure does not hold the release.
-
-**192. Folders tab after the screen check** (10 Dec 2026; the user said "yes").
-- Status pills sit beside the folder name; an offline folder has an amber pill and says **Drive not connected · N files waiting · they upload when you plug it in** in place of the counts.
-- "1 day" is singular. The tags note reads **This computer only (not on a plugged-in external drive)** (the mockup said "not on an external drive", which is wrong for an unplugged one).
-- Requested by other apps is a bordered table with a shaded header, as the mockup draws it.
-- An uploading folder says **about N of uploading left**: its own remaining work from the estimator (`Estimate.folder_s`), shown only when the overall estimate is ready. Not a finish time, because uploads go oldest first across all folders.
-- Kept as built: "Last scan", the monospace chosen path, the intro sentence.
-
-**193. Review tab after the screen check** (10 Dec 2026; the user said "yes").
-- A file's folder uses this computer's separators all the way (it mixed `\` and `/` below the added folder); the Skipped list's sub-folder line too.
-- **Showing N of M** and **Show more** are centred; Show more stays a button.
-- The mockup now shows what the app can say: the general reasons, and no file size or "video" on a Flickr match (the library copy holds no sizes). The app's wording is kept.
-
-**194. Skipped tab after the screen check** (10 Dec 2026; the user said "yes" to the mockup, then to building it).
-- **Upload again** and **Upload anyway** were in the plan and never built: the server refuses any file that isn't in Review. They become small buttons beside **View**, one file at a time with no question, only on files still on disk. **Why not a bulk button:** each one causes an upload.
-- All five columns fit, the folder and sub-folder are one path, Detail is in plain words for every reason, When says Today / Yesterday, and the count sits below the table.
-- The app's wording **Duplicate of a local file** is kept; the mockup changed.
-- The Overview says **Under a minute**, not "About under a minute".
-- A local duplicate reads **Same as** (the other copy's path), not "Same content as": a HEIC and its JPG twin differ in content.
-- **Upload again** names the deleted Flickr item, as the spec asks. The local API's confirmed-deleted upload now uses the same function: it passed no item ID, which the real decision writer refuses, so it could never have worked (its test used a stand-in that accepted anything).
-
-**195. The Skipped tab's buttons never send what is already there** (11 Dec 2026; the user said "yes").
-- **The bug** (code review of #194): a skipped file often has no fingerprint, so another computer's choice never reached it. Pressing the button later recorded a newer choice, which hid the earlier upload, and a second copy was sent. A paired app's confirmed upload did the same.
-- The button now fingerprints the file and reads **all** of the other computers' choices and histories first. In the library list, or marked *Same, skip* elsewhere: nothing is queued and the entry says so. Being sent by another computer, or a shared file or folder that can't be read: refused, nothing recorded.
-- **Only a history names it:** nothing is queued and the button stays. **Why:** the copy may have been deleted since, and changing the entry would take the button away for good. A full library read a day after the upload that still lacks it counts as deleted.
-- An earlier choice to upload keeps its time. A new one is recorded only if there was none, or the copy it led to has gone.
-- A paired app is told *already on Flickr*, not *accepted*, when nothing was queued.
-- Also: a gone or changed file is refused even with a stored fingerprint, today's type and size settings apply, and an app can only re-send a deleted file.
-- **Left as it is:** a *Too large* entry's detail shows today's limit; the old one would need a new value stored for every such file.
-
-**196. A folder following its drive to a new letter waits for a later version** (11 Dec 2026; the user asked).
-- Version 1 keeps today's behaviour: the folder shows Offline, and removing and adding it again is the way round it. Nothing is uploaded twice, because matching is by content, not path.
-
-**197. Python 3.14 or newer is required** (11 Dec 2026; the user's choice).
-- It was 3.10. **Why:** daily use has been on 3.14, 3.11 isn't installed to try, and the one slow-test failure was on 3.10.
-- The start-up files, `run.py`, Setup step 1, the mockup and GitHub (3.14 only) say so. The test that kept the code to 3.10 syntax and library is removed.
-- **For later, with Linux:** most distributions' own `python3` is older than 3.14.
-
-**198. The 5+ computers view and the dark theme wait for a later version** (11 Dec 2026; the user asked).
-- Both stay as built. Only their screen checks, and bringing the five-computer table up to the mockup, are left out. **Why:** the user has two computers.
-
-**199. Some real-service checks wait for a later version** (11 Dec 2026; the user's choice).
-- Deferred: parallel upload speed and push-back, compressed replies, same-second scans and exFAT folder times, moving or deleting a file while it uploads, macOS and Linux. Getting these wrong would cost speed or delay, not a duplicate or people data.
-- Kept, though offered for deferral: Drive free space on the real Drive, and whether Drive keeps old versions and counts them toward storage.
-
-**200. The Drive space check stays open** (11 Dec 2026).
-- It was closed that day on figures from two different accounts, and neither `G:` nor `H:` is the account FlickrSync will use. The levels are unchanged; run the check once that account is set up.
-
-**201. Backups tab after the screen check** (11 Dec 2026; the user said "yes"; built the same day).
-- The app gains what the mockup has: full row lines, the intro sentence, Today / Yesterday, a warning notice and a colour key for Drive space, a Holds column, and Recovery as three boxes.
-- The mockup follows the app where it shows what the app can't say: no skipped-backup rows, and no sizes in Where. It also takes the app's dark chosen button, button order and shorter growth sentence.
-- **Settled when building** (the user said "go" to the defaults): free space in the bar is grey (`--track`) in both, since green reads as a status; **Back up now** and **Open backups folder** stay beside the page title and the mockup follows; the third Recovery box says **Restore from a backup**, because the weekly Drive copy can be off. The colour key uses the Summary tile's round dot (new *Storage bar* component).
-- **Intro sentence** (the user's "yes"): it says FlickrSync recovers by itself from a crash or a damaged file, not from a failed disk, which needs Setup and the Drive copy.
-- **Also fixed:** the bar's parts shared the toggle control's class and picked up its padding. The row-line fix adds the missing lines on Settings and Folders tables too.
-
-**202. Settings after the screen check** (11 Dec 2026; the user said "go" to all 13 points).
-- The app gains what the mockup has: fields side by side with hints below, the current upload level and photos per hour, the Live Photo line, an inset panel for the account and the Drive folders, the pause warning, where other apps are found, the package and Startup details as label and value lists, and a one-row Backups card.
-- The mockup follows the app where it shows what the app can't say or has since changed: no count of cleaned uploads (nothing records one), no "tags" among the shared settings (#112), weekly Drive copies, "all computers", and no external drive lists in the new-computer package (they stay in Google Drive).
-- No code ID beside the version and no different-version note on Settings: a zip install has no code ID, and the Overview already marks a different version.
-- The right-hand column stays in view while scrolling, as built.
-
-**203. Setup after the screen check** (11 Dec 2026; the user said "yes" to all ten points).
-- **App:** step 3 no longer repeats *Click Test access.* and says what the test writes; the instruction numbers and the *Before uploads can start* list are indented as in the mockup; the *Setup isn't finished* banner is hidden on the Setup tab only, where the steps already say which. Other pause banners still show there.
-- **Found by the user afterwards:** after **Browse…** the offline box in step 3 stayed disabled until **Test access** saved the folder. Ticking it now saves the folder first (a change of a saved location is still confirmed).
-- **Scan now stays enabled during setup.** #127 and the plan said half strength, and the app never did that. Scanning runs before **Start upload now** (#143), so Review and Skipped can fill early. Rejected: dimming it.
-- **The test line** says *Your other files are never touched*, not *Nothing else on your Drive is touched*: the test also creates a missing subfolder.
-- **The mockup follows the app:** no *Adding a computer later* card (it spoke of the package; the library comes from the shared folder, #167), no operating-system tabs or details in step 9 (Windows only, #191), steps 4, 5 and 7 as on the Flickr states board, and the app's wording, order and buttons elsewhere.
-
-**204. Overview folders summary and the paused state after the screen check** (11 Dec 2026; the user said "yes").
-- The summary is one line, as in the mockup: each offline, scanning or uploading folder by its path, then how many wait for Review (counted, not named).
-- The paused pill and banner already match; no change. They were checked by feeding the demo page made-up values.
-- The upload level on the current-upload line was proposed for now and not built: that line belongs to the *Now uploading* card, deferred by #116.
-
-**205. The upload level on this computer's card** (11 Dec 2026; the user said "yes" to the mockup, then to building it).
-- Overview, *Computers*: **Now: 3 at a time · 1,140 photos/hour**, worded and styled as on Settings, only while Automatic is chosen and something is uploading. **Why:** the line the plan meant belongs to the *Now uploading* card, which waits (#116).
-- Other computers' cards don't have it: heartbeats don't carry the level, and adding it would change the shared files. Rejected: the status pill (it already counts files uploading) and the estimate card.
-
-**206. Fixes from the review of #204 and #205** (11 Dec 2026; the user said "yes").
-- The Review count takes every folder holding files for Review: a watched folder never has the *review* state, so it was never counted, nor was an upload-once folder that was offline or still uploading. Such a folder can be both named and counted.
-- With five or more computers (the table), this computer's upload level sits under Status.
-- The line still names at most six folders, then says **and 2 more**.
-
-**207. The app uploads the test set; the check tool only reads** (11 Dec 2026; the user said "go"). Replaces the tool uploading in #98.
-- `tools/realcheck.py samples` writes photos holding made-up people data; a second copy of FlickrSync with its own data folder, connected to the test account, uploads them; `realcheck.py flickr` then checks what arrived. This tests the real upload path and adds no second piece of upload code.
-- `flickr` refuses the real data folder, any account but the ID given, and a library of more than 2,000 items. It makes only the login check and the listing call (through the app's allowlisted client), downloads originals from Flickr's image servers, and writes only its report, which holds no addresses or keys.
-- **First run, 11 Dec (free test account):** Flickr listed each upload 6 to 7 s after its upload time; no person reached the Flickr tags and the ordinary keyword survived; Flickr stores the computer name as `veroscapili` for `Veros_Capili` (lower case, no punctuation), which the app already allows for (`plain_name`); a TIFF is kept as a JPG; a free account gets no `url_o` and no original dimensions, but does get the original's secret, so the check builds the address from it, or reads originals you downloaded by hand (`--originals`).
-- It fails a file if a person's name or a people block is left in the original or the Flickr tags, or if the original isn't byte for byte the stripped copy. A computer name read back differently, or a format Flickr converted, is reported as a finding.
-
-**208. A renamed computer tags its next upload with the new name** (11 Dec 2026; found in the first real check, the user said "go").
-- The uploader kept the name it had at start-up, so after a rename the header showed the new name but uploads carried `flickrsync:by=<old name>` until a restart. Saving the name now tells the uploader at once (`Uploader.set_name`); claims are not settled again, which `rewire` would have done.
-- Rejected: `rewire` on a rename (it rebuilds the shared-folder wiring and delays uploads by the claim wait). Items already uploaded keep the old name; the app compares names without case or punctuation.
-
-**209. People data is proved on the wire, because a free account can't give its originals back** (11 Dec 2026; the user said "go").
-- On the free test account Flickr gives no original address, refuses the built address (HTTP 429 for four minutes) and offers no download, so the originals can't be read. What the account does show: Flickr turned the control keyword into a tag in all three formats and made no tag from the person's name or the `People|` branch.
-- **`realcheck.py wire`** sends files through the app's own client and stripper to a server on this computer and checks the bytes that arrive (no people data in the file or tags, exactly the stripper's output, the ordinary keyword kept, the original unchanged). Flickr can't add what was never sent, so this covers face regions too. `tests/test_realcheck.py` also runs the real `Uploader` over HTTP to that server, and fails when stripping is off.
-- **Still open:** one look at an original on Flickr from a Pro account, after the first small real upload.
-**210. Google Drive detection accepts a label cut short by a long address** (11 Dec 2026; found by the Drive check on the real account, the user said "go").
-- Drive for desktop labels a volume `<address> - Google Drive` and cuts the whole label at 32 characters with `...` at the end. A 23-character address leaves a label such as `someone.lon@example.com - Goo...`, which did not contain ` - google`, so Setup did not offer `G:` (only the test Drive on `H:`).
-- `drivecheck._address_label` now accepts a label whose text after the last ` - ` (minus a trailing `...`) is the start of "google drive". The `My Drive` folder is still required, which keeps other drives out.
-- Rejected: matching any label with ` - ` (offers backup and photo drives that hold a `My Drive` folder by chance).
-
-**211. Matched files are fingerprinted afterwards, so a match is remembered by content** (12 Dec 2026; the user asked for fingerprints of what is already on Flickr and said "go" to the plan; built 12 Dec).
-- Flickr's copies can't be fingerprinted: it would mean downloading over 1 TB, Flickr refused the built original address on the free test account (HTTP 429), and a converted HEIC or a stripped upload would not hash the same as the local file. FlickrSync keeps to HEAD requests for sizes.
-- Instead, a file matched certain by the strong, HEIC, video or size rule is hashed in the background after the first scan (not over 200 MB, low priority), the SHA-1 is kept on its `files` row and one `match` ledger line is written. Found while checking: the spec and the readers already have `match` lines (`docs/FOR-OTHER-APPS.md`, `shared.py`, `recovery.py`) but nothing in `flickrsync/` writes one, so the other computer never learns a metadata match. No format change.
-- Chosen defaults (the user can change them): background after the first scan, not during it; 200 MB limit. Rejected: hashing at match time (slows the first run); downloading originals; hashing every file in the library whether matched or not.
-- Built as `Uploader.hash_matches` and the engine job `match-hash` (every 2 minutes; held on battery, while paused, in a copied or newer-format state, and for external drives). Measured: a `match` line is 256 bytes, so 150,000 lines are 37 MB (`test_shared`). Not measured: the disk time of reading the matched files on the real library.
-- Known limit: a skipped file that already has a fingerprint for another reason gets no line (no column records "line written"; adding one would be a format change). The same holds for a second copy of the same bytes whose first copy got its fingerprint another way and wrote no line.
-- Code review fixes (12 Dec): the job remembers where it stopped (in memory, wrapping at the end), so rows it must skip every time (a drive that may not be read, a changed or unreadable file) can't hold up the files behind them; it writes the queued lines at the end of every run, so a crash loses at most the lines of the run in progress (a line dropped from a full queue is still lost, but the job stops at half full). The `size` rule is kept: it is the same certainty that already skips the file on this computer, and another computer's skip can only save an upload (rule 11); a match line is not edited later, so the user's way to undo a wrong match is Review.
-
-**212. Two clone-protection fixes from the safety review** (12 Dec 2026; the user said "yes").
-- The heartbeat job reads this computer's file before writing it, and a clone pause stays until FlickrSync restarts. **Why:** it read its own write back and lifted the pause at once. A restart clears it if the other copy has stopped.
-- A take-over removes the temporary ID's files in Google Drive only if that ID was made on this machine. **Why:** a copied data folder's ID may belong to a running computer.
-- A copied data folder that is not noticed at all is a third finding: a banner with two answers is proposed in the mockup (`PausedClone.dc.html`) and not built.
-
-**213. A data folder from another computer asks which this is** (12 Dec 2026; the user approved the mockup).
-- The banner has **This is a new computer** and **It's the same computer**; until answered nothing is uploaded and Google Drive is not used. **Why:** the difference was recorded but read nowhere, so two copies acted as one computer. Two answers, because reinstalling Windows changes the machine too.
-
-**214. Changing the Flickr account from Setup step 5** (12 Dec 2026; the user approved the mockup). The user hit a different account on the second computer and saw no way out.
-- Step 5 has **Disconnect** (asks first), says when another computer is on another account, and tells how to switch Flickr's own sign-in.
-- The two refused states look different: red with numbered steps when other computers settle the account, amber with two choices when only the library list is in the way. **Why:** they read alike.
-**215. `realcheck.py original` checks a hand-downloaded original** (12 Dec 2026; the user said "yes").
-- It compares a file downloaded from Flickr with the photo it came from: no people data in it, and for JPEG, PNG and TIFF byte for byte what the stripper sends. It makes no request and needs no login, so it serves the real account. **Why:** the `flickr` check refuses the real data folder and any library over 2,000 items (#207), and #209 leaves one original to be looked at on Pro.
-- Names given with `--name` show as `name 1`, `name 2` in the report, so it can be pasted back. A photo with no people data gives **PROVES NOTHING**, not a pass.
-**216. Four faults in the moved-data-folder answers, found by the review of #212 to #214** (12 Dec 2026; the user said "yes").
-- **It's the same computer** led to a clone pause, because the computer's own heartbeat still named the old machine. `identity.json` now keeps the old fingerprint (`was`), accepted until the first heartbeat is written.
-- **This is a new computer** kept the old Drive test, offline tick and final check, so step 3 showed Done on an untested computer and two computers might not have seen each other's uploads. They are cleared, and Setup switches to **Adding another computer**.
-- It also takes this PC's default name, and the old ID's local backups are removed (the Drive copies stay). The backup made on closing is under the new ID.
+- #185 9f part 1: HTTP end-to-end test.
+- #186 Overview paths in Inter.
+- #187 Notes on recent uploads.
+- #188 Decisions 112 to 125 archived.
+- #189 Header resources, the synced time and the Drive-space link.
+- #190 Rule 9 names the shared spec file.
+- #191 Version 1 is Windows only.
+- #192 Folders tab after the screen check.
+- #193 Review tab after the screen check.
+- #194 Skipped tab after the screen check.
+- #195 The Skipped tab's buttons never send what is already there.
+- #196 A folder following its drive to a new letter waits for a later version.
+- #197 Python 3.14 or newer is required.
+- #198 The 5+ computers view and the dark theme wait for a later version.
+- #199 Some real-service checks wait for a later version.
+- #200 The Drive space check stays open.
+- #201 Backups tab after the screen check.
+- #202 Settings after the screen check.
+- #203 Setup after the screen check.
+- #204 Overview folders summary and the paused state after the screen check.
+- #205 The upload level on this computer's card.
+- #206 Fixes from the review of #204 and #205.
+- #207 The app uploads the test set; the check tool only reads.
+- #208 A renamed computer tags its next upload with the new name.
+- #209 People data is proved on the wire, because a free account can't give its originals back.
+- #210 Google Drive detection accepts a label cut short by a long address.
+- #211 Matched files are fingerprinted afterwards, so a match is remembered by content.
+- #212 Two clone-protection fixes from the safety review.
+- #213 A data folder from another computer asks which this is.
+- #214 Changing the Flickr account from Setup step 5.
+- #215 `realcheck.py original` checks a hand-downloaded original.
+- #216 Four faults in the moved-data-folder answers, found by the review of #212 to #214.
 
 **217. A "Names to remove" list, shared only in locked form; the Windows copy of the tags is cleaned** (12 Dec 2026; the user said "yes", including the change to safety rule 13).
 - **Why:** the `wire` check on a real photo showed the user's name going out as an ordinary tag: Apple's face boxes carried no name, and EXIF `XPKeywords` was never cleaned. The keyword copies Windows really writes (`MicrosoftPhoto` 1.0 `LastKeywordXMP` and `LastKeywordIPTC`) were not recognised either; fixed.
@@ -644,3 +533,159 @@ In `docs/archive/DECISIONS-178-184.md`.
 - **A copy that had updated:** `git pull` and restart. The database format never changed; a downloaded `ffmpeg` folder is ignored.
 - **Merging back:** the branch records the removing commit as already merged (`ours`), so a later merge into `main` brings the video code back.
 - **Rejected:** keeping it on `main` and holding only videos without ffmpeg (unfinished code would still reach users, and videos would still be worse off than in 1.0.0).
+
+**272. MIT license** (23 Dec 2026, local time; the user's choice).
+- **Decision:** `LICENSE` (MIT) covers FlickrSync's own code; README says what it doesn't cover. The bundled fonts stay under the SIL Open Font License.
+- **Why:** anyone may use, change and share the code, with the user's copyright notice kept and no warranty.
+- **Rejected:** GPL-3.0 (requires shared changed versions to stay open), and no license (others get no clear right to use the code).
+- **Note:** if FlickrSync is ever shipped as an installer that includes `pillow-heif` or ffmpeg, check their licenses first, because `pillow-heif`'s ready-made packages are GPLv2.
+
+**273. The user's pause is kept over restarts** (24 Dec 2026, local time).
+- **Found:** the pause was held in memory, so any restart resumed. On 20 Dec a restart ended it and `IMG_9163.PNG` was sent and uploaded.
+- **Decision:** `pause.json` in the data folder, removed only by **Resume uploads**; if it is there but can't be read, uploads stay paused. It is in no backup, so a restore leaves it, and the database format doesn't change.
+- **Rejected:** the `state` table (a restored backup would bring back an old pause or lose the current one).
+
+**274. One file is not retried for ever** (24 Dec 2026, local time; #256 had left this for later).
+- **Decision:** size and time unreadable after the claim, drive present: a Problem after 12 tries in a row (about an hour), claim released. Sends never confirmed: after 6, an interrupted Problem with **It's on Flickr** and **Upload again**, only after the library check finds nothing. Such a Problem counts as a copy, so a second identical file (or HEIC/JPG twin) isn't sent.
+- **Why 6:** of 364 files in the upload history only one lost answers, four times, then succeeded. **12** has no data behind it: none was seen.
+- **Counts** are in the `state` table, so they survive a restart. Another computer counts for itself after the 24-hour hold; changing that would change the shared format.
+- **Rejected:** a limit of 3 (would have stopped the one file that then succeeded).
+
+**275. One branch for each known issue** (23 Dec 2026, local time; the user asked).
+- **Decision:** a fix for an item in the known-issues lists gets its own branch from `main`, one item per branch.
+- **Why:** each fix can then be reviewed, released or held back on its own.
+
+**276. Decisions 185 to 216 archived** (24 Dec 2026, local time; the user said "go").
+- **Decision:** moved word for word to `docs/archive/DECISIONS-185-216.md`, with an index here and in `tools/check_docs.py`. `DECISIONS.md` was about to pass its 90,000-byte limit.
+
+**277. The bytes sent are checked against the fingerprint** (24 Dec 2026, local time; the user said "build the fix").
+- **Found (safety review, 12 Dec):** the fingerprint is taken before the claim wait, and the last check before the upload looked only at size and time in whole seconds. Other content under the same size and time went out with the old `flickrsync:sha1` tag, which rule 1 means can't be corrected. A wrong fingerprint from another app did the same.
+- **Decision:** the original's bytes are fingerprinted as they are sent, and the last piece (up to 64 KB) goes out only if they match; otherwise the connection is closed, so Flickr never has a complete upload. A HEIC is read once into memory (the largest here is 5.9 MB), checked, then converted from those bytes. The type, date and dimensions are read again just before and compared with those the duplicate check used.
+- **On a mismatch:** a "failed" history line if one was started, the claim let go, and the file checked again from the beginning, without another app's fingerprint. After 3 in a row it is a Problem.
+- **The limit of 3 has no data behind it:** no mismatch has been recorded. The user wants it looked at again for a later version (`NEXT-VERSION.md`). The count is in memory, so a restart starts it again.
+- **Rejected:** fingerprinting the file once more before sending (a third full read, and a gap would remain).
+
+**278. Finished fixes are collected on a release branch** (24 Dec 2026, local time; the user said "go").
+- **Decision:** `release-1.0.1`, made from `main`, takes each finished fix branch by a merge. The full tests, the code review and the try in the running app are done there. `main` gets it only at the release (#271 stays), and the version number changes then.
+- **Why:** the fixes are tested together, and there is one current status page. #275 stays: each fix still has its own branch first.
+
+**279. Fixes from the review of #273, #274 and #277** (24 Dec 2026, local time; the user said "fix what the reviewers find").
+- **Copies left behind:** a file skipped as a local copy was never looked at again if the other file was then edited, deleted or found to have other content before it was sent, so that photo never reached Flickr. Now the copy is checked again from the beginning. If the other file had been sent and Flickr never confirmed it, the copy becomes the same kind of Problem (**It's on Flickr**, **Upload again**), because sending it by itself could make a duplicate (rule 8). A copy of an uploaded file stays skipped.
+- **Retry after a third mismatch** reads the file afresh: the fingerprint and details known to be wrong are cleared. Any Problem clears the count of mismatches.
+- **A file emptied just before it is opened** counts as a mismatch. The header to be rewritten is read twice and must come out the same, because the fingerprint doesn't cover the read it is worked out from.
+- **Not changed:** a copy isn't tried because the other file became an ordinary Problem; that could send a JPG in place of its HEIC. It is a known issue.
+**280. Claude's "never" commands are enforced, not only written down** (24 Dec 2026, local time; the user asked).
+- **Decision:** `.claude/settings.json` gets deny rules and a PreToolUse hook (`tools/hook_never.py`, run with `py -3.14`, blocking if it fails) for Bash, PowerShell and Monitor. It refuses deleting files or folders (anywhere, scratch files too), force push and deleting on the remote, discarding work or rewriting history, and skipping or changing the commit check (also moving, renaming or `chmod` on anything in `.githooks`; editing it or `tools/check_secrets.py` asks first); the refusal says why and hands the command to the user. Editing the settings or the hook asks first. `commit --amend` and `rebase` stay allowed. The *Before any commit* section moved word for word from `CLAUDE.md` to `docs/ENGINEERING.md` to make room.
+- **Why:** `CLAUDE.md` is only guidance. Deny rules match the usual form of a command only, so the hook reads command positions; a message that merely mentions a command passes.
+- **Limits:** not a security boundary: deletes inside scripts, commands built from variables, Git aliases, overwriting a file and MCP tools get through. Branches without these files aren't protected until `main` is merged into them.
+- **Rejected:** deny rules alone (easy to get round, and they can't say why); searching the whole command text (it blocks commit messages).
+
+**281. `main` is protected on GitHub** (24 Dec 2026, local time; the user created it).
+- **Decision:** the ruleset **Protect main**: active, on the default branch, empty bypass list, blocking deletion and force pushes. Read back with `gh api`; no test force push or deletion.
+- **Why:** #280 stops Claude on this computer only, and not through every route; GitHub refuses them from any computer or tool.
+- **Rejected:** requiring a pull request or passing checks (releases and fixes are pushed directly to `main`).
+
+**282. The adopted-list test stops the engine** (24 Dec 2026, local time; the user said "yes").
+- **Decision:** `tests/test_people.py` stops the engine before it replaces `adopt` and reads `settings.json`. No app code changed.
+- **Why:** the engine runs the same job, so it could rewrite the file during the read; Windows then raises `PermissionError`.
+- **Rejected:** retrying the read (it would leave two writers in the test).
+
+**283. Two faults in the fix for copies** (24 Dec 2026, local time; the user said "yes").
+- **Found (second review of #279):** a copy kept its link to a file whose content was already on Flickr, so two later changes to that file released the copy to be sent; and a file waiting to be checked (what **Retry** makes it) was left out, so its copy could stay skipped for good.
+- **Decision:** the link is removed when a file whose content is on Flickr changes or goes, and the copy stays skipped; a file waiting to be checked counts as never sent. After the review, a copy that has lost its link counts as on Flickr itself, so its own copies are not released.
+- **Rejected:** removing the link at upload time (the Skipped tab would stop naming the other file while it is still the same).
+
+**284. Claude reads the screen itself when it can** (24 Dec 2026, local time; the user asked for it in `CLAUDE.md`).
+- **Decision:** before a STOP, Claude reads the running app's status and cards with GET requests only, besides the folder, log and database; the STOP then only asks the user to say done. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** pasting what Claude can read is wasted work.
+- **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).
+
+**285. Steps highlight when the computer must be plugged in** (26 Dec 2026, local time; the user asked for it in `CLAUDE.md`).
+- **Decision:** a step that needs mains power gets a bold **Plug in:** line, in the message before it and in its own. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** in trial step 13 the computer was on battery, so the copies were not checked. The trial file's "Keep the computer plugged in" line at the top was easy to miss.
+- **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).
+
+**286. Claude keeps the time in steps** (26 Dec 2026, local time; the user asked for it to be documented).
+- **Decision:** a step with a wait says what to press, then stops for "pressed"; Claude runs a background timer, checks the result and says when the wait is over. Older steps files are reworded (the 1.0.1 trial's steps 17, 19, 20, 21 and 23). Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** so the user doesn't have to watch the clock.
+- **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).
+
+**287. A running timer gives updates every 30 seconds** (26 Dec 2026, local time; the user asked for it to be documented).
+- **Decision:** while Claude keeps the time for a step, it says how long is left every 30 seconds. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** the user wants to see that the timer is running and how long is left.
+- **Cost:** each update is one more turn of the session (about 24 in a 12-minute wait).
+
+**288. The checks we rely on are written into the skills** (27 Dec 2026, local time; the user approved the wording).
+- **Decision:** `/start-step` and `/fix-bug` start from a clean `git status`, check that the item isn't already built or decided, list what relied on a changed rule, prove each new test can fail, run the code reviewer and show its findings before fixing, and show the diff before asking to commit. `/fix-bug` also reproduces the bug first and reads the app's real state. `/pickup` names unmerged branches, reads the real state and checks its proposed next action.
+- **One branch per item** now covers every step and bug, not only known issues (extends #275). Work already started stays on its branch, and a bug only in unreleased code is fixed on a branch from that code's branch.
+- **A step with no code change** skips the test proof and the reviewer.
+- **Why:** so the checks happen every time.
+- **Rejected:** adding them to `CLAUDE.md` (it is at its size limit). `/add-feature` is unchanged.
+
+**289. The release steps work for every version** (27 Dec 2026, local time; the user said "yes" to the draft).
+- **Decision:** `docs/steps/RELEASE.md` is the steps for any version, with the version and folders filled in once at the top. Checks come first: scope and known issues, what writes, reads and calls each change, the trial, the database format and restarts. The release branch passes on GitHub before `main` moves to that same commit, from a separate release folder. It also covers the other computer, the other branches and going back.
+- **The 1.0.0 steps** moved word for word to `docs/archive/RELEASE-STEPS-1.0.0.md`; step numbers in #257 and #260 mean that file.
+- **Why:** people update from `main`, so a push there is live before its run finishes.
+- **Rejected:** pushing `main` first and then waiting for the run; doing the release work in the real app's code folder.
+
+**290. Less loads in every session** (27 Dec 2026, local time; the user said "yes" to the plan).
+- **Decision:** `docs/ENGINEERING.md` is no longer imported. Its private-data check and the GitHub run check are in `CLAUDE.md`; the rest is in `.claude/rules/code.md`, with its font and busy demo rules in `.claude/rules/ui.md`. The UI review bullet and the design rules in *Read first* stay in `CLAUDE.md`: in a test in a new session, a screen question only searched, so `ui.md` never loaded. Both load only when a matching file is read, written or edited. Text moved word for word, apart from two sentences that named the import. `docs/STEPS-RULES.md` stays imported, so it applies to steps asked for in chat.
+- **Check:** `tools/check_docs.py` counts imports, and any rule file with no paths, towards `CLAUDE.md`'s limit, now 15,500; `code.md` 4,000, `ui.md` 2,000.
+- **Why:** an `@` import loads every time, so the #236 split saved nothing.
+- **Risk:** searching or a shell edit doesn't load a rule, and summarizing can drop it; `CLAUDE.md` says to read the rule before planning.
+- **Rejected:** a plain pointer for the steps rules (relies on Claude following it); skills for the moved rules (they apply without one).
+
+**291. Release tags are protected and Dependabot alerts are on** (28 Dec 2026, local time; the user said yes on 27 Dec and did the steps).
+- **Decision:** a tag ruleset `Protect release tags` on `v*`: active, empty bypass list, no updates, deletions or force pushes; creating a tag stays allowed. Dependency graph and Dependabot alerts are on; security and version updates are off. Read back from GitHub the same day: no alerts.
+- **Why:** a released version's tag can't be moved or removed, and a known flaw in something the repository lists is reported.
+- **Limit:** GitHub lists only the two actions in the test workflow. It doesn't see `pillow`, `pillow-heif` or ffmpeg.
+- **Rejected:** automatic update pull requests (changes are reviewed and released by hand).
+
+**292. A lost answer says what connection it was on** (28 Dec 2026, local time; the user said "yes").
+- **Found (1.0.1 trial):** one test photo lost Flickr's answer twice, and nothing recorded could say why. A reused idle connection that had been closed is the likely cause, not proven.
+- **Decision:** one warning in `flickrsync.log` for each lost answer (PLAN.md -> *Uploading*), with no file name, path, error text or key.
+- **Rejected:** changing how connections are reused before the cause is seen; logging the error's message.
+
+**293. Uploads never go over an idle connection** (28 Dec 2026, local time; the user said "yes").
+- **Found (1.0.1 trial, step 21):** the log line of #292 showed an upload sent on a connection idle for 1,280 s and failing at once. FlickrSync took it for a lost answer, because every byte had been handed over. Two earlier losses in the trial very likely had the same cause.
+- **Decision:** a request whose body can't be sent again (an upload) always opens a new connection and closes it afterwards. Other requests still reuse theirs.
+- **Cost:** one connection setup per upload, not measured.
+- **Rejected:** reusing only a connection idle for a short time (how long Flickr keeps one open isn't known, so the limit would be a guess); sending a failed upload again at once (it could upload twice).
+
+## 294. A STOP never asks for a word Claude Code reads as a command (30 Dec 2026)
+
+- **Decision:** a step asks for "closed" or "done", never `quit`, `exit` or another command word; `RELEASE.md` steps 11 and 21 now ask for "closed".
+- **Why:** typing "quit" as asked closed Claude Code.
+
+## 295. A lookup that leaves items out never ends as "not on Flickr" (30 Dec 2026)
+
+- **Decision:** `CANDIDATE_LIMIT` is 250 (was 40), per kind of hit (fingerprint, name and date together, name, date), and the combined list is not trimmed. If a lookup had more hits than that and no candidate looked similar, the file goes to Review (or is skipped with the *skip* setting), with 10 candidates shown. When a lookup left items out, the card says *Too many photos on Flickr share this name or date to check them all.* (approved in the mockup). Files already in Review are checked once more.
+- **Why:** name hits came before date hits, so 40 items sharing a name could push out the real match and upload a duplicate. Reproduced in a test. The largest real name group is 68, and up to 171 videos fall within 26 h of one another.
+- **Rejected:** only raising the number (the same fault returns in a larger library); no limit at all.
+- **Accepted:** a certain skip can still come from a lookup that left items out (the "exactly one" rules); it never uploads, and it was the same at 40.
+
+## 296. The restore copy case waits until after the release (31 Dec 2026)
+
+- **Decision:** the case (after a database restore, a file uploaded and then edited since the backup could release its copy) is not checked or fixed before 1.0.1. At `docs/steps/RELEASE.md` step 2 it is listed as **defer**.
+- **Why:** the user's choice.
+- **Risk:** only the library list then stands against a second upload of such a copy.
+
+## 297. Release step 1 reuses a release folder that is there (31 Dec 2026)
+
+- **Decision:** step 1 of `docs/steps/RELEASE.md` adds a release folder only if no folder has the branch yet.
+- **Why:** git refuses a second folder for one branch, and `release-1.0.1` already has one.
+
+## 298. The "too many to check" message is made more prominent in a later version (31 Dec 2026)
+
+- **Decision:** the Review card of #295 ships in 1.0.1 as it is; making its message more prominent is listed in `NEXT-VERSION.md`.
+- **Why:** the user's choice after trying it.
+
+## 299. The retry limits are tried in the app later (31 Dec 2026)
+
+- **Decision:** 1.0.1 is released with the retry limits (#274) covered by tests only; trying them in a running app is listed in `NEXT-VERSION.md`.
+- **Why:** the user's choice.
+
+## 300. Version 1.0.1 (31 Dec 2026)
+
+- **Decision:** release 1.0.1 with the fixes of #273, #274, #277, #279, #283, #292, #293 and #295; the other known issues are deferred or are known limits (`docs/releases/1.0.1.md`, step 2).
+- **Why:** they close a possible duplicate upload and endless retries found after 1.0.0.

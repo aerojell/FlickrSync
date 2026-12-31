@@ -74,6 +74,7 @@ Seen on the real folder after deciding 6 videos in Review (**Not a duplicate, up
 Moved word for word from `KNOWN-ISSUES.md` on 19 Dec 2026 (decision #256), to keep that file under its 6,000-byte limit.
 
 - **A flaky test:** `test_backuptab` `test_check_now_measures_and_returns_the_card` failed once in a full quick run (the background space check had not finished within its 10 s join) and passed alone and on a rerun (9 Dec).
+- **Fixed 24 Dec (#282):** `test_people` `test_a_list_adopted_from_another_computer_is_saved_and_pauses_uploads` failed once on GitHub with `PermissionError` on its temporary `settings.json`. Likely cause (only the error's last line was kept): the running engine's shared-settings job rewrote the file while the test read it. The test now stops the engine first.
 
 ## A PNG whose answer Flickr never sends (19 Dec 2026)
 
@@ -83,3 +84,67 @@ Seen in the external drive trial, section G (read from the database, the log and
 - **The file looks normal:** one `sRGB` chunk, 250 bytes of `eXIf`, a 931-byte `iTXt` chunk, 43 `IDAT` chunks. The other 331 uploads, including 9 videos up to 85 MB, got their answers. The user checked Flickr at 12:55: the file was not there. Cause unknown; one error came from this computer's side, so a security program or the network may be involved.
 - **Handling:** the user paused uploads before a fifth try and chose to leave the file (19 Dec 2026). It stays *Uploading* with its lost answer pending. If it is uploaded by hand on Flickr, FlickrSync should find it as already on Flickr at the next library read (to check).
 - **Ideas, not built:** a limit on how often one file is retried; a Problem after the third lost answer, with the **It's on Flickr** and **Upload again** buttons. Left for a later version (decision #256).
+
+## Retries and the pause (fixed 24 Dec 2026, #273, #274)
+
+Moved word for word from `KNOWN-ISSUES.md`:
+
+- **A file whose size and time can't be read after its claim** is tried every 5 minutes for ever, and keeps its claim, so no other computer takes it.
+- **A PNG Flickr never answers (19 Dec, #256):** `KNOWN-ISSUES-DETAIL.md`, *A PNG whose answer Flickr never sends*.
+
+- **What happened to the PNG:** FlickrSync was closed on 19 Dec and started on 20 Dec at 01:45. That start ended the pause; at 02:14 the file was sent a fifth time and Flickr answered. The library list shows one copy. The "Handling" above is as it was on 19 Dec.
+- **The note above that a restart ends the pause** is no longer true.
+
+## Bytes sent (safety review, 12 Dec 2026)
+- **The bytes sent are not checked against the earlier fingerprint and type.** A file changed just before upload, keeping its size and time, is sent under the old `flickrsync:sha1` tag.
+- **Fixed 24 Dec (decision #277),** on the branch `fix-sent-bytes-check`; not released yet.
+- **What is left:** a change made before the first check of the file can't be seen, and needs none: that content is what is checked and sent.
+
+## Copies of a file that is a Problem (review, 24 Dec 2026)
+- **What happens:** a file skipped as a local copy stays skipped while the other file is an ordinary Problem (for example Flickr refused it, or HEIC support isn't installed), also after **Upload again** ends that way.
+- **Way forward:** **Retry** the other file, or delete or edit it: the copy is then checked again (decision #279).
+- **Why it isn't tried by itself:** it could send a JPG in place of its HEIC, and each copy would become a Problem too.
+- **Two faults in the #279 fix (second review, 24 Dec), fixed 24 Dec (#283)** on `release-1.0.1`; not released. `free_copies` is in `scanner.py`; A is the other file, B its copy.
+  - **Fixed, B could be uploaded wrongly:** B kept its link to A after A's content reached Flickr, so two later changes to A released B. The link is now removed when such an A changes or goes; B stays skipped, and the Skipped tab no longer names A.
+  - **Fixed, B could stay skipped for good:** A *waiting to be checked* (what **Retry** makes it) was left out, so editing or deleting A never checked B again.
+  - **Reported, not checked by me, B stays skipped:** A skipped for another reason (claimed by another computer, type off, too large, possible match); a row replaced by another app's move record (`otherapps.py`, `_apply_moved`); a scan retiring A between finding it and marking B; a copy of a copy when both go at once.
+  - **Reported, not checked by me, other:** several copies of one interrupted file each become a Problem, and **Upload again** on one is skipped because of the next; removing a file while it uploads marks its copies as never confirmed; each changed waiting file reads every local copy, so mass edits may be slow (measure first).
+  - **Fixed after the review of #283:** B's own copy (C, copying B) is no longer released once B's content is on Flickr, and links are looked for only when the file that changes is on Flickr.
+  - **From that review, not checked by me:** after a database restore, a file uploaded and then edited since the backup could release its copy; the library list is then the only protection. A mass edit or removal of uploaded files still reads every local copy once per file (measure first).
+  - **Tests missing:** each case above, and the call in `uploadrequests.py`.
+
+## Two fixed gaps
+
+Moved word for word from `KNOWN-ISSUES.md` on 28 Dec 2026 to make room.
+
+- **An interrupted upload waits for 30 minutes.** *Fixed 18 Dec (#244):* the first look is kept on disk, so restarts no longer start the wait again. (Before: the time was kept in memory, so a computer that never ran that long left the file *Uploading*. Nothing was ever uploaded twice.)
+- **A folder doesn't follow its drive to a new letter:** it shows Offline; remove it and add it again. **Fixed 18 Dec (#239, reverses #196); real drive passed 19 Dec (#249).** Detail: `KNOWN-ISSUES-DETAIL.md`, *A folder doesn't follow its drive*.
+
+## The 40-match cap (30 Dec 2026)
+
+`catalog.CANDIDATE_LIMIT` was 40. `find_candidates` puts fingerprint hits first, then name hits, then date hits, and keeps that many, so 40 items sharing a name pushed out every other hit. Reproduced: with 40 other items of the same name, the real match was not looked at and the file was queued to upload. The real library has a name group of 68. Found by the limits review. Fixed by #295; not released.
+
+## Fixed in 1.0.1 (31 Dec 2026)
+
+Released in 1.0.1: #273, #274, #277, #279, #283, #292, #293 and #295. Where a section above says "not released" or "on `release-1.0.1`", that was before the release.
+
+- **Lost answers:** an upload went over a connection that had been idle and failed at once; uploads now open a new one (#293), and each lost answer is logged (#292). Very likely the cause of the PNG case (#256).
+- **Two real computers:** the trials used two computers with real Google Drive, so the last line below is out of date.
+
+Lines replaced in `KNOWN-ISSUES.md`, word for word:
+
+- **40-match cap (1.0.0):** fixed (#295), not released.
+- **Fixed 24 Dec (#273, #274):** a restart ended the pause; an unreadable file and a lost answer were retried for ever. Detail: `KNOWN-ISSUES-DETAIL.md`, *Retries and the pause*.
+- **A copy waits while the other file is a Problem.** Detail: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*.
+- **The bytes sent are not checked against the earlier fingerprint and type.** *Fixed 24 Dec (#277).* Detail: `KNOWN-ISSUES-DETAIL.md`, *Bytes sent*.
+- **Not yet seen with real Google Drive and two real computers.**
+
+## 1.0.1 review (31 Dec 2026)
+
+Code review of #292, #293 and the follow-up fixes to #295. Nothing important; not fixed.
+- **Lost-answer log:** the line says *upload got no answer* even when Flickr sent an error status (503, 408, 425) or an unreadable reply, and doesn't record the status (`uploader.py`, `_log_lost`).
+- **Lost-answer log wording:** *connection reused* can no longer happen for an upload (#293); plan 13 still describes it.
+- **Plan 13:** the two new bullets sit inside the numbered recovery list, so item 4 nests under them.
+- **Plan 03:** it words the *too many* case more narrowly than the code: any uncertain result from a cut lookup gets it (#295 says it correctly).
+- **Tests missing:** a cut lookup ruled out only after the size or picture check; the lost-answer log from the connection to the line; a dropped upload being sent once; `idle_s` on a real dropped connection.
+- **Upload all** in Review includes the *too many* files, whose real match may never have been looked at (the user's own choice).

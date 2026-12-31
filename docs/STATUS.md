@@ -1,46 +1,41 @@
 # Status
 
-**As of 23 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done (one PNG left, #256); **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
+**As of 31 Dec 2026.** Build steps 0 to 9 and 11 are done. **Version 1.0.1 is released** (tag `v1.0.1`, notes in `docs/RELEASE-NOTES-1.0.1.md`). **Version 1 is Windows only** (decision #191).
 
 ## Done
 
 - **Steps 0 to 9 and 11:** built, committed and code reviewed (#215 to #218, #220, #222, #223; the last round of fixes not reviewed again). No real app has called the local API yet.
 - **People data:** made-up samples passed (#207 to #209); your own tagged photos then showed your name going out as a tag, fixed by **Names to remove** (#217, #218).
 - **12 to 18 Dec:** first uploads, Review rule, public repository, picture check (#220 to #235): `docs/archive/STATUS-history.md`.
-- **18 to 19 Dec, the external drive (decisions #239 to #249; full text in `docs/archive/STATUS-history.md`):** trial sections A to D passed on both computers; item 2 (a drive noticed offline and back, a folder following its drive to a new letter, **Full rescan**), item 7 (an interrupted upload's wait kept across restarts) and the watchdog logging are built and code reviewed; item 2 passed on the real drive. Section E and the eject-while-uploading check wait until after 1.0.0 (#247, #248).
-- **19 Dec (later):** real folder and release work done (#250 to #256); full text moved word for word to `docs/archive/STATUS-history.md`.
-- **20 to 22 Dec (#261 to #270):** video support approved (#267) and partly built (now on the `video-support` branch, #271); mockup, limits inventory (`docs/LIMITS.md`), `CLAUDE.md` rewrite. Text in `docs/archive/STATUS-history.md`.
+- **18 to 23 Dec:** the external drive trial, then 1.0.0 released; video support approved and partly built; MIT licence (#239 to #272). Text in `docs/archive/STATUS-history.md`.
 - **23 Dec (#271):** `main` runs the 1.0.0 code again: with ffmpeg missing, the unreleased Setup step 3 paused every upload, photos included.
-- **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
+- **24 to 26 Dec (#280 to #282, #284 to #287):** delete and force-push blocks, protected `main`, a test fix and the rules for steps (`docs/STEPS-RULES.md`). Text in `docs/archive/STATUS-history.md`.
+- **27 Dec (#288 to #290):** clearer skills, release steps for any version (`docs/steps/RELEASE.md`), and code rules in `.claude/rules/` so less loads in every session. Text in `docs/archive/STATUS-history.md`.
+- **28 Dec (#291):** release tags (`v*`) are protected and Dependabot alerts are on (no alerts). It can't see `pillow`, `pillow-heif` or ffmpeg (`docs/PUBLIC-REPOSITORY.md`).
 
 ## In progress
 
-- **Release 1.0.0:** `docs/steps/RELEASE.md` (#252): all 11 steps are done (the tag's run passed). Left out of version 1: items 6, 5, 3, 4 and the rest (#250), Drive's old versions, start at login, the screen checks (#253).
-- **The external drive trial is finished except one file** (19 Dec): the real folder `K:\<your iPhone folder>\2026-10` (Upload once, 339 files) has 331 uploaded, 44 skipped as already on Flickr, 0 in Review, 0 Problems, no file uploaded twice. The 9 videos and 21 files before them were checked on Flickr: private, only the `flickrsync:sha1` and `flickrsync:by=b9bba3` tags, no names. **`IMG_9163.PNG` lost Flickr's answer four times** and is left (#256); uploads are **paused** so it isn't tried again. Section E and C.4 wait until after 1.0.0 (#248).
+- **31 Dec:** 1.0.1 released: upload safety and retry fixes (#300). Results in `docs/releases/1.0.1.md`.
+- **Video support** is on the `video-support` branch, not released (#271).
 
 ## Next
 
-**Pick up here:** `main` is what users update from, so its code is the released 1.0.0; video work goes on the `video-support` branch (local until you ask for a push). Before video is released: photos must upload without ffmpeg (`tests/test_e2e.py` fails there until then), and the Setup review findings need fixing (`docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`). Without the drive, `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** after the release, `docs/steps/RELEASE.md` section C. Then: the limit raises (#269); your app playbook lessons on `main`; video work; `docs/TASKS-NO-PHOTOS.md`. The restore copy case can be taken up now (#296).
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push.
-- **Slow tests:** passed 23 Dec on the 1.0.0 code with the new test (2,011 tests with the quick ones, skipped 2).
-- **Video, not run:** a real download of ffmpeg from the Setup button; the restart during a download. You saw the step 3 card (23 Dec, good).
-- **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push and the `v1.0.1` tag.
+- **Not seen or not run:** your other computer on 1.0.1; the retry limits in the app (#299); on `video-support`, a real ffmpeg download and the restart during it.
+- **Seen, not looked into:** the test copy's log has `heartbeat not written: [Errno 28] No space left on device` (25 Dec 09:45, 29 Dec 17:42).
+- **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).
+- **Limits review (#261, #269):** all groups have verdicts in `docs/LIMITS.md` (30 Dec), many modelled, not measured; recheck a figure before changing its limit. No limit changed except the match cap (#295).
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the hint under the computer's name (#225). The footer was seen on 20 Dec.
-
-The order for version 1 (*Build order*):
-
-1. **The screen check:** done, apart from 5+ computers and dark theme (#198).
-2. **Real-service checks:** Drive space on the real Drive only; the rest are left out of version 1 (#253).
-3. **Trial on your two computers:** done (the external drive trial is finished except `IMG_9163.PNG`, #256).
-4. **Release (step 10):** done, 19 Dec (`RELEASE.md`).
 
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The ones that matter now:
-- **`IMG_9163.PNG` never gets Flickr's answer** (4 tries, 19 Dec, #256); left alone, uploads paused.
+- **Restore copy:** after a database restore a local copy could be uploaded (#296).
+- **An installed `pillow` is never upgraded** (#291).
 - **Two short display slips** after a Review decision (*idle* status, stale Review line; #254).
 - **A first scan can stick** until FlickrSync restarts (18 Dec, unexplained; logging added, #243).
 - **A *Finish about* date days away** for a few files on an idle computer.
@@ -49,12 +44,10 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
-- **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, all done (#252, #253, #260).
-- **The paused PNG (#256):** uploads stay paused so `IMG_9163.PNG` isn't tried a fifth time; press **Resume uploads** whenever you want it tried. The people-data gap is deferred with a README and Flickr-notice line (agreed).
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
 - **Build-process task, Stage 4** waits for "apply".
-- **Limits review (#269):** the size budgets assumed 200,000 library items; the real library has 332,697. Raising them is recommended once the rest is measured.
+- **Limits (#269):** say which raises to make (`docs/LIMITS.md`, *Findings so far*); recommended after 1.0.1.
 
 ## Tests
 

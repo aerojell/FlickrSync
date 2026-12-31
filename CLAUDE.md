@@ -6,7 +6,7 @@ FlickrSync is a background app that uploads photos and videos from local folders
 
 1. `docs/STATUS.md`: where the project stands and what comes next (one page).
 2. `docs/PLAN.md`: an **index** of the specification, the **source of truth**, with one file per section in `docs/plan/`. Open only the section you need ("PLAN.md -> *Storage*" means the section of that name).
-3. `docs/DECISIONS.md`: why each choice was made and what was rejected (185 onwards; 1 to 184 are in `docs/archive/`, indexed at its top). Check it before proposing something already considered.
+3. `docs/DECISIONS.md`: why each choice was made and what was rejected (217 onwards; 1 to 216 are in `docs/archive/`, indexed at its top). Check it before proposing something already considered.
 4. `docs/FOR-OTHER-APPS.md`: the **v1.11 data-exchange spec and local API** shared with the user's other photo apps (FlickrOrganizer, a local photo app); sections 11 to 13 are in `docs/FOR-OTHER-APPS-LOCAL.md`. Shared files must match it exactly; change it only by its *Versions* rules.
 5. `docs/mockup/MOCKUP.md`: the dashboard design (ten screens, including the Style guide).
 6. `docs/DESIGN.md`: the design system (colours, type, spacing, components), approved in decision #116 and enforced by `tests/test_design.py`. A UI change goes into the mockup (and its **Style guide**, if it is a new colour or component) and `DESIGN.md` first, then the app. Never add a one-off colour, font size, radius or shadow to `flickrsync/dashboard.html` or `flickrsync/ui/`; if something doesn't fit a listed component, raise it as a design question.
@@ -23,6 +23,7 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
 - **To have the user check specific photos on Flickr, give a link for each:** read the photo ID from `files.flickr_id` in `state.db` (read only) and give `https://www.flickr.com/photo.gne?id=<ID>` (no account number needed) with the file name beside it. A steps file does the same.
 - **Never delete files or folders myself,** not even test data, clean-up items or my own scratch files in the project. Give the user the exact commands (PowerShell, one per code block, each path in full, no wildcards). I may list or measure what would go (read only) first.
 - **Users `git pull` `main`: its code is only ever a released version** (#271). Unreleased code goes on a branch.
+- **Fix each known issue on its own branch** from `main`, one issue per branch (#275).
 - **Stop immediately** when asked to pause, and report what's done and what isn't.
 - **Ask about real decisions,** with a recommended default for each so the user can say "go". Don't skip step 9f's screen-by-screen check against the mockup.
 - **Size a limit from real data.** Before recommending or keeping a limit, threshold or cap (including one already in the code or plan), measure what it has to cover and recommend a value that covers every case found, with a buffer. If measuring costs too much (time, downloads, memory, disk, API calls), say what it costs and what a lower value would miss, and let the user choose.
@@ -30,10 +31,17 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
 - **Keep the docs in step.** After any agreed change: one `DECISIONS.md` entry (date and reason), the affected plan section in `docs/plan/`, and `STATUS.md`. The only other record is the end-of-session `/wrapup` (a line in `docs/session-log.md`, up to 3 bullets in `docs/lessons.md`). No commit hashes in any document (`tools/check_docs.py` fails on them).
   - **Write `STATUS.md` as it will read after the commit and commit it with the work,** so it is never stale once the user says "commit". Say "done" or "committed", never "not committed" or "waiting to be pushed". Keep "Waiting on you" to real decisions, and the file to one page.
   - Before committing, re-read `STATUS.md`'s top section and fix anything the commit makes untrue.
+- **Check the GitHub run of the last push at the start of the next session,** without waiting for it after the push (decision #177). Results differ by system (file order, no screen, folders the running app also makes), so before relying on a cross-platform claim, run it there, on a throwaway branch if need be (the user deletes it afterwards; Claude can't, #280).
 
 ## Steps I carry out myself
 
 @docs/STEPS-RULES.md
+
+## Blocked commands
+
+`.claude/settings.json` and `tools/hook_never.py` refuse these (#280): deleting files or folders; force push or deleting a remote branch; `reset --hard`, discarding changes, dropping a stash; `--no-verify` or changing `core.hooksPath`. **When one is refused, don't get it done another way:** give me the command to run myself. The hook catches mistakes, not everything, so these rules hold where it can't see (inside a script).
+
+The commit checks for private data are in *Before any commit*.
 
 ## Before any commit: nothing private goes to GitHub
 
@@ -60,6 +68,6 @@ Enforced in code and covered by tests. Never weaken them, even if asked casually
 13. **People data never leaves the computer through FlickrSync.** With "Remove people tags from uploads" on (default), face regions and person names are stripped from the uploaded copy in memory. Nothing from the local exchange (`CedarwoodApps-local/`) is ever written to Google Drive, except (decision #217) the user's own **Names to remove** list, shared only locked with the Flickr API secret, which never goes there. Original files are never modified.
 14. **The local API can only ask, never act.** Upload requests are accepted only from a paired app with the `upload` permission and still pass every normal check. No endpoint may delete, edit, change settings or call Flickr directly. Tokens are stored only as hashes. Keep the custom-header, Host and localhost checks on every API call.
 
-## Install, versions, constraints and testing
+## Rules for code and screens
 
-@docs/ENGINEERING.md
+Before planning a change to code, tests or screens, read the matching file in `.claude/rules/`.

@@ -42,7 +42,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 ## B. PC 1: add the folder
 
-1. Press **Pause uploads**. A restart or reboot ends the pause: press it again if that happens.
+1. Press **Pause uploads**. The pause is kept over a restart or reboot (from 1.0.1).
    **STOP:** say "done". I read the status bar; it should say **Paused**.
 2. On the **Folders** tab, remove any folder you don't want uploaded (your files aren't touched).
 3. Plug in the drive. Press **Browse…**, pick `J:\FlickrSyncDriveTest`, choose **Upload once**, type the tag `drivetest`, press **Add folder**.

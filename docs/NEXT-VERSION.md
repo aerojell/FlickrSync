@@ -34,13 +34,14 @@ Neither can cause a duplicate upload or send people data. Deferred by the user o
 - **By hand:** the new-computer banner's buttons, Setup after **This is a new computer**, step 5 with a real account.
 - **By eye:** Overview folders line; Skipped scroll; Folders Edit tags; Review bulk questions; Backups red warning; Setup restore box and final check; Settings tables.
 - **Kept in version 1:** Drive free space on the real Drive (`G:`), because it is quick and the real account is now set up (#200).
+- **Try the retry limits in a running app** (asked 31 Dec 2026, at the 1.0.1 release; only automated tests cover them): 12 tries for a file whose size and time can't be read, and 6 lost answers (#274). Takes about an hour, or a real lost answer.
 
 ## Duplicate detection
 
 - **A better way to compare videos** (asked 19 Dec 2026). Videos are matched by file name, date within 26 hours and compatible dimensions, and only when there is exactly one candidate (`plan/03-duplicate-detection.md`, *Video*). There is no picture to compare, so a video with several look-alike candidates goes to Review and the user has to play each one by hand.
   - Seen on the real folder (19 Dec 2026, 339 files): 6 videos (`IMG_9241` to `IMG_9246`, 7 to 85 MB) went to Review as *Several candidates*, each with the same 4 Flickr videos, and the three videos of section G (`IMG_9307`, `IMG_9309`, `IMG_9310`) had to be played and compared by hand too.
   - Ideas to look at: compare a frame from the video the way photos are compared (the small copy Flickr serves for a video's preview against a frame from the local file); compare duration, and frame size and rate, as well as date and name; show the video's preview and length in Review next to the local file's (today a video can't be opened from Review, only played in File Explorer). Decide from measured data on the real library: how often each signal tells two videos apart.
-  - Catch: a frame needs a video decoder, and the app uses only the standard library plus `pillow` and `pillow-heif` (`docs/ENGINEERING.md`), so this may need a new optional dependency or reading the container's header by hand. It would also have to keep the safety rule that an uncertain match is never uploaded on its own. Needs a plan section and a `DECISIONS.md` entry first.
+  - Catch: a frame needs a video decoder, and the app uses only the standard library plus `pillow` and `pillow-heif` (`.claude/rules/code.md`), so this may need a new optional dependency or reading the container's header by hand. It would also have to keep the safety rule that an uncertain match is never uploaded on its own. Needs a plan section and a `DECISIONS.md` entry first.
   - Came from: the user, 19 Dec 2026.
   - **Planned 20 Dec 2026 (decision #262):** `docs/plan/23-video-support.md` (ffmpeg required, a date-offset rule, a frame comparison and a video viewer in Review). Measured on the real library; the mockup and the user's approval come before any code.
 - **Match brightness and contrast before comparing pictures** (decision #231). Today the score is the raw mean grey difference, so an edited copy that keeps its file name and pixel size scores as a different picture and uploads again (the accepted risk of #228). Measured 17 Dec on the test account (6 photos: JPG, HEIC, PNG): ordinary changes (black and white, tint, sharpen, blur, vignette, JPEG recompressed) scored 0.2 to 7.2; brightness or contrast changed by 10% scored up to 15; by 25%, up to 59; a zoom of 1% (same size) scored 6 to 22. The score also varies by photo (the same 10% brightening gave 2.2 on one and 14.5 on another).
@@ -75,6 +76,7 @@ Neither can cause a duplicate upload or send people data. Deferred by the user o
 - **Deferred design work** from decision #116: the *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows.
 - **Check boxes on Review cards,** to pick which files are already on Flickr and mark just those, instead of **Mark all as already on Flickr** (which takes every file with exactly one possible match).
   - Catch: a UI change, so mockup first; a file with several possible matches also needs the match chosen. Asked for by the user, 16 Dec 2026.
+- **Make the *Too many photos on Flickr share this name or date to check them all* message more prominent** on its Review card (asked 31 Dec 2026, after trying #295; fine as it is for 1.0.1). A UI change, so mockup and `DESIGN.md` first; the videos wording too.
 
 ## Diagnostics
 
@@ -127,11 +129,15 @@ Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repos
 
 ## Uploading
 
+- **Retries of one file that still have no limit** (listed 24 Dec 2026): a network or server error before the last byte (hourly for ever if the file reads fine); a same-named picture that can't be downloaded for a reason other than a server error; the six tries for Flickr's temporary codes start again after a restart. "Too many requests" and a drive that doesn't answer are unlimited on purpose.
+- **Built 24 Dec (#274), with 6 rather than 3:**
 - **A limit on retries of one file whose answer keeps getting lost** (found 19 Dec 2026, decision #256): a PNG lost Flickr's answer four times in six hours, each time followed by a 30-minute wait and another try. Idea: after the third lost answer make it a Problem with **It's on Flickr** and **Upload again**. Catch: the recovery rule is never to guess, so a change needs a plan section and a test. Detail: `KNOWN-ISSUES-DETAIL.md`.
 
 ## Limits
 
 - **Revisit the first set of limits now that there is real data** (asked 20 Dec 2026). The thresholds, caps and defaults in the code and plan were set before any real use (for example parallel uploads, claim wait, retry waits, backup cap, API budget, size and age limits). Go through them, measure each against what the real trial showed (two computers, the external drive, 331 files uploaded, the real Drive), and keep, raise or lower each one. Follow the CLAUDE.md rule *Size a limit from real data*: recommend a value that covers every case found, with some buffer, and say what a cheaper value would miss. Start by listing every limit with where it lives (code and `docs/plan/`) and why it was set. The safety limits stay as they are: the API budget under 2,500 calls/hour (rule 6) and the 7-day new-computer package (rule 10) change only with the explicit confirmation CLAUDE.md asks for.
+- **Look again at the limit of 3 content mismatches** (`MISMATCH_TRIES`, decision #277; asked by the user, 24 Dec 2026). A file whose content isn't what was fingerprinted 3 times in a row becomes a Problem.
+  - Catch: no mismatch has been recorded, so 3 has no data behind it. Each one now leaves a warning in the activity log (*its content isn't what was fingerprinted*): count those first.
 
 ## Upgrading old databases
 

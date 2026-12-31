@@ -15,6 +15,12 @@ The repository is public (decision #230). This also works as a checklist for ano
 3. Next to **Push protection**, click **Enable**. Check it: it can stay off after step 2.
 4. Open the repository's secret scanning alerts and deal with each one. A real key: revoke it first. A made-up test value: **Close as → Used in tests**.
 
+5. **Settings → Rules → Rulesets:** a branch ruleset on the default branch, **Active**, with an empty bypass list and only **Restrict deletions** and **Block force pushes** (decision #281). Click-by-click: `docs/steps/PROTECT-MAIN.md`.
+6. **Settings → Rules → Rulesets:** a tag ruleset on `v*`, **Active**, with an empty bypass list and only **Restrict updates**, **Restrict deletions** and **Block force pushes** (decision #291). Leave **Restrict creations** off, or a release can't be tagged.
+7. **Settings → Advanced Security:** turn on **Dependency graph** and **Dependabot alerts**. Leave security updates and version updates off (decision #291). Click-by-click for 6 and 7: `docs/steps/PROTECT-TAGS.md`.
+
+**What Dependabot can't see here:** `pillow` and `pillow-heif` (no manifest or lock file; installed by name) and ffmpeg (a pinned download, on `video-support`). Look for their security notices by hand, for example before a release.
+
 **For your account**
 1. **Settings → Emails:** tick **Keep my email addresses private** and **Block command line pushes that expose my email**.
 2. In each clone, set the commit email to the `users.noreply.github.com` address shown on that page: `git config user.email <address>`.

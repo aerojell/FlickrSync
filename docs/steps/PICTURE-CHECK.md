@@ -49,7 +49,7 @@ Section B is next.
 
 **Rule for this section:** at each **STOP**, paste what is asked, then wait for my reply before the next step. Don't summarise a result; paste the text.
 
-7. In your real app, open **Settings → Restart**. When it is back, press **Pause uploads**. A restart or reboot ends the pause, so press it again if that happens.
+7. In your real app, open **Settings → Restart**. When it is back, press **Pause uploads**. The pause is kept over a restart or reboot (from 1.0.1).
    **STOP:** paste the text the status bar shows. It should say **Paused**.
 8. Tell me you are at step 8. I reply with the PowerShell commands that make the `trial` folder in `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261216` and copy (not move) three files into it, with a Flickr link for each. The photo paths and links are not kept in this public file. The three files are:
    - **First:** a photo that is on Flickr (not uploaded by FlickrSync), copied unchanged.

@@ -14,7 +14,8 @@ This module has no threads. The engine (step 5d) calls three methods on its own 
   removes people tags or converts HEIC in memory, uploads, then writes "upload finished".
 
 The order matters: the claim's key is the file's SHA-1, so a file is fingerprinted before it is
-claimed (and not again before the upload; its size and modified time must still match).
+claimed. Before the upload its size, modified time, type and date must still match, and the bytes are
+fingerprinted again as they are sent: the last piece only goes out if they match (decision #277).
 
 Nothing here changes a local file or calls Flickr except the upload itself (safety rules 1, 4).
 Everything held in memory has a fixed size: at most ``READY_MAX`` files ready, ``RETRY_MAX`` retry
@@ -35,13 +36,14 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple
 
 from cedarwoodcommon import files as cfiles
+from cedarwoodcommon import metadata
 from flickrcommon import exchange
 from flickrcommon import flickrclient as fc
 from flickrcommon.match import Local
 from flickrsync import flickr, heic, people, scanner, stats, strip
 from flickrsync import log as _log
 from flickrsync.db import EVENT, FORMAT, HOW, KIND, LEVEL, MODE, REASON, STATUS, WORKING_MAX, Database
-from flickrsync.matcher import WAIT, Matcher, cant_read_message
+from flickrsync.matcher import _FORMAT_CODE, WAIT, Matcher, _kind_code, cant_read_message
 from flickrsync.parallel import Job, Parallelism, SpeedLimiter, Throttled
 from flickrsync.shared import Claims, plain_name
 
@@ -66,6 +68,8 @@ LOST_KEY = "recover_lost"  #: app state: JSON {file id: first recovery look}, on
 RECOVER_WAIT_S = 30 * 60  #: an interrupted upload not yet in the library list may still be on its way to appearing
 RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this long goes to Problems
 HASH_CHUNK = 1 << 20
+MISMATCH_TRIES = 3  #: a file whose content isn't what was fingerprinted this often in a row is a Problem (decision #277)
+MISMATCH_MAX = 500  #: files remembered for that; the oldest go first
 MATCH_HASH_MAX = 200 << 20  #: a matched file over this size is not fingerprinted afterwards (decision #211)
 MATCH_HASH_HOWS = ("strong", "size", "heic", "video")  #: the rules whose matches get a fingerprint afterwards
 MESSAGE_MAX = 200
@@ -82,6 +86,15 @@ _SECURE = {95}  #: "SSL is required"
 #: only ``MAX_CODE_TRIES`` times, then it is a Problem (a file Flickr keeps failing on must not wait forever).
 _TRANSIENT = {0, 3, 14, 105, 106, fc.UNKNOWN_CODE}
 MAX_CODE_TRIES = 6
+#: One file is not retried for ever (decision #274). Tries in a row, ``DEFERRED_S`` apart, with its size and time
+#: unreadable while its drive is there, before it is a Problem.
+STAT_TRIES = 12
+#: Sends with no answer from Flickr, and not found in the library list, before the file waits for the user.
+LOST_TRIES = 6
+#: App state: JSON {file id: [count, what the file was]}. ``COUNTS_MAX`` entries at most (under 50 KB).
+STAT_COUNT_KEY = "retry_unreadable"
+LOST_COUNT_KEY = "retry_lost"
+COUNTS_MAX = 500
 #: After this many failed tries for a reason on our side or the line (not Flickr's error codes, not a 429), the claim
 #: is released and the file waits ``GIVE_WAY_S`` before we claim it again, so another computer can take it.
 GIVE_WAY_TRIES = 6
@@ -170,6 +183,7 @@ _SELECT = ("SELECT f.id, f.name, f.size, f.mtime, f.kind, f.fmt, f.sha1, f.statu
            "o.tags FROM files f JOIN dirs d ON d.id = f.dir_id JOIN folders o ON o.id = d.folder_id ")
 
 
+MISMATCHED = "This file's content keeps changing or can't be read reliably"
 UNCONFIRMED = "Upload was interrupted and couldn't be confirmed on Flickr"
 
 
@@ -233,6 +247,7 @@ class Uploader:
         self._ready: List[int] = []
         self._retry: Dict[int, Tuple[int, int]] = {}  # file id -> (not before, tries)
         self._picture_wait: Dict[int, int] = {}  # file id -> not before, after a failed picture download (``PICTURE_WAIT_MAX``)
+        self._mismatch: Dict[int, Tuple[int, int, int]] = {}  # file id -> (times in a row its content wasn't what was fingerprinted, size, mtime) (``MISMATCH_MAX``)
         self._claim_hold = 0  # no claiming until then: the image server keeps failing
         self._backlog: List[exchange.LedgerLine] = []  # lines waiting to be written (batched, or the folder was busy)
         self._ledger_t = clock()  # when the ledger was last written
@@ -293,6 +308,40 @@ class Uploader:
             if status != STATUS.REVIEW:
                 con.execute("DELETE FROM review WHERE file_id = ?", (file_id,))
 
+    # ------------------------------------------------------------- counts kept over restarts
+
+    def _counts(self, key: str) -> Dict[int, Tuple[int, str]]:
+        try:
+            raw = json.loads(self.db.get_state(key) or "{}")
+            return {int(k): (int(v[0]), str(v[1])) for k, v in raw.items()}
+        except (ValueError, TypeError, AttributeError, IndexError, KeyError):
+            return {}
+
+    def _save_counts(self, key: str, counts: Dict[int, Tuple[int, str]]) -> None:
+        """Entries of files that have since uploaded, been skipped or gone are dropped."""
+        ids = list(counts)
+        live = {r[0] for r in self.db.con.execute(
+            f"SELECT id FROM files WHERE id IN ({','.join('?' * len(ids))}) AND status NOT IN (?, ?)",
+            (*ids, STATUS.UPLOADED, STATUS.SKIPPED))} if ids else set()
+        kept = [(i, counts[i]) for i in ids if i in live][-COUNTS_MAX:]
+        self.db.set_state(key, json.dumps({i: list(v) for i, v in kept}))
+
+    def _count(self, key: str, file_id: int, was: str) -> int:
+        """One more for this file, and the total. A count made for a file that has changed since isn't used."""
+        with self._lock:
+            counts = self._counts(key)
+            n, before = counts.pop(file_id, (0, was))
+            n = n + 1 if before == was else 1
+            counts[file_id] = (n, was)  # newest last
+            self._save_counts(key, counts)
+        return n
+
+    def _forget_count(self, key: str, file_id: int) -> None:
+        with self._lock:
+            counts = self._counts(key)
+            if counts.pop(file_id, None) is not None:
+                self._save_counts(key, counts)
+
     def _check_unchanged(self, row: _Row, now: int, errors: Optional[List[OSError]] = None) -> Optional[str]:
         """``None`` if the file is as recorded; otherwise what happened to it (and the row is dealt with):
         ``vanished``, ``changed`` or ``deferred``. An error other than "not found" is added to ``errors``."""
@@ -309,14 +358,58 @@ class Uploader:
                 errors.append(exc)
             return "deferred"
         if st.st_size != row.size or int(st.st_mtime) != row.mtime:
-            with self.db.transaction() as con:
-                con.execute("UPDATE files SET size = ?, mtime = ?, fmt = NULL, taken = NULL, width = NULL, "
-                            "height = NULL, sha1 = NULL, status = ?, status_t = ?, reason = NULL, how = NULL, "
-                            "flickr_id = NULL, peer = NULL, dup_id = NULL WHERE id = ?",
-                            (st.st_size, int(st.st_mtime), STATUS.PENDING, now, row.id))
-                con.execute("DELETE FROM review WHERE file_id = ?", (row.id,))
+            self._start_over(row, now, st.st_size, int(st.st_mtime))
             return "changed"
         return None
+
+    def _start_over(self, row: _Row, now: int, size: int, mtime: int) -> None:
+        """Forget all that was read from the file, so it is checked again from the beginning. It was never sent as
+        it was recorded, so files skipped as its copies are checked again too."""
+        with self.db.transaction() as con:
+            con.execute("UPDATE files SET status = ? WHERE id = ? AND status = ?",
+                        (STATUS.CLAIMED, row.id, STATUS.UPLOADING))
+            scanner.free_copies(con, "f.id = ?", (row.id,), now)
+            con.execute("UPDATE files SET size = ?, mtime = ?, fmt = NULL, taken = NULL, width = NULL, "
+                        "height = NULL, sha1 = NULL, status = ?, status_t = ?, reason = NULL, how = NULL, "
+                        "flickr_id = NULL, peer = NULL, dup_id = NULL WHERE id = ?",
+                        (size, mtime, STATUS.PENDING, now, row.id))
+            con.execute("DELETE FROM review WHERE file_id = ?", (row.id,))
+
+    def _same_details(self, row: _Row) -> bool:
+        """The type, date and dimensions are still those the duplicate check used. Reads only the header."""
+        try:
+            info = metadata.read_media(row.path)
+        except OSError:
+            return True  # opening it for the upload meets the same error, and deals with it
+        if info is None:
+            return False
+        was = self.db.con.execute("SELECT kind, fmt, taken, width, height FROM files WHERE id = ?",
+                                  (row.id,)).fetchone()
+        return was == (_kind_code(info.kind), _FORMAT_CODE.get(info.format), info.taken, *info.display_size)
+
+    def _content_changed(self, row: _Row, now: int, *, started: bool) -> UploadResult:
+        """Same size and time, other content (decision #277). Nothing complete was sent, so the file goes back to
+        be checked as a new one; after ``MISMATCH_TRIES`` in a row it is a Problem. ``started``: the history has
+        a "started" line, which needs its "failed"."""
+        with self._lock:
+            before = self._mismatch.pop(row.id, None)
+            tries = 1 + (before[0] if before is not None and before[1:] == (row.size, row.mtime) else 0)
+            if tries < MISMATCH_TRIES:
+                while len(self._mismatch) >= MISMATCH_MAX:
+                    self._mismatch.pop(next(iter(self._mismatch)))
+                self._mismatch[row.id] = (tries, row.size, row.mtime)  # also: another app's fingerprint isn't used for it again
+            self._retry.pop(row.id, None)
+        if tries >= MISMATCH_TRIES:  # the wrong fingerprint and details go, so Retry reads the file afresh
+            with self.db.transaction():
+                self._start_over(row, now, row.size, row.mtime)
+                self._set(row.id, now, STATUS.PROBLEM)
+            return self._problem(row, now, MISMATCHED)
+        if started:
+            self._ledger_fail(row, now, "content changed")
+        self._event(now, LEVEL.WARNING, row.id,
+                    f"{row.rel_path}: its content isn't what was fingerprinted; checking it again")
+        self._start_over(row, now, row.size, row.mtime)  # keep_claims releases the claim
+        return UploadResult("changed", size=row.size)
 
     def _line(self, event: str, row: _Row, now: int, **kw: Any) -> exchange.LedgerLine:
         return exchange.LedgerLine(
@@ -421,6 +514,9 @@ class Uploader:
         """A fingerprint another app already worked out. It saves reading the file; it can never cause an upload."""
         if self._fingerprint is None:
             return None
+        with self._lock:
+            if self._mismatch.get(row.id, ())[1:] == (row.size, row.mtime):  # it may have been the wrong one: read the file ourselves
+                return None
         try:
             sha1 = self._fingerprint(row)
         except Exception as exc:  # any trouble just means "hash it ourselves"
@@ -718,6 +814,7 @@ class Uploader:
                 else:  # changed or gone: whatever is there next starts with a clean count
                     self.matcher.unread.forget(row.id)
                 continue
+            self._forget_count(STAT_COUNT_KEY, row.id)  # read well: tries are counted in a row
             sha1 = row.sha1
             hash_ms = None
             if sha1 is None:
@@ -737,8 +834,9 @@ class Uploader:
                     con.execute("UPDATE files SET sha1 = ? WHERE id = ?", (sha1, row.id))
             self.matcher.unread.forget(row.id)
             twin = self.db.con.execute(
-                "SELECT id FROM files WHERE sha1 = ? AND id != ? AND status IN (?,?,?) ORDER BY id LIMIT 1",
-                (sha1, row.id, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED)).fetchone()
+                "SELECT id FROM files WHERE sha1 = ? AND id != ? AND (status IN (?,?,?) OR (status = ? AND reason = ?)) "
+                "ORDER BY id LIMIT 1", (sha1, row.id, STATUS.CLAIMED, STATUS.UPLOADING, STATUS.UPLOADED,
+                                        STATUS.PROBLEM, REASON.INTERRUPTED)).fetchone()
             if twin is not None:
                 self._set(row.id, now, STATUS.SKIPPED, reason=REASON.LOCAL_COPY, dup_id=twin[0])
                 stats.record(self.db, now, row.kind, row.size, stats.OTHER_SKIP, hash_ms=hash_ms,
@@ -747,6 +845,8 @@ class Uploader:
                 continue
             t0 = self._clock()
             new_status = self.matcher.recheck(row.id, sha1, now, stop)
+            if new_status not in (None, WAIT):
+                self._forget_count(LOST_COUNT_KEY, row.id)
             check_ms = int((self._clock() - t0) * 1000)
             if new_status == WAIT:  # left waiting to upload, for a later look
                 waiting.add(row.id)
@@ -964,9 +1064,16 @@ class Uploader:
 
     def _upload(self, row: _Row, now: int, on_progress: Optional[Callable[[int], None]]) -> UploadResult:
         fid = row.id
-        problem = self._check_unchanged(row, now)
-        if problem is not None:
+        errors: List[OSError] = []
+        problem = self._check_unchanged(row, now, errors)
+        if problem is None:
+            self._forget_count(STAT_COUNT_KEY, fid)
+        else:
             if problem == "deferred":
+                if errors and os.path.isdir(row.root):  # the file's fault, not a drive that is away
+                    if self._count(STAT_COUNT_KEY, fid, f"{row.size} {row.mtime}") >= STAT_TRIES:
+                        return self._problem(row, now, "This file's size and date can't be read: "
+                                                       f"{errors[0].strerror or errors[0]}")
                 self._retry_in(fid, now, 1, DEFERRED_S)
                 self._put_back(fid)
             return UploadResult(problem, size=row.size)
@@ -980,6 +1087,7 @@ class Uploader:
             self._wait_for_picture(fid, now)
             return UploadResult("deferred", size=row.size)
         if status is not None:
+            self._forget_count(LOST_COUNT_KEY, fid)
             return UploadResult("skipped", size=row.size, hash_ms=hash_ms, check_ms=check_ms,
                                 message="found to be on Flickr or decided elsewhere")
         wait = self._budget_wait(now)
@@ -1003,6 +1111,8 @@ class Uploader:
         if winner is not None:
             self._set(fid, now, STATUS.SKIPPED, reason=REASON.CLAIMED_BY_OTHER, peer=winner)
             return UploadResult("skipped", size=row.size, message="another computer claimed it first")
+        if not self._same_details(row):
+            return self._content_changed(row, now, started=False)
         is_heic = row.fmt == FORMAT.heic
         remove_people = bool(self.setting("strip_people"))
         try:
@@ -1026,14 +1136,19 @@ class Uploader:
         stream = None
         try:
             if is_heic:
-                conv = heic.convert_to_jpeg(row.path)
+                with open(row.path, "rb") as f:
+                    original = f.read()
+                if hashlib.sha1(original).digest() != row.sha1:
+                    return self._content_changed(row, now, started=True)
+                conv = heic.convert_to_jpeg(row.path, data=original)
+                del original
                 fileobj, size, filename, ctype = conv.data, conv.size, conv.filename, "image/jpeg"
                 if remove_people:
                     data = strip.strip_jpeg(fileobj.getvalue(), names | strip.xmp_names(conv.xmp))
                     fileobj, size = io.BytesIO(data), len(data)
                 title = os.path.splitext(row.name)[0]
             else:
-                stream = strip.open_for_upload(row.path, remove_people, names)
+                stream = strip.open_for_upload(row.path, remove_people, names, row.sha1)
                 fileobj, size, filename, title = stream, stream.size, row.name, None
                 ctype = _CONTENT_TYPE.get(_FORMAT_NAME.get(row.fmt, ""), "application/octet-stream")
             params = flickr.upload_params(privacy=self.setting("privacy"), tags=scanner.folder_tags(row.tags),
@@ -1048,13 +1163,24 @@ class Uploader:
                     on_progress(sent)
             flickr_id = flickr.upload(client, fileobj, size, filename, params, content_type=ctype,
                                       on_progress=progress)
+        except strip.ContentChanged:
+            return self._content_changed(row, now, started=True)
         except heic.HeicUnavailable:
             return self._problem(row, now, "HEIC support isn't installed")
-        except (heic.HeicError, strip.StripError) as exc:
+        except strip.StripError as exc:
+            try:
+                same = sha1_of(row.path) == row.sha1
+            except OSError:
+                same = True
+            if not same:  # damaged because it is being rewritten: not this content's fault
+                return self._content_changed(row, now, started=True)
+            return self._problem(row, now, str(exc))
+        except heic.HeicError as exc:
             return self._problem(row, now, str(exc))
         except FileNotFoundError:
             self._ledger_fail(row, now, "file gone")
             with self.db.transaction() as con:
+                con.execute("UPDATE files SET status = ? WHERE id = ?", (STATUS.CLAIMED, fid))  # nothing was sent
                 scanner.retire(con, "f.id = ?", (fid,), now)
             return UploadResult("vanished", size=row.size)
         except fc.RateLimited as exc:
@@ -1077,10 +1203,10 @@ class Uploader:
             return self._problem(row, now, exc.message or str(exc))
         except fc.HttpError as exc:
             if exc.status >= 500 or exc.status in (408, 425):
-                return self._after_error(row, now, str(exc), sent_at[0] is not None)
+                return self._after_error(row, now, exc, sent_at[0] is not None, self._clock() - started)
             return self._problem(row, now, str(exc))
         except (fc.FlickrClientError, OSError) as exc:
-            return self._after_error(row, now, str(exc), sent_at[0] is not None)
+            return self._after_error(row, now, exc, sent_at[0] is not None, self._clock() - started)
         finally:
             if stream is not None:
                 stream.close()
@@ -1089,7 +1215,10 @@ class Uploader:
         done_t = int(now + (ended - started))
         self._set(fid, done_t, STATUS.UPLOADED, flickr_id=flickr_id, reason=None, how=None, peer=None)
         self._write_ledger(self._line("done", row, done_t, id=flickr_id, conv="heic-jpeg" if is_heic else None))
-        self._retry.pop(fid, None)
+        with self._lock:
+            self._retry.pop(fid, None)
+            self._mismatch.pop(fid, None)
+        self._forget_count(LOST_COUNT_KEY, fid)
         sent = sent_at[0] if sent_at[0] is not None else ended
         return UploadResult("uploaded", flickr_id=flickr_id, size=row.size, media=row.kind,
                             upload_ms=int((sent - started) * 1000), wait_ms=int((ended - sent) * 1000),
@@ -1114,18 +1243,33 @@ class Uploader:
     def _ledger_fail(self, row: _Row, now: int, err: str) -> None:
         self._write_ledger(self._line("fail", row, now, err=_short(err)))
 
-    def _after_error(self, row: _Row, now: int, err: str, all_sent: bool) -> UploadResult:
+    def _after_error(self, row: _Row, now: int, exc: Exception, all_sent: bool, took_s: float) -> UploadResult:
         """A network or server error. Before the last byte went, the upload can't have arrived, so it is
         tried again. After it, Flickr may well have it (the reply was lost or late): the file stays
         *Uploading* with its "started" line, and crash recovery settles it from the library list instead
         of risking a duplicate."""
+        err = str(exc)
         if not all_sent:
             return self._retry_result(row, now, err)
         self._event(now, LEVEL.WARNING, row.id,
                     f"{row.rel_path}: sent, but Flickr's answer was lost ({_short(err)}); checking the library "
                     "before trying again")
+        self._log_lost(row, exc, took_s)
         self._retry.pop(row.id, None)
         return UploadResult("uncertain", size=row.size, message=_short(err))
+
+    def _log_lost(self, row: _Row, exc: Exception, took_s: float) -> None:
+        """One line for finding why answers get lost (decision #292): no file name, path, message or key."""
+        cause = exc.__cause__ or exc
+        if not hasattr(cause, "idle_s"):
+            conn = "connection unknown"
+        elif cause.idle_s is None:
+            conn = "new connection"
+        else:
+            conn = f"connection reused, idle {cause.idle_s:.0f} s"
+        sends = self._counts(LOST_COUNT_KEY).get(row.id, (0, ""))[0] + 1
+        log.warning("upload got no answer: file %d, %d bytes, try %d, %s, %.1f s after start, %s",
+                    row.id, row.size, sends, type(cause).__name__, took_s, conn)
 
     def _retry_result(self, row: _Row, now: int, err: str, *, after: Optional[int] = None,
                       throttled: bool = False) -> UploadResult:
@@ -1169,7 +1313,11 @@ class Uploader:
             self._ledger_fail(row, now, message)
         with self._lock:
             self._retry.pop(row.id, None)
+            self._mismatch.pop(row.id, None)
         self.matcher.unread.forget(row.id)
+        self._forget_count(STAT_COUNT_KEY, row.id)  # "Retry all" starts afresh
+        if reason != REASON.INTERRUPTED:
+            self._forget_count(LOST_COUNT_KEY, row.id)
         return UploadResult("problem", size=row.size, message=_short(message))
 
     # ------------------------------------------------------------- after a crash
@@ -1285,13 +1433,27 @@ class Uploader:
                     self._finish_recovered(r, now, hit[0], write_line=True)
                 else:
                     self._set(r.id, now, STATUS.SKIPPED, reason=REASON.ON_FLICKR, flickr_id=hit[0])
+                    self._forget_count(LOST_COUNT_KEY, r.id)
                 result.found += 1
             elif result.refreshed and now - self._lost.get(r.id, (now, 0))[0] >= wait_s:
-                self._set(r.id, now, STATUS.QUEUED)
-                self._write_ledger(self._line("fail", r, now, err="interrupted"))
                 with self._lock:
                     self._lost.pop(r.id, None)
-                result.requeued += 1
+                # one transaction, so a crash can't count a send and leave it to be counted again (the uploader's
+                # lock first, as everywhere)
+                with self._lock, self.db.transaction():
+                    sends = self._count(LOST_COUNT_KEY, r.id, r.sha1.hex())
+                    stop_it = sends >= LOST_TRIES  # not sent again by itself: "It's on Flickr" or "Upload again"
+                    if stop_it:
+                        self._problem(r, now, f"Sent {sends} times and never confirmed by Flickr, and it isn't in "
+                                              "your library list, so FlickrSync stopped sending it",
+                                      reason=REASON.INTERRUPTED)
+                    else:
+                        self._set(r.id, now, STATUS.QUEUED)
+                if stop_it:
+                    result.problems += 1
+                else:
+                    self._write_ledger(self._line("fail", r, now, err="interrupted"))
+                    result.requeued += 1
             elif not result.refreshed and age >= give_up_s:
                 self._problem(r, now, UNCONFIRMED,
                               reason=REASON.INTERRUPTED)
@@ -1304,6 +1466,7 @@ class Uploader:
 
     def _finish_recovered(self, row: _Row, now: int, flickr_id: int, *, write_line: bool) -> None:
         self._set(row.id, now, STATUS.UPLOADED, flickr_id=flickr_id, reason=None, how=None, peer=None)
+        self._forget_count(LOST_COUNT_KEY, row.id)
         if write_line:
             self._write_ledger(self._line("done", row, now, id=flickr_id,
                                           conv="heic-jpeg" if row.fmt == FORMAT.heic else None))
@@ -1315,6 +1478,7 @@ class Uploader:
             return False
         if on_flickr:
             self._set(file_id, now, STATUS.SKIPPED, reason=REASON.ON_FLICKR)
+            self._forget_count(LOST_COUNT_KEY, file_id)
         else:
             self._set(file_id, now, STATUS.QUEUED, reason=None)
         return True

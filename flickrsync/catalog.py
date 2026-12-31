@@ -52,7 +52,7 @@ SUSPICIOUS_MIN = 100
 #: At most this many earlier values are kept per item.
 MAX_ALIASES = 5
 #: Most candidates returned for one local file.
-CANDIDATE_LIMIT = 40
+CANDIDATE_LIMIT = 250  #: of each kind; the largest real case seen was 171 (videos close in time), decision #295
 
 PHOTO, VIDEO = 0, 1
 
@@ -155,6 +155,12 @@ def _pages(rows: Iterable[tuple], size: int = 2000) -> Iterable[List[tuple]]:
 
 #: A snapshot counts as carrying the secrets when at most this share of photos lacks one (items uploaded since the read).
 SECRETS_MISSING_SHARE = 0.01
+
+
+class Candidates(List[Candidate]):
+    """What :meth:`Catalog.find_candidates` found."""
+
+    cut = False  #: a lookup had more hits than its limit, so some items were not looked at
 
 
 class Catalog:
@@ -612,11 +618,13 @@ class Catalog:
             f"sha1, {'NULL' if table == 'photos' else 'size'}, {'uploaded' if table == 'photos' else 'NULL'} FROM cat.{table} WHERE id IN ({marks}) ORDER BY id",
             list(ids)).fetchall()
 
-    def find_candidates(self, local: Local, *, limit: int = CANDIDATE_LIMIT) -> List[Candidate]:
+    def find_candidates(self, local: Local, *, limit: int = CANDIDATE_LIMIT) -> Candidates:
         """Library items and tombstones that might be the same as ``local``: same fingerprint, same
         date taken (within 26 hours for videos), or same name, counting earlier values (aliases).
-        Cheap, index-only lookups; at most ``limit`` of each kind."""
+        Cheap, index-only lookups; at most ``limit`` of each kind (and of those matching both name and date).
+        ``cut`` says that more were there."""
         con = self.db.con
+        out = Candidates()
         names = []
         if local.name:
             stem = match.norm_name(local.name)
@@ -626,14 +634,17 @@ class Catalog:
         media = VIDEO if local.kind == "video" else PHOTO
 
         def ids_in(table: str) -> List[int]:
-            """Fingerprint hits first, then name hits, then date hits, so a cap never drops the strongest
-            evidence in favour of a crowd of items that merely share a day."""
+            """Fingerprint hits, then items with both the name and the date, then name hits, then date hits. Each
+            kind has its own cap, so a crowd of one kind never drops the others."""
             by_sha1: List[int] = []
+            by_both: List[int] = []
             by_name: List[int] = []
             by_date: List[int] = []
 
             def add(into: List[int], sql: str, args: Tuple) -> None:
-                into.extend(r[0] for r in con.execute(sql, args + (limit,)))
+                hits = [r[0] for r in con.execute(sql, args + (limit + 1,))]
+                out.cut = out.cut or len(hits) > limit
+                into.extend(hits)
 
             if local.sha1 is not None:
                 add(by_sha1, f"SELECT id FROM cat.{table} WHERE sha1 = ? LIMIT ?", (local.sha1,))
@@ -642,18 +653,26 @@ class Catalog:
                     (local.taken - window, local.taken + window, media))
                 add(by_date, "SELECT id FROM cat.aliases WHERE taken BETWEEN ? AND ? LIMIT ?",
                     (local.taken - window, local.taken + window))  # an item's earlier dates, deleted or not
+                for n in names:
+                    add(by_both, f"SELECT id FROM cat.{table} WHERE title = ? COLLATE NOCASE "
+                                 "AND taken BETWEEN ? AND ? AND media = ? LIMIT ?",
+                        (n, local.taken - window, local.taken + window, media))
             for n in names:
                 add(by_name, f"SELECT id FROM cat.{table} WHERE title = ? COLLATE NOCASE LIMIT ?", (n,))
                 add(by_name, "SELECT id FROM cat.aliases WHERE title = ? COLLATE NOCASE LIMIT ?", (n,))
-            ordered = list(dict.fromkeys(by_sha1 + by_name + by_date))
+            ordered: List[int] = []
+            for kind in (by_sha1, by_both, by_name, by_date):
+                ids = list(dict.fromkeys(kind))
+                out.cut = out.cut or len(ids) > limit
+                ordered.extend(ids[:limit])
+            ordered = list(dict.fromkeys(ordered))
             # an alias names an item by ID, whichever table it is in now: keep this table's own
             marks = ",".join("?" * len(ordered))
             if ordered:
                 mine = {r[0] for r in con.execute(f"SELECT id FROM cat.{table} WHERE id IN ({marks})", ordered)}
                 ordered = [i for i in ordered if i in mine]
-            return ordered[:limit]
+            return ordered
 
-        out: List[Candidate] = []
         for table, deleted in (("photos", False), ("tombstones", True)):
             ids = ids_in(table)
             rows = self._rows(table, ids)
