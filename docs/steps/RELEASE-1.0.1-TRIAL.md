@@ -8,7 +8,7 @@ Follow these as written. If a step has to change, this file is changed first and
 
 **Uses:** your **test** Flickr account, the test Google Drive on `H:`, and `C:\Users\acapi\Documents\personal\Cedarwood\Testing\20261224`. Keep the computer plugged in.
 
-**Where you are (28 Dec 2026):** steps 1 to 21 passed (21 on its second run, after the #293 fix). Steps 22 and 23 are to be run again with newer photos in `real2`: most of the first ones were already on the test account. The claim wait is set to 5 minutes.
+**Where you are (28 Dec 2026):** all steps passed (30 Dec): 21 on its second run, after the #293 fix, and 22 and 23 on a second set in `real2`, taken in July and August, none of it on the test account. The claim wait is set to 5 minutes.
 
 **Stop for any of these:** a result that differs from what's written, anything uploaded from your real app, or you are unsure. Paste what the screen says.
 
@@ -117,6 +117,6 @@ The dashboard should open. If it doesn't, open the address the window prints.
 ## F. Finish
 
 **24.** **Settings → Quit FlickrSync → Quit FlickrSync**, then close the PowerShell window.
-**STOP:** say "quit". I check that your real app's folder is still on `main`.
+**STOP:** say "closed". I check that your real app's folder is still on `main`.
 
 The test folder and test photos on Flickr can stay. If you want them gone, ask me for the commands.
