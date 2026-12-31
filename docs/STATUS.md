@@ -16,7 +16,7 @@
 ## In progress
 
 - **31 Dec:** 1.0.1 released: upload safety and retry fixes (#300). Results in `docs/releases/1.0.1.md`.
-- **Video support** is on the `video-support` branch, not released (#271).
+- **Video support** is on the `video-support` branch, not released (#271). `main` (1.0.1) is merged in; one test fails there, as expected: without ffmpeg, photos do not upload. Fix it before releasing that branch.
 
 ## Next
 
