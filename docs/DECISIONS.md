@@ -679,3 +679,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 
 - **Decision:** the Review card of #295 ships in 1.0.1 as it is; making its message more prominent is listed in `NEXT-VERSION.md`.
 - **Why:** the user's choice after trying it.
+
+## 299. The retry limits are tried in the app later (31 Dec 2026)
+
+- **Decision:** 1.0.1 is released with the retry limits (#274) covered by tests only; trying them in a running app is listed in `NEXT-VERSION.md`.
+- **Why:** the user's choice.

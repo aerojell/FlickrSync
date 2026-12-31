@@ -34,6 +34,7 @@ Neither can cause a duplicate upload or send people data. Deferred by the user o
 - **By hand:** the new-computer banner's buttons, Setup after **This is a new computer**, step 5 with a real account.
 - **By eye:** Overview folders line; Skipped scroll; Folders Edit tags; Review bulk questions; Backups red warning; Setup restore box and final check; Settings tables.
 - **Kept in version 1:** Drive free space on the real Drive (`G:`), because it is quick and the real account is now set up (#200).
+- **Try the retry limits in a running app** (asked 31 Dec 2026, at the 1.0.1 release; only automated tests cover them): 12 tries for a file whose size and time can't be read, and 6 lost answers (#274). Takes about an hour, or a real lost answer.
 
 ## Duplicate detection
 
