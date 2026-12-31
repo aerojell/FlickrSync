@@ -621,7 +621,8 @@ class Catalog:
     def find_candidates(self, local: Local, *, limit: int = CANDIDATE_LIMIT) -> Candidates:
         """Library items and tombstones that might be the same as ``local``: same fingerprint, same
         date taken (within 26 hours for videos), or same name, counting earlier values (aliases).
-        Cheap, index-only lookups; at most ``limit`` of each kind. ``cut`` says that more were there."""
+        Cheap, index-only lookups; at most ``limit`` of each kind (and of those matching both name and date).
+        ``cut`` says that more were there."""
         con = self.db.con
         out = Candidates()
         names = []
@@ -633,9 +634,10 @@ class Catalog:
         media = VIDEO if local.kind == "video" else PHOTO
 
         def ids_in(table: str) -> List[int]:
-            """Fingerprint hits first, then name hits, then date hits, so a cap never drops the strongest
-            evidence in favour of a crowd of items that merely share a day."""
+            """Fingerprint hits, then items with both the name and the date, then name hits, then date hits. Each
+            kind has its own cap, so a crowd of one kind never drops the others."""
             by_sha1: List[int] = []
+            by_both: List[int] = []
             by_name: List[int] = []
             by_date: List[int] = []
 
@@ -651,17 +653,25 @@ class Catalog:
                     (local.taken - window, local.taken + window, media))
                 add(by_date, "SELECT id FROM cat.aliases WHERE taken BETWEEN ? AND ? LIMIT ?",
                     (local.taken - window, local.taken + window))  # an item's earlier dates, deleted or not
+                for n in names:
+                    add(by_both, f"SELECT id FROM cat.{table} WHERE title = ? COLLATE NOCASE "
+                                 "AND taken BETWEEN ? AND ? AND media = ? LIMIT ?",
+                        (n, local.taken - window, local.taken + window, media))
             for n in names:
                 add(by_name, f"SELECT id FROM cat.{table} WHERE title = ? COLLATE NOCASE LIMIT ?", (n,))
                 add(by_name, "SELECT id FROM cat.aliases WHERE title = ? COLLATE NOCASE LIMIT ?", (n,))
-            ordered = list(dict.fromkeys(by_sha1 + by_name + by_date))
+            ordered: List[int] = []
+            for kind in (by_sha1, by_both, by_name, by_date):
+                ids = list(dict.fromkeys(kind))
+                out.cut = out.cut or len(ids) > limit
+                ordered.extend(ids[:limit])
+            ordered = list(dict.fromkeys(ordered))
             # an alias names an item by ID, whichever table it is in now: keep this table's own
             marks = ",".join("?" * len(ordered))
             if ordered:
                 mine = {r[0] for r in con.execute(f"SELECT id FROM cat.{table} WHERE id IN ({marks})", ordered)}
                 ordered = [i for i in ordered if i in mine]
-            out.cut = out.cut or len(ordered) > limit
-            return ordered[:limit]
+            return ordered
 
         for table, deleted in (("photos", False), ("tombstones", True)):
             ids = ids_in(table)

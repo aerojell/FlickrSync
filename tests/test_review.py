@@ -258,6 +258,15 @@ class TestDeciding(Reviewing):
         self.assertEqual(self.con.execute("SELECT status FROM files WHERE id = ?", (one,)).fetchone()[0], STATUS.SKIPPED)
         self.assertEqual(review.counts(self.svc)["all"], 2)
 
+    def test_a_lookup_that_left_items_out_says_so_and_is_left_out_of_same_for_all(self):
+        self.add_photo(101)
+        self.review_file("cut.jpg", [101], why=WHY.TOO_MANY, data=b"4")
+        self.review_file("clip.mov", [101], why=WHY.TOO_MANY, kind=KIND.video, data=b"5")
+        self.assertEqual([x["reason"] for x in review.page(self.svc)["rows"]],
+                         [f"Too many {n} on Flickr share this name or date to check them all." for n in ("photos", "videos")])
+        out = review.bulk(self.svc, same=True)
+        self.assertEqual((out["done"], out["left_for_you"]), (0, 2))
+
     def test_bulk_upload_takes_every_file_of_the_kind_asked_for(self):
         self.add_photo(101)
         self.review_file("a.jpg", [101], data=b"1")

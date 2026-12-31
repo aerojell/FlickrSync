@@ -249,12 +249,30 @@ class CandidateTest(Base):
         self.assertTrue(found.cut)
         self.assertEqual(len(found), 2)
 
-    def test_a_lookup_cut_only_when_name_and_date_hits_are_added_up(self):
+    def test_each_kind_of_hit_has_its_own_cap(self):
         self.put(5, title="pair")
         self.put(6, title="pair")
         self.put(7, taken="2021-03-03 03:03:03", title="other name")
         local = Local("photo", "pair.jpg", "jpg", taken=taken("2021-03-03 03:03:03"))
-        self.assertTrue(self.cat.find_candidates(local, limit=2).cut)
+        found = self.cat.find_candidates(local, limit=2)
+        self.assertEqual((self.ids(found), found.cut), ([5, 6, 7], False))
+
+    def test_a_kind_is_cut_when_its_queries_add_up(self):
+        for i in (5, 6):  # the whole file name
+            self.put(i, title="pair.jpg")
+        self.put(7, title="pair")  # and the name without its extension
+        self.assertTrue(self.cat.find_candidates(Local("photo", "pair.jpg", "jpg"), limit=2).cut)
+
+    def test_the_item_with_name_and_date_is_kept_when_both_crowds_are_cut(self):
+        for i in (5, 6, 7):  # same name
+            self.put(i, title="pair")
+        for i in (8, 9, 10):  # same date
+            self.put(i, taken="2021-03-03 03:03:03", title=f"P{i}")
+        self.put(900, taken="2021-03-03 03:03:03", title="pair")
+        local = Local("photo", "pair.jpg", "jpg", taken=taken("2021-03-03 03:03:03"))
+        found = self.cat.find_candidates(local, limit=2)
+        self.assertIn(900, self.ids(found))
+        self.assertTrue(found.cut)
 
     def test_a_lookup_cut_inside_one_query_of_repeated_earlier_names(self):
         self.put(5, title="now")
@@ -297,7 +315,7 @@ class CandidateTest(Base):
                  machine_tags=f"flickrsync:sha1={other}")
         got = self.cat.find_candidates(Local("photo", "x.jpg", "jpg", taken=taken("2020-05-07 12:00:00"),
                                              sha1=bytes.fromhex(other)), limit=40)
-        self.assertEqual(len(got), 40)
+        self.assertEqual(len(got), 42)  # 40 from that second, and two with the fingerprint
         self.assertIn(900, self.ids(got))
 
     def test_tombstones_are_candidates_with_size(self):

@@ -100,11 +100,28 @@ class CrowdedNameTest(Base):
         row = self.crowd(45)
         self.assertEqual((row[0], row[3]), (ST.SKIPPED, 999))
 
+    def test_a_name_only_match_past_forty_reaches_review(self):
+        for i in range(1, 46):
+            self.flickr(i, taken="2015-01-01 10:00:00", width=800, height=600)
+        self.flickr(999, taken="2016-02-02 10:00:00")  # same name and size in pixels, another date
+        self.make("IMG_0001.jpg", photo())
+        self.check()
+        row = self.row("IMG_0001.jpg")
+        self.assertEqual(row[0], ST.REVIEW)
+        blob = self.con.execute("SELECT cands FROM review WHERE file_id = ?", (row[10],)).fetchone()[0]
+        self.assertEqual(D.unpack_ids(blob), (999,))
+
+    def test_the_real_match_is_found_behind_a_crowd_past_the_cap(self):
+        row = self.crowd(K.CANDIDATE_LIMIT + 1)
+        self.assertEqual((row[0], row[3]), (ST.SKIPPED, 999))
+
     def test_a_cut_lookup_with_no_match_goes_to_review(self):
-        row = self.crowd(K.CANDIDATE_LIMIT)
+        row = self.crowd(K.CANDIDATE_LIMIT + 1, same_shot=False)
         self.assertEqual(row[0], ST.REVIEW)
         blob = self.con.execute("SELECT cands FROM review WHERE file_id = ?", (row[10],)).fetchone()[0]
         self.assertEqual(len(D.unpack_ids(blob)), M.CUT_SHOWN)
+        why = self.con.execute("SELECT why FROM review WHERE file_id = ?", (row[10],)).fetchone()[0]
+        self.assertEqual(why, D.WHY.TOO_MANY)
 
     def test_a_cut_lookup_follows_the_skip_setting(self):
         self.setting = "skip"

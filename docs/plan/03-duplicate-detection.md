@@ -25,7 +25,7 @@
 | Uncertain | Similar candidates but no confirmation (bursts, edited copies, several candidates), including uncertain tombstone matches. Name-only matches with a different date follow 7 | Review tab, or skipped as **Possible match on Flickr** with the *skip* setting |
 | None | No candidate | Upload (after the claim step below) |
 
-A lookup takes at most 250 items of each kind of hit (fingerprint, name, date). If it had more and none of those looked at is similar, the file is **Uncertain**, never *None* (decision #295).
+A lookup takes at most 250 items of each kind of hit (fingerprint, name, date). If it had more and none of those looked at is similar, the file is **Uncertain**, never *None* (decision #295). The Review card then says *Too many photos on Flickr share this name or date to check them all.* (*videos* for a video), the Skipped detail *Too many on Flickr share its name or date to check them all*, and **Same** for all leaves the file for you.
 
 **4. Local copies.** The same content in two folders or drives is caught by SHA-1 before upload. A HEIC and its exported JPG twin match each other through date + dimensions, including a twin that has already uploaded but isn't in the library list yet.
 

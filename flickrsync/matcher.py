@@ -539,7 +539,9 @@ class Matcher:
     def _uncertain_outcome(self, res: match.Result, cands: Sequence, result: CheckResult) -> Tuple[int, dict]:
         live = {c.id for c in cands if not c.deleted}
         similar = res.similar
-        if not any(i in live for i in similar):
+        if getattr(cands, "cut", False):  # whatever else is true, not everything was looked at (decision #295)
+            why = WHY.TOO_MANY
+        elif not any(i in live for i in similar):
             why = WHY.TOMBSTONE
         elif len(similar) > 1:
             why = WHY.SEVERAL

@@ -188,7 +188,7 @@ Every numeric limit, cap, wait and threshold in the code, found by reading the s
 | `SUSPICIOUS_SHARE` | `0.2` | catalog.py:50 | : items is treated as a bad read (an API hiccup), not as deletions. | |
 | `SUSPICIOUS_MIN` | `100` | catalog.py:51 | not recorded | |
 | `MAX_ALIASES` | `5` | catalog.py:53 | : At most this many earlier values are kept per item. | |
-| `CANDIDATE_LIMIT` | `40` | catalog.py:55 | : Most candidates returned for one local file. | |
+| `CANDIDATE_LIMIT` | `250` | catalog.py:55 | of each kind of hit (#295) | |
 | `SECRETS_MISSING_SHARE` | `0.01` | catalog.py:157 | : A snapshot counts as carrying the secrets when at most this share of photos lacks one (items uploaded since the read). | |
 | `QUALITY` | `95` | heic.py:19 | not recorded | |
 | `THUMB_QUALITY` | `80` | heic.py:20 | not recorded | |
@@ -204,7 +204,7 @@ Every numeric limit, cap, wait and threshold in the code, found by reading the s
 | `BAD_PICTURE_TRIES` | `5` | matcher.py:56 | a picture the server keeps failing on (5xx) is then "can't be compared" | |
 | `BAD_PICTURES_MAX` | `500` | matcher.py:57 | not recorded | |
 | `WAIT` | `-1` | matcher.py:58 | **Fixed**: from ``recheck``: a download failed, so the file isn't to be sent yet | |
-| `REVIEW_RULE` | `228` | matcher.py:59 | **Fixed**: the matching change after which files already in Review are checked once more | |
+| `REVIEW_RULE` | `295` | matcher.py:59 | **Fixed**: the matching change after which files already in Review are checked once more | |
 | `UNREAD_TRIES` | `6` | matcher.py:70 | a file that can't be read is a Problem after this many tries (decision #162) | |
 | `UNREAD_FIRST_S` | `60` | matcher.py:71 | the wait after the first failure; it doubles each time | |
 | `UNREAD_MAX` | `500` | matcher.py:72 | files being counted at once | |

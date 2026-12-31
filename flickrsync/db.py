@@ -105,7 +105,8 @@ MODE = Codes(WATCHED=(0, "Watched"), ONCE=(1, "Upload once"),
              REQUESTED=(2, "Requested by other apps"))  #: one hidden row per drive, never scanned (decision #180)
 #: Why a file went to Review.
 WHY = Codes(SEVERAL=(1, "Several candidates"), UNCONFIRMED=(2, "Similar, not confirmed"),
-            TOMBSTONE=(3, "Possibly deleted on Flickr"))
+            TOMBSTONE=(3, "Possibly deleted on Flickr"),
+            TOO_MANY=(4, "Too many to check all"))
 
 
 # --------------------------------------------------------------------------- schemas

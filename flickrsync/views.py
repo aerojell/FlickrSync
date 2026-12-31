@@ -433,7 +433,8 @@ _HOW_TEXT = {HOW.exact: "Same file FlickrSync uploaded", HOW.strong: "Matched by
              HOW.video: "Matched by name + date (video)", HOW.review: "You chose it in Review"}
 _WHY_TEXT = {WHY.SEVERAL: "Several photos on Flickr look like it",
              WHY.UNCONFIRMED: "Something on Flickr looks like it, but it couldn't be confirmed",
-             WHY.TOMBSTONE: "It looks like something that was deleted from Flickr"}
+             WHY.TOMBSTONE: "It looks like something that was deleted from Flickr",
+             WHY.TOO_MANY: "Too many on Flickr share its name or date to check them all"}
 
 
 def _computer(services: Any, peer: Optional[str]) -> str:

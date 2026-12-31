@@ -85,13 +85,15 @@ def counts(services: Any) -> Dict[str, int]:
     return out
 
 
-def _summary(cands: Sequence[Dict[str, Any]], video: bool) -> str:
+def _summary(cands: Sequence[Dict[str, Any]], video: bool, why: int) -> str:
     """The count at the top of a card (decision #220)."""
     gone = sum(1 for x in cands if x["deleted"])
     live = len(cands) - gone
     noun = "video" if video else "photo"
     if not cands:
         return "Nothing FlickrSync knows of looks like this file any more."
+    if why == WHY.TOO_MANY:
+        return f"Too many {noun}s on Flickr share this name or date to check them all."
     first = live or gone
     text = f"{first} {noun}{'' if first == 1 else 's'} {'on' if live else 'deleted from'} Flickr"
     if live and gone:
@@ -164,18 +166,18 @@ def page(services: Any, *, kind: Optional[str] = None, page: int = 1) -> Dict[st
     if kind in ("photo", "video"):
         where, args = " AND f.kind = ?", [STATUS.REVIEW, getattr(KIND, kind)]
     rows = services.db.con.execute(
-        "SELECT f.id, f.name, f.size, f.taken, f.width, f.height, f.kind, f.fmt, d.path, o.path, r.cands, r.t "
+        "SELECT f.id, f.name, f.size, f.taken, f.width, f.height, f.kind, f.fmt, d.path, o.path, r.cands, r.t, r.why "
         "FROM review r JOIN files f ON f.id = r.file_id JOIN dirs d ON d.id = f.dir_id "
         "JOIN folders o ON o.id = d.folder_id WHERE f.status = ?" + where +
         " ORDER BY r.t, f.id LIMIT ? OFFSET ?", args + [PAGE_SIZE, (page - 1) * PAGE_SIZE]).fetchall()
     items = []
-    for fid, name, size, taken, w, h, k, fmt, sub, root, blob, t in rows:
+    for fid, name, size, taken, w, h, k, fmt, sub, root, blob, t, why in rows:
         cands = _candidates(services, unpack_ids(blob),
                             dict(name=name, size=size, taken=taken, width=w, height=h))
         live = sum(1 for x in cands if not x["deleted"])
         items.append({"id": fid, "name": name, "folder": root, "sub": sub.replace("/", os.sep), "size": size, "taken": taken, "width": w,
                       "height": h, "media": "video" if k == KIND.video else "photo", "since": t,
-                      "reason": _summary(cands, k == KIND.video), "candidates": cands,
+                      "reason": _summary(cands, k == KIND.video, why), "candidates": cands,
                       "can_same": len(cands) == 1 and live == 1,
                       "can_open": _can_open(services, fid)})
     return {"counts": c, "total": total, "page": page, "page_size": PAGE_SIZE, "rows": items}
@@ -544,7 +546,7 @@ def bulk(services: Any, *, same: bool, kind: Optional[str] = None) -> Dict[str, 
             break
         ids = unpack_ids(blob)
         if same:
-            if len(ids) != 1 or why == WHY.TOMBSTONE:
+            if len(ids) != 1 or why in (WHY.TOMBSTONE, WHY.TOO_MANY):
                 skipped += 1
                 continue
             status, _body = decide(services, fid, same=True, flickr_id=ids[0])
