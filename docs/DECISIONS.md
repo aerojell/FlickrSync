@@ -664,7 +664,13 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Rejected:** only raising the number (the same fault returns in a larger library); no limit at all.
 - **Accepted:** a certain skip can still come from a lookup that left items out (the "exactly one" rules); it never uploads, and it was the same at 40.
 
-## 296. The restore copy case waits for the release (31 Dec 2026)
+## 296. The restore copy case waits until after the release (31 Dec 2026)
 
-- **Decision:** the case (after a database restore, a file uploaded and then edited since the backup could release its copy) is not checked now; it is decided at the release (`docs/steps/RELEASE.md` step 2).
-- **Why:** the user said to defer it until the release.
+- **Decision:** the case (after a database restore, a file uploaded and then edited since the backup could release its copy) is not checked or fixed before 1.0.1. At `docs/steps/RELEASE.md` step 2 it is listed as **defer**.
+- **Why:** the user's choice.
+- **Risk:** only the library list then stands against a second upload of such a copy.
+
+## 297. Release step 1 reuses a release folder that is there (31 Dec 2026)
+
+- **Decision:** step 1 of `docs/steps/RELEASE.md` adds a release folder only if no folder has the branch yet.
+- **Why:** git refuses a second folder for one branch, and `release-1.0.1` already has one.

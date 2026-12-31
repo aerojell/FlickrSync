@@ -18,15 +18,16 @@
 
 - **Branch `release-1.0.1`** (this computer only, not released): the pause, copy, sent-bytes, lost-answer and 40-match cap fixes (#283, #292, #293, #295; #292 and #293 **not reviewed**). `fix-match-cap` is merged in; the newest commits on `main` are not yet. Checked out in `Testing\20261230\release`.
 - **1.0.1 trial** (test copy in `Testing\20261224`, test account): every step passed (30 Dec), before the cap fix was in.
+- **Cap fix in the running app** (31 Dec, a copy in `Testing\20261231\cap`, made-up library rows, uploads paused): with 251 same-named items the file went to Review with the new message; with 250 it was queued; the three older Review files were checked again and skipped as already on Flickr (same fingerprint).
 
 ## Next
 
-**Pick up here:** try the cap fix (#295) in the running app on the test account, then `docs/steps/RELEASE.md`; the release waits for your word. Step 1 there adds a release folder, but `Testing\20261230\release` already holds the branch, so the step needs changing first (on your yes). The restore copy case is decided at the release (#296). Also: your app playbook lessons go on `main`, then `main` is merged into the branches; video work is on `video-support` (#271); `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
+**Pick up here:** `docs/steps/RELEASE.md`; the release waits for your word. The restore copy case is left until after it (#296). Also: your app playbook lessons go on `main`, then `main` is merged into the branches; video work is on `video-support` (#271); `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen on `main` passed (30 Dec). The release branch is not on GitHub, so it has no run.
 - **Slow tests:** **not run since #292, #293 and the cap merge**; run them before the release.
-- **Not seen or not run:** the cap fix in a running app; a code review of #292 and #293; your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+- **Not seen or not run:** the Review card of the cap fix, by eye; a code review of #292 and #293; your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
 - **Seen, not looked into:** the test copy's log has `heartbeat not written: [Errno 28] No space left on device` (25 Dec, 09:45).
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.

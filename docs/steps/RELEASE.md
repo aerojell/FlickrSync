@@ -19,7 +19,7 @@ When copying a step, I replace `<…>` with these values and change nothing else
 
 ## A. Checks
 
-**1. (me)** Read `docs/STATUS.md`, `git status -sb`, `git fetch` and `gh run list --limit 3`. Then make the release folder:
+**1. (me)** Read `docs/STATUS.md`, `git status -sb`, `git fetch` and `gh run list --limit 3`. Then `git -C "C:\Users\acapi\Documents\personal\Cedarwood\FlickrSync" worktree list`. If a folder there already has `<BRANCH>`, it is the release folder: `DATE` is the date in its path, and nothing is added. If none has it, make the release folder:
 
 ```
 git -C "C:\Users\acapi\Documents\personal\Cedarwood\FlickrSync" worktree add "C:\Users\acapi\Documents\personal\Cedarwood\Testing\<DATE>\release" <BRANCH>
