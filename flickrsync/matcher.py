@@ -56,7 +56,8 @@ HOLD_S = 5 * 60
 BAD_PICTURE_TRIES = 5  #: a picture the server keeps failing on (5xx) is then "can't be compared"
 BAD_PICTURES_MAX = 500
 WAIT = -1  #: from ``recheck``: a download failed, so the file isn't to be sent yet
-REVIEW_RULE = 228  #: the matching change after which files already in Review are checked once more
+CUT_SHOWN = 10  #: candidates a Review card shows when a lookup was cut and none of them looked similar
+REVIEW_RULE = 295  #: the matching change after which files already in Review are checked once more
 
 _FORMAT_CODE = {name: code for name, code in FORMAT}
 _FORMAT_NAME = {code: name for name, code in FORMAT}
@@ -452,6 +453,8 @@ class Matcher:
             if looks is None:
                 return None
             res = match.match(local, cands, looks)
+        if res.how == match.NONE and cands.cut:  # items were not looked at, so "not on Flickr" isn't known
+            res = match.Result(match.REVIEW, similar=tuple(c.id for c in cands[:CUT_SHOWN]), ruled=res.ruled)
 
         if res.certain:
             if res.deleted:

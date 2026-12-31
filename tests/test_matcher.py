@@ -84,6 +84,46 @@ class Base(unittest.TestCase):
         return self.m.check_pending(NOW, **kw)
 
 
+class CrowdedNameTest(Base):
+    """Many Flickr items sharing one name (decision #295)."""
+
+    def crowd(self, n, same_shot=True):
+        for i in range(1, n + 1):  # other photos with the file's name, none like it
+            self.flickr(i, taken="2015-01-01 10:00:00", width=800, height=600)
+        if same_shot:
+            self.flickr(999)
+        self.make("IMG_0001.jpg", photo())
+        self.check()
+        return self.row("IMG_0001.jpg")
+
+    def test_a_match_past_forty_same_names_is_found(self):
+        row = self.crowd(45)
+        self.assertEqual((row[0], row[3]), (ST.SKIPPED, 999))
+
+    def test_a_cut_lookup_with_no_match_goes_to_review(self):
+        row = self.crowd(K.CANDIDATE_LIMIT)
+        self.assertEqual(row[0], ST.REVIEW)
+        blob = self.con.execute("SELECT cands FROM review WHERE file_id = ?", (row[10],)).fetchone()[0]
+        self.assertEqual(len(D.unpack_ids(blob)), M.CUT_SHOWN)
+
+    def test_a_cut_lookup_follows_the_skip_setting(self):
+        self.setting = "skip"
+        row = self.crowd(K.CANDIDATE_LIMIT + 1, same_shot=False)
+        self.assertEqual((row[0], row[1]), (ST.SKIPPED, RE.POSSIBLE_MATCH))
+
+    def test_a_full_lookup_that_left_nothing_out_still_uploads(self):
+        row = self.crowd(K.CANDIDATE_LIMIT, same_shot=False)
+        self.assertEqual(row[0], ST.QUEUED)
+
+    def test_files_in_review_are_checked_once_more_after_the_change(self):
+        self.make("IMG_0001.jpg", photo())
+        self.scan()
+        self.con.execute("UPDATE files SET status = ?", (ST.REVIEW,))
+        self.db.set_state("review_rule", 228)
+        self.check()
+        self.assertEqual(self.row("IMG_0001.jpg")[0], ST.QUEUED)
+
+
 class DecisionCheckTest(Base):
     def setUp(self):
         super().setUp()

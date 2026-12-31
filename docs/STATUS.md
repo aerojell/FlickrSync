@@ -16,6 +16,8 @@
 
 ## In progress
 
+- **`fix-match-cap`:** fixed (#295).
+
 - **Branch `release-1.0.1`** (this computer only, not pushed, not released): `main` is merged in, the two faults in the fix for copies are fixed and reviewed (#283), and the cause of the lost answers is fixed (#292, #293; **not reviewed**). Its own `STATUS.md` has the detail.
 - **1.0.1 trial** (test copy in `Testing\20261224`, test account): steps 1 to 21 passed. Step 21 lost Flickr's answer once; the new log line showed an idle connection had been reused, and after the fix it passed. Steps 22 and 23 are to be run again with newer photos in `real2`, then step 24.
 

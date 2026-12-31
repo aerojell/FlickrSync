@@ -613,3 +613,9 @@ In `docs/archive/DECISIONS-185-216.md`.
 
 - **Decision:** a step asks for "closed" or "done", never `quit`, `exit` or another command word; `RELEASE.md` steps 11 and 21 now ask for "closed".
 - **Why:** typing "quit" as asked closed Claude Code.
+
+## 295. A lookup that leaves items out never ends as "not on Flickr" (30 Dec 2026)
+
+- **Decision:** `CANDIDATE_LIMIT` is 250 (was 40), per kind of hit. If a lookup had more hits than that and no candidate looked similar, the file goes to Review (or is skipped with the *skip* setting), with 10 candidates shown. Files already in Review are checked once more.
+- **Why:** name hits came before date hits, so 40 items sharing a name could push out the real match and upload a duplicate. Reproduced in a test. The largest real name group is 68, and up to 171 videos fall within 26 h of one another.
+- **Rejected:** only raising the number (the same fault returns in a larger library); no limit at all.

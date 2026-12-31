@@ -240,6 +240,28 @@ class CandidateTest(Base):
     def ids(self, cands):
         return sorted(c.id for c in cands)
 
+    def test_a_lookup_says_when_it_left_items_out(self):
+        local = Local("photo", "IMG_0001.jpg", "jpg")
+        self.put(5, title="IMG_0001")
+        self.assertFalse(self.cat.find_candidates(local, limit=2).cut)
+        self.put(6, title="IMG_0001")
+        found = self.cat.find_candidates(local, limit=2)
+        self.assertTrue(found.cut)
+        self.assertEqual(len(found), 2)
+
+    def test_a_lookup_cut_only_when_name_and_date_hits_are_added_up(self):
+        self.put(5, title="pair")
+        self.put(6, title="pair")
+        self.put(7, taken="2021-03-03 03:03:03", title="other name")
+        local = Local("photo", "pair.jpg", "jpg", taken=taken("2021-03-03 03:03:03"))
+        self.assertTrue(self.cat.find_candidates(local, limit=2).cut)
+
+    def test_a_lookup_cut_inside_one_query_of_repeated_earlier_names(self):
+        self.put(5, title="now")
+        for t in (1, 2, 3):
+            self.db.con.execute("INSERT INTO cat.aliases (id, taken, title, seen_t) VALUES (5, NULL, 'before', ?)", (t,))
+        self.assertTrue(self.cat.find_candidates(Local("photo", "before", "jpg"), limit=2).cut)
+
     def test_by_date_name_and_fingerprint(self):
         self.assertEqual(self.ids(self.cat.find_candidates(Local("photo", "x.jpg", "jpg", taken=self.t))), [1])
         self.assertEqual(self.ids(self.cat.find_candidates(Local("photo", "img_0001.JPG", "jpg"))), [1])
@@ -274,7 +296,7 @@ class CandidateTest(Base):
         self.put(900, taken="2020-05-07 12:00:00", title="Real", width=10, height=10, format="jpg",
                  machine_tags=f"flickrsync:sha1={other}")
         got = self.cat.find_candidates(Local("photo", "x.jpg", "jpg", taken=taken("2020-05-07 12:00:00"),
-                                             sha1=bytes.fromhex(other)))
+                                             sha1=bytes.fromhex(other)), limit=40)
         self.assertEqual(len(got), 40)
         self.assertIn(900, self.ids(got))
 
