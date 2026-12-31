@@ -27,7 +27,7 @@
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen on `main` passed (30 Dec). The release branch is not on GitHub, so it has no run.
 - **Slow tests:** **not run since #292, #293 and the cap merge**; run them before the release.
-- **Not seen or not run:** the Review card of the cap fix, by eye; a code review of #292 and #293; your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+- **Not seen or not run:** a code review of #292 and #293; your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
 - **Seen, not looked into:** the test copy's log has `heartbeat not written: [Errno 28] No space left on device` (25 Dec, 09:45).
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.

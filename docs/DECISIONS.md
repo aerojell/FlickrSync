@@ -674,3 +674,8 @@ In `docs/archive/DECISIONS-185-216.md`.
 
 - **Decision:** step 1 of `docs/steps/RELEASE.md` adds a release folder only if no folder has the branch yet.
 - **Why:** git refuses a second folder for one branch, and `release-1.0.1` already has one.
+
+## 298. The "too many to check" message is made more prominent in a later version (31 Dec 2026)
+
+- **Decision:** the Review card of #295 ships in 1.0.1 as it is; making its message more prominent is listed in `NEXT-VERSION.md`.
+- **Why:** the user's choice after trying it.

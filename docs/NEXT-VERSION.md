@@ -75,6 +75,7 @@ Neither can cause a duplicate upload or send people data. Deferred by the user o
 - **Deferred design work** from decision #116: the *Now uploading* card, the estimate card's stat tiles and per-day strip, and progress bars on the Computers rows.
 - **Check boxes on Review cards,** to pick which files are already on Flickr and mark just those, instead of **Mark all as already on Flickr** (which takes every file with exactly one possible match).
   - Catch: a UI change, so mockup first; a file with several possible matches also needs the match chosen. Asked for by the user, 16 Dec 2026.
+- **Make the *Too many photos on Flickr share this name or date to check them all* message more prominent** on its Review card (asked 31 Dec 2026, after trying #295; fine as it is for 1.0.1). A UI change, so mockup and `DESIGN.md` first; the videos wording too.
 
 ## Diagnostics
 
