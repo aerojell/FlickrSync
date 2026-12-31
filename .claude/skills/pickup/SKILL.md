@@ -7,7 +7,7 @@ Bring this session to the state the last one ended in. Read and report only: cha
 
 1. **Where the project stands.** Read `docs/STATUS.md` in full (it is one page). CLAUDE.md is already loaded.
 2. **What the last session did.** Read the last line of `docs/session-log.md` (search for the date, or read the end of the file).
-3. **The real state of the repository.** Run `git status -sb`, `git log --oneline -5` and `gh run list --limit 3` (if `gh` fails, say so and go on). Compare with STATUS.md: uncommitted files, commits not pushed, and whether the run for the last push passed, failed or is still running. Say if STATUS.md no longer matches what you find.
+3. **The real state of the repository.** Run `git status -sb`, `git log --oneline -5` and `gh run list --limit 3` (if `gh` fails, say so and go on). Compare with STATUS.md: uncommitted files, commits not pushed, and whether the run for the last push passed, failed or is still running. Say if STATUS.md no longer matches what you find. Also run `git branch --no-merged main` and name any branch that holds work STATUS.md doesn't mention. Before saying what the app is doing, read its real state (log, database, the running app with GET requests; all read only).
 4. **What STATUS.md points to.** Open only what its *Pick up here* and *Waiting on you* name:
    - **A file in `docs/steps/`:** tell me which step I am on and copy the steps word for word, as CLAUDE.md says ("Steps I carry out myself"), with each STOP that asks me to paste a result. Check them against the code and other docs and list any difference (command, flag, button name, shell) with its file. Do not fix it.
    - **A decision (`#N`):** find it in `docs/DECISIONS.md` (search, then read that entry only).
@@ -18,7 +18,7 @@ Bring this session to the state the last one ended in. Read and report only: cha
    - what is committed, uncommitted and not pushed, and the state of the last GitHub run;
    - the checks to do first;
    - what is waiting on me (real decisions, each with a recommended default);
-   - the next action you propose, and why.
+   - the next action you propose, and why, after checking it isn't already built (every branch) or decided.
 
    If a server change was made last time, remind me to restart FlickrSync (**Settings → Restart**) before testing it.
 7. **Stop** and wait for my go. Don't start work from the report on your own.

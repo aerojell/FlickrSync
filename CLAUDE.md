@@ -31,6 +31,7 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
 - **Keep the docs in step.** After any agreed change: one `DECISIONS.md` entry (date and reason), the affected plan section in `docs/plan/`, and `STATUS.md`. The only other record is the end-of-session `/wrapup` (a line in `docs/session-log.md`, up to 3 bullets in `docs/lessons.md`). No commit hashes in any document (`tools/check_docs.py` fails on them).
   - **Write `STATUS.md` as it will read after the commit and commit it with the work,** so it is never stale once the user says "commit". Say "done" or "committed", never "not committed" or "waiting to be pushed". Keep "Waiting on you" to real decisions, and the file to one page.
   - Before committing, re-read `STATUS.md`'s top section and fix anything the commit makes untrue.
+- **Check the GitHub run of the last push at the start of the next session,** without waiting for it after the push (decision #177). Results differ by system (file order, no screen, folders the running app also makes), so before relying on a cross-platform claim, run it there, on a throwaway branch if need be (the user deletes it afterwards; Claude can't, #280).
 
 ## Steps I carry out myself
 
@@ -40,7 +41,11 @@ Also: `docs/KNOWN-ISSUES.md`, `docs/REAL-SERVICE-CHECKS.md`, and `docs/archive/`
 
 `.claude/settings.json` and `tools/hook_never.py` refuse these (#280): deleting files or folders; force push or deleting a remote branch; `reset --hard`, discarding changes, dropping a stash; `--no-verify` or changing `core.hooksPath`. **When one is refused, don't get it done another way:** give me the command to run myself. The hook catches mistakes, not everything, so these rules hold where it can't see (inside a script).
 
-The commit checks for private data are in *Before any commit* (`docs/ENGINEERING.md`, imported below).
+The commit checks for private data are in *Before any commit*.
+
+## Before any commit: nothing private goes to GitHub
+
+The repository is public (decision #230). Before every commit, check changed and new files for keys and tokens, data files (logs, databases, login files, reports, photos) and personal details (email addresses, account IDs, real names, photo names or places, screenshots of real data). Never print a secret. Say what you found, or that you found nothing; ask about personal details. `.githooks/pre-commit` (`tools/check_secrets.py`) blocks known shapes; never skip it with `--no-verify`. Once per clone: `git config core.hooksPath .githooks`.
 
 ## Non-negotiable safety rules
 
@@ -63,6 +68,6 @@ Enforced in code and covered by tests. Never weaken them, even if asked casually
 13. **People data never leaves the computer through FlickrSync.** With "Remove people tags from uploads" on (default), face regions and person names are stripped from the uploaded copy in memory. Nothing from the local exchange (`CedarwoodApps-local/`) is ever written to Google Drive, except (decision #217) the user's own **Names to remove** list, shared only locked with the Flickr API secret, which never goes there. Original files are never modified.
 14. **The local API can only ask, never act.** Upload requests are accepted only from a paired app with the `upload` permission and still pass every normal check. No endpoint may delete, edit, change settings or call Flickr directly. Tokens are stored only as hashes. Keep the custom-header, Host and localhost checks on every API call.
 
-## Install, versions, constraints and testing
+## Rules for code and screens
 
-@docs/ENGINEERING.md
+Before planning a change to code, tests or screens, read the matching file in `.claude/rules/`.

@@ -595,6 +595,52 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Decision:** the link is removed when a file whose content is on Flickr changes or goes, and the copy stays skipped; a file waiting to be checked counts as never sent. After the review, a copy that has lost its link counts as on Flickr itself, so its own copies are not released.
 - **Rejected:** removing the link at upload time (the Skipped tab would stop naming the other file while it is still the same).
 
+**284. Claude reads the screen itself when it can** (24 Dec 2026, local time; the user asked for it in `CLAUDE.md`).
+- **Decision:** before a STOP, Claude reads the running app's status and cards with GET requests only, besides the folder, log and database; the STOP then only asks the user to say done. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** pasting what Claude can read is wasted work.
+- **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).
+
+**285. Steps highlight when the computer must be plugged in** (26 Dec 2026, local time; the user asked for it in `CLAUDE.md`).
+- **Decision:** a step that needs mains power gets a bold **Plug in:** line, in the message before it and in its own. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** in trial step 13 the computer was on battery, so the copies were not checked. The trial file's "Keep the computer plugged in" line at the top was easy to miss.
+- **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).
+
+**286. Claude keeps the time in steps** (26 Dec 2026, local time; the user asked for it to be documented).
+- **Decision:** a step with a wait says what to press, then stops for "pressed"; Claude runs a background timer, checks the result and says when the wait is over. Older steps files are reworded (the 1.0.1 trial's steps 17, 19, 20, 21 and 23). Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** so the user doesn't have to watch the clock.
+- **Rejected:** adding it to `CLAUDE.md` itself (it is at its size limit).
+
+**287. A running timer gives updates every 30 seconds** (26 Dec 2026, local time; the user asked for it to be documented).
+- **Decision:** while Claude keeps the time for a step, it says how long is left every 30 seconds. Written in `docs/STEPS-RULES.md`, which `CLAUDE.md` imports.
+- **Why:** the user wants to see that the timer is running and how long is left.
+- **Cost:** each update is one more turn of the session (about 24 in a 12-minute wait).
+
+**288. The checks we rely on are written into the skills** (27 Dec 2026, local time; the user approved the wording).
+- **Decision:** `/start-step` and `/fix-bug` start from a clean `git status`, check that the item isn't already built or decided, list what relied on a changed rule, prove each new test can fail, run the code reviewer and show its findings before fixing, and show the diff before asking to commit. `/fix-bug` also reproduces the bug first and reads the app's real state. `/pickup` names unmerged branches, reads the real state and checks its proposed next action.
+- **One branch per item** now covers every step and bug, not only known issues (extends #275). Work already started stays on its branch, and a bug only in unreleased code is fixed on a branch from that code's branch.
+- **A step with no code change** skips the test proof and the reviewer.
+- **Why:** so the checks happen every time.
+- **Rejected:** adding them to `CLAUDE.md` (it is at its size limit). `/add-feature` is unchanged.
+
+**289. The release steps work for every version** (27 Dec 2026, local time; the user said "yes" to the draft).
+- **Decision:** `docs/steps/RELEASE.md` is the steps for any version, with the version and folders filled in once at the top. Checks come first: scope and known issues, what writes, reads and calls each change, the trial, the database format and restarts. The release branch passes on GitHub before `main` moves to that same commit, from a separate release folder. It also covers the other computer, the other branches and going back.
+- **The 1.0.0 steps** moved word for word to `docs/archive/RELEASE-STEPS-1.0.0.md`; step numbers in #257 and #260 mean that file.
+- **Why:** people update from `main`, so a push there is live before its run finishes.
+- **Rejected:** pushing `main` first and then waiting for the run; doing the release work in the real app's code folder.
+
+**290. Less loads in every session** (27 Dec 2026, local time; the user said "yes" to the plan).
+- **Decision:** `docs/ENGINEERING.md` is no longer imported. Its private-data check and the GitHub run check are in `CLAUDE.md`; the rest is in `.claude/rules/code.md`, with its font and busy demo rules in `.claude/rules/ui.md`. The UI review bullet and the design rules in *Read first* stay in `CLAUDE.md`: in a test in a new session, a screen question only searched, so `ui.md` never loaded. Both load only when a matching file is read, written or edited. Text moved word for word, apart from two sentences that named the import. `docs/STEPS-RULES.md` stays imported, so it applies to steps asked for in chat.
+- **Check:** `tools/check_docs.py` counts imports, and any rule file with no paths, towards `CLAUDE.md`'s limit, now 15,500; `code.md` 4,000, `ui.md` 2,000.
+- **Why:** an `@` import loads every time, so the #236 split saved nothing.
+- **Risk:** searching or a shell edit doesn't load a rule, and summarizing can drop it; `CLAUDE.md` says to read the rule before planning.
+- **Rejected:** a plain pointer for the steps rules (relies on Claude following it); skills for the moved rules (they apply without one).
+
+**291. Release tags are protected and Dependabot alerts are on** (28 Dec 2026, local time; the user said yes on 27 Dec and did the steps).
+- **Decision:** a tag ruleset `Protect release tags` on `v*`: active, empty bypass list, no updates, deletions or force pushes; creating a tag stays allowed. Dependency graph and Dependabot alerts are on; security and version updates are off. Read back from GitHub the same day: no alerts.
+- **Why:** a released version's tag can't be moved or removed, and a known flaw in something the repository lists is reported.
+- **Limit:** GitHub lists only the two actions in the test workflow. It doesn't see `pillow`, `pillow-heif` or ffmpeg.
+- **Rejected:** automatic update pull requests (changes are reviewed and released by hand).
+
 **292. A lost answer says what connection it was on** (28 Dec 2026, local time; the user said "yes").
 - **Found (1.0.1 trial):** one test photo lost Flickr's answer twice, and nothing recorded could say why. A reused idle connection that had been closed is the likely cause, not proven.
 - **Decision:** one warning in `flickrsync.log` for each lost answer (PLAN.md -> *Uploading*), with no file name, path, error text or key.
@@ -605,3 +651,20 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Decision:** a request whose body can't be sent again (an upload) always opens a new connection and closes it afterwards. Other requests still reuse theirs.
 - **Cost:** one connection setup per upload, not measured.
 - **Rejected:** reusing only a connection idle for a short time (how long Flickr keeps one open isn't known, so the limit would be a guess); sending a failed upload again at once (it could upload twice).
+
+## 294. A STOP never asks for a word Claude Code reads as a command (30 Dec 2026)
+
+- **Decision:** a step asks for "closed" or "done", never `quit`, `exit` or another command word; `RELEASE.md` steps 11 and 21 now ask for "closed".
+- **Why:** typing "quit" as asked closed Claude Code.
+
+## 295. A lookup that leaves items out never ends as "not on Flickr" (30 Dec 2026)
+
+- **Decision:** `CANDIDATE_LIMIT` is 250 (was 40), per kind of hit (fingerprint, name and date together, name, date), and the combined list is not trimmed. If a lookup had more hits than that and no candidate looked similar, the file goes to Review (or is skipped with the *skip* setting), with 10 candidates shown. When a lookup left items out, the card says *Too many photos on Flickr share this name or date to check them all.* (approved in the mockup). Files already in Review are checked once more.
+- **Why:** name hits came before date hits, so 40 items sharing a name could push out the real match and upload a duplicate. Reproduced in a test. The largest real name group is 68, and up to 171 videos fall within 26 h of one another.
+- **Rejected:** only raising the number (the same fault returns in a larger library); no limit at all.
+- **Accepted:** a certain skip can still come from a lookup that left items out (the "exactly one" rules); it never uploads, and it was the same at 40.
+
+## 296. The restore copy case waits for the release (31 Dec 2026)
+
+- **Decision:** the case (after a database restore, a file uploaded and then edited since the backup could release its copy) is not checked now; it is decided at the release (`docs/steps/RELEASE.md` step 2).
+- **Why:** the user said to defer it until the release.

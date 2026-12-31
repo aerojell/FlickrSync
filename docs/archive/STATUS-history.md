@@ -424,3 +424,78 @@ The order for version 1 (*Build order*):
 
 **Pick up here:** branch `release-1.0.1` (#278). `main` is merged in, and the two faults in the fix for copies are fixed and reviewed (#283; the two small fixes made after the review were not reviewed again). Next: a try in the running app, then more known issues (each on its own branch, #275) or the release. Smaller reported cases are open: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*. The branch is on this computer only, not pushed. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
 - **Not seen or not run:** the kept pause and the sent-bytes check in a running app or a test copy; #277's type and date check against your real photos (needs drive `K:`); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
+
+## Replaced in STATUS.md at the 24 Dec wrap-up (the 1.0.1 trial), word for word
+
+- **Branch `release-1.0.1`** (this computer only, not pushed, not ready to release): its own `STATUS.md` is newer on the release work and on `IMG_9163.PNG` (uploaded 20 Dec). Two faults in the fix for copies (#279) are open there. It needs `main` merged in (#280 to #282).
+**Pick up here:** `release-1.0.1`. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The #282 push's run was still going when this was written. The #282 cause is inferred, so passing runs don't prove it.
+- **Slow tests:** not run on `main` since the hook tests were added (last passed 23 Dec; 24 Dec on `release-1.0.1`).
+- **Not seen or not run:** on `release-1.0.1`, the kept pause and sent-bytes check in a running app, and #277 against real photos (drive `K:`); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+
+## Moved from STATUS.md on 27 Dec 2026
+
+- **24 Dec (#280):** settings and a hook (`tools/hook_never.py`) stop Claude deleting files, force pushing, discarding work or skipping the commit check. If every command is refused, the hook is broken: run `py -3.14 tools/run_tests.py hook_never`.
+- **24 Dec (#281):** GitHub refuses force pushes to `main` and its deletion (ruleset **Protect main**, read back with `gh api`).
+- **24 Dec (#282):** the `test_people` test that failed on the #280 push now stops the engine first.
+- **24 Dec (#284):** in steps, Claude reads the running app's screen itself instead of asking for a paste (`docs/STEPS-RULES.md`).
+- **26 Dec (#285):** steps highlight when the computer must be plugged in (`docs/STEPS-RULES.md`).
+- **26 Dec (#286):** in steps with a wait, Claude keeps the time once you say "pressed" (`docs/STEPS-RULES.md`).
+- **26 Dec (#287):** while a step's timer runs, Claude says the time left every 30 seconds (`docs/STEPS-RULES.md`).
+- **1.0.1 trial** (test copy in `Testing\20261224`, test account): steps 1 to 16 passed; step 17 is next (26 Dec). The kept pause (#273) and the sent-bytes check (#277) work in the running app. Steps 19 and 20 now wait 2 minutes before the rescan.
+**Pick up here:** step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, a file on `release-1.0.1` (copy: `Testing\20261224\app`). Then the release, or more known issues (#275). Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last three on `main` passed (24 Dec). The release branch is not on GitHub, so it has no run.
+- **Not seen or not run:** trial steps 17 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+- **`docs/steps/RELEASE.md`** (saved 19 Dec): the release steps, all done (#252, #253, #260).
+
+## Moved from STATUS.md at the 27 Dec wrap-up (word for word)
+
+- **27 Dec (#288):** `/start-step`, `/fix-bug` and `/pickup` now spell out the checks (branch, already built or decided, test proof, code review).
+- **27 Dec (#289):** `docs/steps/RELEASE.md` now covers any version.
+- **27 Dec (#290):** code rules (and the font and demo rules) moved to `.claude/rules/`, so less loads in every session.
+**Pick up here:** step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, a file on `release-1.0.1` (start the test copy with its step 3 command and check `d1.jpg`). Then the release, or more known issues (#275). Your app playbook lessons go on `main`, then `main` is merged into the branches. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7: none of it done). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (27 Dec). The release branch is not on GitHub, so it has no run.
+- **Tag protection and Dependabot alerts:** yes or no (recommended: both).
+
+## Replaced in STATUS.md on 28 Dec 2026
+
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (27 Dec, #290). The release branch is not on GitHub, so it has no run.
+
+## Replaced in STATUS.md on 28 Dec 2026 (later wrap-up)
+
+- **Branch `release-1.0.1`** (this computer only, not pushed, not released): `main` is merged in and the two faults in the fix for copies are fixed and reviewed (#283). Its own `STATUS.md` has the detail.
+- **1.0.1 trial** (test copy in `Testing\20261224`, test account, closed): steps 1 to 16 passed. Step 17 not passed: `d2.jpg` was skipped as a copy, but Flickr's answer for `d1.jpg` was lost twice (26 and 27 Dec); it checks and retries when the copy is started again. The kept pause (#273) and the sent-bytes check (#277) work in the running app.
+**Pick up here:** step 17 of `docs/steps/RELEASE-1.0.1-TRIAL.md`, on `release-1.0.1` (start the test copy with its step 3 command and check `d1.jpg`), then the release or more known issues (#275). Your app playbook lessons go on `main`, then `main` is merged into the branches. Video work is on `video-support` (#271). Also the limits review (`docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (28 Dec, #291). The release branch is not on GitHub, so it has no run.
+- **Slow tests:** passed 24 Dec on `release-1.0.1` with #283, and on `main` before the trial.
+- **Not seen or not run:** trial steps 17 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+- **A small test photo lost Flickr's answer twice** (26 and 27 Dec, trial step 17; cause unknown, nothing logged; like #256).
+- **19 Dec (later):** real folder and release work done (#250 to #256); full text moved word for word to `docs/archive/STATUS-history.md`.
+- **20 to 22 Dec (#261 to #270):** video support approved (#267) and partly built (now on the `video-support` branch, #271); mockup, limits inventory (`docs/LIMITS.md`), `CLAUDE.md` rewrite. Text in `docs/archive/STATUS-history.md`.
+- **23 Dec (#272):** the repository has an MIT `LICENSE`.
+- **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
+
+## Replaced in STATUS.md on 31 Dec 2026, when `fix-match-cap` was merged into `release-1.0.1`, word for word
+
+**As of 28 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done; **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
+
+- **19 Dec (later):** real folder and release work done (#250 to #256); full text moved word for word to `docs/archive/STATUS-history.md`.
+- **20 to 22 Dec (#261 to #270):** video support approved (#267) and partly built (now on the `video-support` branch, #271); mockup, limits inventory (`docs/LIMITS.md`), `CLAUDE.md` rewrite. Text in `docs/archive/STATUS-history.md`.
+- **23 Dec (#272):** the repository has an MIT `LICENSE`.
+
+- **Branch `release-1.0.1`, not ready to release:** the pause is kept over restarts, one file is no longer retried for ever (#273, #274), and a file is sent only if its bytes match its fingerprint (#277). Two faults in the fix for copies (#279) are fixed (#283). Not on `main`, so not released.
+
+## Next
+
+**Pick up here:** step 21 of `docs/steps/RELEASE-1.0.1-TRIAL.md` (the 1.0.1 trial in `Testing\20261224`; steps 1 to 20 passed). One test photo lost Flickr's answer twice; a lost answer is now logged (#292). Step 21 lost it again: the upload went over an idle connection; fixed (#293), so step 21 is to be run again. Then more known issues (each on its own branch, #275) or the release (#278). Smaller reported copy cases are open: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*. The branch is on this computer only, not pushed. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+
+**Check these first in a new session (not run or not seen):**
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (24 Dec). The release branch is not on GitHub, so it has no run.
+- **Slow tests:** passed 24 Dec on `release-1.0.1` with #283.
+- **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first). The #282 cause is inferred, so passing runs don't prove it.
+- **Not seen or not run:** trial steps 21 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
+
+- **The smaller copy cases** (reported, not checked): recommended to check them before the release. Keep uploads paused if you run the branch before it is tried.
+- **Release 1.0.1:** when you say "release". Until then, on `main` a restart still ends the pause: press **Pause uploads** again after one.
+- **Steps files** that say a restart ends the pause (`EXTERNAL-DRIVE.md`, `PICTURE-CHECK.md`, `DRIVE-FIXES-TRIAL.md`): change them on your yes.
+- **Tag protection and Dependabot alerts:** yes or no (recommended: both).

@@ -1,42 +1,51 @@
 # Status
 
-**As of 28 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done; **version 1.0.0 is released** (tag `v1.0.0`, GitHub Release and notes in `docs/RELEASE-NOTES-1.0.0.md`; the tag's GitHub run passed). **Version 1 is Windows only** (decision #191).
+**As of 31 Dec 2026.** Build steps 0 to 9 and 11 are done. The external drive trial is done; **version 1.0.0 is released** (tag `v1.0.0`, notes in `docs/RELEASE-NOTES-1.0.0.md`). **Version 1 is Windows only** (decision #191).
 
 ## Done
 
 - **Steps 0 to 9 and 11:** built, committed and code reviewed (#215 to #218, #220, #222, #223; the last round of fixes not reviewed again). No real app has called the local API yet.
 - **People data:** made-up samples passed (#207 to #209); your own tagged photos then showed your name going out as a tag, fixed by **Names to remove** (#217, #218).
 - **12 to 18 Dec:** first uploads, Review rule, public repository, picture check (#220 to #235): `docs/archive/STATUS-history.md`.
-- **19 Dec (later):** real folder and release work done (#250 to #256); full text moved word for word to `docs/archive/STATUS-history.md`.
-- **20 to 22 Dec (#261 to #270):** video support approved (#267) and partly built (now on the `video-support` branch, #271); mockup, limits inventory (`docs/LIMITS.md`), `CLAUDE.md` rewrite. Text in `docs/archive/STATUS-history.md`.
-- **23 Dec (#272):** the repository has an MIT `LICENSE`.
+- **18 to 19 Dec, the external drive (decisions #239 to #249; full text in `docs/archive/STATUS-history.md`):** trial sections A to D passed on both computers; item 2 (a drive noticed offline and back, a folder following its drive to a new letter, **Full rescan**), item 7 (an interrupted upload's wait kept across restarts) and the watchdog logging are built and code reviewed; item 2 passed on the real drive. Section E and the eject-while-uploading check wait until after 1.0.0 (#247, #248).
+- **19 to 23 Dec:** 1.0.0 released (#250 to #260); video support approved and partly built (#261 to #270); MIT licence (#272). Text in `docs/archive/STATUS-history.md`.
 - **23 Dec (#271):** `main` runs the 1.0.0 code again: with ffmpeg missing, the unreleased Setup step 3 paused every upload, photos included.
-- **19 Dec (release 1.0.0, #257 to #260):** released; text moved to `docs/archive/STATUS-history.md`.
-- **24 Dec (#280):** settings and a hook (`tools/hook_never.py`) stop Claude deleting files, force pushing, discarding work or skipping the commit check. If every command is refused, the hook is broken: run `py -3.14 tools/run_tests.py hook_never`.
-- **24 Dec (#281):** GitHub refuses force pushes to `main` and its deletion (ruleset **Protect main**, read back with `gh api`).
-- **24 Dec (#282):** the `test_people` test that failed on the #280 push now stops the engine first.
+- **24 to 26 Dec (#280 to #282, #284 to #287):** delete and force-push blocks, protected `main`, a test fix and the rules for steps (`docs/STEPS-RULES.md`). Text in `docs/archive/STATUS-history.md`.
+- **27 Dec (#288 to #290):** clearer skills, release steps for any version (`docs/steps/RELEASE.md`), and code rules in `.claude/rules/` so less loads in every session. Text in `docs/archive/STATUS-history.md`.
+- **28 Dec (#291):** release tags (`v*`) are protected and Dependabot alerts are on (no alerts). It can't see `pillow`, `pillow-heif` or ffmpeg (`docs/PUBLIC-REPOSITORY.md`).
 
 ## In progress
 
-- **Branch `release-1.0.1`, not ready to release:** the pause is kept over restarts, one file is no longer retried for ever (#273, #274), and a file is sent only if its bytes match its fingerprint (#277). Two faults in the fix for copies (#279) are fixed (#283). Not on `main`, so not released.
+- **Branch `release-1.0.1`** (this computer only, not released): the pause, copy, sent-bytes, lost-answer and 40-match cap fixes (#283, #292, #293, #295; #292 and #293 **not reviewed**). `fix-match-cap` is merged in; the newest commits on `main` are not yet. Checked out in `Testing\20261230\release`.
+- **1.0.1 trial** (test copy in `Testing\20261224`, test account): every step passed (30 Dec), before the cap fix was in.
 
 ## Next
 
-**Pick up here:** step 21 of `docs/steps/RELEASE-1.0.1-TRIAL.md` (the 1.0.1 trial in `Testing\20261224`; steps 1 to 20 passed). One test photo lost Flickr's answer twice; a lost answer is now logged (#292). Step 21 lost it again: the upload went over an idle connection; fixed (#293), so step 21 is to be run again. Then more known issues (each on its own branch, #275) or the release (#278). Smaller reported copy cases are open: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*. The branch is on this computer only, not pushed. Video work is on `video-support` (#271; `docs/plan/23-video-support.md`, section 7). Also the limits review (step 2 of `docs/LIMITS.md`) and `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** try the cap fix (#295) in the running app on the test account, then `docs/steps/RELEASE.md`; the release waits for your word. Step 1 there adds a release folder, but `Testing\20261230\release` already holds the branch, so the step needs changing first (on your yes). The restore copy case is decided at the release (#296). Also: your app playbook lessons go on `main`, then `main` is merged into the branches; video work is on `video-support` (#271); `docs/TASKS-NO-PHOTOS.md`. The first real proof that tagging still works with the tag rules is the 1.0.1 tag (`docs/steps/RELEASE.md` steps 15 and 16).
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last on `main` passed (24 Dec). The release branch is not on GitHub, so it has no run.
-- **Slow tests:** passed 24 Dec on `release-1.0.1` with #283.
-- **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first). The #282 cause is inferred, so passing runs don't prove it.
-- **Not seen or not run:** trial steps 21 to 24 (the copy fixes in the app, and #277's type and date check on real photos); your other computer's `git pull` and restart after #271; a real download of ffmpeg from the Setup button (video branch), and the restart during it.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push. The last one seen on `main` passed (30 Dec). The release branch is not on GitHub, so it has no run.
+- **Slow tests:** **not run since #292, #293 and the cap merge**; run them before the release.
+- **Not seen or not run:** the cap fix in a running app; a code review of #292 and #293; your other computer's `git pull` after #271; on `video-support`, a real ffmpeg download and the restart during it.
+- **Seen, not looked into:** the test copy's log has `heartbeat not written: [Errno 28] No space left on device` (25 Dec, 09:45).
+- **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).
 - **Limits review (#261, #269):** inventory done (344 limits), measuring started: `docs/LIMITS.md`.
 - **Left out of version 1 (#253, moved word for word to `NEXT-VERSION.md`):** Drive's old versions, start at login after a sign-out, #228 (**Open full size** on HEIC and TIFF), the by-hand and by-eye screen checks.
 - **Names to remove** on your real data; the hint under the computer's name (#225). The footer was seen on 20 Dec.
 
+The order for version 1 (*Build order*):
+
+1. **The screen check:** done, apart from 5+ computers and dark theme (#198).
+2. **Real-service checks:** Drive space on the real Drive only; the rest are left out of version 1 (#253).
+3. **Trial on your two computers:** done (the external drive trial is finished).
+4. **Release (step 10):** done, 19 Dec (`docs/archive/RELEASE-STEPS-1.0.0.md`).
+
 ## Open bugs
 
 All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The ones that matter now:
+- **An installed `pillow` is never upgraded** (#291).
 - **Two short display slips** after a Review decision (*idle* status, stale Review line; #254).
+- **Flickr's answer lost on an upload** (26 to 28 Dec): an idle connection was reused. Fixed on `release-1.0.1` (#293), **not released**; the PNG case (#256) is likely the same cause. Update `KNOWN-ISSUES.md` with the release.
 - **A first scan can stick** until FlickrSync restarts (18 Dec, unexplained; logging added, #243).
 - **A *Finish about* date days away** for a few files on an idle computer.
 - **The top banner says Ready** while files are still unchecked (`NEXT-VERSION.md`).
@@ -44,10 +53,6 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
-- **The smaller copy cases** (reported, not checked): recommended to check them before the release. Keep uploads paused if you run the branch before it is tried.
-- **Release 1.0.1:** when you say "release". Until then, on `main` a restart still ends the pause: press **Pause uploads** again after one.
-- **Steps files** that say a restart ends the pause (`EXTERNAL-DRIVE.md`, `PICTURE-CHECK.md`, `DRIVE-FIXES-TRIAL.md`): change them on your yes.
-- **Tag protection and Dependabot alerts:** yes or no (recommended: both).
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
 - **Build-process task, Stage 4** waits for "apply".

@@ -112,3 +112,14 @@ Moved word for word from `KNOWN-ISSUES.md`:
   - **Fixed after the review of #283:** B's own copy (C, copying B) is no longer released once B's content is on Flickr, and links are looked for only when the file that changes is on Flickr.
   - **From that review, not checked by me:** after a database restore, a file uploaded and then edited since the backup could release its copy; the library list is then the only protection. A mass edit or removal of uploaded files still reads every local copy once per file (measure first).
   - **Tests missing:** each case above, and the call in `uploadrequests.py`.
+
+## Two fixed gaps
+
+Moved word for word from `KNOWN-ISSUES.md` on 28 Dec 2026 to make room.
+
+- **An interrupted upload waits for 30 minutes.** *Fixed 18 Dec (#244):* the first look is kept on disk, so restarts no longer start the wait again. (Before: the time was kept in memory, so a computer that never ran that long left the file *Uploading*. Nothing was ever uploaded twice.)
+- **A folder doesn't follow its drive to a new letter:** it shows Offline; remove it and add it again. **Fixed 18 Dec (#239, reverses #196); real drive passed 19 Dec (#249).** Detail: `KNOWN-ISSUES-DETAIL.md`, *A folder doesn't follow its drive*.
+
+## The 40-match cap (30 Dec 2026)
+
+`catalog.CANDIDATE_LIMIT` was 40. `find_candidates` puts fingerprint hits first, then name hits, then date hits, and keeps that many, so 40 items sharing a name pushed out every other hit. Reproduced: with 40 other items of the same name, the real match was not looked at and the file was queued to upload. The real library has a name group of 68. Found by the limits review. Fixed by #295; not released.

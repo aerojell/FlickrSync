@@ -333,6 +333,8 @@ class TestSkipped(Data):
         self.assertRegex(self.one("del8.jpg")["detail"], r"^Deleted by Flickr Organizer on [A-Z][a-z]{2} \d")
         self.assertRegex(self.one("del9.jpg")["detail"], r"^Found missing from Flickr on ")
         self.assertEqual(self.one("maybe.jpg")["detail"], "Several photos on Flickr look like it")
+        self.con.execute("UPDATE review SET why = ? WHERE file_id = ?", (WHY.TOO_MANY, maybe))
+        self.assertEqual(self.one("maybe.jpg")["detail"], "Too many on Flickr share its name or date to check them all")
 
     def test_only_deleted_and_possible_match_files_on_disk_offer_an_upload(self):
         self.file(self.once, "del.jpg", STATUS.SKIPPED, reason=REASON.DELETED)

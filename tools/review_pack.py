@@ -21,7 +21,7 @@ from typing import Dict, List, Sequence, Tuple
 REPO = Path(__file__).resolve().parents[1]
 CODE = ("flickrsync", "flickrcommon", "cedarwoodcommon", "tools", "tests", "run.py", ".github")
 DOCS = ("docs/plan", "docs/DECISIONS.md", "docs/DESIGN.md", "docs/FOR-OTHER-APPS.md",
-        "docs/FOR-OTHER-APPS-LOCAL.md", "docs/ENGINEERING.md", "CLAUDE.md")
+        "docs/FOR-OTHER-APPS-LOCAL.md", "docs/STEPS-RULES.md", ".claude/rules", "CLAUDE.md")
 #: code that decides what gets uploaded, what leaves this computer or who may ask: a change here gets a full review
 RISKY = ("flickrcommon/", "cedarwoodcommon/", "flickrsync/api.py", "flickrsync/catalog.py", "flickrsync/db.py",
          "flickrsync/engine.py", "flickrsync/flickr.py", "flickrsync/heic", "flickrsync/jobs.py",
