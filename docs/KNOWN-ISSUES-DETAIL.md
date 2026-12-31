@@ -138,3 +138,13 @@ Lines replaced in `KNOWN-ISSUES.md`, word for word:
 - **A copy waits while the other file is a Problem.** Detail: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*.
 - **The bytes sent are not checked against the earlier fingerprint and type.** *Fixed 24 Dec (#277).* Detail: `KNOWN-ISSUES-DETAIL.md`, *Bytes sent*.
 - **Not yet seen with real Google Drive and two real computers.**
+
+## 1.0.1 review (31 Dec 2026)
+
+Code review of #292, #293 and the follow-up fixes to #295. Nothing important; not fixed.
+- **Lost-answer log:** the line says *upload got no answer* even when Flickr sent an error status (503, 408, 425) or an unreadable reply, and doesn't record the status (`uploader.py`, `_log_lost`).
+- **Lost-answer log wording:** *connection reused* can no longer happen for an upload (#293); plan 13 still describes it.
+- **Plan 13:** the two new bullets sit inside the numbered recovery list, so item 4 nests under them.
+- **Plan 03:** it words the *too many* case more narrowly than the code: any uncertain result from a cut lookup gets it (#295 says it correctly).
+- **Tests missing:** a cut lookup ruled out only after the size or picture check; the lost-answer log from the connection to the line; a dropped upload being sent once; `idle_s` on a real dropped connection.
+- **Upload all** in Review includes the *too many* files, whose real match may never have been looked at (the user's own choice).

@@ -21,6 +21,7 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **Names to remove, limits (#217):** a name stays in a file name, title, caption or video; an older computer ignores the list. Detail: `KNOWN-ISSUES-DETAIL.md`, *Names to remove*.
 - **Flickr code 9, *duplicate detected* (#88, #95):** a Problem for now; may be better treated as "already on Flickr". Detail: `KNOWN-ISSUES-DETAIL.md`, *Flickr code 9*.
 - **Local copies:** one waits while the other file is a Problem; after a database restore one could be uploaded (#296). Detail: `KNOWN-ISSUES-DETAIL.md`, *Copies of a file*.
+- **Small points from the 1.0.1 review (31 Dec):** `KNOWN-ISSUES-DETAIL.md`, *1.0.1 review*.
 
 
 ## Safety review, 12 Dec 2026 (before the first real upload)
