@@ -2,6 +2,8 @@
 
 At most 3 bullets per session, added by `/wrapup`, only when something slowed us down or worked well. Start each new bullet with its date (for example `18 Dec:`). **Never drop a bullet.** When the file nears its 6 KB limit, move the oldest bullets, word for word, to `docs/archive/` (the newest archive file is `LESSONS-from-19-Dec.md`) and tell the user first. Older lessons: `docs/archive/LESSONS-to-18-Dec.md` and `LESSONS-from-19-Dec.md`.
 
+**Same cause twice** (search here and in the archive before adding a bullet)**:** propose a rule with it: a test or hook if it can be checked, else a skill step, `.claude/rules/` or `CLAUDE.md` (#303).
+
 - **Slowed us down:** 20 Dec (third session): I shortened safety rule 7 to fit `CLAUDE.md`'s limit instead of asking. Near a limit, rewrite the whole file or move whole sections, never shorten a rule; and when a plan fact is measured, check the mockup text (83 MB, "ffmpeg 9.1") against it.
 - **Slowed us down:** 22 Dec: plain `python` here is 3.10, so the busy demo failed to seed. Use `py -3.14` for every project script, and I have no browser, so a screen check is the user's: say so before starting the demo.
 

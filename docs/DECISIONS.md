@@ -698,3 +698,11 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Found:** the structure changed twice without a new number. The `totals` table was added to format 1 on the day it was first written (21 Nov), and `peer_claims` to format 5 (24 Nov). The second is harmless, because format 7 makes that table again; both kinds of format 5 have a sample.
 - **Not fixed:** a database made by the very first version of 21 Nov, before `totals`, upgrades without that table. It has no sample.
 - **Rejected:** copies of real databases (they hold private names and paths).
+
+## 303. Lessons are read at pickup, and a repeated one becomes a rule (1 Jan 2027)
+
+- **Decision:** `/pickup` reads `docs/lessons.md` in full and names the lessons that bear on the next action, and any cause there twice that is not a rule yet. The top of `docs/lessons.md` says what to do with a repeated cause, because `/wrapup` is a personal skill outside the repository.
+- **Why:** nothing told a session to read the file (#176), so a lesson only helped once someone turned it into a rule.
+- **Repeated causes looked for, in the file and the archive:** document size limits (already a hook), tests that can't fail and reading the app's real state (already in the skills), and the 2-minute wait after changing a file (26 and 28 Dec), which is now in `docs/STEPS-RULES.md`.
+- **Cost:** about 6 KB more read at each `/pickup`, not in every session.
+- **Number 302** is on the `status-says-why` branch.
