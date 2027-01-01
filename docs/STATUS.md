@@ -19,7 +19,8 @@
 ## In progress
 
 - **Nothing.** 1.0.1 (#300) was released on 31 Dec, all steps of `docs/steps/RELEASE.md` done; results in `docs/releases/1.0.1.md`. Both computers run it.
-- **The screen says why it is waiting (#302)** is built on the `status-says-why` branch, for the next release. It fixes the three status and finish-date bugs below. The code review's five findings (1 Jan) are fixed there too.
+- **The screen says why it is waiting (#302)** is built on the `next-release` branch, for the next release. It fixes the three status and finish-date bugs below. The code review's five findings (1 Jan) are fixed there too.
+- **Uploads go on after Flickr's upload limit (#305)** is built on the `next-release` branch, for the next release: one small file is tried every hour, and **Pause** then **Resume uploads** tries sooner.
 - **Video support** is on the `video-support` branch, not released (#271). `main` (1.0.1) is merged in; one test fails there, as expected: without ffmpeg, photos do not upload. Fix it before releasing that branch.
 
 ## Next

@@ -870,6 +870,7 @@ class Jobs:
             return  # a copy with our ID, or a newer format in the folder: write nothing at all
         if self.engine.pause_reason() or up.block:
             up.keep_claims(now)
+            up.try_again(now)  # the next look claims
             return
         up.review_deferred(now)
         claimed = up.claim_next(now, stop=self.stopping)
