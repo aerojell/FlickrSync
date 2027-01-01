@@ -141,6 +141,8 @@ Version 1 is Windows only (decision #191, 10 Dec 2026). The code is in the repos
 
 ## Upgrading old databases
 
+**Done 31 Dec 2026 (decision #301):** samples of every format in `tests/old_databases/`, upgraded by `tests/test_old_databases.py`. What was asked, kept word for word:
+
 - **Test the real migrations on a real old database.** `flickrsync/db.py` has steps for `state.db` formats 2 to 9 and `catalog.db` format 2. The tests (`tests/test_db.py`, `tests/test_backup.py`) check the mechanism with made-up migrations (backup first, rollback, missing step, newer database refused), but no test opens an old-format database and runs the real steps.
   - Catch: the old schemas aren't stored anywhere, so each old format must be rebuilt first (from the git history of `db.py`). From the next format change on, keep a small sample database per format in the tests.
   - Why it can wait: a new install is created at the current format, and the one real `state.db` is already at 9 and backed up. Left out of version 1 on 19 Dec 2026 (decision #252). Came from: the release-steps check, 19 Dec 2026.

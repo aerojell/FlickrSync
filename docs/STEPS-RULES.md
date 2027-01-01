@@ -8,7 +8,7 @@ Imported by `CLAUDE.md`, and just as binding. Moved word for word from `CLAUDE.m
 - **One command per code block,** run in order, the next only after the last finished with no error.
 - **Before a STOP, read what you can yourself** (folder, log, database, and the screen: the running app's status and cards, with GET requests only, read only). Ask me to paste only what only I see; where you read it, the STOP just asks me to say done.
 - Each message that gives me steps repeats them in full, including the STOP and the paths, commands and names; never "as before" or "see above".
-- Check them against the code and other docs. List any difference (command, flag, button name, shell) with its file; don't fix it in your answer.
+- Check them against the code and other docs, waits included (a scan leaves out a file changed in the last 2 minutes). List any difference (command, flag, button name, shell) with its file; don't fix it in your answer.
 - No file yet: write one first (numbered steps, exact commands, which shell, what I should see, a STOP where a result can differ), show it, and save it after my yes.
 - A step changes only in its file, after my yes. Commit it and tell me what changed.
 - A one-off answer (a quick how-to) needs no file.

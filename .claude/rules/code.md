@@ -26,6 +26,7 @@ As binding as `CLAUDE.md`.
 - Users install with `git clone` (or a zip) and update with `git pull` + restart (PLAN.md -> *Installing and updating*). Never assume an installer.
 - **Code and data stay apart.** Nothing the app writes goes into the code folder.
 - **Database migrations only move forward.** A backup is made before each one, and an older version must refuse a newer database and offer that backup.
+- **A change to a database's structure needs a new format number, an upgrade step and a new sample** (`python tools/sample_database.py state` or `catalog`; decision #301). `tests/test_old_databases.py` upgrades every sample. Never change a sample of a released format.
 - **Versions:** bump the single repository version for every release. Format changes follow the spec's *Versions* rules. A computer that sees a newer *major* format pauses uploads.
 
 ## Technical constraints
@@ -42,4 +43,4 @@ As binding as `CLAUDE.md`.
 - Run the slow soak and footprint tests too, with `python tools/run_tests.py --slow`, before a release and after changes to the engine, storage or sharing.
 - **Tests never call the real Flickr API or download ffmpeg.** Use the fake Flickr client and the fake download. Multi-computer behaviour is tested with simulated computers sharing a temp folder.
 - The safety allowlist test and the database size-budget tests must always pass.
-- **Check that a test can fail.** Also assert the case where the code does act, patch the module that looks a name up (not one that re-exports it), check that a promised function has a caller, and stop the real engine in a test that sets what it reads.
+- **Check that a test can fail.** Also assert the case where the code does act, patch the module that looks a name up (not one that re-exports it), check that a promised function has a caller, and stop the real engine in a test that sets what it reads, or reads or deletes a file it uses (`TabData` does; #307).

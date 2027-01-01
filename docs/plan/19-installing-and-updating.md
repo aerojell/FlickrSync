@@ -16,7 +16,7 @@ The one folder holds every app and the shared packages (`cedarwoodcommon`, `flic
 1. Pause uploads (or close FlickrSync).
 2. `git pull` in the folder (or unpack a newer zip over it).
 3. Run the start-up file again.
-- **Database changes on update:** if a new version changes the database layout, FlickrSync makes a backup first (already in *Backups and recovery*), then migrates. Migrations only move forward.
+- **Database changes on update:** if a new version changes the database layout, FlickrSync makes a backup first (already in *Backups and recovery*), then migrates. Migrations only move forward. The tests upgrade a sample of every old format (`tests/old_databases/`, decision #301).
 - **Going back:** `git checkout <version>` and restart. If the newer version had already migrated the databases, the older version refuses to open them and offers the pre-update backup (**Backups › Restore…**) instead of guessing.
 - **The start-up-at-login entry** points at the start-up file in the cloned folder, so it keeps working after `git pull`. Moving the folder makes the entry *out of date*; Settings detects that and offers **Fix**, which rewrites it (see *Running in the background*).
 

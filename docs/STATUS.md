@@ -1,6 +1,6 @@
 # Status
 
-**As of 31 Dec 2026.** Build steps 0 to 9 and 11 are done. **Version 1.0.1 is released** (tag `v1.0.1`, notes in `docs/RELEASE-NOTES-1.0.1.md`). **Version 1 is Windows only** (decision #191).
+**As of 1 Jan 2027.** Build steps 0 to 9 and 11 are done. **Version 1.0.1 is released** (tag `v1.0.1`, notes in `docs/RELEASE-NOTES-1.0.1.md`). **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -12,19 +12,24 @@
 - **24 to 26 Dec (#280 to #282, #284 to #287):** delete and force-push blocks, protected `main`, a test fix and the rules for steps (`docs/STEPS-RULES.md`). Text in `docs/archive/STATUS-history.md`.
 - **27 Dec (#288 to #290):** clearer skills, release steps for any version (`docs/steps/RELEASE.md`), and code rules in `.claude/rules/` so less loads in every session. Text in `docs/archive/STATUS-history.md`.
 - **28 Dec (#291):** release tags (`v*`) are protected and Dependabot alerts are on (no alerts). It can't see `pillow`, `pillow-heif` or ffmpeg (`docs/PUBLIC-REPOSITORY.md`).
+- **31 Dec (#301):** every old database format now has a sample that the tests upgrade (`tests/old_databases/`). Tests and documents only; merged into `main`, the app code is unchanged.
+- **1 Jan (#303):** `/pickup` reads `docs/lessons.md`, and a lesson that repeats becomes a rule. Documents and a skill only; the app code is unchanged.
+- **1 Jan (#304):** what loads in every session may be up to 16,500 bytes (15,279 now).
+- **1 Jan (#307):** dashboard tests run with the engine stopped, which ends the random failures on Windows. Tests only; the app code is unchanged.
 
 ## In progress
 
-- **31 Dec:** 1.0.1 released: upload safety and retry fixes (#300). Results in `docs/releases/1.0.1.md`.
-- **Video support** is on the `video-support` branch, not released (#271).
+- **Nothing.** 1.0.1 (#300) was released on 31 Dec, all steps of `docs/steps/RELEASE.md` done; results in `docs/releases/1.0.1.md`. Both computers run it.
+- **The screen says why it is waiting (#302)** is built on the `status-says-why` branch, for the next release.
+- **Video support** is on the `video-support` branch, not released (#271). `main` (1.0.1) is merged in; one test fails there, as expected: without ffmpeg, photos do not upload. Fix it before releasing that branch.
 
 ## Next
 
-**Pick up here:** after the release, `docs/steps/RELEASE.md` section C. Then: the limit raises (#269); your app playbook lessons on `main`; video work; `docs/TASKS-NO-PHOTOS.md`. The restore copy case can be taken up now (#296).
+**Pick up here:** choose the next work: the limit raises (#269), video support (first the failing test), the restore copy case (#296) or your app playbook lessons on `main`. Also `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
-- **GitHub** (`gh run list --limit 3`): check the run for the last push and the `v1.0.1` tag.
-- **Not seen or not run:** your other computer on 1.0.1; the retry limits in the app (#299); on `video-support`, a real ffmpeg download and the restart during it.
+- **GitHub** (`gh run list --limit 3`): check the run for the last push (the wrap-up's). The 1.0.1 runs on `main` and the tag passed.
+- **Not seen or not run:** the retry limits in the app (#299); on `video-support`, the slow tests since `main` was merged in, a real ffmpeg download and the restart during it.
 - **Seen, not looked into:** the test copy's log has `heartbeat not written: [Errno 28] No space left on device` (25 Dec 09:45, 29 Dec 17:42).
 - **#280:** the deny rules have not been tested on their own (the hook stopped `rm` first).
 - **Limits review (#261, #269):** all groups have verdicts in `docs/LIMITS.md` (30 Dec), many modelled, not measured; recheck a figure before changing its limit. No limit changed except the match cap (#295).
@@ -44,6 +49,8 @@ All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The
 
 ## Waiting on you
 
+- **Your real app is paused** on this computer: press **Resume uploads** when you like.
+- **1.0.1 release page:** its three links to other documents likely don't work; say if they should be edited.
 - **Clean-up left to you:** the sample photos on Flickr (tag `drivetest`: the 30 + 2 drive-test uploads and the 2 of 19 Dec); `Testing\20261211\originals` (not on the list) is still there. The other local test folders and `pc2-state.json` are gone.
 - **Old name tags (optional):** change `flickrsync:by=<name>` to `b9bba3` (24) or `0dd4a7` (6) on Flickr.
 - **Build-process task, Stage 4** waits for "apply".

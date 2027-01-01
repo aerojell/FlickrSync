@@ -555,3 +555,15 @@ The order for version 1 (*Build order*):
 4. **Release (step 10):** done, 19 Dec (`docs/archive/RELEASE-STEPS-1.0.0.md`).
 - **The 40-match cap** could upload a duplicate (30 Dec, in 1.0.0); fixed on `fix-match-cap`, not merged.
 - **Flickr's answer lost on an upload** (26 to 28 Dec): an idle connection was reused. Fixed on `release-1.0.1` (#293), **not released**; the PNG case (#256) is likely the same cause. Update `KNOWN-ISSUES.md` with the release.
+
+## Replaced in STATUS.md at the 31 Dec 2026 wrap-up (word for word)
+
+## In progress
+
+- **31 Dec:** 1.0.1 released: upload safety and retry fixes (#300). Results in `docs/releases/1.0.1.md`.
+- **Video support** is on the `video-support` branch, not released (#271). `main` (1.0.1) is merged in; one test fails there, as expected: without ffmpeg, photos do not upload. Fix it before releasing that branch.
+
+**Pick up here:** after the release, `docs/steps/RELEASE.md` section C. Then: the limit raises (#269); your app playbook lessons on `main`; video work; `docs/TASKS-NO-PHOTOS.md`. The restore copy case can be taken up now (#296).
+
+- **GitHub** (`gh run list --limit 3`): check the run for the last push and the `v1.0.1` tag.
+- **Not seen or not run:** your other computer on 1.0.1; the retry limits in the app (#299); on `video-support`, a real ffmpeg download and the restart during it.

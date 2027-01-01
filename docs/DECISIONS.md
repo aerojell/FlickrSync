@@ -689,3 +689,35 @@ In `docs/archive/DECISIONS-185-216.md`.
 
 - **Decision:** release 1.0.1 with the fixes of #273, #274, #277, #279, #283, #292, #293 and #295; the other known issues are deferred or are known limits (`docs/releases/1.0.1.md`, step 2).
 - **Why:** they close a possible duplicate upload and endless retries found after 1.0.0.
+
+## 301. A sample of every old database format, upgraded in the tests (31 Dec 2026)
+
+- **Decision:** `tests/old_databases/` holds one sample per format (`state.db` 1 to 9, `catalog.db` 1 and 2), made from the code in git that wrote it, with made-up rows. `tests/test_old_databases.py` upgrades each to the current format and checks the structure against a new database, every row, and that the backup is asked for first. It also fails if the structure changes without a new format number, or a format has no sample. `tools/sample_database.py` writes the next one.
+- **Why:** the real upgrade steps had no test on an old database (#252). All of them passed; no app code changed.
+- **As text (`.sql`), not `.db`:** the commit check blocks database files, and text shows in a diff.
+- **Found:** the structure changed twice without a new number. The `totals` table was added to format 1 on the day it was first written (21 Nov), and `peer_claims` to format 5 (24 Nov). The second is harmless, because format 7 makes that table again; both kinds of format 5 have a sample.
+- **Not fixed:** a database made by the very first version of 21 Nov, before `totals`, upgrades without that table. It has no sample.
+- **Rejected:** copies of real databases (they hold private names and paths).
+
+## 303. Lessons are read at pickup, and a repeated one becomes a rule (1 Jan 2027)
+
+- **Decision:** `/pickup` reads `docs/lessons.md` in full and names the lessons that bear on the next action, and any cause there twice that is not a rule yet. The top of `docs/lessons.md` says what to do with a repeated cause, because `/wrapup` is a personal skill outside the repository.
+- **Why:** nothing told a session to read the file (#176), so a lesson only helped once someone turned it into a rule.
+- **Repeated causes looked for, in the file and the archive:** document size limits (already a hook), tests that can't fail and reading the app's real state (already in the skills), and the 2-minute wait after changing a file (26 and 28 Dec), which is now in `docs/STEPS-RULES.md`.
+- **Cost:** about 6 KB more read at each `/pickup`, not in every session.
+- **Number 302** is on the `status-says-why` branch.
+
+## 304. What loads in every session may be up to 16,500 bytes (1 Jan 2027)
+
+- **Decision:** the limit for `CLAUDE.md` with everything it imports goes from 15,500 to 16,500 bytes (`tools/check_docs.py`). The user chose it.
+- **Measured:** 15,279 bytes load now: how the user likes to work 4.4 KB, safety rules 4.3 KB, the rules for the user's own steps 3.4 KB, what to read first 1.5 KB, the rest 1.7 KB. That left 221 bytes, less than one rule; 16,500 leaves room for about four.
+- **Why not the playbook's 6 KB:** the safety rules and the steps rules alone are more than that, and both must apply in every session.
+- **Rejected:** keeping 15,500 (each new rule would need another moved out); about 12 KB by loading the steps rules only when a steps file is opened (they would be missed when steps are asked for in chat, #290).
+- **Extends** #290. When it is full again, first look for a rule that only some tasks need and move it, word for word, to `.claude/rules/` or a skill.
+
+## 307. Dashboard tests run with the engine stopped (1 Jan 2027)
+
+- **Decision:** the shared setup of the dashboard tests (`TabData`) stops the engine once the dashboard is up. A test that needs a job runs it itself. A failed GitHub run now prints its whole output.
+- **Why:** two tests failed at random on Windows on 1 Jan, and one on 24 Dec (#282), because a background job used the same file. #282 fixed one test; the cause is in the setup they share.
+- **Shown, not guessed:** with the backup slowed down, the test read files in the backup's scratch folder while it ran.
+- **Still covered:** the engine with its threads running, by `test_e2e_http`, `test_engine` and `test_jobs`.
