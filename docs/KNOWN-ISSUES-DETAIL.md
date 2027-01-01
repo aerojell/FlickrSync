@@ -114,10 +114,7 @@ Moved word for word from `KNOWN-ISSUES.md`:
   - **Reported, not checked by me, other:** several copies of one interrupted file each become a Problem, and **Upload again** on one is skipped because of the next; removing a file while it uploads marks its copies as never confirmed; each changed waiting file reads every local copy, so mass edits may be slow (measure first).
   - **Fixed after the review of #283:** B's own copy (C, copying B) is no longer released once B's content is on Flickr, and links are looked for only when the file that changes is on Flickr.
   - **From that review, not checked by me:** after a database restore, a file uploaded and then edited since the backup could release its copy; the library list is then the only protection. A mass edit or removal of uploaded files still reads every local copy once per file (measure first).
-  - **The restore case, reproduced 1 Jan 2027** (made-up files, tests only; A was uploaded after the backup). An ordinary restore is safe: the history is read before the folders are scanned. A file was sent twice when Flickr's library list didn't hold it, in three cases; with the photo in the list, none of them sent it twice:
-    - Google Drive not reachable at the start, and A edited since: the scan sees the edit before the history is read, and releases B.
-    - The drive has another letter than in the backup, and A edited since: the history line isn't matched to A (`recovery.py`, `_FIND` compares the folder's path).
-    - Google Drive not back until the folders are scanned: recovery ends without reading the history (`Recovery.finish` with no shared folder), so every upload since the backup waits to be sent again, also with nothing edited.
+  - **The restore case, reproduced 1 Jan 2027:** `docs/KNOWN-ISSUES-RESTORE.md`.
   - **Tests missing:** each case above, and the call in `uploadrequests.py`.
 
 ## Two fixed gaps
