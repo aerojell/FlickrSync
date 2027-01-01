@@ -717,3 +717,11 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Repeated causes looked for, in the file and the archive:** document size limits (already a hook), tests that can't fail and reading the app's real state (already in the skills), and the 2-minute wait after changing a file (26 and 28 Dec), which is now in `docs/STEPS-RULES.md`.
 - **Cost:** about 6 KB more read at each `/pickup`, not in every session.
 - **Number 302** is on the `status-says-why` branch.
+
+## 304. What loads in every session may be up to 16,500 bytes (1 Jan 2027)
+
+- **Decision:** the limit for `CLAUDE.md` with everything it imports goes from 15,500 to 16,500 bytes (`tools/check_docs.py`). The user chose it.
+- **Measured:** 15,279 bytes load now: how the user likes to work 4.4 KB, safety rules 4.3 KB, the rules for the user's own steps 3.4 KB, what to read first 1.5 KB, the rest 1.7 KB. That left 221 bytes, less than one rule; 16,500 leaves room for about four.
+- **Why not the playbook's 6 KB:** the safety rules and the steps rules alone are more than that, and both must apply in every session.
+- **Rejected:** keeping 15,500 (each new rule would need another moved out); about 12 KB by loading the steps rules only when a steps file is opened (they would be missed when steps are asked for in chat, #290).
+- **Extends** #290. When it is full again, first look for a rule that only some tasks need and move it, word for word, to `.claude/rules/` or a skill.

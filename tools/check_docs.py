@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Size limits in bytes. Archive files have no limit.
 LIMITS = {
-    "CLAUDE.md": 15_500,  # with everything it imports: all of it loads in every session
+    "CLAUDE.md": 16_500,  # with everything it imports: all of it loads in every session (#304)
     "docs/STATUS.md": 8_000,
     "docs/PLAN.md": 5_000,
     "docs/DECISIONS.md": 90_000,
