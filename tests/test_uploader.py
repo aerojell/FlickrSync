@@ -762,6 +762,66 @@ class Failures(UploaderBase):
         self.assertIn("limit", res.message)
         self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
 
+    def full(self):
+        """Flickr says the account is full for the first of three files; ``c.jpg`` is the smallest."""
+        for name, n in (("a.jpg", 300), ("b.jpg", 200), ("c.jpg", 100), ("d.jpg", 400)):
+            self.add(name, scan=name.encode() * n)
+        self.run_to_ready()
+        t = NOW + WAIT
+        self.client.script = [fc.FlickrError(6, "limit")]
+        self.assertEqual(self.up.upload_next(t).kind, "paused")
+        self.up.end_full_block(t)
+        self.up.keep_claims(t)
+        self.assertEqual({self.status(f"{x}.jpg") for x in "abcd"}, {ST.QUEUED})
+        return t
+
+    def test_a_full_account_is_tried_again_with_one_small_file_an_hour(self):
+        t = self.full()
+        self.up.end_full_block(t + U.FULL_RETRY_S - 1)
+        self.assertIsNotNone(self.up.block)
+        for _ in range(2):  # still full, twice
+            t += U.FULL_RETRY_S
+            self.up.end_full_block(t)
+            self.assertIsNone(self.up.block)
+            self.assertEqual(self.up.claim_next(t).claimed, 1)
+            self.assertEqual(self.up.claim_next(t).claimed, 0)
+            self.assertEqual(self.status("c.jpg"), ST.CLAIMED)
+            self.up.settle(t + WAIT)
+            self.client.script = [fc.FlickrError(6, "limit")]
+            self.assertEqual(self.up.upload_next(t + WAIT).kind, "paused")
+            t += WAIT
+            self.up.end_full_block(t)
+            self.up.keep_claims(t)
+        self.assertEqual(len(self.client.calls), 3)
+        t += U.FULL_RETRY_S  # now there is room
+        self.up.end_full_block(t)
+        self.up.claim_next(t)
+        self.up.settle(t + WAIT)
+        self.assertEqual(self.up.upload_next(t + WAIT).kind, "uploaded")
+        self.assertEqual(self.status("c.jpg"), ST.UPLOADED)
+        self.assertEqual(self.up.claim_next(t + WAIT).claimed, 3)  # the rest go on as usual
+
+    def test_while_trying_again_only_one_file_is_sent_at_a_time(self):
+        for name in ("a.jpg", "b.jpg", "c.jpg"):
+            self.add(name)
+        self.run_to_ready()
+        t = NOW + WAIT
+        self.up.block = "full"
+        self.up.clear_block()
+        self.assertIsNotNone(self.up._take_ready(t)[0])
+        self.assertEqual(self.up._take_ready(t), (None, True))
+        self.up._active.clear()
+        self.assertEqual(self.up.upload_next(t).kind, "uploaded")
+        self.assertIsNotNone(self.up._take_ready(t)[0])
+
+    def test_a_rejected_login_is_not_tried_again_by_itself(self):
+        self.ready()
+        self.client.script = [fc.FlickrError(98, "Invalid auth token")]
+        self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "paused")
+        self.up.end_full_block(NOW + WAIT)
+        self.up.end_full_block(NOW + 90 * 86400)
+        self.assertIsNotNone(self.up.block)
+
     def test_server_errors_retry_and_client_errors_are_problems(self):
         self.ready()
         self.client.script = [fc.HttpError(503, "busy")]

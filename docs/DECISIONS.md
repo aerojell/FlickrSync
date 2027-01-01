@@ -714,3 +714,12 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Why not the playbook's 6 KB:** the safety rules and the steps rules alone are more than that, and both must apply in every session.
 - **Rejected:** keeping 15,500 (each new rule would need another moved out); about 12 KB by loading the steps rules only when a steps file is opened (they would be missed when steps are asked for in chat, #290).
 - **Extends** #290. When it is full again, first look for a rule that only some tasks need and move it, word for word, to `.claude/rules/` or a skill.
+
+## 305. Uploads go on by themselves after Flickr's upload limit (1 Jan 2027)
+
+- **Decision:** after *upload limit reached*, one file is tried every hour, the smallest waiting; once one uploads, the rest go on. **Pause uploads**, then **Resume uploads** tries without waiting for the hour. Both still wait the claim wait.
+- **Why:** the stop was kept in memory until FlickrSync restarted or Flickr was connected again. Nothing called the function meant to clear it, so freeing space on Flickr changed nothing. Found in the code review of #302.
+- **One small file:** Flickr may refuse a file only after it is sent, so a refused try should cost little data. Other workers wait until the try is answered.
+- **Not for a rejected login or a secure connection:** time doesn't fix those; connecting again does.
+- **Rejected:** asking Flickr how much room is left (a method outside the allowlist, safety rule 1); only the user's **Resume** (the app runs in the background).
+- **Not in `main` until the next release** (#271).

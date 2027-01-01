@@ -568,6 +568,8 @@ class RealServices(Services):
         with self._user_pause_lock:  # two tabs can't leave the file and the running state disagreeing
             if not on:
                 path.unlink(missing_ok=True)  # first: a pause that can't be removed stays
+                if self.uploader is not None:
+                    self.uploader.clear_block()  # Flickr may have room again: try now, not in an hour (decision #305)
             self.user_paused = bool(on)
             self.engine.set_pause("user", USER_PAUSE if on else None)
             if on:
