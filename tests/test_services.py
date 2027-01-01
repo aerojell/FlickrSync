@@ -3,6 +3,7 @@ import argparse
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import support  # noqa: F401  (makes the repository importable)
@@ -352,6 +353,17 @@ class TestCommands(Base):
         bad = self.tmp / "bad.zip"
         bad.write_bytes(b"not a zip")
         self.assertIn("could not be imported", self.build().import_package(str(bad)))
+
+
+class TestResume(Base):
+    def test_resume_works_while_the_google_drive_location_changes(self):
+        s = self.build()
+        s.set_user_pause(True)
+        up = mock.Mock()
+        with mock.patch.object(type(s), "uploader", mock.PropertyMock(side_effect=[up, None, None]), create=True):
+            s.set_user_pause(False)
+        up.ask_again.assert_called_once_with()
+        self.assertFalse(s.user_paused)
 
 
 class TestDashboard(Base):
