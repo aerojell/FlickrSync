@@ -1,12 +1,21 @@
 // ---- Overview
 const TILES = [["uploaded", "Uploaded", "accent"], ["on_flickr", "Already on Flickr", "good"], ["skipped", "Skipped", "warn"], ["review", "In Review", "rev"], ["waiting", "Waiting", ""], ["problems", "Problems", "bad"]];
+const files = n => n0(n) + (n === 1 ? " file" : " files");
+// a computer's finish: a date, or for this computer the uploading time or the files left when a date would mislead (decision #302)
+function finishText(c, lead) {
+  if (c.finish_t) return lead + when(c.finish_t);
+  if (c.upload_s != null) return (c.upload_s < 90 ? "Under a minute" : "About " + dur(c.upload_s)) + " of uploading left";
+  return c.left_n ? files(c.left_n) + " left \u00b7 no finish time yet" : "";
+}
 function estimateCard(e) {
   const card = h("div", { class: "card" }, h("h2", {}, "Estimated time to finish on this computer"));
   if (!e) return card.append(h("p", { class: "mute" }, "Not worked out yet.")), card;
   if (e.state === "nothing_left") return card.append(h("p", {}, "Nothing is left to upload.")), card;
   const days = Math.round(e.history_s / 86400 * 10) / 10;
   card.append(h("p", { class: "mute2 small" }, "Based on " + days + (days === 1 ? " day" : " days") + " of history, " + n0(e.uploads_7d) + " uploads in the last 7 days."));
-  if (e.state === "estimating") card.append(h("p", {}, "Not enough history yet for a good figure" + (e.wall_s ? ": roughly " + dur(e.wall_s) + "." : ".")));
+  if (e.state === "estimating") card.append(h("p", {}, files(e.left_n) + " left. A finish time shows after 20 uploads in a week and an hour of uploading."));
+  else if (e.short) card.append(h("div", { class: "num", style: "font-size:34px;line-height:1.2" }, e.active_s < 90 ? "Under a minute" : "About " + dur(e.active_s)),
+    h("p", {}, "of uploading, while this computer is on. " + files(e.left_n) + " left."));
   else {
     card.append(h("div", { class: "num", style: "font-size:34px;line-height:1.2" }, e.wall_s < 90 ? "Under a minute" : "About " + dur(e.wall_s)));
     if (e.finish_t) card.append(h("p", {}, "Done around " + when(e.finish_t) + (e.range_s ? " (likely between " + when(e.finish_t - e.wall_s + e.range_s[0]) + " and " + when(e.finish_t - e.wall_s + e.range_s[1]) + ")" : "")));
@@ -31,11 +40,11 @@ function computersCard(ov) {
     h("div", { class: "small mute" }, (c.me ? "" : "Last seen " + ago(c.last_seen_t) + " · ") + "Version " + c.version + (c.version !== (sec("app") || {}).version ? " (different)" : "")),
     h("div", { class: "small" }, "API calls this hour: " + n0(c.calls_hour) + " of " + n0(c.allowance)),
     c.parallel_now ? h("div", { class: "tiny okc" }, nowText(c.parallel_now)) : "",
-    c.finish_t ? h("div", { class: "small" }, "Finish about " + when(c.finish_t)) : "");
+    finishText(c, "") ? h("div", { class: "small" }, finishText(c, "Finish about ")) : "");
   if (cs.length <= 4) card.append(h("div", { class: "grid wide" }, cs.map(mk)));
   else card.append(h("div", { class: "tablewrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Computer", "Status", "Last seen", "API calls", "Version", "Finish"].map(x => h("th", {}, x)))),
     h("tbody", {}, cs.map(c => h("tr", {}, h("td", {}, c.name + (c.me ? " (this one)" : "")), h("td", {}, c.online ? c.status : "offline", c.parallel_now ? h("div", { class: "tiny okc" }, nowText(c.parallel_now)) : ""), h("td", {}, c.me ? "now" : ago(c.last_seen_t)),
-      h("td", {}, n0(c.calls_hour) + " / " + n0(c.allowance)), h("td", {}, c.version), h("td", {}, c.finish_t ? when(c.finish_t) : "—")))))));
+      h("td", {}, n0(c.calls_hour) + " / " + n0(c.allowance)), h("td", {}, c.version), h("td", {}, finishText(c, "") || "—")))))));
   return card;
 }
 function listCard(title, kids, extra) { return h("div", { class: "card" }, h("div", { class: "split" }, h("h2", {}, title), extra || ""), kids.length ? kids : h("p", { class: "mute2" }, "Nothing yet.")); }

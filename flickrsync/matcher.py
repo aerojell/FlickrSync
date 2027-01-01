@@ -95,8 +95,12 @@ class Unread:
         self._lock = threading.Lock()
 
     def waiting(self, now: int) -> Set[int]:
+        return set(self.times(now))
+
+    def times(self, now: int) -> Dict[int, int]:
+        """``{file: when it is looked at again}``"""
         with self._lock:
-            return {i for i, (not_before, _n) in self._files.items() if not_before > now}
+            return {i: not_before for i, (not_before, _n) in self._files.items() if not_before > now}
 
     def failed(self, file_id: int, now: int) -> Optional[bool]:
         """Count a failure. ``True``: make it a Problem. ``False``: it waits. ``None``: there is no room to count it,

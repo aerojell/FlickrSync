@@ -27,6 +27,7 @@ from flickrsync import settingstab
 from flickrsync import setuptab
 from flickrsync import shared
 from flickrsync import stats
+from flickrsync import waitreason
 from flickrsync.db import EVENT, HOW, LEVEL, MODE, REASON, STATUS, WHY, WORKING_MAX
 
 LISTS_TTL_S = 15
@@ -53,6 +54,7 @@ def app_section(services: Any) -> Dict[str, Any]:
         "computer": services.computer_name,
         "running": bool(engine.running),
         "pause": engine.pause_reason(),
+        "start_waits": engine.pause_reason() == setuptab.READY_TO_START,  # said by the status bar, not as a warning
         "user_paused": services.user_paused,
         "moved": getattr(services, "moved", False),
         "restart_pending": services.restart_ready.is_set(),
@@ -119,7 +121,8 @@ def status(services: Any) -> Dict[str, str]:
         return {"kind": "reading", "text": "Reading your Flickr library"}
     reason = services.engine.pause_reason()
     if reason == setuptab.READY_TO_START:
-        return {"kind": "setup", "text": reason}
+        checking = waitreason.checking(services)
+        return {"kind": "setup", "text": reason if checking is None else f"Not started \u00b7 {checking}"}
     if reason:
         stale = services.stale_name
         if stale is not None and reason == services.stale_reason(stale):  # a long reason: the pill is short
@@ -127,12 +130,8 @@ def status(services: Any) -> Dict[str, str]:
         return {"kind": "paused", "text": f"Paused: {reason}"}
     n = services.engine.busy_workers()
     if n:
-        return {"kind": "running", "text": f"Running · uploading {n} file{'s' if n != 1 else ''}"}
-    uploader = services.uploader  # one read: the engine can set it to None meanwhile
-    left = None if uploader is None else uploader.settling_left(int(services.clock()))
-    if left is not None:
-        return {"kind": "running", "text": f"Running · waiting {-(-left // 60)} min so computers don't upload twice"}
-    return {"kind": "running", "text": "Running · idle"}
+        return {"kind": "running", "text": f"Running · uploading {waitreason.files(n)}"}
+    return {"kind": "running", "text": f"Running · {waitreason.reason(services)}"}  # why nothing uploads (decision #302)
 
 
 # ---------------------------------------------------------------------------------------------------- overview
@@ -156,14 +155,31 @@ def totals(services: Any) -> Dict[str, int]:
     return out
 
 
-def estimate_section(est: Optional[stats.Estimate]) -> Optional[Dict[str, Any]]:
+def estimate_section(est: Optional[stats.Estimate], review_n: int = 0) -> Optional[Dict[str, Any]]:
+    """``review_n`` is the live total: the estimate's own count can be 5 minutes old (decision #302)."""
     if est is None:
         return None
     d = dataclasses.asdict(est)
+    d["review_n"], d["short"] = review_n, est.short
     del d["folder_s"]  # the Folders section carries it, folder by folder
     if est.range_s is not None:
         d["range_s"] = list(est.range_s)
     return d
+
+
+def own_finish(est: Optional[stats.Estimate]) -> Dict[str, Any]:
+    """This computer's finish on its card: a date only with enough history and an hour or more of uploading left;
+    else the uploading time left, or only the files left (decision #302)."""
+    out: Dict[str, Any] = {"finish_t": None, "upload_s": None, "left_n": None}
+    if est is None:
+        return out
+    if est.short:
+        out["upload_s"] = round(est.active_s)
+    elif est.state == stats.READY:
+        out["finish_t"] = est.finish_t
+    elif est.state == stats.ESTIMATING:
+        out["left_n"] = est.left_n
+    return out
 
 
 def computers(services: Any, now: int) -> List[Dict[str, Any]]:
@@ -172,7 +188,7 @@ def computers(services: Any, now: int) -> List[Dict[str, Any]]:
     own = {"id": me, "name": services.computer_name, "me": True, "online": True, "version": services.version,
            "status": status(services)["kind"], "last_seen_t": None, "calls_hour": services.calls_hour(now),
            "allowance": services.allowance(now, True),
-           "finish_t": services.estimate.finish_t if services.estimate is not None else None,
+           **own_finish(services.estimate),
            "parallel_now": settingstab.parallel_now(services, now)}  # only this computer knows its level
     rows = [own]
     gone = shared.forgotten_computers(services.db)
@@ -190,13 +206,14 @@ def overview_section(services: Any, now: int) -> Dict[str, Any]:
     ready = bool(cat.ready)
     folders = folders_section(services)
     wanted = [f for f in folders if f["state"] in ("offline", "uploading", "scanning")]
+    counts = totals(services)
     review = [f["mode"] for f in folders if f["review"]]  # any folder holding files for Review, whatever its state; counted, not named
     return {
         "status": status(services),
-        "totals": totals(services),
+        "totals": counts,
         "library": {"ready": ready, "photos": cat.counts()["photos"] if ready else 0,
                     "changed_t": cat.changed_t if ready else 0, "full_read_t": cat.full_read_t if ready else 0},
-        "estimate": estimate_section(services.estimate),
+        "estimate": estimate_section(services.estimate, counts["review"]),
         "computers": computers(services, now),
         "shared": {"reachable": services.shared is not None, "path": str(services.shared) if services.shared else None,
                    "synced_t": services.peers_read_t if services.shared is not None and services.peers_fresh else None},
@@ -258,6 +275,8 @@ def folders_section(services: Any) -> List[Dict[str, Any]]:
             state = "completed"
         est = services.estimate
         left_s = est.folder_s.get(fid) if est is not None and state == "uploading" else None
+        if left_s is not None and est.short:
+            left_s *= est.duty or 1.0  # uploading time only, as the estimate card says it then (decision #302)
         out.append({"id": fid, "path": path, "mode": "watched" if mode == MODE.WATCHED else "once", "state": state,
                     "left_s": None if left_s is None else round(left_s),
                     "files": total, "uploaded": uploaded, "on_flickr": on_flickr, "skipped": skipped,

@@ -13,7 +13,7 @@ from test_services import Base, NOW, NSID
 
 from unittest import mock
 
-from flickrsync import drivespace, stats, views
+from flickrsync import drivespace, setuptab, stats, views
 from flickrsync.db import WHY, EVENT, HOW, LEVEL, MODE, REASON, STATUS
 
 
@@ -59,7 +59,7 @@ class TestOverview(Data):
         self.assertEqual(views.status(self.svc)["kind"], "reading")  # logged in, library not read
         self.svc.catalog.set_meta("full_read_t", NOW)
         self.assertTrue(self.svc.catalog.ready)
-        self.assertEqual(views.status(self.svc)["text"], "Running · idle")
+        self.assertEqual(views.status(self.svc)["text"], "Running · looking for files in a new folder")
         self.svc.set_user_pause(True)
         st = views.status(self.svc)
         self.assertEqual(st["kind"], "paused")
@@ -202,6 +202,30 @@ class TestHeaderAndComputersCard(Data):
         left = {f["id"]: f["left_s"] for f in views.folders_section(self.svc)}
         self.assertEqual((left[self.once], left[self.watched]), (5400, None))  # only an uploading folder
         self.assertNotIn("folder_s", views.estimate_section(self.svc.estimate))
+
+    def test_a_date_is_given_only_with_history_and_an_hour_of_uploading_left(self):
+        def own(**kw):
+            self.svc.estimate = stats.Estimate(now=NOW, left_n=14, wall_s=9e4, finish_t=NOW + 90000, **kw)
+            row = views.computers(self.svc, NOW)[0]
+            return row["finish_t"], row["upload_s"], row["left_n"]
+        self.assertEqual(own(state=stats.READY, active_s=stats.SHORT_S), (NOW + 90000, None, None))
+        self.assertEqual(own(state=stats.READY, active_s=300.4), (None, 300, None))
+        self.assertEqual(own(state=stats.ESTIMATING, active_s=300.4), (None, None, 14))
+        self.assertEqual(own(state=stats.NOTHING_LEFT), (None, None, None))
+
+    def test_a_folders_time_left_agrees_with_a_short_estimate(self):
+        self.file(self.once, "a.jpg", STATUS.QUEUED)
+        self.svc.estimate = stats.Estimate(now=NOW, state=stats.READY, active_s=300.0, duty=0.01, folder_s={self.once: 30000.0})
+        self.assertEqual({f["id"]: f["left_s"] for f in views.folders_section(self.svc)}[self.once], 300)
+
+    def test_the_estimates_review_count_is_the_live_total(self):
+        self.svc.estimate = stats.Estimate(now=NOW, review_n=3)  # from before the last decision
+        self.assertEqual(views.overview_section(self.svc, NOW)["estimate"]["review_n"], 0)
+
+    def test_waiting_for_start_is_marked_so_no_banner_repeats_it(self):
+        for reason, want in ((setuptab.READY_TO_START, True), ("paused", False)):
+            with mock.patch.object(self.svc.engine, "pause_reason", return_value=reason):
+                self.assertIs(views.app_section(self.svc)["start_waits"], want)
 
     def test_synced_time_is_the_last_shared_folder_read_and_only_when_there_was_one(self):
         self.svc.peers_fresh, self.svc.peers_read_t = False, 0

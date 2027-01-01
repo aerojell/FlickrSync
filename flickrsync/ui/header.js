@@ -12,7 +12,7 @@ function renderHeader() {
   // waiting only for "Start upload now" is said by the status bar, not as a warning banner
   // nor, on the Setup tab, that setup isn't finished: the steps there say which
   const here = state.tab === "Setup" && String(app.pause).startsWith("Setup isn't finished");
-  const other = app.pause && !app.moved && !app.user_paused && !here && !(st.kind === "setup" && st.text === app.pause);
+  const other = app.pause && !app.moved && !app.user_paused && !here && !app.start_waits;
   const moved = document.getElementById("moved");
   moved.hidden = !app.moved;
   if (app.moved && !moved.firstChild) {   // built once, so a redraw never swaps a button from under the pointer

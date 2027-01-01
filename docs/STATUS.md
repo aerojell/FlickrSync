@@ -17,6 +17,7 @@
 ## In progress
 
 - **Nothing.** 1.0.1 (#300) was released on 31 Dec, all steps of `docs/steps/RELEASE.md` done; results in `docs/releases/1.0.1.md`. Both computers run it.
+- **The screen says why it is waiting (#302)** is built on the `status-says-why` branch, for the next release. It fixes the three status and finish-date bugs below.
 - **Video support** is on the `video-support` branch, not released (#271). `main` (1.0.1) is merged in; one test fails there, as expected: without ffmpeg, photos do not upload. Fix it before releasing that branch.
 
 ## Next
@@ -37,10 +38,10 @@
 All are in `docs/KNOWN-ISSUES.md`, with details in `KNOWN-ISSUES-DETAIL.md`. The ones that matter now:
 - **Restore copy:** after a database restore a local copy could be uploaded (#296).
 - **An installed `pillow` is never upgraded** (#291).
-- **Two short display slips** after a Review decision (*idle* status, stale Review line; #254).
+- **Two short display slips** after a Review decision (*idle* status, stale Review line; #254). Fixed on the branch (#302).
 - **A first scan can stick** until FlickrSync restarts (18 Dec, unexplained; logging added, #243).
-- **A *Finish about* date days away** for a few files on an idle computer.
-- **The top banner says Ready** while files are still unchecked (`NEXT-VERSION.md`).
+- **A *Finish about* date days away** for a few files on an idle computer. Fixed on the branch (#302).
+- **The top banner says Ready** while files are still unchecked (`NEXT-VERSION.md`). Fixed on the branch (#302).
 - A name in a **file name**, a caption or a video still reaches Flickr; a photo's location goes too (`NEXT-VERSION.md`).
 
 ## Waiting on you

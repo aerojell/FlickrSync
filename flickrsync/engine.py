@@ -252,6 +252,11 @@ class Engine:
         t = self._now() if now is None else now
         return since is not None and t - since >= overdue_s
 
+    def held_on_battery(self, name: str) -> bool:
+        """Is this heavy job waiting for mains power now? For the status bar."""
+        return any(job.held_since is not None and not self.heavy_ok(job.held_since, job.overdue_s)
+                   for jobs in self._jobs.values() for job in jobs if job.name == name)
+
     def _blocked(self, job: Job, t: Optional[float] = None) -> bool:
         if job.pausable and self.pause_reason():
             return True

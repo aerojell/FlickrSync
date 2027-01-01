@@ -698,3 +698,14 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Found:** the structure changed twice without a new number. The `totals` table was added to format 1 on the day it was first written (21 Nov), and `peer_claims` to format 5 (24 Nov). The second is harmless, because format 7 makes that table again; both kinds of format 5 have a sample.
 - **Not fixed:** a database made by the very first version of 21 Nov, before `totals`, upgrades without that table. It has no sample.
 - **Rejected:** copies of real databases (they hold private names and paths).
+
+## 302. The screen says why it is waiting (31 Dec 2026)
+
+- **Decision:** *Running · idle* is never shown. The status says what is happening or waited for: files being checked (*120 of 4,000*), checking held until mains power, files being prepared, the claim wait (#222), the hour's Flickr calls, another try, a new folder being read, an unplugged drive, Review, problems, or *up to date*. *Ready: press Start upload now* shows only once every file is checked. All wordings and their order: `docs/mockup/WaitingWhy.dc.html`.
+- **Finish time, for this computer:** a date only with enough history **and** an hour or more of uploading left. With less than an hour left, the uploading time; without enough history, the files left.
+- **Why:** three messages misled the user (#250, #254): *idle* while work was waiting, *Ready* with nothing checked, and a date days away for 2 files that took seconds.
+- **The hour, from real data:** the biggest upload day so far (299 files, 1.9 GB) took about 16 minutes, so an hour covers every batch found, nearly four times over.
+- **Also:** the estimate card's Review count is the live total; an upload-once folder's time left follows the same rule, so the two never disagree; problem files are named rather than called *up to date*.
+- **Rejected for now:** the same for the other computers' cards. Their heartbeat holds only a date, so it needs a new version of the shared format.
+- **Known:** the total counts every file FlickrSync knows, not just the new ones, so it is the same after a restart.
+- **Not in `main` until the next release** (#271).

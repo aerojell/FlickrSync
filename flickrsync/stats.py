@@ -148,6 +148,7 @@ RUN_WINDOW_S = 14 * DAY_S
 HALF_LIFE_S = 2 * DAY_S
 MIN_UPLOADS = 20
 MIN_RUNNING_S = 3600
+SHORT_S = 3600  #: with less uploading left than this, the time is shown and not a date (decision #302)
 MIN_SHARE_ROWS = 20  #: fewer rows of one kind than this: use both kinds together
 CALLS_PER_UPLOAD = 2
 MIN_ACTIVE_HOURS = 6  #: for the range
@@ -266,6 +267,12 @@ class Estimate:
     per_day: List[dict] = field(default_factory=list)
     #: seconds of uploading left in each plugged-in folder that still has files (only when ``state`` is ready)
     folder_s: Dict[int, float] = field(default_factory=dict)
+
+    @property
+    def short(self) -> bool:
+        """So little is left that the uploading time says more than a date: on a computer that is mostly off, a few
+        files would get a date days away (decision #302)."""
+        return self.state == READY and self.active_s is not None and self.active_s < SHORT_S
 
 
 class Estimator:

@@ -34,7 +34,8 @@
 4. **Range.** The estimate is repeated with the slower and faster quarter of recent hours (25th/75th percentile of hourly throughput) to give a likely range.
 
 **When there isn't enough data.**
-- **Fewer than 20 uploads, or under 1 hour uploading:** "Estimating… needs about an hour of uploading". A rough figure from what's available is shown underneath, marked rough.
+- **Fewer than 20 uploads, or under 1 hour uploading:** the files left and what is needed ("2 files left. A finish time shows after 20 uploads in a week and an hour of uploading."). No rough figure and no date (decision #302; before that a rough figure was shown, marked rough).
+- **Under an hour of uploading left** (`SHORT_S`, decision #302): the uploading time ("About 5 min of uploading, while this computer is on"), not a date, on the estimate card, this computer's card and its upload-once folders. On a computer that is mostly off, a date would be days away for a few files.
 - **Nothing left on plugged-in drives:** "Nothing left to upload". If files are waiting on unplugged drives, it says how long those would take once connected.
 
 **Shown on the dashboard.**

@@ -50,6 +50,7 @@ Created 18 Dec 2026 (decision #235). `KNOWN-ISSUES.md` is the short list, one or
 - **Seen on PC 2:** the Computers card said *Finish about* 21 Dec for 2 files (2.8 MB) that were waiting for the claim wait. They uploaded 8 seconds after it ended. PC 2's clock was right (within seconds of PC 1's, from the shared heartbeat and the saved state).
 - **Why:** the estimate was marked `estimating` ("not enough data; `wall_s` is a rough figure", `stats.py`). It divides the work left by the share of the last 11 days that this computer spent uploading (duty 0.004%: 6 uploads in that time), so a computer that is mostly off gets days for a few files.
 - **To look at:** show **—** or a short phrase when the estimate is rough and few files remain, or leave the date out until there is enough data (a UI change, so mockup first).
+- **Fixed 31 Dec (#302), for the next release:** no date without enough history, or with under an hour of uploading left.
 
 
 ## Drive trial notes (19 Dec 2026, decision #249)
@@ -68,6 +69,7 @@ Seen on the real folder after deciding 6 videos in Review (**Not a duplicate, up
 - **Idle, then waiting:** the status bar said *Running · idle* with 7 files in *Claim settling*, then *waiting 4 min so computers don't upload twice* a minute later. Cause: `settling_left` (`flickrsync/uploader.py`, decision #222) takes the oldest claim row of the files in *Claim settling*; a file just decided has no claim row until it is read and fingerprinted (the 84 MB video takes longest), so it returns nothing and the bar says idle.
 - **A stale Review line:** the Overview estimate card (`flickrsync/ui/overview.js`) said "3 files are waiting for you in Review" while the six totals and the database said 0. `review_n` comes from the estimate, which the `estimate` job recalculates every 300 s (`ESTIMATE_EVERY`, `flickrsync/jobs.py`) and which a Review decision does not ask for.
 - **Ideas, not built:** show *Running · preparing N files* while files in *Claim settling* have no claim row; ask for a new estimate (`make_due("estimate")`) after a Review decision, or take `review_n` from the live totals. Each needs a test. Left for a later version (decision #254).
+- **Both fixed 31 Dec (#302), for the next release:** *preparing N files*, and the count comes from the live totals.
 
 ## A flaky test
 

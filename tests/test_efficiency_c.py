@@ -144,6 +144,15 @@ class HeavyGateTest(unittest.TestCase):
         self.assertEqual(self.engine.tick("catalog"), ["heavy"])
         self.assertIsNone(job.held_since)  # forgotten once it has run
 
+    def test_the_status_bar_can_ask_whether_a_job_waits_for_power(self):
+        self.job("heavy", heavy=True)
+        self.job("light")
+        self.assertFalse(self.engine.held_on_battery("heavy"))  # not due yet
+        self.engine.tick("catalog")
+        self.assertEqual([self.engine.held_on_battery(n) for n in ("heavy", "light")], [True, False])
+        self.plugged = True  # said at once, not at the job's next look
+        self.assertFalse(self.engine.held_on_battery("heavy"))
+
     def test_make_due_doesnt_skip_the_battery_hold(self):
         job = self.job("heavy", heavy=True, overdue_s=3600)
         self.engine.make_due("heavy")  # before it was ever held: next_t is 0, which must not count as "due since 1970"

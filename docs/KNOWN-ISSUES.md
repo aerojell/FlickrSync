@@ -8,8 +8,8 @@ Moved from the old `STATUS.md` on 5 Dec 2026. Update this file when one is fixed
 - **Flickr gives no true original size,** so a name-only match is compared by picture (#228); measured on JPG, HEIC, PNG and TIFF (#231). Detail: `KNOWN-ISSUES-DETAIL.md`, *Picture check*.
 - **A first scan got stuck (18 Dec, not explained):** a new folder said *Scanning* with 0 files for 12 minutes; **Restart** cleared it. Diagnostics added 18 Dec (#243): the log now says what is running; not fixed. Detail: `KNOWN-ISSUES-DETAIL.md`, *A first scan got stuck*.
 - **An upload-once folder's drive is noticed missing, and back, only by a rescan (18 Dec):** after eject, **Offline** showed only once **Rescan for new files** was pressed; after plug-in it stayed **Offline** (retry every 6 h). **Fixed 18 Dec (#237, #239); real drive passed 19 Dec (#249).** Detail: `KNOWN-ISSUES-DETAIL.md`, *An upload-once folder's drive*.
-- **A misleading *Finish about* date (18 Dec):** a computer that is mostly idle showed *Finish about Dec 21* for 2 files that uploaded in seconds. Detail: `KNOWN-ISSUES-DETAIL.md`, *A misleading Finish about date*.
-- **Two display slips after a Review decision (19 Dec):** `KNOWN-ISSUES-DETAIL.md`, *Display slips*.
+- **A misleading *Finish about* date (18 Dec):** a computer that is mostly idle showed *Finish about Dec 21* for 2 files that uploaded in seconds. Detail: `KNOWN-ISSUES-DETAIL.md`, *A misleading Finish about date*. **Fixed (#302), next release.**
+- **Two display slips after a Review decision (19 Dec):** `KNOWN-ISSUES-DETAIL.md`, *Display slips*. **Fixed (#302).**
 - **A flaky test (9 Dec; another 24 Dec, fixed):** `KNOWN-ISSUES-DETAIL.md`, *A flaky test*.
 - **Local API lookups (9e-1):** a path differing only in capitals, or a folder named from `..`, is answered `unknown` (safe). Detail: `KNOWN-ISSUES-DETAIL.md`, *Local API lookups*.
 - **The Drive space check forgets the next copy's size,** so *Almost full* can be missed. Detail: `KNOWN-ISSUES-DETAIL.md`, *The Drive space check*.

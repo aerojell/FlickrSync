@@ -33,7 +33,7 @@ import os
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, FrozenSet, List, Optional, Set, Tuple
+from typing import Any, Callable, Collection, Dict, FrozenSet, List, Optional, Set, Tuple
 
 from cedarwoodcommon import files as cfiles
 from cedarwoodcommon import metadata
@@ -950,6 +950,24 @@ class Uploader:
         moved = int(self.db.get_state(CLAIMS_MOVED_KEY) or 0)  # a new shared folder holds every claim back too
         left = max(since, moved) + int(self.setting("claim_wait_min")) * 60 - now
         return left if left > 0 else None
+
+    def unclaimed(self, offline: Collection[int] = (), later: Collection[int] = ()) -> int:
+        """Files chosen for upload whose claim isn't written yet, because they are still being read (a file just
+        decided in Review). Leaves out unplugged folders and files waiting for another try. For the status bar."""
+        rows = self.db.con.execute(
+            "SELECT f.id, d.folder_id FROM files f JOIN dirs d ON d.id = f.dir_id "
+            f"WHERE f.status <= {WORKING_MAX} AND f.status = {STATUS.CLAIMED} "
+            "AND (f.sha1 IS NULL OR f.sha1 NOT IN (SELECT sha1 FROM own_claims))").fetchall()
+        return sum(1 for i, folder in rows if folder not in offline and i not in later)
+
+    def put_off(self, now: int) -> Dict[int, int]:
+        """``{file: when}`` for every file waiting for another try: a failed upload, a picture that couldn't be
+        downloaded, or a file that couldn't be read. At most a few hundred each (``RETRY_MAX``). For the status bar."""
+        with self._lock:
+            out = {i: t for i, (t, _n) in self._retry.items() if t > now}
+            out.update((i, t) for i, t in self._picture_wait.items() if t > now)
+        out.update(self.matcher.unread.times(now))
+        return out
 
     def _wait_for_picture(self, file_id: int, now: int) -> None:
         with self._lock:

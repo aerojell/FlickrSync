@@ -102,6 +102,7 @@ flickrsync/
   jobs.py         the engine's jobs by group (which method runs when), with their intervals as named constants (decision #94)
   memwatch.py     the memory watch's decisions (400 MB for 10 minutes, 1-hour cool-down, three in a day is a Problem)
   log.py          the rotating log file (INFO by default, `--debug` or `FLICKRSYNC_DEBUG=1` for more)
+  waitreason.py   why nothing is uploading, in one line for the status bar (decision #302)
   views.py        the read-only data behind each dashboard tab (no HTTP), so it is tested on its own
   setuptab.py     the Setup tab: its data, the path choice, Install for me, Google Drive (location, tick box, test) and the final check
   setupflickr.py  Setup steps 4, 5 and 7: the API key, connecting the account, the library read's progress

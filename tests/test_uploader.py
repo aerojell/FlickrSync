@@ -15,7 +15,7 @@ from flickrcommon import exchange
 from flickrcommon import flickrclient as fc
 from flickrsync import heic, strip
 from flickrsync import db as D
-from flickrsync import parallel, shared, stats
+from flickrsync import parallel, setuptab, shared, stats
 from flickrsync import matcher as M
 from flickrsync import uploader as U
 from flickrsync import views
@@ -172,19 +172,101 @@ class WaitingStatus(UploaderBase):
 
     def pill(self, now):
         services = SimpleNamespace(client=self.client, drive_folder=self.shared, catalog=self.cat, uploader=self.up,
-                                   clock=lambda: now,
-                                   engine=SimpleNamespace(pause_reason=lambda: None, busy_workers=lambda: 0))
+                                   clock=lambda: now, db=self.db, jobs=SimpleNamespace(offline=self.offline),
+                                   budget_wait=lambda _now: self.wait_s,
+                                   engine=SimpleNamespace(pause_reason=lambda: self.pause, busy_workers=lambda: 0,
+                                                          held_on_battery=lambda name: self.battery and name == "check"))
         return views.status(services)["text"]
+
+    def setUp(self):
+        super().setUp()
+        self.offline, self.wait_s, self.battery, self.pause = set(), 0, False, None
+        self.db.con.execute("UPDATE folders SET scan_t = ?", (NOW,))
+
+    def mark(self, name, status, **cols):
+        """Put a file straight into one state."""
+        sets = "".join(f", {c} = ?" for c in cols)
+        self.db.con.execute(f"UPDATE files SET status = ?{sets} WHERE name = ?", (status, *cols.values(), name))
+        return self.db.con.execute("SELECT f.id, d.folder_id FROM files f JOIN dirs d ON d.id = f.dir_id WHERE name = ?",
+                                   (name,)).fetchone()
+
+    def some(self, n, status):
+        out = [f"{i}.jpg" for i in range(n)]
+        for name in out:  # adding a file also checks the ones before it
+            self.add(name)
+        for name in out:
+            self.mark(name, status)
+        return out
+
+    def test_files_still_being_checked_are_counted(self):
+        self.some(3, ST.PENDING)
+        self.mark("0.jpg", ST.UPLOADED)
+        self.assertEqual(self.pill(NOW), "Running \u00b7 checking files: 1 of 3")
+        self.battery = True
+        self.assertEqual(self.pill(NOW), "Running \u00b7 checking waits for mains power: 1 of 3 done")
+
+    def test_ready_is_said_only_once_every_file_is_checked(self):
+        self.pause = setuptab.READY_TO_START
+        self.some(2, ST.PENDING)
+        self.assertEqual(self.pill(NOW), "Not started \u00b7 checking files: 0 of 2")
+        self.battery = True
+        self.assertEqual(self.pill(NOW), "Not started \u00b7 checking waits for mains power: 0 of 2 done")
+        for name in ("0.jpg", "1.jpg"):
+            self.mark(name, ST.QUEUED)
+        self.assertEqual(self.pill(NOW), setuptab.READY_TO_START)
+
+    def test_a_file_just_decided_in_review_is_being_prepared(self):
+        self.some(2, ST.CLAIMED)  # no claim is written yet
+        self.assertEqual(self.pill(NOW), "Running \u00b7 preparing 2 files")
+
+    def test_used_up_calls_are_said_only_when_something_is_left_to_upload(self):
+        self.wait_s = 60
+        self.assertEqual(self.pill(NOW), "Running \u00b7 up to date")
+        self.some(1, ST.QUEUED)
+        self.assertEqual(self.pill(NOW), "Running \u00b7 waiting for this hour\u2019s Flickr calls")
+
+    def test_files_waiting_for_another_try(self):
+        self.some(3, ST.QUEUED)
+        ids = [self.mark(f"{i}.jpg", ST.QUEUED)[0] for i in range(3)]
+        self.up._retry_in(ids[0], NOW, after=700)
+        self.up._wait_for_picture(ids[1], NOW)
+        self.assertEqual(self.pill(NOW), "Running \u00b7 preparing 3 files")  # one can go on
+        self.up._retry_in(ids[2], NOW, after=900)
+        self.assertEqual(self.pill(NOW), "Running \u00b7 trying 3 files again in 12 min")
+        self.assertEqual(self.pill(NOW + 701), "Running \u00b7 preparing 3 files")
+
+    def test_an_unreadable_file_is_not_called_being_checked(self):
+        self.some(1, ST.PENDING)
+        self.m.unread.failed(self.mark("0.jpg", ST.PENDING)[0], NOW)
+        self.assertRegex(self.pill(NOW), r"^Running \u00b7 trying 1 file again in \d+ min$")
+
+    def test_an_unplugged_drive_review_problems_and_nothing_left(self):
+        self.some(3, ST.PENDING)
+        folder = self.mark("0.jpg", ST.PENDING)[1]
+        self.offline = {folder}
+        self.assertEqual(self.pill(NOW), "Running \u00b7 3 files wait for an unplugged drive")
+        self.offline = set()
+        for i, said in ((ST.REVIEW, "3 files wait for you in Review"), (ST.PROBLEM, "3 files couldn\u2019t be uploaded"),
+                        (ST.UPLOADED, "up to date")):
+            for name in ("0.jpg", "1.jpg", "2.jpg"):
+                self.mark(name, i)
+            self.assertEqual(self.pill(NOW), "Running \u00b7 " + said)
+        self.mark("0.jpg", ST.REVIEW)
+        self.assertEqual(self.pill(NOW), "Running \u00b7 1 file waits for you in Review")
+
+    def test_a_new_folder_not_read_yet_is_not_up_to_date(self):
+        self.db.con.execute("INSERT INTO folders (path, mode, added_t) VALUES ('/new', 0, 1)")
+        self.assertEqual(self.pill(NOW), "Running \u00b7 looking for files in a new folder")
 
     def test_it_counts_down_and_ends_when_a_file_is_ready(self):
         self.add("a.jpg")
-        self.assertEqual(self.pill(NOW), "Running · idle")
+        self.assertEqual(self.pill(NOW), "Running · preparing 1 file")
         self.up.claim_next(NOW)
         self.assertEqual(self.pill(NOW), f"Running · waiting {WAIT // 60} min so computers don't upload twice")
         self.assertEqual(self.pill(NOW + WAIT - 61), "Running · waiting 2 min so computers don't upload twice")
-        self.assertEqual(self.pill(NOW + WAIT), "Running · idle")
+        self.assertEqual(self.pill(NOW + WAIT), "Running · preparing 1 file")
         self.up.settle(NOW + WAIT)
-        self.assertEqual(self.pill(NOW), "Running · idle")
+        self.assertEqual(self.pill(NOW), "Running · preparing 1 file")
 
 
 class NotConnected(unittest.TestCase):

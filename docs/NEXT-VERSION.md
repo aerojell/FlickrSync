@@ -63,11 +63,11 @@ Neither can cause a duplicate upload or send people data. Deferred by the user o
 
 ## Dashboard
 
-- **Two short display slips after files are decided in Review** (found 19 Dec 2026): the status bar says *Running · idle* while files are prepared, and the estimate card's "files waiting for you in Review" line lags up to 5 minutes. Ideas: show *Running · preparing N files*; ask for a new estimate after a Review decision. Detail: `KNOWN-ISSUES-DETAIL.md`. Left out of version 1 (decision #254).
+- **Two short display slips after files are decided in Review** (found 19 Dec 2026): the status bar says *Running · idle* while files are prepared, and the estimate card's "files waiting for you in Review" line lags up to 5 minutes. Ideas: show *Running · preparing N files*; ask for a new estimate after a Review decision. Detail: `KNOWN-ISSUES-DETAIL.md`. Left out of version 1 (decision #254). **Built 31 Dec 2026 (#302);** kept here until it is released.
 
 - **Show that files are still being checked against Flickr.** The top of the dashboard says "Ready: press Start upload now" while no file has been checked yet, and nothing says checking is held on battery. Show the progress ("Checking 120 of 4,000") and why it is waiting.
-  - Catch: a UI change, so mockup first. From the user's first real upload test, 12 Dec 2026. **Left out of version 1 on 19 Dec 2026 (decision #250).**
-- **A *Finish about* date that is days away for a few files on an idle computer** (`KNOWN-ISSUES.md`, 18 Dec 2026). Mockup first. **Left out of version 1 on 19 Dec 2026 (decision #250).**
+  - Catch: a UI change, so mockup first. From the user's first real upload test, 12 Dec 2026. **Left out of version 1 on 19 Dec 2026 (decision #250).** **Built 31 Dec 2026 (#302);** kept here until it is released.
+- **A *Finish about* date that is days away for a few files on an idle computer** (`KNOWN-ISSUES.md`, 18 Dec 2026). Mockup first. **Left out of version 1 on 19 Dec 2026 (decision #250).** **Built 31 Dec 2026 (#302);** kept here until it is released.
 - **The Computers table for five or more computers, as the mockup has it** (summary tiles above it, Uploaded today and Total columns). Today it is a plain table. Left out of version 1 on 11 Dec 2026 (decision #198).
 - **A dark theme pass,** screen by screen. The dark theme stays as built, unchecked on Skipped and Folders (decision #198).
 - **"Last asked" time on each paired app** (Settings › Your other photo apps). Shows when the app last called the local API, or "Waiting for changes now" while its change feed is open. Helps spot an app that has gone quiet, or a token still in use that you meant to revoke.

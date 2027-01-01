@@ -310,10 +310,11 @@ Every numeric limit, cap, wait and threshold in the code, found by reading the s
 | `HALF_LIFE_S` | `2 * DAY_S` | stats.py:148 | not recorded | keep (30 Dec) |
 | `MIN_UPLOADS` | `20` | stats.py:149 | not recorded | keep (30 Dec) |
 | `MIN_RUNNING_S` | `3600` | stats.py:150 | not recorded | keep (30 Dec) |
-| `MIN_SHARE_ROWS` | `20` | stats.py:151 | fewer rows of one kind than this: use both kinds together | keep (30 Dec) |
-| `CALLS_PER_UPLOAD` | `2` | stats.py:152 | not recorded | keep (30 Dec) |
-| `MIN_ACTIVE_HOURS` | `6` | stats.py:153 | for the range | keep (30 Dec) |
-| `ACTIVE_HOUR_S` | `600` | stats.py:154 | **Fixed**: not recorded | keep (30 Dec) |
+| `SHORT_S` | `3600` | stats.py:151 | with less uploading left, the time is shown and not a date (#302); the biggest real upload day took about 16 minutes | new (31 Dec) |
+| `MIN_SHARE_ROWS` | `20` | stats.py:152 | fewer rows of one kind than this: use both kinds together | keep (30 Dec) |
+| `CALLS_PER_UPLOAD` | `2` | stats.py:153 | not recorded | keep (30 Dec) |
+| `MIN_ACTIVE_HOURS` | `6` | stats.py:154 | for the range | keep (30 Dec) |
+| `ACTIVE_HOUR_S` | `600` | stats.py:155 | **Fixed**: not recorded | keep (30 Dec) |
 | `MAX_CONCURRENCY` | `4` | stats.py:155 | not recorded | keep (30 Dec) |
 | `PER_DAY` | `5` | stats.py:156 | not recorded | keep (30 Dec) |
 
