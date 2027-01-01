@@ -689,3 +689,12 @@ In `docs/archive/DECISIONS-185-216.md`.
 
 - **Decision:** release 1.0.1 with the fixes of #273, #274, #277, #279, #283, #292, #293 and #295; the other known issues are deferred or are known limits (`docs/releases/1.0.1.md`, step 2).
 - **Why:** they close a possible duplicate upload and endless retries found after 1.0.0.
+
+## 301. A sample of every old database format, upgraded in the tests (31 Dec 2026)
+
+- **Decision:** `tests/old_databases/` holds one sample per format (`state.db` 1 to 9, `catalog.db` 1 and 2), made from the code in git that wrote it, with made-up rows. `tests/test_old_databases.py` upgrades each to the current format and checks the structure against a new database, every row, and that the backup is asked for first. It also fails if the structure changes without a new format number, or a format has no sample. `tools/sample_database.py` writes the next one.
+- **Why:** the real upgrade steps had no test on an old database (#252). All of them passed; no app code changed.
+- **As text (`.sql`), not `.db`:** the commit check blocks database files, and text shows in a diff.
+- **Found:** the structure changed twice without a new number. The `totals` table was added to format 1 on the day it was first written (21 Nov), and `peer_claims` to format 5 (24 Nov). The second is harmless, because format 7 makes that table again; both kinds of format 5 have a sample.
+- **Not fixed:** a database made by the very first version of 21 Nov, before `totals`, upgrades without that table. It has no sample.
+- **Rejected:** copies of real databases (they hold private names and paths).

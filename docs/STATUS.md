@@ -12,6 +12,7 @@
 - **24 to 26 Dec (#280 to #282, #284 to #287):** delete and force-push blocks, protected `main`, a test fix and the rules for steps (`docs/STEPS-RULES.md`). Text in `docs/archive/STATUS-history.md`.
 - **27 Dec (#288 to #290):** clearer skills, release steps for any version (`docs/steps/RELEASE.md`), and code rules in `.claude/rules/` so less loads in every session. Text in `docs/archive/STATUS-history.md`.
 - **28 Dec (#291):** release tags (`v*`) are protected and Dependabot alerts are on (no alerts). It can't see `pillow`, `pillow-heif` or ffmpeg (`docs/PUBLIC-REPOSITORY.md`).
+- **31 Dec (#301):** every old database format now has a sample that the tests upgrade (`tests/old_databases/`). Tests and documents only, on the `old-database-samples` branch.
 
 ## In progress
 

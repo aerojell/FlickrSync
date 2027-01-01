@@ -127,6 +127,7 @@ flickrsync/
 tools/run_tests.py  the same tests, one process per test file, several at once (`--slow`; decision #164)
 tools/check_secrets.py  stops a commit holding secrets, data files or a private email (`.githooks/pre-commit`; decision #230)
 tools/review_pack.py  one change in one file for the code reviewer, with its depth and how many reviewers (decision #168)
+tools/sample_database.py  writes a sample of the current database format for `tests/old_databases/` (decision #301)
 tests/            quick tests run by default (`python -m unittest discover -s tests`; `test_design.py` checks the dashboard against `docs/DESIGN.md`); the slow soak and
                   footprint tests run with `FLICKRSYNC_SLOW_TESTS=1`, before each release and in Claude Code
                   after changes to the engine, storage or sharing.
@@ -200,7 +201,8 @@ tests/            quick tests run by default (`python -m unittest discover -s te
                   refuses Python older than 3.14 and never installs without confirmation),
                   autostart files generated correctly for each system,
                   installing and updating (code folder and data folder independent, backup before a
-                  migration, older version refuses migrated databases and offers the backup, version
+                  migration, older version refuses migrated databases and offers the backup, a sample of every old
+                  format upgraded (`test_old_databases.py`, decision #301), version
                   mismatch banner, newer major format pauses uploads, stale start-at-login entry detected),
                   memory (soak test with tracemalloc: no steady growth over thousands of uploads, HEIC
                   conversions, scans, ledger reads and dashboard polls; bounded queues and caches;

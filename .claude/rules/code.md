@@ -26,6 +26,7 @@ As binding as `CLAUDE.md`.
 - Users install with `git clone` (or a zip) and update with `git pull` + restart (PLAN.md -> *Installing and updating*). Never assume an installer.
 - **Code and data stay apart.** Nothing the app writes goes into the code folder.
 - **Database migrations only move forward.** A backup is made before each one, and an older version must refuse a newer database and offer that backup.
+- **A change to a database's structure needs a new format number, an upgrade step and a new sample** (`python tools/sample_database.py state` or `catalog`; decision #301). `tests/test_old_databases.py` upgrades every sample. Never change a sample of a released format.
 - **Versions:** bump the single repository version for every release. Format changes follow the spec's *Versions* rules. A computer that sees a newer *major* format pauses uploads.
 
 ## Technical constraints
