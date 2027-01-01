@@ -303,6 +303,10 @@ class TestStatus(ApiBase):
         body = self.raw("GET", "/api/v1/status", token=token)[2]
         self.assertEqual((body["state"], body["uploads_allowed"]), ("paused", False))
         self.svc.set_user_pause(False)
+        self.svc.uploader = mock.Mock(block="Flickr says the upload limit is reached")
+        body = self.raw("GET", "/api/v1/status", token=token)[2]
+        self.assertEqual((body["state"], body["uploads_allowed"]), ("paused", False))
+        self.svc.uploader = None
         self.svc.catalog.set_meta("full_read_t", None)
         body = self.raw("GET", "/api/v1/status", token=token)[2]
         self.assertEqual((body["state"], body["uploads_allowed"]), ("recovering", False))

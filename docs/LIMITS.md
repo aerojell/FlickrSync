@@ -161,6 +161,10 @@ Every numeric limit, cap, wait and threshold in the code, found by reading the s
 | `COUNTS_MAX` | `500` | uploader.py | files remembered for each of those two counts (under 50 KB) | |
 | `MISMATCH_TRIES` | `3` | uploader.py | times in a row a file's content isn't what was fingerprinted before it is a Problem (decision #277) | no data: look again later |
 | `MISMATCH_MAX` | `500` | uploader.py | files remembered for that; the oldest go first | |
+| `FULL_RETRY_S` | `3600` | uploader.py | after *upload limit reached*, one small file is tried this often (decision #305) | no data: the limit was never reached |
+| `TRIAL_AHEAD` | `10` | uploader.py | files claimed for that try, so a damaged one doesn't cost another claim wait | no data |
+| `TRIAL_BATCH` | `50` | uploader.py | files taken from one look for the smallest | model: one look at 300,000 waiting files took about 0.6 s (1 Jan) |
+| `TRIAL_LOOK_S` | `60` | uploader.py | with none to claim, the next look is this much later | model: as above |
 | `MATCH_HASH_MAX` | `200 << 20` | uploader.py:69 | a matched file over this size is not fingerprinted afterwards (decision #211) | raise (30 Dec) |
 | `MESSAGE_MAX` | `200` | uploader.py:71 | not recorded | keep (30 Dec) |
 | `MAX_CODE_TRIES` | `6` | uploader.py:84 | not recorded | model: no Flickr error code seen; waits 60+120+240+480+960 s = 31 min of a Flickr fault before a Problem (30 Dec) |

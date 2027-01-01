@@ -207,7 +207,7 @@ class Matcher:
             before = result.unreadable
             self._check_one(row, now, result, stop)
             (waiting if result.unreadable > before else seen).add(row[0])
-        self._stuck = result.deferred > result.unreadable and not result.checked and not result.vanished
+        self._stuck = result.deferred > 0 and not result.checked and not result.vanished
         return result
 
     def held_until(self, now: int, *, checking: bool = False) -> Optional[int]:

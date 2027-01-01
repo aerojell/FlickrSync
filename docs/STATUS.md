@@ -22,11 +22,12 @@
 - **Nothing.** 1.0.1 (#300) was released on 31 Dec, all steps of `docs/steps/RELEASE.md` done; results in `docs/releases/1.0.1.md`. Both computers run it.
 - **The screen says why it is waiting (#302)** is built on the `next-release` branch, for the next release. It fixes the three status and finish-date bugs below. The code review's five findings (1 Jan) are fixed there too.
 - **Uploads go on after Flickr's upload limit (#305)** is built on the `next-release` branch, for the next release: one small file is tried every hour, and **Pause** then **Resume uploads** tries sooner.
+- **More fixes before the next release (#308),** on `next-release`: the release review's small points are in. Next: the restore copy case (#296), `pillow` never upgraded (#291), Flickr's *duplicate detected*. Each starts with a plan for your "go". The release itself is on hold at step 2 (`docs/releases/1.0.2.md`).
 - **Video support** is on the `video-support` branch, not released (#271). `main` (1.0.1) is merged in; one test fails there, as expected: without ffmpeg, photos do not upload. Fix it before releasing that branch.
 
 ## Next
 
-**Pick up here:** choose the next work: the limit raises (#269), video support (first the failing test), the restore copy case (#296) or your app playbook lessons on `main`. Also `docs/TASKS-NO-PHOTOS.md`.
+**Pick up here:** the fixes of #308, in their order. After the release: the limit raises (#269) or video support (first the failing test). Also `docs/TASKS-NO-PHOTOS.md`.
 
 **Check these first in a new session (not run or not seen):**
 - **GitHub** (`gh run list --limit 3`): check the run for the last push (the wrap-up's). The 1.0.1 runs on `main` and the tag passed.

@@ -205,6 +205,11 @@ class Jobs:
         return self.db.con.execute(
             "SELECT 1 FROM files WHERE status <= ? LIMIT 1", (WORKING_MAX,)).fetchone() is not None
 
+    def _blocked(self) -> bool:
+        """Flickr stopped the uploads (login, upload limit)."""
+        up = self.svc.uploader
+        return up is not None and up.block is not None
+
     def _count(self, status: int) -> int:
         return self.db.con.execute("SELECT count(*) FROM files WHERE status = ?", (status,)).fetchone()[0]
 
@@ -713,7 +718,7 @@ class Jobs:
         echo = svc.setup_echo.heartbeat_fields(now)
         if "setup_token" in echo:  # only while the token is live
             status = "setup"
-        elif self.engine.pause_reason():
+        elif self.engine.pause_reason() or self._blocked():
             status = "paused"
         else:
             status = "running" if busy else "idle"
@@ -819,6 +824,8 @@ class Jobs:
             state = stats.PAUSED
         elif self.engine.busy_workers() > 0:
             state = stats.RUNNING
+        elif self._blocked():
+            state = stats.PAUSED
         elif self._count(STATUS.CLAIMED) > 0:
             state = stats.SHARED
         elif self._has_work() and svc.budget_wait(now) > 0:

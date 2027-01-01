@@ -11,7 +11,7 @@ from flickrsync import db as D
 from flickrsync import jobs as J
 from flickrsync import views
 from flickrsync import shared as shared_mod
-from flickrsync import scanner, shared
+from flickrsync import scanner, shared, stats
 from flickrsync.db import STATUS
 from test_catalog import FakeLibrary
 from test_matcher import OLD, photo
@@ -387,6 +387,15 @@ class TestUploader(JobsBase):
         lines = [rec for f in files.list_files(exchange.ledger_folder(s.shared, s.me), (".jsonl",))
                  for rec, _ in files.iter_jsonl(f)]
         self.assertTrue(lines)
+
+    def test_uploads_stopped_by_flickr_are_told_and_counted_as_paused(self):
+        s = self.settle_in()
+        for block, told, counted in ((None, "running", stats.SHARED), ("full", "paused", stats.PAUSED)):
+            s.uploader.block = block
+            with mock.patch.object(s.heartbeats, "write") as write, mock.patch.object(s.activity, "tick") as tick:
+                s.jobs.heartbeat(NOW)
+                s.jobs.activity(NOW)
+            self.assertEqual((write.call_args.args[2], tick.call_args.args[1]), (told, counted))
 
     def test_a_paused_computer_claims_nothing(self):
         s = self.build()

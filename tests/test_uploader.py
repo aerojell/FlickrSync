@@ -316,6 +316,10 @@ class WaitingStatus(UploaderBase):
         self.assertEqual(self.pill(NOW), "Running \u00b7 " + said)
         self.pause = setuptab.READY_TO_START
         self.assertEqual(self.pill(NOW), "Not started \u00b7 " + said)
+        with mock.patch.object(self.m, "_check_one", side_effect=lambda row, now, res, stop: (
+                setattr(res, "deferred", 1), setattr(res, "unreadable", 2), res.unavailable_folders.add(row[5]))):
+            self.m.check_pending(NOW)
+        self.assertTrue(self.m._stuck)  # files that can't be read either don't hide it
         self.assertEqual(self.pill(NOW + M.HOLD_S), "Not started \u00b7 checking files: 0 of 2")
         self.m.check_pending(NOW)
         self.assertFalse(self.m._stuck)
@@ -1034,6 +1038,22 @@ class Failures(UploaderBase):
         away.rename(self.root)
         self.assertEqual(self.up.claim_next(t + U.TRIAL_LOOK_S).claimed, 4)
 
+    def test_the_next_look_of_a_trial_does_not_wait_for_a_clock_that_was_set_back(self):
+        self.up._trial, self.up._trial_look = True, NOW + 60
+        self.add("a.jpg")
+        self.m.check_pending(NOW)
+        self.up.claim_next(NOW)
+        self.assertEqual(self.status("a.jpg"), ST.QUEUED)
+        self.up.claim_next(NOW - 3600)
+        self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
+
+    def test_no_file_is_taken_once_flickr_has_stopped_the_uploads(self):
+        self.ready()
+        self.up.block = "full"  # another worker heard it after this one looked
+        self.assertEqual(self.up._take_ready(NOW + WAIT), (None, True))
+        self.up.block = None
+        self.assertIsNotNone(self.up._take_ready(NOW + WAIT)[0])
+
     def test_an_upload_from_before_the_trial_does_not_decide_it(self):
         for name in ("a.jpg", "b.jpg", "c.jpg"):
             self.add(name)
@@ -1051,6 +1071,8 @@ class Failures(UploaderBase):
             with mock.patch.object(self.client, "upload", during):
                 self.assertEqual(self.up.upload_next(t).kind, kind)
             self.assertEqual((self.up.block, self.up._trial, self.up._before), (None, True, set()))
+        self.assertEqual([self.status(n) for n in ("a.jpg", "b.jpg", "c.jpg")].count(ST.QUEUED), 1)  # not sent again first
+        self.assertEqual(len(self.up._ready), 1)
         self.assertEqual(self.up.upload_next(t).kind, "uploaded")
         self.assertFalse(self.up._trial)
 

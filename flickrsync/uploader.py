@@ -802,7 +802,7 @@ class Uploader:
             return result
         have = self.db.con.execute("SELECT count(*) FROM files WHERE status = ?", (STATUS.CLAIMED,)).fetchone()[0]
         trial = self._trial  # a few files, the smallest: Flickr may still refuse one after it is sent
-        if trial and now < self._trial_look:
+        if trial and now < self._trial_look <= now + TRIAL_LOOK_S:  # further away: the clock was set back
             return result
         batch: List[_Row] = []
         room = min(limit, (TRIAL_AHEAD if trial else CLAIM_AHEAD) - have)
@@ -1077,7 +1077,7 @@ class Uploader:
         by the limits (the number at once, a large file, a removable drive)."""
         limited = False
         with self._lock:
-            if self._trial and self._active:
+            if self.block is not None or (self._trial and self._active):  # asked before, but not under the lock
                 return None, True
             ready = list(self._ready)
             if self._trial:
@@ -1327,12 +1327,18 @@ class Uploader:
     def _blocked(self, row: _Row, now: int, client: Any, block: str, err: str, *,
                  full: bool = False) -> UploadResult:
         """Flickr refused the login or the account: stop uploading, unless the login has changed, or a
-        trial has begun, since this began: the trial finds out."""
+        trial has begun, since this began: the trial finds out. Its file then waits again like the others, so that
+        it isn't sent before the small ones."""
         with self._lock:
-            if client is self.client and row.id not in self._before:
+            before = row.id in self._before
+            if client is self.client and not before:
                 self.block = block
                 self._block_full, self._block_t, self._trial = full, None, False
-        self._requeue(row, now, err)
+        if before:
+            self._set(row.id, now, STATUS.QUEUED)  # ``keep_claims`` releases the claim
+            self._write_ledger(self._line("fail", row, now, err=_short(err)))
+        else:
+            self._requeue(row, now, err)
         return UploadResult("paused", message=block)
 
     def _ledger_fail(self, row: _Row, now: int, err: str) -> None:

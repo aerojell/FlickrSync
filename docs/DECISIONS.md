@@ -677,3 +677,10 @@ In `docs/archive/DECISIONS-217-236.md`.
 - **Why:** two tests failed at random on Windows on 1 Jan, and one on 24 Dec (#282), because a background job used the same file. #282 fixed one test; the cause is in the setup they share.
 - **Shown, not guessed:** with the backup slowed down, the test read files in the backup's scratch folder while it ran.
 - **Still covered:** the engine with its threads running, by `test_e2e_http`, `test_engine` and `test_jobs`.
+
+## 308. More issues are fixed before the next release; first the release review's small points (1 Jan 2027)
+
+- **Decision:** the release waits at step 2 of `docs/steps/RELEASE.md` while more issues are fixed, in this order: the release review's small points, the restore copy case (#296), `pillow` never upgraded (#291), Flickr's *duplicate detected*. The user chose this. The first scan that can stick waits until it happens again with the logging of #243, and video support for its own release.
+- **Fixed now:** while Flickr has stopped the uploads, the heartbeat says *paused* and the time counts as paused; a file refused just after **Resume** waits again like the others; a clock set back doesn't hold up the hourly try; no file is taken in the instant after Flickr refuses one; **Resume** can't fail while the Google Drive location changes; an unreadable file no longer hides *Flickr's pictures aren't loading*.
+- **Changes #296,** which left the restore case until after 1.0.1.
+- **Not in `main` until the next release** (#271).
