@@ -569,7 +569,7 @@ class RealServices(Services):
             if not on:
                 path.unlink(missing_ok=True)  # first: a pause that can't be removed stays
                 if self.uploader is not None:
-                    self.uploader.clear_block()  # Flickr may have room again: try now, not in an hour (decision #305)
+                    self.uploader.ask_again()  # Flickr may have room again: try now, not in an hour (decision #305)
             self.user_paused = bool(on)
             self.engine.set_pause("user", USER_PAUSE if on else None)
             if on:

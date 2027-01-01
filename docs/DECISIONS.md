@@ -720,6 +720,7 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Decision:** after *upload limit reached*, one file is tried every hour, the smallest waiting; once one uploads, the rest go on. **Pause uploads**, then **Resume uploads** tries without waiting for the hour. Both still wait the claim wait.
 - **Why:** the stop was kept in memory until FlickrSync restarted or Flickr was connected again. Nothing called the function meant to clear it, so freeing space on Flickr changed nothing. Found in the code review of #302.
 - **One small file:** Flickr may refuse a file only after it is sent, so a refused try should cost little data. Other workers wait until the try is answered.
+- **After the code review (1 Jan 2027):** the 10 smallest are claimed, still sent one at a time; **Resume** first puts every claimed file back, so a large one isn't sent again; an upload begun before the try doesn't decide it. Finding the smallest of 300,000 waiting files took about 0.6 seconds (made-up database), so 50 are taken from one look, and with none to claim the next look is a minute later.
 - **Not for a rejected login or a secure connection:** time doesn't fix those; connecting again does.
 - **Rejected:** asking Flickr how much room is left (a method outside the allowlist, safety rule 1); only the user's **Resume** (the app runs in the background).
 - **Not in `main` until the next release** (#271).

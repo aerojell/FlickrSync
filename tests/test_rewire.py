@@ -122,19 +122,23 @@ class Rewire(JobsBase):
         self.assertEqual(self.svc.uploader.settle(self.now).won, 1)
 
     def test_uploads_go_on_after_the_account_was_full(self):
-        for resume in (True, False):  # the user's Resume uploads, or an hour later by itself
-            with self.subTest(resume=resume):
+        for resume, at_once in ((True, True), (True, False), (False, False)):  # Resume uploads, or an hour later by itself
+            with self.subTest(resume=resume, at_once=at_once):
                 self.client.script = [fc.FlickrError(6, "User exceeded upload limit")]
                 self.assertEqual(self.send().kind, "paused")
-                self.svc.jobs.claim(self.now)
-                self.assertEqual(self.status("a.jpg"), ST.QUEUED)
+                if not at_once:
+                    self.svc.jobs.claim(self.now)
+                    self.assertEqual(self.status("a.jpg"), ST.QUEUED)
                 if resume:
                     self.svc.set_user_pause(True)
-                    self.svc.jobs.claim(self.now)
+                    if not at_once:
+                        self.svc.jobs.claim(self.now)
                     self.assertIsNotNone(self.svc.uploader.block)
                     self.svc.set_user_pause(False)
                 else:
                     self.now += uploader_mod.FULL_RETRY_S
+                self.svc.jobs.claim(self.now)  # puts every claimed file back first, then lifts the block
+                self.assertEqual((self.svc.uploader.block, self.status("a.jpg")), (None, ST.QUEUED))
                 self.svc.jobs.claim(self.now)
                 self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
                 self.now += int(self.settings.get("claim_wait_min")) * 60

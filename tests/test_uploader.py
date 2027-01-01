@@ -696,7 +696,8 @@ class Failures(UploaderBase):
         self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
         self.assertEqual(self.up.upload_next(NOW + WAIT + 5).kind, "paused")
         self.assertEqual(len(self.client.calls), 1)
-        self.up.clear_block()
+        self.up.ask_again()
+        self.up.try_again(NOW + WAIT + 10)
         self.assertEqual(self.up.upload_next(NOW + WAIT + 10).kind, "uploaded")
 
     def test_every_documented_upload_code_is_handled_by_its_meaning(self):
@@ -726,7 +727,8 @@ class Failures(UploaderBase):
         self.ready()
         self.client.script = [fc.FlickrError(95, "SSL is required")]
         self.assertIn("secure", self.up.upload_next(NOW + WAIT).message)
-        self.up.clear_block()
+        self.up.ask_again()
+        self.up.try_again(NOW + WAIT + 5)
         self.client.script = [fc.FlickrError(100, "Invalid API Key")]
         self.assertIn("login", self.up.upload_next(NOW + WAIT + 5).message)
 
@@ -763,43 +765,44 @@ class Failures(UploaderBase):
         self.assertEqual(self.status("a.jpg"), ST.CLAIMED)
 
     def full(self):
-        """Flickr says the account is full for the first of three files; ``c.jpg`` is the smallest."""
+        """Flickr says the account is full for the first of four files; ``c.jpg`` is the smallest."""
         for name, n in (("a.jpg", 300), ("b.jpg", 200), ("c.jpg", 100), ("d.jpg", 400)):
             self.add(name, scan=name.encode() * n)
         self.run_to_ready()
         t = NOW + WAIT
         self.client.script = [fc.FlickrError(6, "limit")]
         self.assertEqual(self.up.upload_next(t).kind, "paused")
-        self.up.end_full_block(t)
         self.up.keep_claims(t)
+        self.up.try_again(t)
         self.assertEqual({self.status(f"{x}.jpg") for x in "abcd"}, {ST.QUEUED})
         return t
 
     def test_a_full_account_is_tried_again_with_one_small_file_an_hour(self):
         t = self.full()
-        self.up.end_full_block(t + U.FULL_RETRY_S - 1)
+        self.up.try_again(t + U.FULL_RETRY_S - 1)
         self.assertIsNotNone(self.up.block)
         for _ in range(2):  # still full, twice
             t += U.FULL_RETRY_S
-            self.up.end_full_block(t)
+            self.up.try_again(t)
             self.assertIsNone(self.up.block)
-            self.assertEqual(self.up.claim_next(t).claimed, 1)
-            self.assertEqual(self.up.claim_next(t).claimed, 0)
-            self.assertEqual(self.status("c.jpg"), ST.CLAIMED)
+            self.assertEqual(self.up.claim_next(t).claimed, 4)
             self.up.settle(t + WAIT)
             self.client.script = [fc.FlickrError(6, "limit")]
             self.assertEqual(self.up.upload_next(t + WAIT).kind, "paused")
             t += WAIT
-            self.up.end_full_block(t)
             self.up.keep_claims(t)
-        self.assertEqual(len(self.client.calls), 3)
+            self.up.try_again(t)
+        self.assertEqual([c["size"] for c in self.client.calls],
+                         [(self.root / name).stat().st_size for name in ("a.jpg", "c.jpg", "c.jpg")])  # the smallest
         t += U.FULL_RETRY_S  # now there is room
-        self.up.end_full_block(t)
+        self.up.try_again(t)
         self.up.claim_next(t)
         self.up.settle(t + WAIT)
         self.assertEqual(self.up.upload_next(t + WAIT).kind, "uploaded")
         self.assertEqual(self.status("c.jpg"), ST.UPLOADED)
-        self.assertEqual(self.up.claim_next(t + WAIT).claimed, 3)  # the rest go on as usual
+        self.assertFalse(self.up._trial)
+        for _ in range(3):
+            self.assertEqual(self.up.upload_next(t + WAIT).kind, "uploaded")  # the rest go on as usual
 
     def test_while_trying_again_only_one_file_is_sent_at_a_time(self):
         for name in ("a.jpg", "b.jpg", "c.jpg"):
@@ -807,20 +810,88 @@ class Failures(UploaderBase):
         self.run_to_ready()
         t = NOW + WAIT
         self.up.block = "full"
-        self.up.clear_block()
+        self.up.ask_again()
+        self.up.try_again(t)
         self.assertIsNotNone(self.up._take_ready(t)[0])
         self.assertEqual(self.up._take_ready(t), (None, True))
         self.up._active.clear()
         self.assertEqual(self.up.upload_next(t).kind, "uploaded")
         self.assertIsNotNone(self.up._take_ready(t)[0])
 
+    def test_a_trial_claims_only_a_few_and_a_bad_file_does_not_end_it(self):
+        t = self.full() + U.FULL_RETRY_S
+        self.up.try_again(t)
+        with mock.patch.object(U, "TRIAL_AHEAD", 2):
+            self.assertEqual(self.up.claim_next(t).claimed, 2)
+            self.assertEqual(self.up.claim_next(t).claimed, 0)
+        self.assertEqual([self.status(f"{x}.jpg") for x in "abcd"], [ST.QUEUED, ST.CLAIMED, ST.CLAIMED, ST.QUEUED])
+        self.up.settle(t + WAIT)
+        self.client.script = [fc.FlickrError(5, "Filetype was not recognised")]
+        self.assertEqual(self.up.upload_next(t + WAIT).kind, "problem")
+        self.assertTrue(self.up._trial)
+        self.assertEqual(self.up.upload_next(t + WAIT).kind, "uploaded")  # no second claim wait
+        self.assertFalse(self.up._trial)
+
+    def test_a_trial_passes_over_files_that_are_gone_with_one_look_at_the_queue(self):
+        t = self.full() + U.FULL_RETRY_S
+        for name in ("b.jpg", "c.jpg"):
+            os.remove(self.root / name)
+        self.up.try_again(t)
+        looks = []
+        real = self.up._rows
+
+        def rows(*args, **kw):
+            if kw.get("smallest"):
+                looks.append(1)
+            return real(*args, **kw)
+
+        with mock.patch.object(self.up, "_rows", rows), mock.patch.object(U, "TRIAL_AHEAD", 2):
+            self.assertEqual(self.up.claim_next(t).claimed, 2)
+        self.assertEqual([self.status("a.jpg"), self.status("d.jpg"), len(looks)], [ST.CLAIMED, ST.CLAIMED, 1])
+
+    def test_a_trial_with_nothing_to_claim_does_not_look_every_time(self):
+        t = self.full() + U.FULL_RETRY_S
+        self.up.try_again(t)
+        away = self.root.with_name("away")
+        self.root.rename(away)  # its drive is unplugged
+        r = self.up.claim_next(t)
+        self.assertEqual((r.claimed, r.deferred), (0, 1))  # the drive is asked once, not for every file
+        with mock.patch.object(self.up, "_rows") as rows:
+            self.up.claim_next(t + U.TRIAL_LOOK_S - 1)
+            rows.assert_not_called()
+        away.rename(self.root)
+        self.assertEqual(self.up.claim_next(t + U.TRIAL_LOOK_S).claimed, 4)
+
+    def test_an_upload_from_before_the_trial_does_not_decide_it(self):
+        for name in ("a.jpg", "b.jpg", "c.jpg"):
+            self.add(name)
+        self.run_to_ready()
+        t = NOW + WAIT
+        for answer, kind in ((None, "uploaded"), (fc.FlickrError(6, "limit"), "paused")):
+            def during(*args, **kw):  # the user resumes while this file is on its way
+                self.up.block = "full"
+                self.up.ask_again()
+                self.up.try_again(t)
+                if answer is not None:
+                    raise answer
+                return 77
+
+            with mock.patch.object(self.client, "upload", during):
+                self.assertEqual(self.up.upload_next(t).kind, kind)
+            self.assertEqual((self.up.block, self.up._trial, self.up._before), (None, True, set()))
+        self.assertEqual(self.up.upload_next(t).kind, "uploaded")
+        self.assertFalse(self.up._trial)
+
     def test_a_rejected_login_is_not_tried_again_by_itself(self):
         self.ready()
         self.client.script = [fc.FlickrError(98, "Invalid auth token")]
         self.assertEqual(self.up.upload_next(NOW + WAIT).kind, "paused")
-        self.up.end_full_block(NOW + WAIT)
-        self.up.end_full_block(NOW + 90 * 86400)
+        self.up.try_again(NOW + WAIT)
+        self.up.try_again(NOW + 90 * 86400)
         self.assertIsNotNone(self.up.block)
+        self.up.ask_again()  # Resume uploads
+        self.up.try_again(NOW + 90 * 86400)
+        self.assertIsNone(self.up.block)
 
     def test_server_errors_retry_and_client_errors_are_problems(self):
         self.ready()

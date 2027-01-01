@@ -66,6 +66,9 @@ UNREAD_PER_FOLDER = 5  #: after this many unreadable files in one look, the fold
 LEDGER_BATCH_S = 10  #: "upload finished" and "failed" lines are written at most this often (decision #77)
 LOST_KEY = "recover_lost"  #: app state: JSON {file id: first recovery look}, one entry per *Uploading* file (decision #244)
 FULL_RETRY_S = 3600  #: after Flickr said the account is full, one file is tried again this often (decision #305)
+TRIAL_AHEAD = 10  #: files claimed for that, so a damaged one doesn't cost another claim wait; still sent one at a time
+TRIAL_BATCH = 50  #: finding the smallest reads every waiting file, so this many are taken from one look
+TRIAL_LOOK_S = 60  #: and with none to claim, the next look is this much later
 RECOVER_WAIT_S = 30 * 60  #: an interrupted upload not yet in the library list may still be on its way to appearing
 RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this long goes to Problems
 HASH_CHUNK = 1 << 20
@@ -266,8 +269,11 @@ class Uploader:
         self._move_lock = threading.Lock()  # one ``move_claims`` at a time
         self.block: Optional[str] = None  #: set when Flickr says the login failed or the account is full
         self._block_full = False  # the block is "account full", which can end without us being told
-        self._block_t: Optional[int] = None  # when ``end_full_block`` first saw it
+        self._block_t: Optional[int] = None  # when ``try_again`` first saw it
+        self._asked = False  # the user pressed Resume: lift it at the next look
         self._trial = False  # a block was lifted to see if Flickr takes files again: one at a time until one is uploaded
+        self._trial_look = 0  # no claiming for the trial before this time
+        self._before: Set[int] = set()  # files being sent when the trial began: their result says nothing about now
 
     def rewire(self, client: Any, claims: Claims, ledger: exchange.LedgerWriter, computer_name: str) -> None:
         """The login or the shared folder changed. This stays the same object, so it still knows what it is sending
@@ -589,31 +595,33 @@ class Uploader:
             self._ledger_down = False
             log.info("the ledger can be written again; %d lines are waiting", len(self._backlog))
 
-    def clear_block(self) -> None:
-        """The user pressed **Resume uploads**, perhaps after freeing space on the account: try one file, and go on
-        with the rest once it is uploaded."""
+    def ask_again(self) -> None:
+        """The user pressed **Resume uploads**, perhaps after freeing space on the account: don't wait for the hour,
+        whatever stopped the uploads."""
         with self._lock:
-            if self.block is not None:
-                self._lift(trial=True)
+            self._asked = self.block is not None
 
-    def end_full_block(self, now: int) -> None:
-        """Flickr doesn't say when a full account has room again, so every ``FULL_RETRY_S`` one file is tried. Called
-        by the claim job every few seconds."""
+    def try_again(self, now: int) -> None:
+        """Lift the block for a trial: one file at a time until one uploads. When the user asked for it, and every
+        ``FULL_RETRY_S`` after "account full", because Flickr doesn't say when there is room again. Called by the claim
+        job every few seconds, after ``keep_claims`` put every file back to waiting, so that the smallest go first."""
         with self._lock:
-            if self.block is None or not self._block_full:
+            if self.block is None or not (self._block_full or self._asked):
                 return
             if self._block_t is None or now < self._block_t:  # new, or the clock was set back
                 self._block_t = now
-            elif now - self._block_t >= FULL_RETRY_S:
+            if self._asked or now - self._block_t >= FULL_RETRY_S:
+                log.info("trying one file again after: %s", self.block)
                 self._lift(trial=True)
-                log.info("trying one file again: the account was full")
 
     def _lift(self, *, trial: bool) -> None:
         """With ``_lock`` held."""
         self.block = None
-        self._block_full = False
+        self._block_full = self._asked = False
         self._block_t = None
         self._trial = trial
+        self._trial_look = 0
+        self._before = set(self._inflight) if trial else set()
 
     # ------------------------------------------------------------- 1. fingerprint, check, claim
 
@@ -789,8 +797,11 @@ class Uploader:
             result.error = _short(exc)
             return result
         have = self.db.con.execute("SELECT count(*) FROM files WHERE status = ?", (STATUS.CLAIMED,)).fetchone()[0]
-        trial = self._trial  # one file, the smallest: Flickr may still refuse it after it is sent
-        room = min(limit, (1 if trial else CLAIM_AHEAD) - have)
+        trial = self._trial  # a few files, the smallest: Flickr may still refuse one after it is sent
+        if trial and now < self._trial_look:
+            return result
+        batch: List[_Row] = []
+        room = min(limit, (TRIAL_AHEAD if trial else CLAIM_AHEAD) - have)
         unavailable: Set[int] = set()
         keys: List[bytes] = []
         ids: List[int] = []
@@ -829,11 +840,20 @@ class Uploader:
         while room > 0 and not (stop is not None and stop()) and self._clock() - started < CLAIM_PASS_S:
             # every file dealt with leaves "waiting to upload", except those that couldn't be read,
             # and they (or their whole drive) are left out of the next look
-            left_out = f" AND f.id NOT IN ({','.join('?' * len(waiting))})" if waiting else ""
-            rows = self._rows(f"f.status = {STATUS.QUEUED}{left_out}", tuple(waiting), 1, unavailable, smallest=trial)
-            if not rows:
-                break
-            row = rows[0]
+            if not batch:
+                left_out = f" AND f.id NOT IN ({','.join('?' * len(waiting))})" if waiting else ""
+                batch = self._rows(f"f.status = {STATUS.QUEUED}{left_out}", tuple(waiting),
+                                   TRIAL_BATCH if trial else 1, unavailable, smallest=trial)
+                if not batch:
+                    if trial and not ids:
+                        self._trial_look = now + TRIAL_LOOK_S
+                    break
+            row = batch.pop(0)
+            if trial:  # the look may be a while ago
+                again = self._row(row.id)
+                if again is None or again.status != STATUS.QUEUED or again.folder_id in unavailable:
+                    continue
+                row = again
             errors: List[OSError] = []
             problem = self._check_unchanged(row, now, errors)
             if problem is not None:
@@ -1024,7 +1044,11 @@ class Uploader:
         with self._lock:
             if self._trial and self._active:
                 return None, True
-            for fid in list(self._ready):
+            ready = list(self._ready)
+            if self._trial:
+                sizes = {r.id: r.size for r in map(self._row, ready) if r is not None}
+                ready.sort(key=lambda i: sizes.get(i, 0))
+            for fid in ready:
                 if self._retry.get(fid, (0, 0))[0] > now or fid in self._active:
                     continue  # waiting for its retry, or another worker still has it
                 row = self._row(fid)
@@ -1066,6 +1090,7 @@ class Uploader:
                 self._active.pop(fid, None)
                 self._inflight.discard(fid)
                 self._taken.pop(fid, None)
+                self._before.discard(fid)
         result.file_id = fid
         if self._parallel is not None and result.kind in ("uploaded", "retry", "uncertain"):
             self._parallel.finished(now, job, result.kind == "uploaded", result.upload_ms / 1000.0)
@@ -1249,7 +1274,8 @@ class Uploader:
         with self._lock:
             self._retry.pop(fid, None)
             self._mismatch.pop(fid, None)
-            self._trial = False  # Flickr takes files again
+            if fid not in self._before:
+                self._trial = False  # Flickr takes files again
         self._forget_count(LOST_COUNT_KEY, fid)
         sent = sent_at[0] if sent_at[0] is not None else ended
         return UploadResult("uploaded", flickr_id=flickr_id, size=row.size, media=row.kind,
@@ -1266,9 +1292,10 @@ class Uploader:
 
     def _blocked(self, row: _Row, now: int, client: Any, block: str, err: str, *,
                  full: bool = False) -> UploadResult:
-        """Flickr refused the login or the account: stop uploading, unless the login has changed since this began."""
+        """Flickr refused the login or the account: stop uploading, unless the login has changed, or a
+        trial has begun, since this began: the trial finds out."""
         with self._lock:
-            if client is self.client:
+            if client is self.client and row.id not in self._before:
                 self.block = block
                 self._block_full, self._block_t, self._trial = full, None, False
         self._requeue(row, now, err)
