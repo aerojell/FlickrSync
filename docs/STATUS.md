@@ -1,6 +1,6 @@
 # Status
 
-**As of 31 Dec 2026.** Build steps 0 to 9 and 11 are done. **Version 1.0.1 is released** (tag `v1.0.1`, notes in `docs/RELEASE-NOTES-1.0.1.md`). **Version 1 is Windows only** (decision #191).
+**As of 1 Jan 2027.** Build steps 0 to 9 and 11 are done. **Version 1.0.1 is released** (tag `v1.0.1`, notes in `docs/RELEASE-NOTES-1.0.1.md`). **Version 1 is Windows only** (decision #191).
 
 ## Done
 
@@ -13,6 +13,7 @@
 - **27 Dec (#288 to #290):** clearer skills, release steps for any version (`docs/steps/RELEASE.md`), and code rules in `.claude/rules/` so less loads in every session. Text in `docs/archive/STATUS-history.md`.
 - **28 Dec (#291):** release tags (`v*`) are protected and Dependabot alerts are on (no alerts). It can't see `pillow`, `pillow-heif` or ffmpeg (`docs/PUBLIC-REPOSITORY.md`).
 - **31 Dec (#301):** every old database format now has a sample that the tests upgrade (`tests/old_databases/`). Tests and documents only; merged into `main`, the app code is unchanged.
+- **1 Jan (#303):** `/pickup` reads `docs/lessons.md`, and a lesson that repeats becomes a rule. Documents and a skill only; the app code is unchanged.
 
 ## In progress
 
