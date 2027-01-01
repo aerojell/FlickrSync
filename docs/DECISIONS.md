@@ -708,6 +708,7 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Also:** the estimate card's Review count is the live total; an upload-once folder's time left follows the same rule, so the two never disagree; problem files are named rather than called *up to date*.
 - **Rejected for now:** the same for the other computers' cards. Their heartbeat holds only a date, so it needs a new version of the shared format.
 - **Known:** the total counts every file FlickrSync knows, not just the new ones, so it is the same after a restart.
+- **After the code review (1 Jan 2027):** an upload limit, a rejected login or a secure connection asked for by Flickr is *Paused:* with the reason, also in the local API; *Ready* waits for a new folder's first read; an upload with no answer is *checking whether 1 file arrived on Flickr*; pictures that don't load are named, with the next try. The lookup of files waiting for another try reads only those files: before, 300,000 files on an unplugged drive took about 0.24 seconds each time (measured on a made-up database).
 - **Not in `main` until the next release** (#271).
 
 ## 303. Lessons are read at pickup, and a repeated one becomes a rule (1 Jan 2027)

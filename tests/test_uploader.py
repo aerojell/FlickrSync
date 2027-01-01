@@ -172,7 +172,7 @@ class WaitingStatus(UploaderBase):
 
     def pill(self, now):
         services = SimpleNamespace(client=self.client, drive_folder=self.shared, catalog=self.cat, uploader=self.up,
-                                   clock=lambda: now, db=self.db, jobs=SimpleNamespace(offline=self.offline),
+                                   clock=lambda: now, db=self.db, jobs=SimpleNamespace(offline=self.offline), stale_name=None,
                                    budget_wait=lambda _now: self.wait_s,
                                    engine=SimpleNamespace(pause_reason=lambda: self.pause, busy_workers=lambda: 0,
                                                           held_on_battery=lambda name: self.battery and name == "check"))
@@ -257,6 +257,79 @@ class WaitingStatus(UploaderBase):
     def test_a_new_folder_not_read_yet_is_not_up_to_date(self):
         self.db.con.execute("INSERT INTO folders (path, mode, added_t) VALUES ('/new', 0, 1)")
         self.assertEqual(self.pill(NOW), "Running \u00b7 looking for files in a new folder")
+
+    def test_ready_waits_for_a_new_folder_but_not_for_an_unplugged_drive(self):
+        self.pause = setuptab.READY_TO_START
+        self.db.con.execute("INSERT INTO folders (path, mode, added_t) VALUES ('/new', 0, 1)")
+        self.assertEqual(self.pill(NOW), "Not started \u00b7 looking for files in a new folder")
+        self.db.con.execute("UPDATE folders SET scan_t = ?", (NOW,))
+        self.some(2, ST.PENDING)
+        self.offline = {self.mark("0.jpg", ST.PENDING)[1]}
+        self.assertEqual(self.pill(NOW), setuptab.READY_TO_START)
+
+    def test_uploads_stopped_by_flickr_are_paused(self):
+        self.some(2, ST.QUEUED)
+        for block, said in ((U.BLOCK_FULL, "your Flickr upload limit is reached"),
+                            (U.BLOCK_LOGIN, "Flickr rejected the login. Connect again on Setup"),
+                            (U.BLOCK_SECURE, "Flickr requires a secure connection")):
+            self.up.block = block
+            self.assertEqual(self.pill(NOW), "Paused: " + said)
+        self.pause = "paused by you"  # the user's own pause is said first
+        self.assertEqual(self.pill(NOW), "Paused: paused by you")
+        self.pause = self.up.block = None
+        self.assertEqual(self.pill(NOW), "Running \u00b7 preparing 2 files")
+
+    def test_an_upload_with_no_answer_is_looked_for_on_flickr(self):
+        self.some(2, ST.UPLOADED)
+        fid = self.mark("0.jpg", ST.UPLOADING)[0]
+        self.assertEqual(self.pill(NOW), "Running \u00b7 checking whether 1 file arrived on Flickr")
+        self.mark("1.jpg", ST.QUEUED)
+        self.assertEqual(self.pill(NOW), "Running \u00b7 preparing 1 file")  # other work goes on
+        self.mark("1.jpg", ST.UPLOADED)
+        self.up._inflight.add(fid)  # a worker still has it
+        self.assertEqual(self.pill(NOW), "Running \u00b7 preparing 1 file")
+
+    def test_pictures_that_do_not_load_are_said_when_checking_gets_nowhere(self):
+        said = "Flickr\u2019s pictures aren\u2019t loading: next try in 5 min"
+        self.some(2, ST.PENDING)
+        self.m._hold_until = NOW + M.HOLD_S
+        self.assertEqual(self.pill(NOW), "Running \u00b7 checking files: 0 of 2")  # other files are still checked
+        with mock.patch.object(self.m, "_decide", return_value=None):  # every file needs a picture
+            self.m.check_pending(NOW)
+        self.assertEqual(self.pill(NOW), "Running \u00b7 " + said)
+        self.pause = setuptab.READY_TO_START
+        self.assertEqual(self.pill(NOW), "Not started \u00b7 " + said)
+        self.assertEqual(self.pill(NOW + M.HOLD_S), "Not started \u00b7 checking files: 0 of 2")
+        self.m.check_pending(NOW)
+        self.assertFalse(self.m._stuck)
+
+    def test_pictures_that_do_not_load_are_said_when_claiming_is_held(self):
+        self.some(2, ST.QUEUED)
+        self.up._claim_hold = NOW + 200
+        self.assertEqual(self.pill(NOW), "Running \u00b7 Flickr\u2019s pictures aren\u2019t loading: next try in 4 min")
+        self.assertEqual(self.pill(NOW + 200), "Running \u00b7 preparing 2 files")
+
+    def test_a_big_unplugged_drive_costs_nothing_while_a_file_waits_for_another_try(self):
+        self.some(1, ST.QUEUED)
+        fid, folder = self.mark("0.jpg", ST.QUEUED)
+        self.up._retry_in(fid, NOW, after=700)
+        con = self.db.con
+        con.execute("INSERT INTO folders (path, mode, added_t, scan_t) VALUES ('/away', 0, 1, 1)")
+        away = con.execute("SELECT max(id) FROM folders").fetchone()[0]
+        con.execute("INSERT INTO dirs (folder_id, path) VALUES (?, '')", (away,))
+        where = con.execute("SELECT max(id) FROM dirs").fetchone()[0]
+        con.executemany("INSERT INTO files (dir_id, name, size, mtime, status, status_t) VALUES (?, ?, 1, 1, ?, 1)",
+                        [(where, f"{i}.jpg", ST.PENDING) for i in range(5000)])
+        self.offline = {away}
+        steps = [0]
+
+        def count():
+            steps[0] += 1
+
+        con.set_progress_handler(count, 1000)
+        self.addCleanup(con.set_progress_handler, None, 0)
+        self.assertEqual(self.pill(NOW), "Running \u00b7 trying 1 file again in 12 min")
+        self.assertLess(steps[0], 5)  # thousands of steps per row read would show here
 
     def test_it_counts_down_and_ends_when_a_file_is_ready(self):
         self.add("a.jpg")

@@ -177,6 +177,7 @@ class Matcher:
         self._scores_lock = threading.Lock()
         self._fails = 0
         self._hold_until = 0
+        self._stuck = False  # the last pass checked nothing and left files for later
         self._bad: Dict[int, int] = {}  # item id -> 5xx answers for its picture
         self._notes_written = 0
         self._peer_check = peer_check
@@ -206,7 +207,13 @@ class Matcher:
             before = result.unreadable
             self._check_one(row, now, result, stop)
             (waiting if result.unreadable > before else seen).add(row[0])
+        self._stuck = result.deferred > result.unreadable and not result.checked and not result.vanished
         return result
+
+    def held_until(self, now: int, *, checking: bool = False) -> Optional[int]:
+        """When picture downloads are tried again after failures, or ``None`` if they aren't held. With ``checking``,
+        only if the first check got nowhere because of it. For the status bar."""
+        return self._hold_until if self._hold_until > now and (self._stuck or not checking) else None
 
     def _recheck_held(self, now: int) -> None:
         """Once, after the matching rule changes: files waiting in Review go back to be checked (PLAN.md ->

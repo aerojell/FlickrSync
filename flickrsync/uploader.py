@@ -65,6 +65,10 @@ LEDGER_BACKLOG = 500
 UNREAD_PER_FOLDER = 5  #: after this many unreadable files in one look, the folder is left until the next
 LEDGER_BATCH_S = 10  #: "upload finished" and "failed" lines are written at most this often (decision #77)
 LOST_KEY = "recover_lost"  #: app state: JSON {file id: first recovery look}, one entry per *Uploading* file (decision #244)
+#: why Flickr stopped the uploads (``Uploader.block``); ``waitreason`` has the status bar's words for each
+BLOCK_FULL = "Flickr says the account's upload limit is reached"
+BLOCK_LOGIN = "Flickr rejected the login"
+BLOCK_SECURE = "Flickr requires a secure connection"
 RECOVER_WAIT_S = 30 * 60  #: an interrupted upload not yet in the library list may still be on its way to appearing
 RECOVER_GIVE_UP_S = 6 * 3600  #: ... and one that can't be confirmed after this long goes to Problems
 HASH_CHUNK = 1 << 20
@@ -960,6 +964,19 @@ class Uploader:
             "AND (f.sha1 IS NULL OR f.sha1 NOT IN (SELECT sha1 FROM own_claims))").fetchall()
         return sum(1 for i, folder in rows if folder not in offline and i not in later)
 
+    def lost(self) -> int:
+        """Uploads that ended with no answer from Flickr, until the library list shows whether they arrived. For the
+        status bar."""
+        rows = self.db.con.execute(f"SELECT id FROM files WHERE status <= {WORKING_MAX} "
+                                   f"AND status = {STATUS.UPLOADING}").fetchall()
+        with self._lock:
+            return sum(1 for (i,) in rows if i not in self._active and i not in self._inflight)
+
+    def held_until(self, now: int) -> Optional[int]:
+        """When files are claimed again after picture downloads kept failing, or ``None``. For the status bar."""
+        hold = self._claim_hold
+        return max(hold, self.matcher.held_until(now) or 0) if hold > now else None
+
     def put_off(self, now: int) -> Dict[int, int]:
         """``{file: when}`` for every file waiting for another try: a failed upload, a picture that couldn't be
         downloaded, or a file that couldn't be read. At most a few hundred each (``RETRY_MAX``). For the status bar."""
@@ -1205,12 +1222,12 @@ class Uploader:
             return self._retry_result(row, now, str(exc), after=exc.retry_after, throttled=True)
         except fc.FlickrError as exc:
             if exc.code in _FULL:
-                return self._blocked(row, now, client, "Flickr says the account's upload limit is reached",
+                return self._blocked(row, now, client, BLOCK_FULL,
                                      "upload limit")
             if exc.code in _LOGIN:
-                return self._blocked(row, now, client, "Flickr rejected the login", "login rejected")
+                return self._blocked(row, now, client, BLOCK_LOGIN, "login rejected")
             if exc.code in _SECURE:
-                return self._blocked(row, now, client, "Flickr requires a secure connection",
+                return self._blocked(row, now, client, BLOCK_SECURE,
                                      "secure connection required")
             if exc.code in _TRANSIENT:
                 with self._lock:

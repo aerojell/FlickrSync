@@ -121,13 +121,16 @@ def status(services: Any) -> Dict[str, str]:
         return {"kind": "reading", "text": "Reading your Flickr library"}
     reason = services.engine.pause_reason()
     if reason == setuptab.READY_TO_START:
-        checking = waitreason.checking(services)
-        return {"kind": "setup", "text": reason if checking is None else f"Not started \u00b7 {checking}"}
+        wait = waitreason.before_start(services)
+        return {"kind": "setup", "text": reason if wait is None else f"Not started \u00b7 {wait}"}
     if reason:
         stale = services.stale_name
         if stale is not None and reason == services.stale_reason(stale):  # a long reason: the pill is short
             return {"kind": "paused", "text": f"Paused: waiting for {stale}\u2019s files"}
         return {"kind": "paused", "text": f"Paused: {reason}"}
+    block = waitreason.blocked(services)
+    if block is not None:
+        return {"kind": "paused", "text": f"Paused: {block}"}
     n = services.engine.busy_workers()
     if n:
         return {"kind": "running", "text": f"Running · uploading {waitreason.files(n)}"}
@@ -182,11 +185,11 @@ def own_finish(est: Optional[stats.Estimate]) -> Dict[str, Any]:
     return out
 
 
-def computers(services: Any, now: int) -> List[Dict[str, Any]]:
-    """This computer first, then the others from their last heartbeats (newest seen first)."""
+def computers(services: Any, now: int, kind: Optional[str] = None) -> List[Dict[str, Any]]:
+    """``kind``: this computer's :func:`status`, if it is known. This computer first, then the others from their last heartbeats (newest seen first)."""
     me = services.me
     own = {"id": me, "name": services.computer_name, "me": True, "online": True, "version": services.version,
-           "status": status(services)["kind"], "last_seen_t": None, "calls_hour": services.calls_hour(now),
+           "status": kind or status(services)["kind"], "last_seen_t": None, "calls_hour": services.calls_hour(now),
            "allowance": services.allowance(now, True),
            **own_finish(services.estimate),
            "parallel_now": settingstab.parallel_now(services, now)}  # only this computer knows its level
@@ -208,13 +211,14 @@ def overview_section(services: Any, now: int) -> Dict[str, Any]:
     wanted = [f for f in folders if f["state"] in ("offline", "uploading", "scanning")]
     counts = totals(services)
     review = [f["mode"] for f in folders if f["review"]]  # any folder holding files for Review, whatever its state; counted, not named
+    state = status(services)
     return {
-        "status": status(services),
+        "status": state,
         "totals": counts,
         "library": {"ready": ready, "photos": cat.counts()["photos"] if ready else 0,
                     "changed_t": cat.changed_t if ready else 0, "full_read_t": cat.full_read_t if ready else 0},
         "estimate": estimate_section(services.estimate, counts["review"]),
-        "computers": computers(services, now),
+        "computers": computers(services, now, state["kind"]),
         "shared": {"reachable": services.shared is not None, "path": str(services.shared) if services.shared else None,
                    "synced_t": services.peers_read_t if services.shared is not None and services.peers_fresh else None},
         "folders_summary": {"watched": sum(1 for f in folders if f["mode"] == "watched"),
