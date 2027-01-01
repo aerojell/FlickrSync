@@ -720,4 +720,4 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Decision:** the shared setup of the dashboard tests (`TabData`) stops the engine once the dashboard is up. A test that needs a job runs it itself. A failed GitHub run now prints its whole output.
 - **Why:** two tests failed at random on Windows on 1 Jan, and one on 24 Dec (#282), because a background job used the same file. #282 fixed one test; the cause is in the setup they share.
 - **Shown, not guessed:** with the backup slowed down, the test read files in the backup's scratch folder while it ran.
-- **Still covered:** the engine with its threads running, by `test_e2e_http`, `test_engine`, `test_jobs` and the soak test.
+- **Still covered:** the engine with its threads running, by `test_e2e_http`, `test_engine` and `test_jobs`.
