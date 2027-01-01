@@ -714,3 +714,10 @@ In `docs/archive/DECISIONS-185-216.md`.
 - **Why not the playbook's 6 KB:** the safety rules and the steps rules alone are more than that, and both must apply in every session.
 - **Rejected:** keeping 15,500 (each new rule would need another moved out); about 12 KB by loading the steps rules only when a steps file is opened (they would be missed when steps are asked for in chat, #290).
 - **Extends** #290. When it is full again, first look for a rule that only some tasks need and move it, word for word, to `.claude/rules/` or a skill.
+
+## 307. Dashboard tests run with the engine stopped (1 Jan 2027)
+
+- **Decision:** the shared setup of the dashboard tests (`TabData`) stops the engine once the dashboard is up. A test that needs a job runs it itself. A failed GitHub run now prints its whole output.
+- **Why:** two tests failed at random on Windows on 1 Jan, and one on 24 Dec (#282), because a background job used the same file. #282 fixed one test; the cause is in the setup they share.
+- **Shown, not guessed:** with the backup slowed down, the test read files in the backup's scratch folder while it ran.
+- **Still covered:** the engine with its threads running, by `test_e2e_http`, `test_engine`, `test_jobs` and the soak test.

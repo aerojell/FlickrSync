@@ -24,6 +24,10 @@ class TabData(Data):
         self.svc.close()
         self.svc = self.build(serve=True, dashboard_ports=[0])
         self.svc.start()
+        # The engine's own jobs (a backup, the shared settings) would use the same files while a test reads or deletes
+        # them, which fails now and then on Windows (decision #307). The dashboard stays up; a test runs a job itself.
+        self.assertTrue(self.svc.engine.stop(10))
+        self.svc.engine._stop.clear()  # stopped, but a job run by hand isn't told to end early
         self.port = self.svc.dashboard.port
         self.con = self.svc.db.con
 

@@ -49,4 +49,6 @@ jobs:
         run: python tools/ci_annotate.py test-output.txt
       - name: Fail if the tests failed
         if: steps.tests.outcome == 'failure'
-        run: exit 1
+        run: |  # the whole output, so that a failure seen once can be explained
+          cat test-output.txt
+          exit 1

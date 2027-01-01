@@ -15,6 +15,7 @@
 - **31 Dec (#301):** every old database format now has a sample that the tests upgrade (`tests/old_databases/`). Tests and documents only; merged into `main`, the app code is unchanged.
 - **1 Jan (#303):** `/pickup` reads `docs/lessons.md`, and a lesson that repeats becomes a rule. Documents and a skill only; the app code is unchanged.
 - **1 Jan (#304):** what loads in every session may be up to 16,500 bytes (15,279 now).
+- **1 Jan (#307):** dashboard tests run with the engine stopped, which ends the random failures on Windows. Tests only; the app code is unchanged.
 
 ## In progress
 
