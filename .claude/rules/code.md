@@ -43,4 +43,4 @@ As binding as `CLAUDE.md`.
 - Run the slow soak and footprint tests too, with `python tools/run_tests.py --slow`, before a release and after changes to the engine, storage or sharing.
 - **Tests never call the real Flickr API or download ffmpeg.** Use the fake Flickr client and the fake download. Multi-computer behaviour is tested with simulated computers sharing a temp folder.
 - The safety allowlist test and the database size-budget tests must always pass.
-- **Check that a test can fail.** Also assert the case where the code does act, patch the module that looks a name up (not one that re-exports it), check that a promised function has a caller, and stop the real engine in a test that sets what it reads.
+- **Check that a test can fail.** Also assert the case where the code does act, patch the module that looks a name up (not one that re-exports it), check that a promised function has a caller, and stop the real engine in a test that sets what it reads, or reads or deletes a file it uses (`TabData` does; #307).

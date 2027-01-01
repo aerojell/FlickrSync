@@ -670,3 +670,10 @@ In `docs/archive/DECISIONS-217-236.md`.
 ## 306. Decisions 217 to 236 archived (1 Jan 2027)
 
 - **Decision:** moved word for word to `docs/archive/DECISIONS-217-236.md`, with an index here and in `tools/check_docs.py`. With #302 and #305 together, this file passed its 90,000-byte limit.
+
+## 307. Dashboard tests run with the engine stopped (1 Jan 2027)
+
+- **Decision:** the shared setup of the dashboard tests (`TabData`) stops the engine once the dashboard is up. A test that needs a job runs it itself. A failed GitHub run now prints its whole output.
+- **Why:** two tests failed at random on Windows on 1 Jan, and one on 24 Dec (#282), because a background job used the same file. #282 fixed one test; the cause is in the setup they share.
+- **Shown, not guessed:** with the backup slowed down, the test read files in the backup's scratch folder while it ran.
+- **Still covered:** the engine with its threads running, by `test_e2e_http`, `test_engine` and `test_jobs`.
